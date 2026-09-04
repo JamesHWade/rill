@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rill responsive reading contract prototype</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #263b34;
+      --muted: #63766f;
+      --line: #cad8d2;
+      --paper: #fffdf7;
+      --queue: #f8f5ec;
+      --water: #e5f1f0;
+      --green: #426f58;
+      --green-dark: #284d3d;
+      --amber: #a66324;
+      --danger: #a13e35;
+      --shadow: 0 14px 36px rgb(33 63 52 / 10%);
+      font-family: "Atkinson Hyperlegible", "Avenir Next", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #f3f7f4;
+    }
+
+    button, select { font: inherit; }
+
+    button {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: white;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--green); }
+    button:focus-visible { outline: 3px solid #e7b66f; outline-offset: 2px; }
+    button[aria-pressed="true"], button.primary {
+      color: white;
+      border-color: var(--green-dark);
+      background: var(--green-dark);
+    }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+
+    main { width: min(1500px, 100%); margin: 0 auto; padding: 28px; }
+
+    .intro {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 440px);
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 { margin: 0; font-family: Georgia, serif; font-size: clamp(32px, 5vw, 58px); line-height: 1; }
+    h2 { margin: 0 0 12px; font-size: 21px; }
+    h3 { margin: 0; font-size: 16px; }
+    p { line-height: 1.5; }
+    .question { margin: 12px 0 0; max-width: 760px; font-size: 17px; }
+    .verdict { margin: 0; padding: 16px 18px; border-left: 4px solid var(--green); background: white; box-shadow: var(--shadow); }
+
+    .viewport-switcher, .actions, .scenario-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .viewport-switcher { margin-bottom: 18px; }
+
+    .workbench {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, .75fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: white;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-heading { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+    .panel-heading p { margin: 4px 0 0; color: var(--muted); }
+
+    .preview-wrap { padding: 18px; background: #eef3ef; }
+    .preview {
+      min-height: 500px;
+      display: grid;
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid #b9cac2;
+      border-radius: 12px;
+      background: #b9cac2;
+    }
+
+    .preview.wide { grid-template-columns: 210px 310px minmax(280px, 1fr); }
+    .preview.medium { grid-template-columns: 300px minmax(320px, 1fr); }
+    .preview.compact { width: min(390px, 100%); margin-inline: auto; grid-template-columns: 1fr; }
+
+    .surface { min-width: 0; padding: 16px; background: var(--paper); }
+    .surface.library { background: var(--water); }
+    .surface.queue { background: var(--queue); }
+    .surface.chat { background: #eef3e7; }
+    .surface.overlay { position: relative; z-index: 2; box-shadow: 12px 0 30px rgb(20 44 34 / 22%); }
+    .surface h3 { margin-bottom: 12px; }
+    .surface p { margin: 7px 0; color: var(--muted); font-size: 14px; }
+
+    .mini-nav, .mini-stories, .mini-chat { display: grid; gap: 7px; }
+    .mini-item { min-width: 0; border-radius: 7px; padding: 9px; background: rgb(255 255 255 / 62%); }
+    .mini-item strong, .mini-item span { display: block; overflow-wrap: anywhere; }
+    .mini-item span { margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .mini-item.selected { outline: 2px solid var(--green); }
+    .preview-toolbar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .preview-toolbar span { font-size: 12px; font-weight: 800; }
+    .preview-toolbar small { color: var(--muted); }
+
+    .mobile-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: -16px -16px 14px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: white;
+    }
+
+    .state { padding: 16px 18px; }
+    .state-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin: 0; }
+    .state-grid div { min-width: 0; padding: 10px; border-radius: 9px; background: #f3f7f4; }
+    .state-grid dt { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .state-grid dd { margin: 4px 0 0; overflow-wrap: anywhere; font-weight: 700; }
+    .notice { margin: 14px 0 0; padding: 11px; border-radius: 9px; background: #fff4df; }
+    .notice.invalid { color: var(--danger); background: #fff0ee; }
+
+    .controls { grid-column: 1 / -1; padding: 18px; }
+    .control-group + .control-group { margin-top: 16px; }
+    .control-group h3 { margin-bottom: 8px; }
+
+    .scenario-panel { margin-top: 18px; }
+    .scenario-tabs { padding: 14px 16px 0; }
+    .scenario-copy { padding: 16px; }
+    .scenario-copy > p { color: var(--muted); }
+    .scenario-steps { display: grid; gap: 8px; }
+    .scenario-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; }
+    .scenario-step.done { color: var(--green); background: #edf7f0; }
+    .step-number { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: #e9efeb; font-size: 12px; font-weight: 800; }
+
+    .contract { margin-top: 18px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--green-dark); background: #edf4ef; }
+    code { color: #315d49; font-family: ui-monospace, monospace; font-size: .92em; }
+
+    .rejected { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; }
+    .rejected article { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+    .rejected p { margin-bottom: 0; color: var(--muted); font-size: 14px; }
+
+    .event-log { margin: 16px 0 0; padding-left: 22px; color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 900px) {
+      main { padding: 18px; }
+      .intro, .workbench { grid-template-columns: 1fr; }
+      .controls { grid-column: auto; }
+      .rejected { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 520px) {
+      main { padding: 12px; }
+      .state-grid { grid-template-columns: 1fr; }
+      .viewport-switcher button, .actions button { flex: 1 1 145px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <div>
+        <p class="eyebrow">Throwaway logic prototype · Issue #47</p>
+        <h1>One reading state, three responsive arrangements</h1>
+        <p class="question"><strong>Question:</strong> Can Rill preserve a Reader’s place and selected Document while phone, tablet, and desktop present Library, Queue, Orientation, Reading, and Ask Rill differently?</p>
+      </div>
+      <p class="verdict"><strong>Proposed answer:</strong> yes—if layout is derived from one surface state. Wide screens compose panes; compact screens expose exactly one active surface. Resizing never rewrites reading state.</p>
+    </header>
+
+    <nav class="viewport-switcher" aria-label="Prototype viewport">
+      <button type="button" data-action="SET_VIEWPORT" data-value="compact">Phone · &lt;768px</button>
+      <button type="button" data-action="SET_VIEWPORT" data-value="medium">Tablet · 768–1099px</button>
+      <button type="button" data-action="SET_VIEWPORT" data-value="wide">Desktop · ≥1100px</button>
+    </nav>
+
+    <section class="workbench" aria-label="Responsive state workbench">
+      <article class="panel">
+        <header class="panel-heading">
+          <h2>Derived arrangement</h2>
+          <p>The same state is rendered as panes, overlays, or one focused surface.</p>
+        </header>
+        <div class="preview-wrap"><div id="preview" class="preview" aria-live="polite"></div></div>
+      </article>
+
+      <aside class="panel">
+        <header class="panel-heading">
+          <h2>Current reading state</h2>
+          <p>Every action updates this state before layout is derived.</p>
+        </header>
+        <div id="state" class="state" aria-live="polite"></div>
+      </aside>
+
+      <section class="panel controls">
+        <h2>Free play</h2>
+        <div class="control-group">
+          <h3>Move between surfaces</h3>
+          <div class="actions">
+            <button type="button" data-action="OPEN_LIBRARY">Open Library</button>
+            <button type="button" data-action="CHOOSE_FEED">Choose Feed “R Weekly”</button>
+            <button type="button" data-action="OPEN_ORIENTATION">Open Orientation</button>
+            <button type="button" data-action="BROWSE_QUEUE">Browse full Queue</button>
+            <button type="button" data-action="RETURN_ORIENTATION">Return to Orientation</button>
+            <button type="button" data-action="SELECT_DOCUMENT">Read selected Document</button>
+            <button type="button" data-action="ASK_RILL">Ask Rill</button>
+            <button type="button" data-action="BACK">Back</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <h3>Stress the contract</h3>
+          <div class="actions">
+            <button type="button" data-action="CHANGE_QUEUE_POSITION">Move down the Queue</button>
+            <button type="button" data-action="TOGGLE_ORIENTATION">Toggle Orientation availability</button>
+            <button type="button" data-action="TOGGLE_AGENT">Toggle Ask Rill availability</button>
+            <button type="button" data-action="DISCONNECT">Disconnect</button>
+            <button type="button" data-action="RECONNECT">Reconnect</button>
+            <button type="button" data-action="RESET">Reset</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel scenario-panel">
+      <header class="panel-heading">
+        <h2>Guided walkthroughs</h2>
+        <p>These exercise the awkward transitions the production UI must preserve.</p>
+      </header>
+      <div id="scenario-tabs" class="scenario-tabs" role="tablist" aria-label="Walkthroughs"></div>
+      <div id="scenario" class="scenario-copy"></div>
+    </section>
+
+    <section class="panel contract">
+      <header class="panel-heading">
+        <h2>Native component contract by section</h2>
+        <p>Custom code coordinates Rill-specific surfaces; maintained components own controls and behavior.</p>
+      </header>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Section</th><th>Responsive contract</th><th>Preferred owner</th><th>Custom exception</th></tr></thead>
+          <tbody>
+            <tr><td>App shell</td><td>Wide: Library + Queue + main canvas. Medium: Queue rail + canvas, Library overlay. Compact: one active surface.</td><td><code>page_fillable()</code>, nested <code>layout_sidebar()</code> / <code>sidebar()</code></td><td>Thin surface router applies active/hidden/inert state and browser history below 768px.</td></tr>
+            <tr><td>Library</td><td>Persistent wide; closed overlay medium; dedicated compact surface. Choosing a view or Feed closes it and opens Queue.</td><td><code>sidebar()</code>, Shiny inputs and outputs, <code>accordion()</code> for secondary settings</td><td>Searchable Feed result rows remain semantic Rill controls.</td></tr>
+            <tr><td>Reading Queue</td><td>Persistent rail wide/medium; dedicated compact surface. Selection and scroll position survive Reading and Ask Rill.</td><td><code>toolbar()</code>, <code>toolbar_input_select()</code>, Shiny action inputs, <code>popover()</code></td><td>Feed Entry rows remain custom semantic articles with roving selection behavior.</td></tr>
+            <tr><td>Orientation</td><td>Main canvas wide/medium; compact entry surface when available. “Browse full Queue” preserves an explicit return route.</td><td>Shiny outputs/actions, bslib buttons and disclosure patterns</td><td>Guided source path remains custom because it represents Rill’s source/interpretation/evidence contract.</td></tr>
+            <tr><td>Reading</td><td>Main canvas wide/medium; focused compact surface. Back returns to the exact Queue or Orientation origin.</td><td>Shiny outputs, bslib header toolbar and popovers</td><td>Document article markup stays custom to preserve source semantics and long-form reading.</td></tr>
+            <tr><td>Ask Rill</td><td>Optional right sidebar wide; overlay medium; focused compact sheet/surface. Closing restores Reading and focus.</td><td><code>shinychat::chat_ui()</code> / <code>chat_server()</code>, history, streaming, cancellation, drawer, footer</td><td>Only the responsive container and selected-Document status are Rill-specific.</td></tr>
+            <tr><td>Feedback and settings</td><td>Stay secondary to reading; never occupy permanent compact-page height.</td><td><code>accordion()</code>, <code>popover()</code>, <code>tooltip()</code>, Shiny modal, validation, progress and notifications</td><td>None unless a platform state cannot be represented accessibly.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="rejected">
+        <article><h3>Rejected: stack every sidebar above content</h3><p>This is the current phone behavior. It makes navigation and settings a prerequisite to every queue visit and creates overflow.</p></article>
+        <article><h3>Rejected: duplicate mobile and desktop UIs</h3><p>Two server-rendered shells would drift, duplicate inputs, and make selected Document and focus state harder to preserve.</p></article>
+        <article><h3>Rejected: replace the app with custom widgets</h3><p>Rill needs custom source and agent semantics, not a parallel control system. Shiny, bslib, and shinychat remain the default owners.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ResponsiveReadingContract = (() => {
+      const initialState = (overrides = {}) => ({
+        viewport: "compact",
+        baseSurface: "queue",
+        libraryOpen: false,
+        chatOpen: false,
+        selectedView: "Unread",
+        selectedFeed: "All Feeds",
+        queuePosition: 37,
+        selectedDocument: null,
+        returnStack: [],
+        orientationReturn: false,
+        orientationAvailable: true,
+        agentAvailable: true,
+        connection: "Online",
+        focusTarget: "Queue heading",
+        valid: true,
+        notice: "The compact contract starts in the Queue, not above it.",
+        events: ["Started in the Queue at item 37."],
+        ...overrides
+      });
+
+      const addEvent = (state, event) => ({
+        ...state,
+        events: [event, ...state.events].slice(0, 7)
+      });
+
+      const accept = (state, patch, notice, event = notice) => addEvent({
+        ...state,
+        ...patch,
+        valid: true,
+        notice
+      }, event);
+
+      const reject = (state, notice) => addEvent({
+        ...state,
+        valid: false,
+        notice
+      }, `Rejected: ${notice}`);
+
+      const pushReturn = (state, surface = state.baseSurface) =>
+        [...state.returnStack, surface].slice(-5);
+
+      const reducer = (state, action) => {
+        switch (action.type) {
+          case "RESET":
+            return initialState();
+          case "SET_VIEWPORT":
+            return accept(state, {
+              viewport: action.value,
+              libraryOpen: action.value === "wide" ? false : state.libraryOpen,
+              focusTarget: `${action.value} arrangement`
+            }, `Changed arrangement to ${action.value}; reading state was preserved.`);
+          case "OPEN_LIBRARY":
+            if (state.viewport === "wide") {
+              return accept(state, { focusTarget: "Library view choices" }, "Library is already visible on wide screens.");
+            }
+            return accept(state, { libraryOpen: true, chatOpen: false, focusTarget: "Library heading" }, "Opened Library without changing the current reading surface.");
+          case "CHOOSE_FEED":
+            return accept(state, {
+              selectedView: "Unread",
+              selectedFeed: "R Weekly",
+              queuePosition: 1,
+              baseSurface: "queue",
+              libraryOpen: false,
+              chatOpen: false,
+              orientationReturn: false,
+              focusTarget: "Queue heading"
+            }, "Selected R Weekly and moved to its unread Queue.");
+          case "OPEN_ORIENTATION":
+            if (!state.orientationAvailable) return reject(state, "Orientation is unavailable; remain in the Queue.");
+            return accept(state, {
+              baseSurface: "orientation",
+              libraryOpen: false,
+              chatOpen: false,
+              orientationReturn: false,
+              focusTarget: "Orientation title"
+            }, "Opened the maintained Orientation.");
+          case "BROWSE_QUEUE":
+            return accept(state, {
+              baseSurface: "queue",
+              libraryOpen: false,
+              chatOpen: false,
+              orientationReturn: state.baseSurface === "orientation" || state.orientationReturn,
+              focusTarget: "Queue heading"
+            }, state.baseSurface === "orientation" ? "Opened the full Queue with a return route to Orientation." : "Opened the full Queue.");
+          case "RETURN_ORIENTATION":
+            if (!state.orientationAvailable || !state.orientationReturn) return reject(state, "There is no active return route to Orientation.");
+            return accept(state, {
+              baseSurface: "orientation",
+              chatOpen: false,
+              orientationReturn: false,
+              focusTarget: "Orientation title"
+            }, "Returned to the same maintained Orientation.");
+          case "SELECT_DOCUMENT":
+            if (state.connection !== "Online") return reject(state, "Reading cannot open while disconnected in this prototype.");
+            return accept(state, {
+              baseSurface: "reading",
+              libraryOpen: false,
+              chatOpen: false,
+              selectedDocument: "A calmer way to keep up with R",
+              returnStack: pushReturn(state),
+              focusTarget: "Document title"
+            }, `Opened a Document from ${state.baseSurface}; its origin and Queue position were retained.`);
+          case "ASK_RILL":
+            if (!state.selectedDocument) return reject(state, "Choose a Document before opening Ask Rill.");
+            if (!state.agentAvailable) return reject(state, "Ask Rill is unavailable; Reading remains intact.");
+            if (state.connection !== "Online") return reject(state, "Ask Rill cannot start while disconnected.");
+            return accept(state, { chatOpen: true, libraryOpen: false, focusTarget: "Ask Rill composer" }, "Opened Ask Rill against the selected Document.");
+          case "BACK": {
+            if (state.libraryOpen) return accept(state, { libraryOpen: false, focusTarget: `${state.baseSurface} heading` }, `Closed Library and returned to ${state.baseSurface}.`);
+            if (state.chatOpen) return accept(state, { chatOpen: false, focusTarget: "Document Ask Rill button" }, "Closed Ask Rill and restored focus to Reading.");
+            if (state.baseSurface === "reading") {
+              const previous = state.returnStack.at(-1) || "queue";
+              return accept(state, {
+                baseSurface: previous,
+                returnStack: state.returnStack.slice(0, -1),
+                focusTarget: previous === "orientation" ? "Selected Orientation card" : `Queue item ${state.queuePosition}`
+              }, `Returned to ${previous} at the retained selection.`);
+            }
+            if (state.baseSurface === "queue" && state.orientationReturn) {
+              return accept(state, { baseSurface: "orientation", orientationReturn: false, focusTarget: "Orientation title" }, "Returned from the full Queue to Orientation.");
+            }
+            if (state.baseSurface === "orientation") {
+              return accept(state, { baseSurface: "queue", focusTarget: `Queue item ${state.queuePosition}` }, "Returned from Orientation to the Queue.");
+            }
+            return reject(state, "Queue is the reading root; use Open Library rather than overloading Back.");
+          }
+          case "CHANGE_QUEUE_POSITION": {
+            const next = state.queuePosition === 84 ? 37 : 84;
+            return accept(state, { queuePosition: next, focusTarget: `Queue item ${next}` }, `Moved the Queue selection to item ${next}.`);
+          }
+          case "TOGGLE_ORIENTATION": {
+            const available = !state.orientationAvailable;
+            const patch = { orientationAvailable: available };
+            if (!available && state.baseSurface === "orientation") {
+              Object.assign(patch, { baseSurface: "queue", orientationReturn: false, focusTarget: "Queue heading" });
+            }
+            return accept(state, patch, `Orientation is now ${available ? "available" : "unavailable"}.`);
+          }
+          case "TOGGLE_AGENT": {
+            const available = !state.agentAvailable;
+            return accept(state, { agentAvailable: available, chatOpen: available ? state.chatOpen : false }, `Ask Rill is now ${available ? "available" : "unavailable"}.`);
+          }
+          case "DISCONNECT":
+            return accept(state, { connection: "Disconnected", chatOpen: false, focusTarget: "Connection status" }, "Connection was lost; visible reading context was preserved.");
+          case "RECONNECT":
+            return accept(state, { connection: "Online", focusTarget: `${state.baseSurface} heading` }, "Reconnected and restored the current surface.");
+          default:
+            return reject(state, `Unknown action ${action.type}.`);
+        }
+      };
+
+      const visibleSurfaces = (state) => {
+        if (state.viewport === "compact") {
+          if (state.libraryOpen) return ["library"];
+          if (state.chatOpen) return ["chat"];
+          return [state.baseSurface];
+        }
+
+        const main = state.baseSurface === "reading"
+          ? "reading"
+          : state.orientationAvailable ? "orientation" : "empty";
+
+        if (state.viewport === "medium") {
+          const visible = ["queue", main];
+          if (state.libraryOpen) visible.unshift("library overlay");
+          if (state.chatOpen) visible.push("chat overlay");
+          return visible;
+        }
+
+        const visible = ["library", "queue", main];
+        if (state.chatOpen) visible.push("chat sidebar");
+        return visible;
+      };
+
+      return { initialState, reducer, visibleSurfaces };
+    })();
+
+    const scenarios = [
+      {
+        id: "phone-loop",
+        title: "Phone reading loop",
+        description: "Open Library, choose a Feed, read, ask, and return. Watch Queue position, selected Document, and focus survive.",
+        initial: { viewport: "compact", baseSurface: "queue", queuePosition: 37, events: ["Phone scenario started at Queue item 37."] },
+        steps: [
+          ["OPEN_LIBRARY", "Open the Library as its own surface"],
+          ["CHOOSE_FEED", "Choose R Weekly and enter its Queue"],
+          ["CHANGE_QUEUE_POSITION", "Move the Queue selection before reading"],
+          ["SELECT_DOCUMENT", "Open the selected Document"],
+          ["ASK_RILL", "Open Ask Rill against that Document"],
+          ["BACK", "Close Ask Rill and restore Reading focus"],
+          ["BACK", "Return to the retained Queue selection"]
+        ]
+      },
+      {
+        id: "orientation-loop",
+        title: "Orientation first",
+        description: "Start in Orientation, inspect a Document, return, then deliberately browse the full Queue with a route back.",
+        initial: { viewport: "compact", baseSurface: "orientation", queuePosition: 18, events: ["Orientation scenario started."] },
+        steps: [
+          ["SELECT_DOCUMENT", "Read an Orientation Document"],
+          ["BACK", "Return to the same Orientation card"],
+          ["BROWSE_QUEUE", "Browse the full Queue"],
+          ["CHANGE_QUEUE_POSITION", "Move within the full Queue"],
+          ["RETURN_ORIENTATION", "Return to maintained Orientation"]
+        ]
+      },
+      {
+        id: "resize",
+        title: "Resize without loss",
+        description: "Move from desktop Reading to phone and back. Layout changes; the selected Document and conversation context do not.",
+        initial: { viewport: "wide", baseSurface: "queue", queuePosition: 84, events: ["Resize scenario started on desktop."] },
+        steps: [
+          ["SELECT_DOCUMENT", "Open a Document on desktop"],
+          ["ASK_RILL", "Open the Ask Rill sidebar"],
+          ["SET_VIEWPORT:compact", "Resize to phone; show only Ask Rill"],
+          ["BACK", "Return to focused Reading"],
+          ["OPEN_LIBRARY", "Open Library without losing the Document"],
+          ["BACK", "Close Library and return to Reading"],
+          ["SET_VIEWPORT:wide", "Resize back to desktop panes"]
+        ]
+      },
+      {
+        id: "guardrails",
+        title: "Unavailable states",
+        description: "Try actions that should fail without destroying context, then recover.",
+        initial: { viewport: "compact", baseSurface: "queue", events: ["Guardrail scenario started."] },
+        steps: [
+          ["ASK_RILL", "Try Ask Rill without a selected Document"],
+          ["DISCONNECT", "Lose the connection"],
+          ["SELECT_DOCUMENT", "Try to open a Document while disconnected"],
+          ["RECONNECT", "Reconnect to the same Queue"],
+          ["SELECT_DOCUMENT", "Open the Document"],
+          ["TOGGLE_AGENT", "Make Ask Rill unavailable"],
+          ["ASK_RILL", "Try Ask Rill without losing Reading"]
+        ]
+      }
+    ];
+
+    let state = ResponsiveReadingContract.initialState();
+    let activeScenario = scenarios[0];
+    let completedSteps = 0;
+
+    const escapeHtml = (value) => String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+
+    const displayName = (surface) => ({
+      library: "Library",
+      queue: "Reading Queue",
+      orientation: "Orientation",
+      reading: "Reading",
+      chat: "Ask Rill",
+      empty: "Empty reading canvas"
+    })[surface.replace(" overlay", "").replace(" sidebar", "")] || surface;
+
+    function surfaceHtml(surface, state) {
+      const base = surface.replace(" overlay", "").replace(" sidebar", "");
+      const overlay = surface.includes("overlay") ? " overlay" : "";
+      const compactBar = state.viewport === "compact"
+        ? `<div class="mobile-bar"><span>${base === "queue" ? "Library" : "Back"}</span><strong>${displayName(base)}</strong><span>${base === "reading" ? "Ask" : ""}</span></div>`
+        : "";
+
+      const content = {
+        library: `<div class="mini-nav"><div class="mini-item selected"><strong>${escapeHtml(state.selectedView)}</strong><span>Current view</span></div><div class="mini-item"><strong>All stories · 4,473</strong></div><div class="mini-item"><strong>Starred</strong></div><div class="mini-item"><strong>Feeds</strong><span>Search 117 Feeds</span></div><div class="mini-item"><strong>R Weekly</strong><span>18 unread</span></div><div class="mini-item"><strong>Settings</strong><span>Collapsed until requested</span></div></div>`,
+        queue: `<div class="preview-toolbar"><span>${escapeHtml(state.selectedFeed)}</span><small>Item ${state.queuePosition} · Newest</small></div><div class="mini-stories"><div class="mini-item selected"><strong>A calmer way to keep up with R</strong><span>R Weekly · 15m · unread</span></div><div class="mini-item"><strong>Designing for source-first reading</strong><span>Software Matters · 2h</span></div><div class="mini-item"><strong>What a durable agent run needs</strong><span>Agent Notes · 5h</span></div></div>${state.orientationReturn ? '<p><strong>Return to Orientation</strong> remains available.</p>' : ''}`,
+        orientation: `<p class="eyebrow">Maintained Orientation</p><h3>What deserves attention now?</h3><div class="mini-stories"><div class="mini-item selected"><strong>Establish the source boundary</strong><span>Source excerpt · interpretation labelled · evidence available</span></div><div class="mini-item"><strong>Stress-test it in deployment</strong><span>Contrasting Document · why now</span></div></div>`,
+        reading: `<p class="eyebrow">R Weekly · Original source</p><h3>${escapeHtml(state.selectedDocument || "Selected Document")}</h3><p>Captured reading copy with publication metadata and provenance above a comfortable long-form measure.</p><div class="mini-item"><strong>Source material stays primary.</strong><span>Ask Rill is an explicit next action.</span></div>`,
+        chat: `<p class="eyebrow">Ask Rill</p><h3>${escapeHtml(state.selectedDocument || "No Document selected")}</h3><div class="mini-chat"><div class="mini-item"><strong>Grounded conversation</strong><span>Transcript, streaming, cancellation and history belong to shinychat.</span></div><div class="mini-item"><strong>Composer</strong><span>Question about the selected reading copy…</span></div></div>`,
+        empty: `<h3>Choose something worth reading</h3><p>Open Orientation or browse the Queue. This canvas should never be a dead end.</p>`
+      }[base];
+
+      return `<section class="surface ${base}${overlay}">${compactBar}<h3>${displayName(base)}</h3>${content}</section>`;
+    }
+
+    function renderPreview() {
+      const preview = document.getElementById("preview");
+      const visible = ResponsiveReadingContract.visibleSurfaces(state);
+      preview.className = `preview ${state.viewport}`;
+      preview.innerHTML = visible.map((surface) => surfaceHtml(surface, state)).join("");
+    }
+
+    function renderState() {
+      const visible = ResponsiveReadingContract.visibleSurfaces(state).map(displayName).join(" + ");
+      document.getElementById("state").innerHTML = `
+        <dl class="state-grid">
+          <div><dt>Arrangement</dt><dd>${escapeHtml(state.viewport)}</dd></div>
+          <div><dt>Visible</dt><dd>${escapeHtml(visible)}</dd></div>
+          <div><dt>Reading origin</dt><dd>${escapeHtml(state.returnStack.at(-1) || "Queue root")}</dd></div>
+          <div><dt>Focus returns to</dt><dd>${escapeHtml(state.focusTarget)}</dd></div>
+          <div><dt>Queue context</dt><dd>${escapeHtml(state.selectedFeed)} · item ${state.queuePosition}</dd></div>
+          <div><dt>Selected Document</dt><dd>${escapeHtml(state.selectedDocument || "None")}</dd></div>
+          <div><dt>Orientation</dt><dd>${state.orientationAvailable ? "Available" : "Unavailable"}${state.orientationReturn ? " · return active" : ""}</dd></div>
+          <div><dt>Ask Rill</dt><dd>${state.agentAvailable ? "Available" : "Unavailable"}${state.chatOpen ? " · open" : ""}</dd></div>
+          <div><dt>Connection</dt><dd>${escapeHtml(state.connection)}</dd></div>
+          <div><dt>Library</dt><dd>${state.viewport === "wide" ? "Persistent" : state.libraryOpen ? "Open" : "Closed"}</dd></div>
+        </dl>
+        <p class="notice ${state.valid ? "" : "invalid"}">${escapeHtml(state.notice)}</p>
+        <ol class="event-log">${state.events.map((event) => `<li>${escapeHtml(event)}</li>`).join("")}</ol>`;
+    }
+
+    function renderViewportButtons() {
+      document.querySelectorAll('[data-action="SET_VIEWPORT"]').forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.value === state.viewport));
+      });
+    }
+
+    function parseAction(action) {
+      const [type, value] = action.split(":");
+      return value ? { type, value } : { type };
+    }
+
+    function dispatch(action) {
+      state = ResponsiveReadingContract.reducer(state, action);
+      render();
+    }
+
+    function renderScenario() {
+      const tabs = document.getElementById("scenario-tabs");
+      tabs.innerHTML = scenarios.map((scenario) => `<button type="button" role="tab" aria-selected="${scenario.id === activeScenario.id}" data-scenario="${scenario.id}" class="${scenario.id === activeScenario.id ? "primary" : ""}">${escapeHtml(scenario.title)}</button>`).join("");
+
+      const scenario = document.getElementById("scenario");
+      scenario.innerHTML = `<h3>${escapeHtml(activeScenario.title)}</h3><p>${escapeHtml(activeScenario.description)}</p><div class="scenario-steps">${activeScenario.steps.map(([action, label], index) => `<button type="button" class="scenario-step ${index < completedSteps ? "done" : ""}" data-scenario-step="${index}" data-scenario-action="${action}" ${index > completedSteps ? "disabled" : ""}><span class="step-number">${index + 1}</span><span>${escapeHtml(label)}</span></button>`).join("")}</div>`;
+    }
+
+    function render() {
+      renderPreview();
+      renderState();
+      renderViewportButtons();
+      renderScenario();
+    }
+
+    document.addEventListener("click", (event) => {
+      const scenarioTab = event.target.closest("[data-scenario]");
+      if (scenarioTab) {
+        activeScenario = scenarios.find((scenario) => scenario.id === scenarioTab.dataset.scenario);
+        completedSteps = 0;
+        state = ResponsiveReadingContract.initialState(activeScenario.initial);
+        state.notice = `Started walkthrough: ${activeScenario.title}.`;
+        render();
+        return;
+      }
+
+      const step = event.target.closest("[data-scenario-step]");
+      if (step) {
+        const index = Number(step.dataset.scenarioStep);
+        if (index === completedSteps) completedSteps += 1;
+        dispatch(parseAction(step.dataset.scenarioAction));
+        return;
+      }
+
+      const button = event.target.closest("[data-action]");
+      if (!button) return;
+      dispatch({ type: button.dataset.action, value: button.dataset.value });
+    });
+
+    render();
+  </script>
+</body>
+</html>
