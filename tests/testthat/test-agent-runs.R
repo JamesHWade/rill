@@ -207,6 +207,24 @@ testthat::test_that("the latest question remains available after interruption", 
   )
 })
 
+testthat::test_that("the later of two quick Agent Runs is the latest", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader-1")
+    for (key in c("first", "second")) {
+      run <- store_start_agent_run(
+        store,
+        "reader-1",
+        "orientation",
+        key,
+        list()
+      )
+      store_request_agent_run_cancel(store, "reader-1", run$run_id)
+    }
+    latest <- store_get_latest_agent_run(store, "reader-1", "orientation")
+    testthat::expect_identical(latest$run_id, run$run_id)
+  }
+})
+
 testthat::test_that("the latest completed question is scoped to its Reader and status", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader-1")
