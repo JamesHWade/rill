@@ -2860,7 +2860,7 @@
       "checksum": "0e3d8d2ca4b3108fe9cc730f8d53796e"
     },
     "R/article-preparation.R": {
-      "checksum": "84396873e430c7b88972080729cd2e3c"
+      "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
     },
     "R/capture.R": {
       "checksum": "8c895aae215292f140cba692c6170536"
@@ -2872,7 +2872,7 @@
       "checksum": "bad1b7eaddd8e90072c90b318a7a9d6d"
     },
     "R/defuddle.R": {
-      "checksum": "7678c8321ada61bf10ee94df440b9e76"
+      "checksum": "065005455babc0d203b617d18edf3252"
     },
     "R/documents.R": {
       "checksum": "5dcf49da675db48e2493adc1bad1f409"

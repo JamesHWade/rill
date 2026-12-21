@@ -374,7 +374,10 @@ document_fallback <- function(entry, reason = "feed-content") {
     markdown = content,
     captured_at = captured_at,
     received_at = captured_at,
-    provenance = list(kind = "feed_content_fallback")
+    provenance = list(
+      kind = "feed_content_fallback",
+      entry_content_hash = entry$content_hash %||% NA_character_
+    )
   )
 }
 

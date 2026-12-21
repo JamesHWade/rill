@@ -70,6 +70,8 @@
 
 * A story you captured stays in your Library after you unsubscribe from its feed, along with its star, saved, and read state (#146).
 
+* When a publisher corrects a story, opening it again shows the corrected text. A reading copy you chose, captured, or used in a conversation stays as it was (#146).
+
 * Star and Save set what you asked for, so pressing the same button in two tabs no longer undoes the change (#146).
 
 * The demo opens stories beyond the newest 500 (#146).
