@@ -2854,10 +2854,10 @@
       "checksum": "663670a2ea2a4d68b5725dfa06b36654"
     },
     "R/agent.R": {
-      "checksum": "9bd3704eb23ec7773637bf17a0207cf7"
+      "checksum": "ce8fb6dc2aa90a2d953f34861db2a4c1"
     },
     "R/app.R": {
-      "checksum": "0e3d8d2ca4b3108fe9cc730f8d53796e"
+      "checksum": "eb45bf304ac393b83e9629db8706f2a3"
     },
     "R/article-preparation.R": {
       "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
@@ -2890,7 +2890,7 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "6e209b64b6b19a95362ad711ef6b1ad8"
+      "checksum": "c6f9babacfa34e740202fcf22777f56d"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "3f730e4d0510b5241f73d7c34bf30511"
@@ -2899,7 +2899,7 @@
       "checksum": "29c52aa7d462b88718c44f2583edfb5b"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "961873e3e09fa82a611f878a9fb37e3b"
+      "checksum": "01a7a1007693d1f6d2af8da163ef7533"
     },
     "R/orientation.R": {
       "checksum": "b57fba381068f5d556eef82a01f49408"
@@ -2917,7 +2917,7 @@
       "checksum": "931a4f98b729d37955766a12b5db41d3"
     },
     "R/server.R": {
-      "checksum": "42edd7cea8bd55c37531605eabbdfa47"
+      "checksum": "decce37c221f4551187a3d7928f41d1b"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -2998,7 +2998,7 @@
       "checksum": "85a62f800a7d36e2dd86bbaeb3bd8aa5"
     },
     "R/ui-reader.R": {
-      "checksum": "fccf05e657c6d30e4e208be0efd3228f"
+      "checksum": "e6afcd98ec686704b266811cc7e261c0"
     },
     "R/ui-shell.R": {
       "checksum": "f662cbd90c9cf0b640315a4ce714082c"
@@ -3050,6 +3050,9 @@
     },
     "inst/app/www/search.js": {
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
+    },
+    "R/ui-ask-rill.R": {
+      "checksum": "d558c0253a2da3510b16038549511dc6"
     }
   },
   "users": null

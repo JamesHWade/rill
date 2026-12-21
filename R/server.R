@@ -1267,8 +1267,10 @@ rill_server <- function(
             data_destination_id = runtime_identity$data_destination_id,
             question = question,
             model = runtime_identity$model,
-            policy_version = "ask-rill-v1",
-            limits = rill_agent_run_limits()
+            policy_version = "ask-rill-v2",
+            limits = rill_agent_run_limits(
+              agent$usage_limits %||% rill_agent_usage_limits()
+            )
           )
         } else {
           NULL
@@ -1376,9 +1378,9 @@ rill_server <- function(
       } else {
         tryCatch(
           {
-            response <- rill_agent_shiny_stream(
-              agent,
+            response <- agent$stream_async(
               question,
+              stream = "content",
               run_context = list(rill_agent_run_id = run$run_id)
             )
             response <- track_reader_agent_stream(
@@ -2462,7 +2464,13 @@ rill_server <- function(
     )
 
     output$reader_agent_status <- shiny::renderUI({
-      reader_agent_status_ui(active_agent_run(), pending_reader_question())
+      document <- if (!is.null(selected_id())) {
+        tryCatch(selected_document(), error = \(error) NULL)
+      }
+      shiny::tagList(
+        if (!is.null(document)) reader_agent_document_note_ui(document),
+        reader_agent_status_ui(active_agent_run(), pending_reader_question())
+      )
     })
     shiny::outputOptions(
       output,

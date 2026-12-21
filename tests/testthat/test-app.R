@@ -18,10 +18,12 @@ testthat::test_that("the package exposes a focused application API", {
 
 testthat::test_that("rill_app creates a Shiny application in demo mode", {
   withr::local_envvar(DATABASE_URL = "")
+  withr::local_options(ellmer_timeout_s = NULL, ellmer_max_tries = NULL)
 
   app <- rill_app()
 
   testthat::expect_s3_class(app, "shiny.appobj")
+  testthat::expect_identical(getOption("ellmer_max_tries"), 1)
   testthat::expect_type(app$serverFuncSource, "closure")
 })
 

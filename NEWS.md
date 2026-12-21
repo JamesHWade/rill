@@ -78,6 +78,14 @@
 
 * The demo opens stories beyond the newest 500 (#146).
 
+* A model provider that stops responding holds Rill up for at most two minutes, down from fifteen. Set the `ellmer_timeout_s` and `ellmer_max_tries` options to change the limits (#143).
+
+* Ask Rill reads long stories. A story of more than about 10,000 words used to reach the model as a description of the file, not its text. Rill now sends up to about 20,000 words, and tells you when a longer story is cut short (#138).
+
+* Ask Rill and Orientation work with models that have no published price, such as those served by Ollama. Token, request, and time limits still apply to them (#138).
+
+* Ask Rill's answers are asked to be short, to quote the story word for word, and to keep what the story says apart from Rill's own reading of it (#138).
+
 * Orientation finishes again when you have many unread stories. Its list of stories was being split into pieces, and fetching them used up the update's requests before it could make picks (#115).
 
 * Orientation updates get more room: 6 model requests, 160,000 tokens, and three minutes, so an update with many unread stories can still correct a rejected quote and finish (#116).

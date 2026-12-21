@@ -301,7 +301,9 @@ maintain_orientation_async <- function(
     model = runtime_identity$model,
     policy_version = policy_version,
     source_tool_format = "json-v1",
-    limits = rill_orientation_run_limits()
+    limits = rill_orientation_run_limits(
+      agent$usage_limits %||% rill_orientation_usage_limits()
+    )
   )
   request_key <- orientation_request_key(pinned_inputs)
   run_id <- rill_id("agent-run", reader_id, request_key)

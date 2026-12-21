@@ -361,9 +361,9 @@ testthat::test_that("Deputy gets only bound read-only memory context", {
     memory_access = access,
     memory_basis = list(record$basis)
   )
-  testthat::expect_setequal(
-    names(rill_agent_chat_call(agent, "get_tools", list())),
-    c("read_current_document", "reader_memory")
+  testthat::expect_named(
+    rill_agent_chat_call(agent, "get_tools", list()),
+    "reader_memory"
   )
   testthat::expect_match(
     rill_agent_chat_call(agent, "get_system_prompt"),

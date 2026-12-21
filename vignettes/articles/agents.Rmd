@@ -17,13 +17,19 @@ commands, or run R code.
 
 Open a story and choose **Ask Rill**. The panel beside the story sends your
 question and the story's stored copy to the provider, and the footer names
-where it goes. The agent reads the copy through a single read-only tool. Its
-answers quote the story for claims the text supports, label interpretation,
-and say when the story doesn't answer the question.
+where it goes. Rill sends the first 120,000 bytes of the copy, about 20,000
+English words, and says so in the panel when a story is longer. The agent is
+told to quote the story word for word, to keep the story's claims apart from
+its own reading, and to say when the story doesn't answer the question.
 
 Each question runs with fixed limits: at most 8 model requests, 16 tool calls,
-128,000 tokens, US$2 of estimated cost, and five minutes. You can stop a
-response while it streams and retry one that failed.
+200,000 tokens, US$2 of estimated cost, and five minutes. The cost limit
+applies only when ellmer knows the model's price, which it doesn't for local
+models. You can stop a response while it streams and retry one that failed.
+
+A provider that stops replying holds up the whole app until the request times
+out, after two minutes. A slow local model may need longer: set
+`options(ellmer_timeout_s = 600)` before starting Rill.
 
 The chat panel shows the conversation for the current browser session. Rill
 also keeps a record of each question: the question, the answer, which copy of
