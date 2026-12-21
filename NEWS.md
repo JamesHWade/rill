@@ -4,6 +4,20 @@
 
 * Articles that feeds publish as HTML appear as written. Indented paragraphs no longer turn into code blocks, asterisks stay in place, code samples keep their blank lines, and task lists show which items are done (#129).
 
+* Rill reads JSON Feed as well as RSS and Atom (#132).
+
+* Podcast episodes and other stories with audio or video have a player in the article, and YouTube stories show the video with its description (#132).
+
+* Stories without a link, such as many podcast episodes and short notes, are no longer left out. A story without a title is named after its opening words instead of "Untitled" (#132).
+
+* Titles show `It's` rather than `It&#8217;s`, and summaries keep words apart, leave out style rules, and no longer show Markdown symbols for pages captured in your browser (#132).
+
+* Atom feeds that publish articles as page elements keep their paragraphs, links, and images (#132).
+
+* Relative links and images lead to the article's site instead of the feed's host (#132).
+
+* Story dates understand more time zones, including `CEST` and `BST`. A date in the future no longer pins a story to the top; it sorts by when Rill found it (#132).
+
 * An hourly schedule now checks every feed hourly. Feeds were usually still a few seconds short of an hour when the next run started, so most were checked every other hour (#130).
 
 * Rill checks several feeds at once, with at most four requests to one site at a time, so refreshing a large Library no longer waits for one slow site after another. Stories that haven't changed are no longer rewritten (#130).

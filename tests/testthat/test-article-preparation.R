@@ -1,3 +1,31 @@
+testthat::test_that("stories that only the feed can tell are not extracted", {
+  rss <- paste0(
+    "<rss><channel><title>Show</title><link>https://show.example/</link>",
+    "<item><title>Article</title><link>https://show.example/1</link></item>",
+    "<item><title>Episode</title><link>https://show.example/2</link>",
+    "<enclosure url='https://cdn.example/2.mp3' type='audio/mpeg'/></item>",
+    "<item><title>Video</title><link>https://youtu.be/abcdefghijk</link></item>",
+    "<item><title>Note</title><description>No link</description></item>",
+    "</channel></rss>"
+  )
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    feed <- parse_feed_document(rss, "https://show.example/feed")
+    saved <- store_save_fetched_feed(store, feed)
+    store_subscribe_feed(store, "reader", saved$feed_id)
+
+    extracted <- Filter(
+      \(entry_id) !is.null(preparation_entry(store, entry_id)),
+      feed$entries$entry_id
+    )
+    testthat::expect_identical(extracted, feed$entries$entry_id[[1L]])
+    testthat::expect_identical(
+      intersect(preparation_candidates(store), feed$entries$entry_id),
+      extracted
+    )
+  }
+})
+
 testthat::test_that("reading a cache miss never calls the extractor", {
   store <- preparation_test_store()
   entry <- store_get_entry(store, "reader", store$memory$entries$entry_id[[1]])

@@ -164,7 +164,10 @@ capture_entry <- function(capture, feed, reader_id, received_at) {
     canonical_url = capture$canonical_url,
     title = capture$title,
     author = capture$author,
-    summary = plain_summary(capture$markdown),
+    summary = plain_summary(commonmark::markdown_html(
+      capture$markdown,
+      extensions = c("table", "strikethrough")
+    )),
     feed_content = NA_character_,
     preview_image_url = NA_character_,
     preview_image_alt = NA_character_,

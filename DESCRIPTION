@@ -3,9 +3,9 @@ Title: A Personal Feed Reader Built with Shiny
 Version: 0.0.0.9000
 Authors@R:
     person("James", "Wade", , "github@jameshwade.com", role = c("aut", "cre"))
-Description: A personal feed reader built as a Shiny app. It follows RSS
-    and Atom feeds, keeps a clean copy of each article in PostgreSQL, and
-    can answer questions about the story you are reading with a language
+Description: A personal feed reader built as a Shiny app. It follows RSS,
+    Atom, and JSON feeds, keeps a clean copy of each article in PostgreSQL,
+    and can answer questions about the story you are reading with a language
     model.
 URL: https://jameshwade.github.io/rill/, https://github.com/JamesHWade/rill
 BugReports: https://github.com/JamesHWade/rill/issues
