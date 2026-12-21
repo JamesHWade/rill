@@ -4,6 +4,24 @@
 
 * Articles that feeds publish as HTML appear as written. Indented paragraphs no longer turn into code blocks, asterisks stay in place, code samples keep their blank lines, and task lists show which items are done (#129).
 
+* An hourly schedule now checks every feed hourly. Feeds were usually still a few seconds short of an hour when the next run started, so most were checked every other hour (#130).
+
+* Rill checks several feeds at once, with at most four requests to one site at a time, so refreshing a large Library no longer waits for one slow site after another. Stories that haven't changed are no longer rewritten (#130).
+
+* A feed's stories are saved together with the marker that tells its site what Rill already has. A refresh that was interrupted between the two could make the site answer "nothing new" and hide those stories for good (#130).
+
+* A feed that permanently moves keeps its stories, Groups, and reading state, and answers to both addresses. When it moves to an address you also follow, the two become one feed with the reading state of both (#130).
+
+* Feeds and OPML files with small mistakes, such as a bare `&`, an HTML entity like `&nbsp;`, stray control characters, damaged text, or something before or after the document, are now read instead of rejected (#130).
+
+* Rill keeps the newest 500 stories from a feed that lists more, and refuses feeds larger than 20 MB (#130).
+
+* Importing an OPML file fetches the new feeds in the background straight away, and reading a large file is several times faster (#130).
+
+* A feed whose site says it is gone for good (HTTP 410) is marked in Manage feeds and no longer checked automatically. Rill also deletes polling records older than 30 days (#130).
+
+* Rill now connects to feeds and article pages only at public addresses it looked up and checked beforehand, so a host name can't be pointed at your private network between the check and the request. These connections don't use an HTTP proxy (#131).
+
 * Orientation finishes again when you have many unread stories. Its list of stories was being split into pieces, and fetching them used up the update's requests before it could make picks (#115).
 
 * Orientation updates get more room: 6 model requests, 160,000 tokens, and three minutes, so an update with many unread stories can still correct a rejected quote and finish (#116).
@@ -75,7 +93,9 @@
 * Browse a source-first article timeline with source excerpts and optional images, visible Save and Mark read actions, and swipe-to-read with Undo (#88).
 
 * Reading and Ask Rill use scalable text and offer reversible pane focus controls (#82, #83).
+
 * Document tool results show source details before inspectable original JSON (#84).
+
 * Rating review renders retained Markdown, keeps optional reasons collapsed, and presents saved ratings as readable choices (#85, #86).
 
 * Rate Orientation and Ask Rill outputs privately, with optional reasons and comments; review, revise, or withdraw saved ratings and their exact output snapshots (#74).

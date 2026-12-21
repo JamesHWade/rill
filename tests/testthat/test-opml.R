@@ -108,8 +108,7 @@ testthat::test_that("OPML imports add and reorganize subscriptions", {
   result <- import_opml_subscriptions(
     store,
     config$actor_id,
-    subscriptions,
-    refresh = FALSE
+    subscriptions
   )
   feeds <- store_list_feeds(store, config$actor_id)
 
@@ -140,8 +139,7 @@ testthat::test_that("OPML imports add and reorganize subscriptions", {
       site_url = "https://rweekly.org/",
       folder = "Morning",
       stringsAsFactors = FALSE
-    ),
-    refresh = FALSE
+    )
   )
   other_library <- store_list_feeds(store, "other-reader")
   feeds <- store_list_feeds(store, config$actor_id)
@@ -167,8 +165,7 @@ testthat::test_that("OPML imports skip subscriptions Rill cannot fetch", {
   result <- import_opml_subscriptions(
     store,
     config$actor_id,
-    subscriptions,
-    refresh = FALSE
+    subscriptions
   )
 
   testthat::expect_identical(result$imported, 0L)
@@ -176,7 +173,7 @@ testthat::test_that("OPML imports skip subscriptions Rill cannot fetch", {
   testthat::expect_match(format_opml_import_status(result), "1 feed skipped")
 })
 
-testthat::test_that("failed OPML refreshes preserve shared source titles", {
+testthat::test_that("OPML labels stay with the Reader and preserve shared source titles", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()
   store <- rill_store(config)
@@ -187,9 +184,6 @@ testthat::test_that("failed OPML refreshes preserve shared source titles", {
     config$actor_id,
     feed$feed_id[[1L]],
     "Private OPML label"
-  )
-  testthat::local_mocked_bindings(
-    refresh_feed = function(...) cli::cli_abort("Feed unavailable.")
   )
 
   result <- import_opml_subscriptions(
@@ -211,7 +205,7 @@ testthat::test_that("failed OPML refreshes preserve shared source titles", {
     drop = FALSE
   ]
 
-  testthat::expect_identical(result$refresh_failed, 1L)
+  testthat::expect_identical(result$new_feed_ids, character())
   testthat::expect_identical(shared_feed$title, source_title)
   testthat::expect_identical(reader_feed$title, "Private OPML label")
 })
@@ -240,7 +234,7 @@ testthat::test_that("OPML preserves overlapping and empty Groups with exact name
     4L
   )
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
-  summary <- import_opml_subscriptions(store, "reader", result, refresh = FALSE)
+  summary <- import_opml_subscriptions(store, "reader", result)
   testthat::expect_equal(summary$imported, 2L)
   testthat::expect_contains(store_list_groups(store, "reader")$name, "Empty")
   imported <- store_list_feeds(store, "reader")
@@ -306,4 +300,40 @@ testthat::test_that("OPML still limits distinct subscriptions", {
     file
   )
   testthat::expect_error(read_opml(file), class = "rill_error_opml")
+})
+
+testthat::test_that("read_opml accepts the small mistakes other readers export", {
+  file <- withr::local_tempfile(fileext = ".opml")
+  writeLines(
+    c(
+      '<opml version="2.0"><body>',
+      '<outline text="R &nbsp;& D" xmlUrl="https://example.com/?a=1&b=2"/>',
+      '</body></opml>'
+    ),
+    file
+  )
+
+  subscriptions <- read_opml(file)
+
+  testthat::expect_identical(
+    subscriptions$feed_url,
+    "https://example.com/?a=1&b=2"
+  )
+  testthat::expect_match(subscriptions$title, "& D", fixed = TRUE)
+})
+
+testthat::test_that("imported feeds are due for their first check at once", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    summary <- import_opml_subscriptions(
+      store,
+      "reader",
+      data.frame(feed_url = "https://example.com/feed.xml")
+    )
+
+    testthat::expect_contains(
+      store_list_due_feeds(store, utc_now(), 60L)$feed_id,
+      summary$new_feed_ids
+    )
+  }
 })

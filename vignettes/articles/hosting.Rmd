@@ -50,7 +50,8 @@ the person's last sign-in.
 `poll_feeds()` checks each feed that at least one reader follows once its
 interval has passed (`RILL_POLL_INTERVAL_MINUTES`, 60 by default). It skips the
 run if another poll is still going, records the result for every feed, and
-backs off feeds that keep failing, from one hour up to one day. It exits with
+backs off feeds that keep failing, from one hour up to one day. A feed whose
+site says it is gone for good (HTTP 410) isn't checked again. It exits with
 an error when `RILL_POLL_FAILURE_THRESHOLD` feeds fail (5 by default). After
 polling, it prepares up to 100 recent full articles.
 

@@ -21,23 +21,23 @@ testthat::test_that("preview destinations reject non-public IPv4 and IPv6 litera
   )
   testthat::expect_all_false(vapply(
     blocked,
-    queue_preview_public_ipv4,
+    public_ipv4,
     logical(1)
   ))
-  testthat::expect_identical(queue_preview_public_ipv4("93.184.216.34"), TRUE)
-  testthat::local_mocked_bindings(queue_preview_resolve = function(host) {
+  testthat::expect_identical(public_ipv4("93.184.216.34"), TRUE)
+  testthat::local_mocked_bindings(resolve_host = function(host) {
     "127.0.0.1"
   })
   testthat::expect_null(queue_preview_destination(
     "https://public-looking.example/image.png"
   ))
-  testthat::local_mocked_bindings(queue_preview_resolve = function(host) {
+  testthat::local_mocked_bindings(resolve_host = function(host) {
     c("93.184.216.34", "10.0.0.1")
   })
   testthat::expect_null(queue_preview_destination(
     "https://public-looking.example/image.png"
   ))
-  testthat::local_mocked_bindings(queue_preview_resolve = function(host) {
+  testthat::local_mocked_bindings(resolve_host = function(host) {
     "93.184.216.34"
   })
   testthat::expect_identical(
@@ -52,7 +52,7 @@ testthat::test_that("preview destinations reject non-public IPv4 and IPv6 litera
 testthat::test_that("every preview redirect is rechecked before downloading", {
   calls <- character()
   testthat::local_mocked_bindings(
-    queue_preview_resolve = function(host) {
+    resolve_host = function(host) {
       if (host == "images.example") "93.184.216.34" else "192.168.1.2"
     },
     queue_preview_download = function(destination) {
@@ -78,7 +78,7 @@ testthat::test_that("preview bytes must be bounded raster data", {
   testthat::expect_null(queue_preview_raster_type(raw(4 * 1024^2 + 1)))
   testthat::expect_null(queue_preview_raster_type(raw(20L)))
   testthat::local_mocked_bindings(
-    queue_preview_resolve = function(host) "93.184.216.34",
+    resolve_host = function(host) "93.184.216.34",
     queue_preview_download = function(destination) {
       list(status_code = 200L, content = png)
     }
@@ -172,7 +172,7 @@ testthat::test_that("redirects cannot rebind the original hostname to a private 
   resolutions <- 0L
   downloads <- 0L
   testthat::local_mocked_bindings(
-    queue_preview_resolve = function(host) {
+    resolve_host = function(host) {
       resolutions <<- resolutions + 1L
       if (resolutions == 1L) "93.184.216.34" else "127.0.0.1"
     },

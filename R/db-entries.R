@@ -558,72 +558,68 @@ store_find_entry_by_url <- function(
   as.list(row[1, , drop = FALSE])
 }
 
+# Feeds repeat most of their Entries on every poll, so only what changed is
+# written.
 store_upsert_entries <- function(store, entries) {
   entries <- entry_preview_columns(entries)
+  entries <- entries[
+    !duplicated(entries[c("feed_id", "external_id")]),
+    ,
+    drop = FALSE
+  ]
   if (!nrow(entries)) {
     return(invisible(0L))
   }
+  published <- c(
+    "url",
+    "canonical_url",
+    "title",
+    "author",
+    "summary",
+    "feed_content",
+    "preview_image_url",
+    "preview_image_alt",
+    "published_at",
+    "content_hash"
+  )
 
   if (identical(store$mode, "postgres")) {
-    added <- pool::poolWithTransaction(store$pool, function(connection) {
-      added <- 0L
-      for (index in seq_len(nrow(entries))) {
-        entry <- entries[index, , drop = FALSE]
-        result <- DBI::dbGetQuery(
-          connection,
-          paste(
-            "INSERT INTO entries",
-            "(entry_id, feed_id, external_id, url, canonical_url, title, author,",
-            "summary, feed_content, preview_image_url, preview_image_alt, published_at, content_hash)",
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
-            "ON CONFLICT (feed_id, external_id) DO UPDATE SET",
-            "url = EXCLUDED.url, canonical_url = EXCLUDED.canonical_url,",
-            "title = EXCLUDED.title, author = EXCLUDED.author,",
-            "summary = EXCLUDED.summary, feed_content = EXCLUDED.feed_content,",
-            "preview_image_url = EXCLUDED.preview_image_url,",
-            "preview_image_alt = EXCLUDED.preview_image_alt,",
-            "published_at = EXCLUDED.published_at, content_hash = EXCLUDED.content_hash",
-            "RETURNING (xmax = 0) AS inserted"
-          ),
-          params = unname(as.list(entry[c(
-            "entry_id",
-            "feed_id",
-            "external_id",
-            "url",
-            "canonical_url",
-            "title",
-            "author",
-            "summary",
-            "feed_content",
-            "preview_image_url",
-            "preview_image_alt",
-            "published_at",
-            "content_hash"
-          )]))
-        )
-        added <- added + sum(result$inserted)
-      }
-      added
-    })
-    return(invisible(as.integer(added)))
+    columns <- c("entry_id", "feed_id", "external_id", published)
+    types <- ifelse(columns == "published_at", "timestamptz", "text")
+    added <- DBI::dbGetQuery(
+      store$pool,
+      paste0(
+        "INSERT INTO entries (",
+        paste(columns, collapse = ", "),
+        ") SELECT ",
+        paste(columns, collapse = ", "),
+        " FROM jsonb_to_recordset($1::jsonb) AS incoming(",
+        paste(columns, types, collapse = ", "),
+        ") ON CONFLICT (feed_id, external_id) DO UPDATE SET ",
+        paste(published, "= EXCLUDED.", published, sep = "", collapse = ", "),
+        " WHERE (",
+        paste0("entries.", published, collapse = ", "),
+        ") IS DISTINCT FROM (",
+        paste0("EXCLUDED.", published, collapse = ", "),
+        ") RETURNING (xmax = 0) AS inserted"
+      ),
+      params = list(as.character(
+        jsonlite::toJSON(entries[columns], na = "null")
+      ))
+    )
+    return(invisible(sum(added$inserted)))
   }
 
-  added <- 0L
-  for (index in seq_len(nrow(entries))) {
-    entry <- entries[index, , drop = FALSE]
-    existing <- which(
-      store$memory$entries$feed_id == entry$feed_id &
-        store$memory$entries$external_id == entry$external_id
-    )
-    if (length(existing)) {
-      entry$inserted_at <- store$memory$entries$inserted_at[[existing[[1]]]]
-      store$memory$entries[existing[[1]], ] <- entry[names(
-        store$memory$entries
-      )]
-    } else {
-      store$memory$entries <- rbind(store$memory$entries, entry)
-      added <- added + 1L
-    }
-  }
-  invisible(added)
+  current <- store$memory$entries
+  index <- match(
+    paste(entries$feed_id, entries$external_id, sep = "\r"),
+    paste(current$feed_id, current$external_id, sep = "\r")
+  )
+  known <- !is.na(index)
+  current[index[known], published] <- entries[known, published]
+  store$memory$entries <- rbind(
+    current,
+    entries[!known, names(current), drop = FALSE]
+  )
+  invisible(sum(!known))
 }

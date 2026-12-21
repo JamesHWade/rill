@@ -298,7 +298,11 @@ feed_manager_choices <- function(feeds) {
     ifelse(
       feeds$status == "inactive",
       " (unsubscribed)",
-      ifelse(feeds$poll_status %in% "failed", " (needs attention)", "")
+      ifelse(
+        feeds$poll_status %in% c("failed", "gone"),
+        " (needs attention)",
+        ""
+      )
     )
   )
   c("Choose a feed" = "", stats::setNames(feeds$feed_id, labels))
@@ -421,6 +425,12 @@ feed_poll_status_ui <- function(feed) {
         "The last check failed, and automatic retries slow down after",
         "repeated failures. Refresh this feed to try now, or check its",
         "address."
+      )
+    } else if (identical(feed$poll_status, "gone")) {
+      paste(
+        "The site says this feed is gone for good, so Rill no longer checks",
+        "it. Its stories stay in your Library. If the feed moved, add its new",
+        "address and unsubscribe here."
       )
     } else {
       checked <- format_checked_time(feed$last_polled_at)

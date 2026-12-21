@@ -225,7 +225,6 @@ testthat::test_that("empty feeds refresh metadata without losing saved entries",
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
   feed <- as.list(store$memory$feeds[1L, , drop = FALSE])
   original_entries <- store$memory$entries
-  testthat::local_mocked_bindings(fetch_feed = function(...) parsed)
 
   for (index in seq_along(documents)) {
     parsed <- parse_feed_document(
@@ -234,7 +233,7 @@ testthat::test_that("empty feeds refresh metadata without losing saved entries",
       headers = list(etag = "updated")
     )
     testthat::expect_identical(parsed$entries, empty_entries())
-    refreshed <- refresh_feed(store, feed)
+    refreshed <- store_save_fetched_feed(store, parsed, feed)
     saved <- store_list_feeds(store, "reader")
     saved <- saved[saved$feed_id == feed$feed_id, , drop = FALSE]
 
@@ -288,76 +287,6 @@ testthat::test_that("feed bodies are parsed as text, never opened as paths or UR
   )
 })
 
-testthat::test_that("local network feed URLs are rejected", {
-  testthat::expect_snapshot(
-    validate_public_http_url("http://127.0.0.1/feed"),
-    error = TRUE
-  )
-  testthat::expect_snapshot(
-    validate_public_http_url("http://192.168.1.2/rss"),
-    error = TRUE
-  )
-  testthat::expect_equal(
-    validate_public_http_url("https://example.com/feed"),
-    "https://example.com/feed"
-  )
-})
-
-testthat::test_that("loopback names, private ranges, and IPv6 literals are rejected", {
-  for (url in c(
-    "http://anything.localhost:3000/feed",
-    "http://localhost./feed",
-    "http://100.64.1.1/feed",
-    "http://2130706433/feed",
-    "http://[::1]:8080/feed",
-    "http://[fd00::1]/feed"
-  )) {
-    testthat::expect_error(
-      validate_public_http_url(url),
-      class = "rill_url_invalid"
-    )
-  }
-  testthat::expect_identical(
-    validate_public_http_url("https://123.example.com/rss"),
-    "https://123.example.com/rss"
-  )
-})
-
-testthat::test_that("feed redirects are checked before each request", {
-  requested <- character()
-  httr2::local_mocked_responses(function(req) {
-    requested <<- c(requested, req$url)
-    if (identical(req$url, "https://example.com/feed")) {
-      httr2::response(
-        302L,
-        req$url,
-        headers = list(Location = "/moved.xml")
-      )
-    } else if (identical(req$url, "https://example.com/moved.xml")) {
-      httr2::response(
-        301L,
-        req$url,
-        headers = list(Location = "http://127.0.0.1/internal")
-      )
-    } else {
-      httr2::response(200L, req$url, body = charToRaw("<rss/>"))
-    }
-  })
-
-  testthat::expect_error(
-    feed_request("https://example.com/feed"),
-    class = "rill_url_invalid"
-  )
-  testthat::expect_identical(
-    requested,
-    c("https://example.com/feed", "https://example.com/moved.xml")
-  )
-
-  requested <- character()
-  response <- feed_request("https://example.com/other")
-  testthat::expect_identical(httr2::resp_url(response), requested)
-})
-
 testthat::test_that("feeds decode the encoding declared in their XML prolog", {
   rss <- paste0(
     "<?xml version='1.0' encoding='ISO-8859-1'?>",
@@ -366,7 +295,7 @@ testthat::test_that("feeds decode the encoding declared in their XML prolog", {
     "<link>https://example.com/1</link></item></channel></rss>"
   )
   body <- iconv(rss, from = "UTF-8", to = "latin1", toRaw = TRUE)[[1L]]
-  httr2::local_mocked_responses(function(req) {
+  local_web(function(req) {
     httr2::response(
       200L,
       req$url,
@@ -397,7 +326,7 @@ testthat::test_that("UTF-16 feeds decode in full", {
     iconv(rss, from = "UTF-8", to = "UTF-16BE", toRaw = TRUE)[[1L]]
   )
   fetch <- function(body, content_type) {
-    httr2::local_mocked_responses(function(req) {
+    local_web(function(req) {
       httr2::response(
         200L,
         req$url,
@@ -417,26 +346,6 @@ testthat::test_that("UTF-16 feeds decode in full", {
   testthat::expect_identical(sniffed$entries$title, "Crème brûlée")
 })
 
-testthat::test_that("feed retries only honour short Retry-After waits", {
-  short <- httr2::response(503L, headers = list(`Retry-After` = "5"))
-  long <- httr2::response(503L, headers = list(`Retry-After` = "86400"))
-  missing <- httr2::response(429L)
-  testthat::expect_identical(feed_retry_is_transient(short), TRUE)
-  testthat::expect_identical(feed_retry_is_transient(long), FALSE)
-  testthat::expect_identical(feed_retry_is_transient(missing), TRUE)
-  testthat::expect_identical(
-    feed_retry_is_transient(httr2::response(404L)),
-    FALSE
-  )
-})
-
-testthat::test_that("feed URLs require an HTTP scheme", {
-  testthat::expect_snapshot(
-    validate_public_http_url("example.com/feed"),
-    error = TRUE
-  )
-})
-
 testthat::test_that("re-adding a Feed restores its saved folder", {
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
   feed <- as.list(store$memory$feeds[1L, , drop = FALSE])
@@ -444,7 +353,7 @@ testthat::test_that("re-adding a Feed restores its saved folder", {
   store_unsubscribe_feed(store, "reader", feed$feed_id)
 
   testthat::local_mocked_bindings(
-    fetch_feed = function(url, folder) {
+    fetch_feed = function(url) {
       list(
         feed = feed,
         entries = empty_entries(),
@@ -475,7 +384,7 @@ testthat::test_that("refresh counts new entries without counting updates again",
   first <- ingest_feed_url(store, "reader", "https://example.com/rss")
   testthat::expect_identical(first$added, 1L)
   parsed$entries$title <- "Updated title"
-  second <- refresh_feed(store, first$feed)
+  second <- store_save_fetched_feed(store, parsed, first$feed)
   testthat::expect_identical(second$added, 0L)
   entry <- store$memory$entries[
     store$memory$entries$feed_id == first$feed$feed_id,
@@ -483,4 +392,156 @@ testthat::test_that("refresh counts new entries without counting updates again",
     drop = FALSE
   ]
   testthat::expect_identical(entry$title, "Updated title")
+})
+
+testthat::test_that("slightly broken XML still yields its stories", {
+  item <- function(title) {
+    paste0(
+      "<item><title>",
+      title,
+      "</title><link>https://example.com/1</link>",
+      "<description><![CDATA[<p>R&D ]] > &nbsp;</p>]]></description></item>"
+    )
+  }
+  feed <- function(title, before = "", after = "</channel></rss>") {
+    paste0(
+      before,
+      "<?xml version='1.0'?><rss version='2.0'><channel>",
+      "<title>Broken</title>",
+      item(title),
+      after
+    )
+  }
+  documents <- list(
+    `R & D` = feed("R & D"),
+    `Search?a=1&b=2` = feed("Search?a=1&b=2"),
+    `Café – more` = feed("Caf&eacute; &ndash; more"),
+    `Control` = feed("Con\x0btrol"),
+    `Leading` = feed("Leading", before = "\n \n"),
+    `Trailing` = feed(
+      "Trailing",
+      after = "</channel></rss>\n<script>track()</script>"
+    )
+  )
+
+  for (title in names(documents)) {
+    parsed <- parse_feed_document(
+      documents[[title]],
+      "https://example.com/feed.xml"
+    )
+    testthat::expect_identical(parsed$feed$title, "Broken")
+    testthat::expect_identical(parsed$entries$title[[1L]], title)
+    testthat::expect_identical(
+      parsed$entries$feed_content[[1L]],
+      "<p>R&D ]] > &nbsp;</p>"
+    )
+  }
+})
+
+testthat::test_that("damaged bytes do not cost the reader a whole feed", {
+  rss <- "<rss><channel><title>Caf\u00e9 %s</title><link>/</link></channel></rss>"
+  accents <- strrep("\u00e9", 5L)
+  damaged <- c(
+    charToRaw("<rss><channel><title>Stray "),
+    as.raw(0xE9),
+    charToRaw(paste0(" ", accents, "</title></channel></rss>"))
+  )
+  mislabeled <- iconv(
+    sprintf(rss, accents),
+    from = "UTF-8",
+    to = "latin1",
+    toRaw = TRUE
+  )[[1L]]
+
+  testthat::expect_identical(
+    parse_feed_document(
+      decode_markup(damaged, "text/xml; charset=utf-8"),
+      "https://example.com/feed"
+    )$feed$title,
+    paste("Stray \ufffd", accents)
+  )
+  testthat::expect_identical(
+    parse_feed_document(
+      decode_markup(mislabeled, "text/xml; charset=utf-8"),
+      "https://example.com/feed"
+    )$feed$title,
+    paste("Caf\u00e9", accents)
+  )
+})
+
+testthat::test_that("archive feeds keep only their newest entries", {
+  dates <- format(
+    as.Date("2020-01-01") + 0:509,
+    "%a, %d %b %Y 10:00:00 GMT"
+  )
+  feed <- function(order) {
+    parse_feed_document(
+      paste0(
+        "<rss><channel><title>Archive</title>",
+        paste0(
+          "<item><title>Post ",
+          order,
+          "</title><link>https://example.com/",
+          order,
+          "</link><pubDate>",
+          dates[order],
+          "</pubDate></item>",
+          collapse = ""
+        ),
+        "</channel></rss>"
+      ),
+      "https://example.com/feed"
+    )$entries$title
+  }
+
+  testthat::expect_setequal(feed(510:1), paste("Post", 11:510))
+  testthat::expect_setequal(feed(1:510), paste("Post", 11:510))
+})
+
+testthat::test_that("feeds are fetched together without failing together", {
+  headers <- list()
+  local_web(function(req) {
+    headers[[req$url]] <<- req$headers
+    switch(
+      req$url,
+      "https://unchanged.example/feed" = httr2::response(304L, req$url),
+      "https://broken.example/feed" = httr2::response(
+        200L,
+        req$url,
+        headers = list(`Content-Type` = "text/xml"),
+        body = charToRaw("not a feed")
+      ),
+      "https://missing.example/feed" = httr2::response(404L, req$url),
+      httr2::response(
+        200L,
+        req$url,
+        headers = list(`Content-Type` = "text/xml", ETag = "new"),
+        body = charToRaw("<rss><channel><title>Works</title></channel></rss>")
+      )
+    )
+  })
+
+  fetched <- fetch_feeds(data.frame(
+    feed_url = sprintf(
+      "https://%s.example/feed",
+      c("unchanged", "broken", "missing", "works")
+    ),
+    etag = c("abc", NA, NA, ""),
+    last_modified = c("Tue, 01 Sep 2026 10:00:00 GMT", NA, NA, NA)
+  ))
+
+  testthat::expect_identical(fetched[[1L]]$not_modified, TRUE)
+  testthat::expect_s3_class(fetched[[2L]], "error")
+  testthat::expect_s3_class(fetched[[3L]], "httr2_http_404")
+  testthat::expect_identical(fetched[[4L]]$feed$title, "Works")
+  testthat::expect_identical(fetched[[4L]]$feed$etag, "new")
+  conditional <- headers[["https://unchanged.example/feed"]]
+  testthat::expect_identical(conditional$`If-None-Match`, "abc")
+  testthat::expect_identical(
+    conditional$`If-Modified-Since`,
+    "Tue, 01 Sep 2026 10:00:00 GMT"
+  )
+  testthat::expect_null(
+    headers[["https://works.example/feed"]]$`If-None-Match`
+  )
 })

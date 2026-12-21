@@ -630,3 +630,46 @@ testthat::test_that("folder queues and bulk reads use the Reader's subscriptions
     testthat::expect_equal(nrow(store_list_entries(store, "other-reader")), 6L)
   }
 })
+
+testthat::test_that("saving a feed again writes only the entries that changed", {
+  published <- published_feed(c("same", "edited", "same"))$entries
+  edited <- published
+  edited$title[[2L]] <- "Edited"
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    feed <- published_feed("same")$feed
+    store_upsert_feed(store, feed)
+    store_subscribe_feed(store, "reader", feed$feed_id)
+
+    testthat::expect_equal(store_upsert_entries(store, published), 2L)
+    if (identical(backend, "postgres")) {
+      versions <- \() {
+        DBI::dbGetQuery(
+          store$pool,
+          paste(
+            "SELECT external_id, xmin::text AS version FROM entries",
+            "WHERE feed_id = $1 ORDER BY external_id"
+          ),
+          params = list(feed$feed_id)
+        )
+      }
+      before <- versions()
+    }
+    testthat::expect_equal(store_upsert_entries(store, edited), 0L)
+
+    if (identical(backend, "postgres")) {
+      after <- versions()
+      testthat::expect_identical(
+        before$external_id[before$version != after$version],
+        "edited"
+      )
+    }
+    stored <- store_list_entries(
+      store,
+      "reader",
+      view = "all",
+      feed_id = feed$feed_id
+    )
+    testthat::expect_setequal(stored$title, c("Story same", "Edited"))
+  }
+})

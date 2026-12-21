@@ -296,7 +296,8 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
       "013_feed_groups",
       "014_reader_feedback",
       "015_entry_previews",
-      "016_reader_memory"
+      "016_reader_memory",
+      "017_feed_url_aliases"
     )
   )
 })

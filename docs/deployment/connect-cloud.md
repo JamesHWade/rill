@@ -110,8 +110,8 @@ configured failure threshold. After releasing the polling lock, it prepares
 available recent articles even when some Feeds failed, then signals any
 threshold failure. The run log includes the run ID, success and failure counts,
 and failure counts by native condition class. Native error messages remain in
-`feed_poll_outcomes` for operator diagnosis; join `feeds` on `feed_id` to inspect
-the corresponding source URL.
+`feed_poll_outcomes` for 30 days for operator diagnosis; join `feeds` on
+`feed_id` to inspect the corresponding source URL.
 
 Use the run ID from the Actions log against the database configured as
 `RILL_DATABASE_URL` to inspect the failed sources privately:

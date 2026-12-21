@@ -196,7 +196,7 @@ testthat::test_that("PostgreSQL serializes and records Feed polling", {
     store,
     interval_minutes = 60L,
     failure_threshold = 5L,
-    refresh = function(...) stop("refresh should not run"),
+    fetch = function(...) stop("fetch should not run"),
     now = "2026-09-03 12:00:00 UTC"
   )
   testthat::expect_identical(overlapping$status, "skipped_overlap")
@@ -230,9 +230,7 @@ testthat::test_that("PostgreSQL serializes and records Feed polling", {
     store,
     interval_minutes = 60L,
     failure_threshold = 5L,
-    refresh = function(store, feed) {
-      list(feed_id = feed$feed_id, added = 0L, not_modified = TRUE)
-    },
+    fetch = fetch_each(unchanged_feed),
     now = "2026-09-03 12:00:00 UTC"
   )
   run <- DBI::dbGetQuery(

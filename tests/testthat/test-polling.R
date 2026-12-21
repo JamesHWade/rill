@@ -25,7 +25,8 @@ testthat::test_that("scheduled polling backs off repeated failures and manual re
         format(now, tz = "UTC", usetz = TRUE),
         format(now + index, tz = "UTC", usetz = TRUE)
       )
-      due_at <- now + index + min(1440, 60 * 2^(index - 1L)) * 60
+      # Checks may start up to ten minutes early.
+      due_at <- now + index + (min(1440, 60 * 2^(index - 1L)) - 10) * 60
       testthat::expect_disjoint(
         store_list_due_feeds(store, due_at - 1, 60L)$feed_id,
         feed_id
@@ -39,7 +40,7 @@ testthat::test_that("scheduled polling backs off repeated failures and manual re
       store,
       "reader",
       feed_ids = feed_id,
-      refresh = function(store, feed) list(feed_id = feed$feed_id, added = 0L)
+      fetch = fetch_each(unchanged_feed)
     )
     testthat::expect_identical(result$succeeded_count, 1L)
     feeds <- store_list_feeds(store, "reader")
@@ -97,16 +98,16 @@ testthat::test_that("due polling refreshes each active shared Feed once", {
   inactive_feed_id <- store$memory$feeds$feed_id[[3L]]
   store_unsubscribe_feed(store, "reader-one", inactive_feed_id)
   refreshed <- character()
-  refresh <- function(store, feed) {
+  fetch <- fetch_each(function(feed) {
     refreshed <<- c(refreshed, feed$feed_id)
-    list(feed_id = feed$feed_id, added = 0L, not_modified = TRUE)
-  }
+    unchanged_feed(feed)
+  })
 
   result <- run_due_feed_polling(
     store,
     interval_minutes = 60L,
     failure_threshold = 5L,
-    refresh = refresh,
+    fetch = fetch,
     now = "2026-09-03 12:00:00 UTC"
   )
 
@@ -126,7 +127,7 @@ testthat::test_that("due polling refreshes each active shared Feed once", {
     store,
     interval_minutes = 60L,
     failure_threshold = 5L,
-    refresh = refresh,
+    fetch = fetch,
     now = "2026-09-03 12:30:00 UTC"
   )
   testthat::expect_identical(cached$due_count, 0L)
@@ -138,18 +139,18 @@ testthat::test_that("isolated Feed failures remain durable without failing", {
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
   store$memory$feeds$last_polled_at <- "2026-09-03 10:00:00 UTC"
   stale_feed_id <- store$memory$feeds$feed_id[[1L]]
-  refresh <- function(store, feed) {
+  fetch <- fetch_each(function(feed) {
     if (identical(feed$feed_id, stale_feed_id)) {
       cli::cli_abort("Feed unavailable.", class = "rill_feed_stale")
     }
-    list(feed_id = feed$feed_id, added = 2L, not_modified = FALSE)
-  }
+    published_feed(c("one", "two"), feed$feed_url)
+  })
 
   result <- run_due_feed_polling(
     store,
     interval_minutes = 60L,
     failure_threshold = 2L,
-    refresh = refresh,
+    fetch = fetch,
     now = "2026-09-03 12:00:00 UTC"
   )
 
@@ -176,18 +177,18 @@ testthat::test_that("the configured failure threshold marks a run failed", {
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
   store$memory$feeds$last_polled_at <- "2026-09-03 10:00:00 UTC"
   stale_feed_id <- store$memory$feeds$feed_id[[1L]]
-  refresh <- function(store, feed) {
+  fetch <- fetch_each(function(feed) {
     if (identical(feed$feed_id, stale_feed_id)) {
       cli::cli_abort("Feed unavailable.", class = "rill_feed_stale")
     }
-    list(feed_id = feed$feed_id, added = 0L, not_modified = TRUE)
-  }
+    unchanged_feed(feed)
+  })
 
   result <- run_due_feed_polling(
     store,
     interval_minutes = 60L,
     failure_threshold = 1L,
-    refresh = refresh,
+    fetch = fetch,
     now = "2026-09-03 12:00:00 UTC"
   )
 
@@ -203,7 +204,7 @@ testthat::test_that("an overlapping polling run is skipped", {
       store,
       interval_minutes = 60L,
       failure_threshold = 5L,
-      refresh = function(...) stop("refresh should not run")
+      fetch = function(...) stop("fetch should not run")
     )
   })
 
@@ -334,15 +335,15 @@ testthat::test_that("failed polling prepares healthy articles before signaling t
     init_telemetry = \(config) NULL,
     rill_store = \(config) store,
     rill_store_close = \(store) NULL,
-    fetch_feed = function(url, ...) {
-      if (!identical(url, healthy)) {
+    fetch_feeds = fetch_each(function(feed) {
+      if (!identical(feed$feed_url, healthy)) {
         cli::cli_abort(
           "Unavailable: https://example.org/private?token=secret",
           class = "httr2_http_404"
         )
       }
-      parse_feed_document(xml, url)
-    },
+      parse_feed_document(xml, feed$feed_url)
+    }),
     fetch_defuddled_markdown = function(source_url, config) {
       testthat::expect_identical(store$memory$feed_poll_locked, FALSE)
       "Complete public article."
@@ -395,10 +396,10 @@ testthat::test_that("manual refresh checks only active feeds in this Library", {
     store,
     "reader-one",
     feed_ids = c(ids[1:2], "unowned"),
-    refresh = function(store, feed) {
+    fetch = fetch_each(function(feed) {
       checked <<- c(checked, feed$feed_id)
-      list(added = 0L, not_modified = TRUE)
-    },
+      unchanged_feed(feed)
+    }),
     progress = function(index, total, title) {
       progress <<- c(progress, index)
     }
@@ -445,12 +446,12 @@ testthat::test_that("manual refresh retries failed feeds and respects polling ov
   first <- refresh_reader_feeds(
     store,
     "reader",
-    refresh = function(store, feed) {
+    fetch = fetch_each(function(feed) {
       if (identical(feed$feed_id, ids[[1L]])) {
         cli::cli_abort("Feed unavailable", class = "rill_test_feed_unavailable")
       }
-      list(added = 2L, not_modified = FALSE)
-    }
+      published_feed(c("one", "two"), feed$feed_url)
+    })
   )
   testthat::expect_identical(first$failed_count, 1L)
   testthat::expect_match(feed_refresh_summary(first), "1 failed", fixed = TRUE)
@@ -460,10 +461,10 @@ testthat::test_that("manual refresh retries failed feeds and respects polling ov
     store,
     "reader",
     failed_only = TRUE,
-    refresh = function(store, feed) {
+    fetch = fetch_each(function(feed) {
       checked <<- c(checked, feed$feed_id)
-      list(added = 1L, not_modified = FALSE)
-    }
+      published_feed("new", feed$feed_url)
+    })
   )
   testthat::expect_identical(checked, ids[[1L]])
   testthat::expect_identical(retry$failed_count, 0L)
@@ -476,7 +477,7 @@ testthat::test_that("manual refresh retries failed feeds and respects polling ov
     store,
     "reader",
     failed_only = TRUE,
-    refresh = function(...) stop("No failures remain")
+    fetch = function(...) stop("No failures remain")
   )
   testthat::expect_identical(none$due_count, 0L)
   testthat::expect_identical(
@@ -489,7 +490,7 @@ testthat::test_that("manual refresh retries failed feeds and respects polling ov
   )
 
   store$memory$feed_poll_locked <- TRUE
-  overlap <- refresh_reader_feeds(store, "reader", refresh = function(...) {
+  overlap <- refresh_reader_feeds(store, "reader", fetch = function(...) {
     stop("The poller holds the lock")
   })
   testthat::expect_identical(overlap$status, "skipped_overlap")
@@ -498,4 +499,150 @@ testthat::test_that("manual refresh retries failed feeds and respects polling ov
     "Another refresh",
     fixed = TRUE
   )
+})
+
+testthat::test_that("an hourly schedule checks every feed hourly", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    feed <- store_find_feed_by_url(
+      store,
+      store_list_feeds(store, "reader")$feed_url[[1L]]
+    )
+    start <- as.POSIXct("2026-09-08 01:00:00", tz = "UTC")
+    # The first check ended 40 seconds in; the next run starts 5 seconds early.
+    feed$last_polled_at <- format(start + 40, tz = "UTC", usetz = TRUE)
+    store_upsert_feed(store, feed)
+
+    testthat::expect_contains(
+      store_list_due_feeds(store, start + 3595, 60L)$feed_id,
+      feed$feed_id
+    )
+    testthat::expect_disjoint(
+      store_list_due_feeds(store, start + 1800, 60L)$feed_id,
+      feed$feed_id
+    )
+  }
+})
+
+testthat::test_that("batches spread hosts out and stay small", {
+  urls <- c(
+    rep("https://busy.example/feed", 9L),
+    sprintf("https://site%s.example/feed", 1:30)
+  )
+
+  batches <- feed_poll_batches(urls)
+
+  testthat::expect_setequal(unlist(batches), seq_along(urls))
+  testthat::expect_lte(max(lengths(batches)), 20L)
+  busy <- vapply(batches, \(batch) sum(batch <= 9L), integer(1))
+  testthat::expect_lte(max(busy), 4L)
+  testthat::expect_null(feed_poll_batches(character()))
+})
+
+testthat::test_that("a feed that is gone for good is no longer checked", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    gone <- store_list_feeds(store, "reader")$feed_id[[1L]]
+    fetch <- fetch_each(function(feed) {
+      if (identical(feed$feed_id, gone)) {
+        cli::cli_abort("HTTP 410 Gone.", class = "httr2_http_410")
+      }
+      unchanged_feed(feed)
+    })
+    first <- refresh_reader_feeds(store, "reader", fetch = fetch)
+    testthat::expect_identical(first$failed_count, 1L)
+
+    due <- store_list_due_feeds(store, "2099-09-03 12:00:00 UTC", 60L)
+    testthat::expect_disjoint(due$feed_id, gone)
+    for (selected in list(
+      select_reader_feeds(store, "reader"),
+      select_reader_feeds(store, "reader", failed_only = TRUE)
+    )) {
+      testthat::expect_disjoint(selected$feed_id, gone)
+    }
+    # Asking for the feed itself still checks it.
+    refresh_reader_feeds(
+      store,
+      "reader",
+      feed_ids = gone,
+      fetch = fetch_each(unchanged_feed)
+    )
+    due <- store_list_due_feeds(store, "2099-09-03 12:00:00 UTC", 60L)
+    testthat::expect_contains(due$feed_id, gone)
+  }
+})
+
+testthat::test_that("polling keeps a month of history", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    feed_id <- store_list_feeds(store, "reader")$feed_id[[1L]]
+    for (day in c("2026-07-01", "2026-08-20")) {
+      now <- paste(day, "10:00:00 UTC")
+      store_start_feed_poll_run(store, day, now, 1L, 1L)
+      store_record_feed_poll_outcome(
+        store,
+        list(
+          run_id = day,
+          feed_id = feed_id,
+          status = "not_modified",
+          added_count = 0L,
+          error_class = NA_character_,
+          error_message = NA_character_
+        ),
+        now,
+        now
+      )
+      store_finish_feed_poll_run(store, day, "succeeded", 1L, 0L)
+    }
+
+    run <- run_due_feed_polling(
+      store,
+      interval_minutes = 60L,
+      failure_threshold = 5L,
+      fetch = fetch_each(unchanged_feed),
+      now = "2026-09-08 01:00:00 UTC"
+    )
+
+    history <- if (identical(backend, "postgres")) {
+      DBI::dbReadTable(store$pool, "feed_poll_outcomes")
+    } else {
+      store$memory$feed_poll_outcomes
+    }
+    testthat::expect_setequal(
+      history$run_id,
+      if (run$due_count) c("2026-08-20", run$run_id) else "2026-08-20"
+    )
+  }
+})
+
+testthat::test_that("feeds that turn out to be one source are recorded once", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    old <- "https://old.example/feed"
+    new <- "https://new.example/feed"
+    for (url in c(old, new)) {
+      saved <- store_save_fetched_feed(store, published_feed("one", url))
+      store_subscribe_feed(store, "reader", saved$feed_id)
+    }
+    ids <- c(
+      store_find_feed_by_url(store, old)$feed_id,
+      store_find_feed_by_url(store, new)$feed_id
+    )
+
+    result <- refresh_reader_feeds(
+      store,
+      "reader",
+      feed_ids = ids,
+      fetch = fetch_each(function(feed) {
+        moved_from <- setdiff(feed$feed_url, new)
+        published_feed(c("one", "two"), new, moved_from = moved_from)
+      })
+    )
+
+    testthat::expect_identical(result$status, "succeeded")
+    testthat::expect_identical(
+      intersect(store_list_feeds(store, "reader")$feed_id, ids),
+      ids[[2L]]
+    )
+  }
 })

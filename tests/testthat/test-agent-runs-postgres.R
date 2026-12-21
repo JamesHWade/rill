@@ -108,6 +108,7 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     "DROP FUNCTION subscription_folder_group() CASCADE"
   )
   DBI::dbExecute(store$pool, "DROP TABLE schema_migrations")
+  DBI::dbExecute(store$pool, "DROP TABLE feed_url_aliases")
   DBI::dbExecute(store$pool, "DROP TABLE feed_poll_outcomes")
   DBI::dbExecute(store$pool, "DROP TABLE feed_poll_runs")
   DBI::dbExecute(store$pool, "DROP TABLE article_preparations")
@@ -248,7 +249,8 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
       "013_feed_groups",
       "014_reader_feedback",
       "015_entry_previews",
-      "016_reader_memory"
+      "016_reader_memory",
+      "017_feed_url_aliases"
     )
   )
   testthat::expect_match(migrations$checksum, "^[0-9a-f]{64}$")

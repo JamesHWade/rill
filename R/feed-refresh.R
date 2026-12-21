@@ -21,25 +21,11 @@ start_feed_refresh <- function(
     ))
   }
   if (memory) {
-    feeds <- select_reader_feeds(store, reader_id, feed_ids, failed_only)
-    request$feeds <- feeds
-    request$memory <- list(
-      feeds = store$memory$feeds[
-        store$memory$feeds$feed_id %in% feeds$feed_id,
-        ,
-        drop = FALSE
-      ],
-      entries = store$memory$entries[
-        store$memory$entries$feed_id %in% feeds$feed_id,
-        ,
-        drop = FALSE
-      ],
-      feed_poll_runs = store$memory$feed_poll_runs[FALSE, , drop = FALSE],
-      feed_poll_outcomes = store$memory$feed_poll_outcomes[
-        FALSE,
-        ,
-        drop = FALSE
-      ]
+    request$feeds <- select_reader_feeds(
+      store,
+      reader_id,
+      feed_ids,
+      failed_only
     )
     store$memory$feed_poll_locked <- TRUE
   } else {
@@ -66,6 +52,7 @@ start_feed_refresh <- function(
       process = process,
       directory = directory,
       store = store,
+      feeds = request$feeds,
       started_at = Sys.time(),
       closed = FALSE
     ),
@@ -102,31 +89,8 @@ launch_feed_refresh <- function(request, directory, package_path, development) {
 run_background_feed_refresh <- function(
   request,
   directory,
-  refresh = refresh_feed
+  fetch = fetch_feeds
 ) {
-  if (is.null(request$memory)) {
-    database_pool <- do.call(
-      pool::dbPool,
-      c(
-        list(drv = RPostgres::Postgres()),
-        postgres_connection_args(request$database_url),
-        list(minSize = 1, maxSize = 3, idleTimeout = 60)
-      )
-    )
-    store <- structure(
-      list(mode = "postgres", pool = database_pool),
-      class = "rill_store"
-    )
-    on.exit(rill_store_close(store), add = TRUE)
-  } else {
-    store <- structure(
-      list(
-        mode = "memory",
-        memory = list2env(request$memory, parent = emptyenv())
-      ),
-      class = "rill_store"
-    )
-  }
   progress <- function(index, total, title) {
     path <- file.path(directory, "progress")
     saveRDS(
@@ -136,47 +100,39 @@ run_background_feed_refresh <- function(
     file.rename(paste0(path, ".tmp"), path)
     invisible(NULL)
   }
-  result <- if (is.null(request$memory)) {
-    refresh_reader_feeds(
-      store,
-      request$reader_id,
-      request$feed_ids,
-      request$failed_only,
-      progress,
-      refresh
-    )
-  } else {
-    run_feed_polling(
-      store,
-      select_feeds = \() request$feeds,
-      failure_threshold = 1L,
-      refresh = refresh,
-      progress = progress
-    )
+  # A worker can't reach a store in this session's memory, so it only fetches
+  # and the session saves what came back.
+  if (!is.null(request$feeds)) {
+    feeds <- request$feeds
+    fetched <- list()
+    for (batch in feed_poll_batches(feeds$feed_url)) {
+      progress(length(fetched), nrow(feeds), feeds$title[[batch[[1L]]]])
+      fetched[feeds$feed_id[batch]] <- fetch(feeds[batch, , drop = FALSE])
+    }
+    return(list(status = "fetched", fetched = fetched))
   }
-  if (!is.null(request$memory)) {
-    entries <- store$memory$entries
-    previous <- request$memory$entries
-    changed <- vapply(
-      seq_len(nrow(entries)),
-      function(index) {
-        old <- match(entries$entry_id[[index]], previous$entry_id)
-        is.na(old) ||
-          !identical(
-            as.list(entries[index, , drop = FALSE]),
-            as.list(previous[old, , drop = FALSE])
-          )
-      },
-      logical(1)
+
+  database_pool <- do.call(
+    pool::dbPool,
+    c(
+      list(drv = RPostgres::Postgres()),
+      postgres_connection_args(request$database_url),
+      list(minSize = 1, maxSize = 3, idleTimeout = 60)
     )
-    result$acquisition <- list(
-      feeds = store$memory$feeds,
-      entries = entries[changed, , drop = FALSE],
-      feed_poll_runs = store$memory$feed_poll_runs,
-      feed_poll_outcomes = store$memory$feed_poll_outcomes
-    )
-  }
-  result
+  )
+  store <- structure(
+    list(mode = "postgres", pool = database_pool),
+    class = "rill_store"
+  )
+  on.exit(rill_store_close(store), add = TRUE)
+  refresh_reader_feeds(
+    store,
+    request$reader_id,
+    request$feed_ids,
+    request$failed_only,
+    progress,
+    fetch
+  )
 }
 
 poll_feed_refresh <- function(job) {
@@ -201,36 +157,25 @@ poll_feed_refresh <- function(job) {
     job$result <- list(status = "error")
     return(job$result)
   }
-  result <- tryCatch(job$process$get_result(), error = \(error) {
-    list(status = "error")
-  })
-  if (!is.null(result$acquisition)) {
-    apply_feed_refresh_acquisition(job$store, result$acquisition)
-    result$acquisition <- NULL
-  }
+  result <- tryCatch(
+    {
+      result <- job$process$get_result()
+      if (identical(result$status, "fetched")) {
+        job$store$memory$feed_poll_locked <- FALSE
+        run_feed_polling(
+          job$store,
+          select_feeds = \() job$feeds,
+          failure_threshold = 1L,
+          fetch = \(feeds) result$fetched[feeds$feed_id]
+        )
+      } else {
+        result
+      }
+    },
+    error = \(error) list(status = "error")
+  )
   job$result <- result
   result
-}
-
-apply_feed_refresh_acquisition <- function(store, acquisition) {
-  for (index in seq_len(nrow(acquisition$feeds))) {
-    row <- acquisition$feeds[index, , drop = FALSE]
-    current <- match(row$feed_id, store$memory$feeds$feed_id)
-    if (!is.na(current)) {
-      row$folder <- store$memory$feeds$folder[[current]]
-      store$memory$feeds[current, ] <- row
-    }
-  }
-  store_upsert_entries(store, acquisition$entries)
-  store$memory$feed_poll_runs <- rbind(
-    store$memory$feed_poll_runs,
-    acquisition$feed_poll_runs
-  )
-  store$memory$feed_poll_outcomes <- rbind(
-    store$memory$feed_poll_outcomes,
-    acquisition$feed_poll_outcomes
-  )
-  invisible(NULL)
 }
 
 close_feed_refresh <- function(job) {
