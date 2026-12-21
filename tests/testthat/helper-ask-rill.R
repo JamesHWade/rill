@@ -82,9 +82,31 @@ fake_reader_agent <- function() {
   agent
 }
 
+# End the runs a test leaves unfinished. Their deadlines would stay in the event
+# loop, where reading an output in a later test waits for every timer.
+local_agent_runs <- function(.env = parent.frame()) {
+  runs <- list()
+  supervise <- supervise_agent_run
+  testthat::local_mocked_bindings(
+    supervise_agent_run = function(...) {
+      live <- supervise(...)
+      runs <<- c(runs, list(live))
+      live
+    },
+    .env = .env
+  )
+  withr::defer(
+    for (live in runs) {
+      live$settle(\() live$run)
+    },
+    envir = .env
+  )
+}
+
 # The agents that answer Reader questions during a test, in the order they
 # were built.
 local_fake_reader_agents <- function(.env = parent.frame()) {
+  local_agent_runs(.env)
   fakes <- new.env(parent = emptyenv())
   fakes$agents <- list()
   fakes$documents <- character()
@@ -181,7 +203,8 @@ ask_rill_test_app <- function(store, config, memory_access = NULL) {
 supervise_test_run <- function(
   store,
   interrupt = \(reason) TRUE,
-  wall_time_seconds = 60
+  wall_time_seconds = 60,
+  .env = parent.frame()
 ) {
   run <- store_begin_agent_run(
     store,
@@ -192,5 +215,6 @@ supervise_test_run <- function(
     worker_id = "worker",
     wall_time_seconds = wall_time_seconds
   )
+  local_agent_runs(.env)
   supervise_agent_run(store, run, interrupt, wall_time_seconds)
 }
