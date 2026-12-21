@@ -152,7 +152,7 @@ sample_rill_data <- function() {
         "Orientation sends the text of your newest unread stories to your",
         "model provider without you asking, so it starts turned off. Setting",
         "`RILL_ORIENTATION_ENABLED=true` makes it available, and each reader",
-        "then turns it on from the sidebar."
+        "then turns it on in Settings."
       ),
       paste(
         "The Orientation in this demo is a fixed sample. Choose",

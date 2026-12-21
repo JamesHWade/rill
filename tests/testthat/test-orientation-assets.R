@@ -56,10 +56,9 @@ testthat::test_that("Orientation browser actions preserve their source surface",
     "window.rillOpenAskRill",
     fixed = TRUE
   )
-  testthat::expect_match(javascript, "Close Ask Rill", fixed = TRUE)
   testthat::expect_match(javascript, "restoreAgentFocus", fixed = TRUE)
-  testthat::expect_match(javascript, "ensureAskRillSettled", fixed = TRUE)
-  testthat::expect_match(javascript, "function focusReader()", fixed = TRUE)
+  testthat::expect_match(javascript, "whenPaneSettles", fixed = TRUE)
+  testthat::expect_match(javascript, "function focusReader(", fixed = TRUE)
   testthat::expect_match(
     javascript,
     "function recoverReaderFocus()",
@@ -183,10 +182,12 @@ testthat::test_that("Orientation participates in the compact surface router", {
 
   testthat::expect_match(styles, ".orientation-canvas", fixed = TRUE)
   testthat::expect_match(styles, ".orientation-evidence", fixed = TRUE)
-  testthat::expect_match(styles, ".orientation-return", fixed = TRUE)
   testthat::expect_match(
-    styles,
-    ".app-shell:not(.has-reader) .reader-pane > .bslib-sidebar-layout",
+    compact_styles,
+    paste(
+      ".app-shell:not(.has-reader)",
+      ".bslib-sidebar-layout:has(> .reader-agent-sidebar)"
+    ),
     fixed = TRUE
   )
   testthat::expect_match(
@@ -210,7 +211,7 @@ testthat::test_that("Orientation participates in the compact surface router", {
   testthat::expect_match(
     compact_styles,
     paste(
-      ".reading-shell > .bslib-sidebar-layout",
+      ":is(.app-shell, .reading-shell) > .bslib-sidebar-layout",
       "> .bslib-sidebar-resize-handle"
     ),
     fixed = TRUE
@@ -252,10 +253,7 @@ testthat::test_that("compact surfaces retain reader state across navigation", {
   )
   testthat::expect_match(
     javascript,
-    paste(
-      '".compact-library-header, .compact-app-bar,',
-      '.mobile-back"'
-    ),
+    '".compact-navigation, .reader-return, .queue-return"',
     fixed = TRUE
   )
   testthat::expect_match(
@@ -300,78 +298,30 @@ testthat::test_that("compact surfaces retain reader state across navigation", {
     fixed = TRUE
   )
   testthat::expect_match(styles, "@media (max-width: 767.98px)", fixed = TRUE)
-  testthat::expect_match(styles, "min-height: 44px", fixed = TRUE)
-  compact_styles <- paste(
-    strsplit(
-      styles,
-      "@media (max-width: 767.98px)",
-      fixed = TRUE
-    )[[1]][-1L],
-    collapse = "\n"
-  )
-  footer_styles <- strsplit(
-    strsplit(compact_styles, ".sidebar-footer {", fixed = TRUE)[[1]][[2]],
-    "}",
-    fixed = TRUE
-  )[[1]][[1]]
-  testthat::expect_match(footer_styles, "flex: 0 1 auto", fixed = TRUE)
-  testthat::expect_match(footer_styles, "overflow-y: auto", fixed = TRUE)
+  testthat::expect_match(styles, "min-height: 2.75rem", fixed = TRUE)
 })
 
-testthat::test_that("Ask Rill overlays Reading until both panes fit", {
-  javascript <- paste(
-    readLines(rill_package_file("app", "www", "app.js"), warn = FALSE),
-    collapse = "\n"
+testthat::test_that("Ask Rill sits beside the story and folds other panes to fit", {
+  node <- Sys.which("node")
+  testthat::skip_if(
+    !nzchar(node),
+    "Node.js is required for browser logic tests"
   )
-  styles <- paste(
-    readLines(rill_package_file("app", "www", "styles.css"), warn = FALSE),
-    collapse = "\n"
+  log <- withr::local_tempfile()
+
+  status <- system2(
+    node,
+    shQuote(c(
+      testthat::test_path("fixtures", "fold-panes.cjs"),
+      rill_package_file("app", "www", "app.js")
+    )),
+    stdout = log,
+    stderr = log
   )
 
-  testthat::expect_match(
-    javascript,
-    'window.matchMedia("(max-width: 1499.98px)")',
-    fixed = TRUE
+  testthat::expect_identical(
+    status,
+    0L,
+    info = paste(readLines(log, warn = FALSE), collapse = "\n")
   )
-  testthat::expect_match(
-    javascript,
-    'const hasReader = Boolean(document.getElementById("reader-document"))',
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    'hasReader && !layout.classList.contains("sidebar-collapsed")',
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    "const coversMain = expanded && (overlaidAgentMode.matches",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    "main.contains(document.activeElement)",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    "if (mainHadFocus) agentFocusPending = true",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    "listenForMediaQueryChange(overlaidAgentMode, handleAgentLayoutChange)",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    "function handleAgentLayoutChange()",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    styles,
-    "@media (min-width: 576px) and (max-width: 1499.98px)",
-    fixed = TRUE
-  )
-  testthat::expect_match(styles, "position: absolute", fixed = TRUE)
 })

@@ -187,17 +187,6 @@ orientation_destination_confirmation_ui <- function(state) {
   )$allTags()
 }
 
-orientation_open_button <- function(class = "") {
-  shiny::tags$button(
-    type = "button",
-    class = paste("orientation-return", class),
-    onclick = "rillShowOrientation()",
-    `aria-label` = "Open Orientation",
-    bsicons::bs_icon("compass"),
-    "Orientation"
-  )
-}
-
 orientation_ui <- function(
   orientation,
   candidates,

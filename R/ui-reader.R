@@ -10,53 +10,50 @@ rill_copy_text_ui <- function(label) {
   )
 }
 
-reader_focus_controls <- function() {
-  shiny::tags$div(
-    class = "reader-focus-controls",
-    `aria-label` = "Pane layout",
-    role = "group",
-    shiny::tags$button(
-      type = "button",
-      `data-rill-pane-focus` = "reading",
-      "Focus Reading"
-    ),
-    shiny::tags$button(
-      type = "button",
-      `data-rill-pane-focus` = "ask",
-      "Focus Ask Rill"
-    ),
-    shiny::tags$button(
-      type = "button",
-      `data-rill-pane-focus` = "restore",
-      disabled = NA,
-      "Restore layout"
-    )
+# One button both focuses a pane and restores the layout, so it's always where
+# the Reader last used it.
+pane_focus_button <- function(pane, label) {
+  icon_button(
+    label,
+    "arrows-angle-expand",
+    class = "pane-focus",
+    `data-rill-pane-focus` = pane,
+    `data-label` = label,
+    `aria-pressed` = "false"
   )
 }
 
 reader_pane_ui <- function(config) {
   bslib::layout_sidebar(
-    shiny::tags$div(
-      id = "rill-primary-surface",
-      role = "region",
-      class = "reader-scroll",
-      tabindex = "-1",
-      `aria-label` = "Reading surface",
-      reader_focus_controls(),
-      shiny::uiOutput("reader_header", container = shiny::tags$div),
-      shiny::uiOutput("reader_body", container = shiny::tags$div)
+    shiny::tags$section(
+      class = "reader-surface",
+      `aria-label` = "Reading",
+      shiny::uiOutput(
+        "reader_toolbar",
+        container = shiny::tags$div,
+        class = "reader-toolbar-slot"
+      ),
+      shiny::tags$div(
+        id = "rill-primary-surface",
+        class = "reader-scroll",
+        tabindex = "-1",
+        shiny::uiOutput("reader_header", container = shiny::tags$div),
+        shiny::uiOutput("reader_body", container = shiny::tags$div)
+      )
     ),
     sidebar = bslib::sidebar(
       shiny::tags$header(
         class = "reader-agent-header",
-        reader_focus_controls(),
         shiny::tags$div(
-          class = "reader-agent-kicker",
-          shiny::tags$p(class = "eyebrow", "Ask Rill")
-        ),
-        shiny::tags$h2(
-          id = "reader-agent-title",
-          "Ask about this story"
+          class = "reader-agent-heading",
+          shiny::tags$h2(id = "reader-agent-title", "Ask Rill"),
+          pane_focus_button("ask", "Focus Ask Rill"),
+          icon_button(
+            "Close Ask Rill",
+            "x-lg",
+            class = "reader-agent-close",
+            onclick = "rillCloseAskRill()"
+          )
         ),
         shiny::uiOutput(
           "reader_agent_context",
@@ -121,6 +118,125 @@ reader_pane_ui <- function(config) {
   )
 }
 
+entry_source_url <- function(entry, document) {
+  source_url <- rill_document_original_source_url(document)
+  if (is.na(source_url)) entry$url else source_url
+}
+
+reader_toolbar_ui <- function(entry, document) {
+  action <- function(label, icon, class = NULL, key = NULL, ...) {
+    shiny::tags$button(
+      type = "button",
+      class = paste(c("reader-action", class), collapse = " "),
+      title = if (is.null(key)) label else paste0(label, " (", key, ")"),
+      `aria-keyshortcuts` = key,
+      ...,
+      bsicons::bs_icon(icon),
+      shiny::tags$span(class = "tool-label", label)
+    )
+  }
+  state_action <- function(
+    id,
+    label,
+    icon,
+    class = NULL,
+    key = NULL,
+    pressed = NULL
+  ) {
+    shiny::actionButton(
+      id,
+      shiny::tagList(
+        bsicons::bs_icon(icon),
+        shiny::tags$span(class = "tool-label", label)
+      ),
+      title = if (is.null(key)) label else paste0(label, " (", key, ")"),
+      `aria-keyshortcuts` = key,
+      `aria-pressed` = if (!is.null(pressed)) tolower(pressed),
+      class = paste(
+        c("reader-action", class, if (isTRUE(pressed)) "is-active"),
+        collapse = " "
+      )
+    )
+  }
+  starred <- isTRUE(entry$starred)
+  saved <- isTRUE(entry$saved)
+  is_read <- store_scalar_string(as.character(entry$read_at %||% ""))
+
+  shiny::tags$div(
+    class = "reader-toolbar",
+    role = "group",
+    `aria-label` = "Story actions",
+    action(
+      "Queue",
+      "arrow-left",
+      class = "queue-return",
+      key = "Escape",
+      onclick = "rillOpenQueue()"
+    ),
+    pane_focus_button("reading", "Focus Reading"),
+    action(
+      "Previous",
+      "chevron-up",
+      class = "reader-previous icon-only",
+      key = "k",
+      onclick = "rillMoveStory(-1)"
+    ),
+    action(
+      "Next",
+      "chevron-down",
+      class = "reader-next icon-only",
+      key = "j",
+      onclick = "rillMoveStory(1)"
+    ),
+    shiny::tags$span(class = "toolbar-gap"),
+    if (isTRUE(entry$library_access)) {
+      shiny::tagList(
+        if (is_read) {
+          state_action(
+            "mark_unread",
+            "Mark unread",
+            "circle",
+            class = "reader-unread"
+          )
+        },
+        state_action(
+          "toggle_star",
+          if (starred) "Starred" else "Star",
+          if (starred) "star-fill" else "star",
+          key = "f",
+          pressed = starred
+        ),
+        state_action(
+          "toggle_save",
+          if (saved) "Saved" else "Save",
+          if (saved) "bookmark-fill" else "bookmark",
+          key = "s",
+          pressed = saved
+        )
+      )
+    },
+    shiny::tags$a(
+      class = "reader-action original-link",
+      href = entry_source_url(entry, document),
+      target = "_blank",
+      rel = "noopener noreferrer",
+      title = "Original (o)",
+      `aria-keyshortcuts` = "o",
+      onclick = "rillTrack('open_original')",
+      bsicons::bs_icon("box-arrow-up-right"),
+      shiny::tags$span(class = "tool-label", "Original")
+    ),
+    action(
+      "Ask Rill",
+      "chat-left-text",
+      class = "reader-agent-trigger",
+      `aria-controls` = "reader_agent_sidebar",
+      `aria-expanded` = "false",
+      onclick = "rillToggleAskRill(this)"
+    )
+  )
+}
+
 reader_article_header_ui <- function(
   entry,
   document,
@@ -132,127 +248,20 @@ reader_article_header_ui <- function(
     1L,
     ceiling(as.integer(document$word_count %||% 0L) / 225)
   )
-  source_name <- document$site %||% entry$feed_title
-  source_url <- rill_document_original_source_url(document)
-  if (is.na(source_url)) {
-    source_url <- entry$url
-  }
-
+  source_name <- Find(
+    store_scalar_string,
+    list(document$site, entry$feed_title, "Source")
+  )
   copy <- reading_copy_label(document)
-  actions <- htmltools::tagQuery(
-    bslib::toolbar(
-      shiny::tags$button(
-        type = "button",
-        class = "reader-action mobile-back",
-        `aria-keyshortcuts` = "Escape",
-        onclick = "rillOpenQueue()",
-        bsicons::bs_icon("arrow-left"),
-        "Queue"
-      ),
-      orientation_open_button("reader-action"),
-      shiny::tags$button(
-        type = "button",
-        class = "reader-action reader-previous",
-        onclick = "rillMoveStory(-1)",
-        `aria-keyshortcuts` = "k",
-        "Previous"
-      ),
-      shiny::tags$button(
-        type = "button",
-        class = "reader-action reader-next",
-        onclick = "rillMoveStory(1)",
-        `aria-keyshortcuts` = "j",
-        "Next"
-      ),
-      if (isTRUE(entry$library_access)) {
-        shiny::tagList(
-          if (
-            !is.na(entry$read_at %||% NA_character_) &&
-              nzchar(as.character(entry$read_at %||% ""))
-          ) {
-            mark_unread_button()
-          } else {
-            NULL
-          },
-          shiny::actionButton(
-            "toggle_star",
-            shiny::tagList(
-              bsicons::bs_icon(
-                if (isTRUE(entry$starred)) "star-fill" else "star"
-              ),
-              if (isTRUE(entry$starred)) "Starred" else "Star"
-            ),
-            `aria-keyshortcuts` = "f",
-            `aria-pressed` = if (isTRUE(entry$starred)) "true" else "false",
-            class = paste(
-              "reader-action",
-              if (isTRUE(entry$starred)) "is-active"
-            )
-          ),
-          shiny::actionButton(
-            "toggle_save",
-            shiny::tagList(
-              bsicons::bs_icon(
-                if (isTRUE(entry$saved)) "bookmark-fill" else "bookmark"
-              ),
-              if (isTRUE(entry$saved)) "Saved" else "Save"
-            ),
-            `aria-keyshortcuts` = "s",
-            `aria-pressed` = if (isTRUE(entry$saved)) "true" else "false",
-            class = paste(
-              "reader-action",
-              if (isTRUE(entry$saved)) "is-active"
-            )
-          )
-        )
-      } else {
-        NULL
-      },
-      shiny::tags$button(
-        type = "button",
-        class = "reader-action reader-agent-trigger",
-        `aria-controls` = "reader_agent_sidebar",
-        `aria-expanded` = "false",
-        onclick = "rillOpenAskRill(this)",
-        bsicons::bs_icon("chat-left-text"),
-        "Ask Rill"
-      ),
-      shiny::tags$a(
-        class = "reader-action original-link",
-        href = source_url,
-        target = "_blank",
-        rel = "noopener noreferrer",
-        `aria-keyshortcuts` = "o",
-        onclick = "rillTrack('open_original')",
-        bsicons::bs_icon("box-arrow-up-right"),
-        "Original"
-      ),
-      shiny::tags$span(
-        class = "shortcut-hint",
-        shiny::tags$kbd("J"),
-        "/",
-        shiny::tags$kbd("K"),
-        " navigate \u00b7 ",
-        shiny::tags$kbd("O"),
-        " original \u00b7 ",
-        shiny::tags$kbd("S"),
-        " save \u00b7 ",
-        shiny::tags$kbd("F"),
-        " star"
-      ),
-      align = "left",
-      gap = "6px"
-    )
-  )$addClass("article-actions")$allTags()
+  ready <- identical(preparation, "ready")
 
   shiny::tags$header(
     class = "article-header",
-    actions,
     shiny::tags$p(
       class = "article-source",
-      shiny::tags$span("Source"),
+      source_mark_ui(source_name),
       shiny::tags$a(
-        href = source_url,
+        href = entry_source_url(entry, document),
         target = "_blank",
         rel = "noopener noreferrer",
         source_name
@@ -262,21 +271,17 @@ reader_article_header_ui <- function(
     shiny::tags$div(
       class = "article-byline",
       if (
-        !is.na(document$author %||% NA_character_) &&
-          nzchar(document$author %||% "")
+        store_scalar_string(document$author) &&
+          !identical(document$author, source_name)
       ) {
         shiny::tags$span(document$author)
       },
-      shiny::tags$span(paste(reading_minutes, "min read")),
-      shiny::tags$span(format_story_time(entry$published_at))
+      shiny::tags$span(format_story_time(entry$published_at)),
+      shiny::tags$span(paste(reading_minutes, "min read"))
     ),
     shiny::tags$div(
       class = "article-copy-status",
-      `aria-label` = paste0(
-        copy$label,
-        ". Details about this copy are at the end of the story."
-      ),
-      bsicons::bs_icon("file-earmark-text"),
+      title = "Details about this copy are at the end of the story.",
       shiny::tags$strong(copy$label),
       shiny::tags$span(
         class = "article-copy-producer",
@@ -294,20 +299,12 @@ reader_article_header_ui <- function(
       ),
       if (is_fallback && isTRUE(can_prepare) && isTRUE(entry$library_access)) {
         shiny::actionButton(
-          if (identical(preparation, "ready")) {
-            "use_prepared_article"
-          } else {
-            "prepare_article"
-          },
-          if (identical(preparation, "ready")) {
-            "Load full article"
-          } else {
-            "Prepare full article"
-          },
+          if (ready) "use_prepared_article" else "prepare_article",
+          if (ready) "Load full article" else "Prepare full article",
           icon = bsicons::bs_icon("cloud-arrow-down"),
           class = "btn-prepare-today",
           disabled = preparation %in% c("running", "waiting"),
-          title = if (identical(preparation, "ready")) {
+          title = if (ready) {
             "Replace the feed copy with the full article"
           } else {
             "Fetch the full article in the background"
@@ -380,18 +377,28 @@ reader_document_ui <- function(
     render_document(document),
     shiny::tags$footer(
       class = "article-footer",
+      shiny::tags$button(
+        type = "button",
+        class = "next-story",
+        onclick = "rillMoveStory(1)",
+        hidden = NA,
+        shiny::tags$small("Next story"),
+        shiny::tags$strong(class = "next-story-title"),
+        bsicons::bs_icon("arrow-right")
+      ),
       provenance
     )
   )
 }
 
 reader_agent_context_ui <- function(entry, document) {
-  shiny::tags$div(
+  title <- document$title %||% entry$title
+  shiny::tags$p(
     id = "reader-agent-context",
     class = "reader-agent-context",
-    shiny::tags$span("Answers use this story"),
-    shiny::tags$strong(document$title %||% entry$title),
-    shiny::tags$small(document$site %||% entry$feed_title)
+    title = title,
+    "Answers use ",
+    shiny::tags$strong(title)
   )
 }
 

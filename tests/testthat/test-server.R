@@ -405,9 +405,9 @@ testthat::test_that("selecting a story records the open and updates the queue", 
     testthat::expect_in(entry_id, entries()$entry_id)
     testthat::expect_identical(store$memory$events$event_type, "entry_opened")
     testthat::expect_identical(store$memory$state$read_reason, "opened")
-    reader_header <- paste(as.character(output$reader_header), collapse = "")
-    testthat::expect_match(reader_header, "rillOpenQueue()", fixed = TRUE)
-    testthat::expect_match(reader_header, "Queue", fixed = TRUE)
+    toolbar <- paste(as.character(output$reader_toolbar), collapse = "")
+    testthat::expect_match(toolbar, "rillOpenQueue()", fixed = TRUE)
+    testthat::expect_match(toolbar, "Queue", fixed = TRUE)
 
     session$setInputs(close_reader = list(nonce = 1))
     session$flushReact()
@@ -2060,7 +2060,7 @@ testthat::test_that("state changes and refreshes don't rebuild the open article"
     bump_refresh()
     session$flushReact()
 
-    testthat::expect_match(output$reader_header$html, "Starred", fixed = TRUE)
+    testthat::expect_match(output$reader_toolbar$html, "Starred", fixed = TRUE)
     testthat::expect_match(output$reader_body$html, "reader-document")
     testthat::expect_identical(renders, 1L)
   })

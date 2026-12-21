@@ -23,16 +23,60 @@ rill_modal_dialog <- function(title, ..., id = "rill-modal") {
   )
 }
 
-rill_skip_link_ui <- function() {
-  shiny::tags$a(
-    class = "rill-skip-link",
-    href = "#rill-primary-surface",
-    "Skip to primary content"
+rill_skip_links_ui <- function() {
+  link <- function(target, label) {
+    shiny::tags$a(
+      class = "rill-skip-link",
+      href = paste0("#", target),
+      `data-rill-skip` = target,
+      label
+    )
+  }
+  shiny::tags$nav(
+    class = "rill-skip-links",
+    `aria-label` = "Skip to",
+    link("rill-primary-surface", "Skip to reading"),
+    link("story_sidebar", "Skip to stories"),
+    link("navigation_sidebar", "Skip to Library")
+  )
+}
+
+# A Bootstrap dropdown keeps its contents in the page, so Shiny inputs and
+# outputs inside it work before it first opens, and it closes on Escape or an
+# outside click.
+rill_menu <- function(trigger, ..., class = NULL, align = "end") {
+  shiny::tags$div(
+    class = "dropdown rill-menu",
+    htmltools::tagAppendAttributes(
+      trigger,
+      `data-bs-toggle` = "dropdown",
+      `data-bs-auto-close` = "outside",
+      `data-bs-popper-config` = '{"strategy":"fixed"}',
+      `aria-expanded` = "false"
+    ),
+    shiny::tags$div(
+      class = paste(
+        c("dropdown-menu", paste0("dropdown-menu-", align), class),
+        collapse = " "
+      ),
+      ...
+    )
+  )
+}
+
+icon_button <- function(label, icon, class = NULL, ...) {
+  shiny::tags$button(
+    type = "button",
+    class = paste(c("icon-button", class), collapse = " "),
+    title = label,
+    `aria-label` = label,
+    ...,
+    bsicons::bs_icon(icon)
   )
 }
 
 rill_system_status_ui <- function() {
-  shiny::tags$aside(
+  shiny::tags$div(
     id = "rill-system-status",
     class = "rill-system-status is-starting",
     `data-state` = "starting",
@@ -66,34 +110,6 @@ rill_system_status_ui <- function() {
   )
 }
 
-compact_app_bar_ui <- function(config) {
-  shiny::tags$header(
-    class = "compact-app-bar",
-    shiny::tags$button(
-      type = "button",
-      class = "compact-app-action compact-library-trigger",
-      onclick = "rillOpenLibrary()",
-      `aria-controls` = "navigation_sidebar",
-      `aria-expanded` = "false",
-      bsicons::bs_icon("collection"),
-      shiny::tags$span("Library")
-    ),
-    shiny::tags$div(
-      class = "compact-app-brand",
-      rill_otter_mark("compact-brand-mark"),
-      shiny::tags$strong(config$app_name)
-    ),
-    shiny::tags$button(
-      type = "button",
-      class = "compact-app-action compact-reader-return",
-      onclick = "rillReturnToReading()",
-      hidden = TRUE,
-      bsicons::bs_icon("book"),
-      shiny::tags$span("Reading")
-    )
-  )
-}
-
 rill_otter_mark <- function(class) {
   shiny::tags$span(
     class = class,
@@ -105,6 +121,17 @@ rill_otter_mark <- function(class) {
       width = 48,
       height = 48
     )
+  )
+}
+
+# Each source keeps its own color, so a Reader can spot it while scanning.
+source_mark_ui <- function(source) {
+  hue <- strtoi(substr(digest::digest(source, "xxhash32"), 1L, 4L), 16L)
+  shiny::tags$span(
+    class = "source-mark",
+    style = paste0("--source-hue:", hue %% 360L),
+    `aria-hidden` = "true",
+    source_initials(source)
   )
 }
 
@@ -135,7 +162,6 @@ appearance_control_ui <- function() {
       shiny::tags$label(
         class = "appearance-option",
         `for` = input_id,
-        title = option$label,
         shiny::tags$input(
           id = input_id,
           type = "radio",
@@ -144,7 +170,7 @@ appearance_control_ui <- function() {
           checked = if (identical(value, "system")) NA else NULL
         ),
         bsicons::bs_icon(option$icon),
-        shiny::tags$span(class = "visually-hidden", option$label)
+        option$label
       )
     })
   )

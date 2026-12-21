@@ -36,7 +36,7 @@ try {
     await page.getByRole('dialog').waitFor({state: 'hidden'});
     await page.getByRole('button', {name: 'The agent features (2 unread stories)', exact: true}).click();
     await page.waitForFunction(() => document.querySelectorAll('.story-card').length === 2);
-    if (width < 1000) await page.locator('.compact-library-trigger').click();
+    if (width < 768) await page.locator('[data-rill-nav="library"]').click();
     await page.locator('#feed_nav button').filter({hasText: /^\s*About Rill\s*6\s*$/}).click();
     await page.waitForFunction(() => document.querySelectorAll('.story-card').length === 6);
     await page.close();

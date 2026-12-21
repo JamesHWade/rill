@@ -27,14 +27,15 @@ response while it streams and retry one that failed.
 
 The chat panel shows the conversation for the current browser session. Rill
 also keeps a record of each question: the question, the answer, which copy of
-the story it used, and how it ended. **Reopen last answer** in the sidebar
+the story it used, and how it ended. **Reopen last answer** in the Library
 brings back your latest answer with the copy it was based on. In the demo,
 these records last until R restarts.
 
 ## Orientation
 
-With no story open, Rill shows Orientation: up to three unread stories worth
-reading now, each with a short explanation and the passage it is based on.
+With no story open, or when you choose **Orientation** in the Library, Rill
+shows up to three unread stories worth reading now, each with a short
+explanation and the passage it is based on.
 **Not for me** removes a pick. The rest of the unread queue is grouped into up
 to five topics, and each topic opens a filtered queue. Opening a pick does not
 mark it as endorsed.
@@ -49,8 +50,9 @@ RILL_ORIENTATION_ENABLED=true
 RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/
 ```
 
-Each Reader then turns it on from the sidebar. The confirmation names the
-provider and endpoint and links to the policy in `RILL_AGENT_POLICY_URL`.
+Each Reader then turns it on in **Settings**, below the feeds. The confirmation
+names the provider and endpoint and links to the policy in
+`RILL_AGENT_POLICY_URL`.
 Rill remembers the confirmation for that exact endpoint. Changing the endpoint
 turns Orientation off until the Reader confirms again. Upgrading the model at
 the same endpoint does not.

@@ -2755,7 +2755,7 @@
       "checksum": "c61ef6ca3db518fb115af70b62f78f84"
     },
     "inst/app/www/queue.js": {
-      "checksum": "d02fcd686943031ca61d2418b0eaa35f"
+      "checksum": "c59b46e57c558fac7e61f8f31c1d197d"
     },
     "inst/sql/015_entry_previews.sql": {
       "checksum": "3f80dc51d967299855400561a88ebbd6"
@@ -2782,7 +2782,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "eafef7f68db7d5ec6a28b85984688e8c"
+      "checksum": "84bc2e922e4e80bd47500a941f9d6ab8"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -2803,7 +2803,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "220d6343858df379039fdd2d6e18cc5c"
+      "checksum": "a940f524c88fdcd1b2a893dd97553aba"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2914,16 +2914,16 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "332c73fead76b0b6d0aeb7d299372344"
+      "checksum": "e01f674acfab444e10aa13bbc8332dce"
     },
     "R/server.R": {
-      "checksum": "fd53324e5caa756f7abe0f7709d57b76"
+      "checksum": "29faaa4e11b05db18ba08cdf7c4ab277"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "d1d606a7dc06d7ffea5df9ae36814a1b"
+      "checksum": "32fc65f1f0ddcdc61efb816ed5cb9f20"
     },
     "R/groups.R": {
       "checksum": "518bbf18f5d78808d5ae4748c836a632"
@@ -2989,19 +2989,19 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "d9d54070510cb69270cbcabbc813b434"
+      "checksum": "5bf87212deb7a2b785fd934af5c97c82"
     },
     "R/ui-orientation.R": {
-      "checksum": "b7b60bc4c77f19d9ea95b5de664c4043"
+      "checksum": "c688ff0284a506e39f0f25423a5d2d3d"
     },
     "R/ui-queue.R": {
-      "checksum": "6687058cddc9eb478790d3562439b10a"
+      "checksum": "39da83ef28c57061d262da95029bb2b5"
     },
     "R/ui-reader.R": {
-      "checksum": "0339e076b0ffeb682b807fe2c168f3fb"
+      "checksum": "69d44026f541301f86857a6086554969"
     },
     "R/ui-shell.R": {
-      "checksum": "1cf10f5626f15fa729ab861ebd692074"
+      "checksum": "bc90206eb517471acbe530a9bf6f6460"
     },
     "R/identity-admissions.R": {
       "checksum": "6bd019d4eb31546f6db211c4e3c41639"

@@ -300,7 +300,7 @@
         const target = row?.querySelector(request.focusClass || ".story-card") ||
           queueRows().find(item => item.getBoundingClientRect().bottom >
             document.getElementById("story_list").getBoundingClientRect().top)?.querySelector(".story-card") ||
-          document.querySelector(".queue-filter");
+          document.querySelector(".story-sort select");
         target?.focus({preventScroll: true});
       }
       notice(result.message, result.undo, result.entry_id, !result.ok);
@@ -326,7 +326,6 @@
       window.Shiny.addCustomMessageHandler("rill-queue-action-result", receive);
       registered = true;
     }
-    syncNavigation();
   }
 
   window.rillQueueView = function (view) {
@@ -335,17 +334,7 @@
     if (!radio) return;
     if (!radio.checked) radio.click();
     window.rillOpenQueue();
-    syncNavigation();
   };
-
-  function syncNavigation() {
-    const view = document.querySelector('input[name="view"]:checked')?.value || "unread";
-    document.querySelectorAll("[data-queue-nav]").forEach(button => {
-      const active = button.dataset.queueNav === (view === "saved" ? "saved" : "queue");
-      if (active) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    });
-  }
 
   document.addEventListener("click", event => {
     if (event.detail !== 0 && performance.now() < suppressClickUntil && event.target.closest(".story-row")) {
@@ -353,7 +342,7 @@
       event.stopImmediatePropagation();
       return;
     }
-    if (event.target.closest(".story-card, .queue-filter, [data-queue-nav]")) {
+    if (event.target.closest(".story-card, [data-rill-nav]")) {
       window.rillCancelQueueNavigation();
     }
     if (event.target.matches('input[name="view"]')) window.rillOpenQueue();
@@ -476,7 +465,6 @@
     if (event.target.matches('input[name="view"]')) {
       beginTransition(event.target.value);
       window.rillOpenQueue();
-      syncNavigation();
     }
   });
   document.addEventListener("DOMContentLoaded", () => {

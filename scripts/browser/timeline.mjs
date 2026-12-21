@@ -34,10 +34,10 @@ for (const width of [320,390,430,768,1440]) {
 }
 await page.getByRole('radio',{name:'Today',exact:true}).check();
 await page.waitForFunction(()=>document.querySelector('.queue-batch')?.dataset.queueView==='today' && document.querySelector('#story_list').getAttribute('aria-busy')==='false');
-await page.locator('.story-pane').getByRole('button',{name:'Open Orientation',exact:true}).click();
+await page.locator('.library-views').getByRole('button',{name:'Orientation',exact:true}).click();
 assert.equal(await page.locator('#rill-orientation').isVisible(),true);
 await page.getByRole('radio',{name:'Today',exact:true}).click();
-assert.equal(await page.locator('#rill-orientation').isVisible(),false);
+assert.equal(await page.locator('#rill-orientation').isVisible(),true,'The queue changes beside Orientation');
 await page.getByRole('radio',{name:'Unread',exact:true}).check();
 await page.waitForFunction(()=>document.querySelector('.queue-batch')?.dataset.queueView==='unread' && document.querySelector('#story_list').getAttribute('aria-busy')==='false');
 await page.setViewportSize({width:390,height:844});
@@ -46,7 +46,7 @@ await page.waitForTimeout(200);
 await page.evaluate(async()=>Promise.all(document.getAnimations().filter(a=>Number.isFinite(a.effect.getComputedTiming().iterations)).map(a=>a.finished.catch(()=>{}))));
 await page.keyboard.press('Tab');
 await page.locator('.story-card').first().focus();
-assert.ok(await page.locator('.story-card').first().evaluate(e=>parseFloat(getComputedStyle(e).outlineOffset))<0);
+assert.ok(await page.locator('.story-card').first().evaluate(e=>parseFloat(getComputedStyle(e,'::after').outlineOffset))<0);
 await page.screenshot({path:path.join(output,'390-keyboard-focus.png')});
 const accessibilitySession=await context.newCDPSession(page);
 const tree=await accessibilitySession.send('Accessibility.getFullAXTree');

@@ -28,11 +28,11 @@ rill_ui <- function(config) {
         href = "rill-assets/apple-touch-icon.png"
       ),
       shiny::tags$title("Rill \u2014 personal reader"),
-      shiny::includeScript(rill_package_file("app", "www", "app.js")),
-      shiny::includeScript(rill_package_file("app", "www", "queue.js")),
-      shiny::includeCSS(rill_package_file("app", "www", "styles.css"))
+      shiny::tags$link(rel = "stylesheet", href = rill_asset("styles.css")),
+      shiny::tags$script(src = rill_asset("app.js")),
+      shiny::tags$script(src = rill_asset("queue.js"))
     ),
-    rill_skip_link_ui(),
+    rill_skip_links_ui(),
     rill_system_status_ui(),
     queue_notice_ui(),
     bslib::as_fill_carrier(
@@ -44,9 +44,7 @@ rill_ui <- function(config) {
           config$telemetry_enabled
         ))),
         `aria-busy` = "true",
-        compact_app_bar_ui(config),
-        compact_queue_navigation_ui(),
-        bslib::layout_sidebar(
+        name_panes(bslib::layout_sidebar(
           bslib::layout_sidebar(
             reader_pane_ui(config),
             sidebar = story_sidebar_ui(),
@@ -68,8 +66,34 @@ rill_ui <- function(config) {
           gap = 0,
           height = "100%",
           class = "reading-shell"
-        )
+        )),
+        compact_navigation_ui()
       )
     )
   )
+}
+
+# Browsers may keep these files, so the address changes with the contents. A
+# new version of the page never runs with an old script.
+rill_asset <- function(name) {
+  version <- digest::digest(
+    file = rill_package_file("app", "www", name),
+    algo = "xxhash64"
+  )
+  paste0("rill-assets/", name, "?v=", version)
+}
+
+# bslib doesn't pass attributes on to the pane itself, which is the landmark a
+# screen reader lists.
+name_panes <- function(layout) {
+  names <- c(
+    navigation_sidebar = "Library",
+    story_sidebar = "Stories",
+    reader_agent_sidebar = "Ask Rill"
+  )
+  query <- htmltools::tagQuery(layout)
+  for (id in names(names)) {
+    query$find(paste0("#", id))$addAttrs(`aria-label` = names[[id]])
+  }
+  query$allTags()
 }

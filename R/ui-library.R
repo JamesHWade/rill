@@ -7,198 +7,164 @@ feed_navigation_ui <- function(
   selected_folder,
   open_feed_groups
 ) {
-  all_unread <- sum(feed_rows$unread_count, na.rm = TRUE)
-  all_active <- is.null(selected_feed()) &&
-    !length(selected_group_ids()) &&
-    !selected_ungrouped() &&
-    is.null(selected_folder())
-  links <- list(shiny::tags$button(
-    type = "button",
-    class = paste("feed-link", if (all_active) "is-active"),
-    `aria-current` = if (all_active) "true" else NULL,
-    onclick = "rillSelectFeed(null)",
-    shiny::tags$span("All feeds"),
-    shiny::tags$small(all_unread)
-  ))
+  feed_link <- function(feed) {
+    library_link_ui(
+      feed$title[[1L]],
+      feed$unread_count[[1L]],
+      active = identical(selected_feed(), as.character(feed$feed_id[[1L]])),
+      select = "rillSelectFeed",
+      id = as.character(feed$feed_id[[1L]]),
+      mark = source_mark_ui(feed$title[[1L]])
+    )
+  }
 
   # Groups the Reader expanded stay open when counts re-render.
-  open_groups <- unlist(
-    open_feed_groups(),
-    use.names = FALSE
-  )
+  open_groups <- unlist(open_feed_groups(), use.names = FALSE)
   index <- navigation_groups()
-  links <- c(
-    links,
-    lapply(seq_along(index$group_ids), function(i) {
-      id <- index$group_ids[[i]]
-      group_name <- index$names[[i]]
-      rows <- feed_rows[index$rows[[i]], , drop = FALSE]
-      active <- if (nzchar(id)) {
-        id %in% selected_group_ids()
-      } else {
-        selected_ungrouped()
-      }
-      group_key <- if (nzchar(id)) id else "ungrouped"
-      shiny::tags$div(
-        class = "feed-folder",
-        shiny::tags$button(
-          type = "button",
-          class = paste("feed-link", if (active) "is-active"),
-          `aria-current` = if (active) "true" else NULL,
-          onclick = sprintf(
-            "rillSelectGroup(%s)",
-            jsonlite::toJSON(id, auto_unbox = TRUE)
-          ),
-          shiny::tags$span(group_name),
-          shiny::tags$small(index$unread[[i]])
+  groups <- lapply(seq_along(index$group_ids), function(i) {
+    id <- index$group_ids[[i]]
+    name <- index$names[[i]]
+    rows <- feed_rows[index$rows[[i]], , drop = FALSE]
+    key <- if (nzchar(id)) id else "ungrouped"
+    open <- key %in% open_groups || isTRUE(selected_feed() %in% rows$feed_id)
+    shiny::tags$div(
+      class = "feed-folder",
+      library_link_ui(
+        name,
+        index$unread[[i]],
+        active = if (nzchar(id)) {
+          id %in% selected_group_ids()
+        } else {
+          selected_ungrouped()
+        },
+        select = "rillSelectGroup",
+        id = id
+      ),
+      shiny::tags$details(
+        `data-group-key` = key,
+        open = if (open) "open",
+        shiny::tags$summary(
+          bsicons::bs_icon("chevron-right"),
+          shiny::tags$span(
+            class = "visually-hidden",
+            paste(
+              nrow(rows),
+              if (nrow(rows) == 1L) "feed in" else "feeds in",
+              name
+            )
+          )
         ),
-        shiny::tags$details(
-          `data-group-key` = group_key,
-          open = if (
-            (!is.null(selected_feed()) &&
-              selected_feed() %in% rows$feed_id) ||
-              group_key %in% open_groups
-          ) {
-            "open"
-          } else {
-            NULL
-          },
-          shiny::tags$summary(paste(
-            nrow(rows),
-            if (nrow(rows) == 1L) "feed in" else "feeds in",
-            group_name
-          )),
-          lapply(seq_len(nrow(rows)), function(index) {
-            feed <- rows[index, , drop = FALSE]
-            active <- identical(
-              selected_feed(),
-              as.character(feed$feed_id)
-            )
-            shiny::tags$button(
-              type = "button",
-              class = paste("feed-link", if (active) "is-active"),
-              `aria-current` = if (active) "true" else NULL,
-              onclick = sprintf(
-                "rillSelectFeed(%s)",
-                jsonlite::toJSON(
-                  as.character(feed$feed_id),
-                  auto_unbox = TRUE
-                )
-              ),
-              title = feed$title,
-              shiny::tags$span(feed$title),
-              shiny::tags$small(feed$unread_count)
-            )
-          })
-        )
+        lapply(seq_len(nrow(rows)), \(row) feed_link(rows[row, , drop = FALSE]))
       )
-    })
-  )
+    )
+  })
   captures <- feed_rows[feed_rows$source_kind == "capture", , drop = FALSE]
-  links <- c(
-    links,
-    lapply(seq_len(nrow(captures)), function(i) {
-      feed <- captures[i, , drop = FALSE]
-      active <- identical(selected_feed(), feed$feed_id[[1]])
-      shiny::tags$button(
-        type = "button",
-        class = paste("feed-link", if (active) "is-active"),
-        `aria-current` = if (active) "true" else NULL,
-        onclick = sprintf(
-          "rillSelectFeed(%s)",
-          jsonlite::toJSON(feed$feed_id[[1]], auto_unbox = TRUE)
-        ),
-        shiny::tags$span(feed$title),
-        shiny::tags$small(feed$unread_count)
-      )
-    })
+
+  shiny::tagList(
+    library_link_ui(
+      "All feeds",
+      sum(feed_rows$unread_count, na.rm = TRUE),
+      active = is.null(selected_feed()) &&
+        !length(selected_group_ids()) &&
+        !selected_ungrouped() &&
+        is.null(selected_folder()),
+      select = "rillSelectFeed"
+    ),
+    groups,
+    lapply(
+      seq_len(nrow(captures)),
+      \(row) feed_link(captures[row, , drop = FALSE])
+    )
   )
-  shiny::tagList(links)
+}
+
+library_link_ui <- function(
+  title,
+  unread,
+  active,
+  select,
+  id = NULL,
+  mark = NULL
+) {
+  shiny::tags$button(
+    type = "button",
+    class = paste(c("feed-link", if (active) "is-active"), collapse = " "),
+    `aria-current` = if (active) "true",
+    onclick = sprintf(
+      "%s(%s)",
+      select,
+      jsonlite::toJSON(id, auto_unbox = TRUE, null = "null")
+    ),
+    title = title,
+    mark,
+    shiny::tags$span(class = "feed-link-title", title),
+    if (isTRUE(unread > 0L)) shiny::tags$small(unread)
+  )
+}
+
+library_view_choices <- function() {
+  views <- list(
+    unread = c("inbox", "Unread"),
+    all = c("archive", "All stories"),
+    starred = c("star", "Starred"),
+    saved = c("bookmark", "Saved"),
+    today = c("calendar-day", "Today"),
+    week = c("calendar-week", "This week"),
+    month = c("calendar-month", "This month")
+  )
+  list(
+    names = lapply(unname(views), function(view) {
+      shiny::tags$span(
+        class = "nav-choice",
+        bsicons::bs_icon(view[[1L]]),
+        view[[2L]]
+      )
+    }),
+    values = names(views)
+  )
 }
 
 navigation_sidebar_ui <- function(config) {
+  views <- library_view_choices()
   bslib::sidebar(
     shiny::tags$header(
-      class = "compact-library-header",
-      shiny::tags$button(
-        type = "button",
-        class = "compact-surface-back",
-        onclick = "rillCloseLibrary()",
-        bsicons::bs_icon("arrow-left"),
-        shiny::tags$span("Back")
-      ),
-      shiny::tags$h1("Library")
-    ),
-    shiny::tags$div(
       class = "brand",
       rill_otter_mark("brand-mark"),
-      shiny::tags$div(
-        shiny::tags$strong(config$app_name),
-        shiny::tags$small("Personal reader")
+      shiny::tags$h2(
+        class = "library-heading",
+        config$app_name,
+        shiny::tags$span(class = "visually-hidden", "Library")
+      ),
+      if (config$demo_mode) {
+        shiny::tags$small("Demo", title = "Changes reset when Rill restarts")
+      },
+      icon_button(
+        "Hide Library",
+        "layout-sidebar",
+        class = "library-hide",
+        onclick = "rillToggleLibrary()"
       )
     ),
-    if (config$demo_mode) {
-      shiny::tags$div(
-        class = "mode-badge",
-        "Demo data \u00b7 resets on restart"
+    shiny::tags$div(
+      class = "library-views",
+      shiny::tags$button(
+        type = "button",
+        class = "feed-link",
+        onclick = "rillShowOrientation()",
+        bsicons::bs_icon("compass"),
+        shiny::tags$span("Orientation")
+      ),
+      shiny::radioButtons(
+        "view",
+        label = shiny::tags$span(class = "visually-hidden", "Stories to show"),
+        choiceNames = views$names,
+        choiceValues = views$values,
+        selected = "unread"
       )
-    } else {
-      NULL
-    },
-    shiny::radioButtons(
-      "view",
-      label = NULL,
-      choiceNames = list(
-        shiny::tags$span(
-          class = "nav-choice",
-          bsicons::bs_icon("inbox"),
-          "Unread"
-        ),
-        shiny::tags$span(
-          class = "nav-choice",
-          bsicons::bs_icon("archive"),
-          "All stories"
-        ),
-        shiny::tags$span(
-          class = "nav-choice",
-          bsicons::bs_icon("star"),
-          "Starred"
-        ),
-        shiny::tags$span(
-          class = "nav-choice",
-          bsicons::bs_icon("bookmark"),
-          "Saved"
-        ),
-        shiny::tags$span(
-          class = "nav-choice nav-choice-temporal-first",
-          bsicons::bs_icon("calendar-day"),
-          "Today"
-        ),
-        shiny::tags$span(
-          class = "nav-choice",
-          bsicons::bs_icon("calendar-week"),
-          "This week"
-        ),
-        shiny::tags$span(
-          class = "nav-choice",
-          bsicons::bs_icon("calendar-month"),
-          "This month"
-        )
-      ),
-      choiceValues = c(
-        "unread",
-        "all",
-        "starred",
-        "saved",
-        "today",
-        "week",
-        "month"
-      ),
-      selected = "unread"
     ),
     shiny::tags$div(
       class = "feed-heading",
-      shiny::tags$span("Feeds"),
+      shiny::tags$h2("Feeds"),
       shiny::actionButton(
         "refresh_feeds",
         label = bsicons::bs_icon("arrow-repeat"),
@@ -208,41 +174,67 @@ navigation_sidebar_ui <- function(config) {
       )
     ),
     shiny::uiOutput("feed_refresh_activity"),
-    shiny::uiOutput(
-      "feed_nav",
-      container = shiny::tags$nav,
-      class = "feed-list",
-      `aria-label` = "Feeds"
-    ),
-    group_reading_control_ui(),
     shiny::tags$div(
-      class = "sidebar-footer",
-      shiny::uiOutput("recent_answer_control"),
-      shiny::uiOutput(shiny::NS("access_requests", "launcher")),
-      shiny::uiOutput("orientation_destination_settings"),
-      appearance_control_ui(),
-      if (isTRUE(config$reader_memory_enabled)) reader_memory_ui("memory"),
-      shiny::actionButton(
-        "manage_feeds",
-        "Manage feeds",
-        class = "btn-manage-feeds"
+      class = "feed-scroll",
+      shiny::uiOutput(
+        "feed_nav",
+        container = shiny::tags$nav,
+        class = "feed-list",
+        `aria-label` = "Feeds"
       ),
-      identity_sign_out_ui(config),
+      group_reading_control_ui()
+    ),
+    shiny::tags$footer(
+      class = "sidebar-footer",
       shiny::uiOutput(
         "sidebar_status",
         container = shiny::tags$div,
         `aria-live` = "polite",
         `aria-atomic` = "true"
+      ),
+      shiny::uiOutput("recent_answer_control"),
+      shiny::tags$div(
+        class = "sidebar-tools",
+        shiny::actionButton(
+          "manage_feeds",
+          "Manage feeds",
+          icon = bsicons::bs_icon("plus-lg"),
+          class = "btn-manage-feeds"
+        ),
+        settings_menu_ui(config)
       )
     ),
     id = "navigation_sidebar",
     class = "nav-sidebar",
-    width = "230px",
+    width = "236px",
     open = list(desktop = "open", mobile = "closed"),
     resizable = TRUE,
     fillable = TRUE,
     padding = 0,
     gap = 0
+  )
+}
+
+settings_menu_ui <- function(config) {
+  rill_menu(
+    icon_button("Settings", "gear", class = "settings-trigger"),
+    class = "settings-menu",
+    shiny::tags$section(
+      shiny::tags$h3("Appearance"),
+      appearance_control_ui()
+    ),
+    shiny::tags$section(
+      shiny::tags$h3("Orientation"),
+      shiny::uiOutput("orientation_destination_settings")
+    ),
+    if (isTRUE(config$reader_memory_enabled)) {
+      shiny::tags$section(
+        shiny::tags$h3("Reader Memory"),
+        reader_memory_ui("memory")
+      )
+    },
+    shiny::uiOutput(shiny::NS("access_requests", "launcher")),
+    identity_sign_out_ui(config)
   )
 }
 

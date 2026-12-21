@@ -14,7 +14,9 @@ try {
   await page.goto(`${url}?tools=fixture`);
   await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
   await page.locator('.orientation-read').first().click();
-  await page.getByRole('button', {name: 'Focus Ask Rill', exact: true}).first().click();
+  await page.waitForSelector('#reader-document');
+  await page.locator('.reader-agent-trigger').click();
+  await page.locator('.reader-agent-heading .pane-focus').click();
   await page.waitForFunction(() =>
     document.getElementById('reader_agent_sidebar').getBoundingClientRect().width >= innerWidth - 1);
   await page.evaluate(() => Shiny.setInputValue('audit_document_result', 1, {priority: 'event'}));

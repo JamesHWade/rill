@@ -22,14 +22,14 @@ try {
     await page.waitForFunction(view => document.querySelector('.queue-batch')?.dataset.queueView === view &&
       document.querySelector('#story_list').getAttribute('aria-busy') === 'false', view);
     assert.equal(await page.locator('.story-row').count(), 30);
-    assert.equal(await page.locator('.reader-pane').isVisible(), false);
-    assert.ok((await page.locator('.story-pane').boundingBox()).width > 900);
+    assert.equal(await page.locator('.reader-pane').isVisible(), true,
+      'The queue keeps its place beside the reader');
   }
-  await page.locator('.rill-skip-link').focus();
+  await page.locator('[data-rill-skip="story_sidebar"]').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.activeElement?.classList.contains('story-card'));
   console.log('view transitions and skip link passed');
-  await page.screenshot({path: new URL('1440-queue-primary.png', output).pathname});
+  await page.screenshot({path: new URL('1440-queue.png', output).pathname});
   await page.evaluate(() => { window.retainedRow = document.querySelector('.story-row'); });
   await page.getByRole('button', {name: 'Show 30 more stories'}).click();
   await page.waitForFunction(() => document.querySelectorAll('.story-row').length === 60);
