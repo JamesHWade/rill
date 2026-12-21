@@ -73,6 +73,11 @@ Run `node undo.mjs` to check that marking every story as read says how many it
 changes and can be undone from the keyboard, on a phone and a desktop.
 Screenshots go to `artifacts/undo/`.
 
+Run `node questions.mjs` to check that the first question waits for the Reader to
+agree, that it survives **Not now**, and that Settings turns questions off,
+using only the keyboard. `?questions=ask` starts the fixture without that
+agreement. Screenshots go to `artifacts/questions/`.
+
 Run `node passages.mjs` to check passages at the same widths: asking about a
 selection, opening a citation from the keyboard, showing it in the story, and
 copying an answer. The fixture app answers with a stand-in, so nothing goes to a

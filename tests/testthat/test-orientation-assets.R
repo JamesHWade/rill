@@ -157,12 +157,12 @@ testthat::test_that("Orientation browser actions preserve their source surface",
   )
   testthat::expect_match(
     javascript,
-    'document.addEventListener("hide.bs.modal", restoreOrientationModalFocus)',
+    'document.addEventListener("hide.bs.modal", restoreDestinationModalFocus)',
     fixed = TRUE
   )
   testthat::expect_match(
     javascript,
-    'document.addEventListener("hidden.bs.modal", restoreOrientationModalFocus)',
+    'document.addEventListener("hidden.bs.modal", restoreDestinationModalFocus)',
     fixed = TRUE
   )
   testthat::expect_match(

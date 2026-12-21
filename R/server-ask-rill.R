@@ -84,6 +84,8 @@ show_ask_rill_note <- function(text) {
 #   question box above whatever the Reader has written there.
 # * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
 # * `retry_agent_run` repeats a question that ended without an answer.
+# * `questions_enable` and `questions_disable`, in Settings, and
+#   `questions_confirm`, in the dialog, say whether Rill may send questions.
 #
 # The result is a list:
 # * `run()`: the newest question about the open Document, or NULL.
@@ -112,6 +114,8 @@ ask_rill_server <- function(
   close_answer <- \() NULL
   partials <- list()
   request_count <- 0L
+  destination_changes <- shiny::reactiveVal(0L)
+  held <- NULL
 
   read_ledger <- function(code, default = NULL) {
     tryCatch(code, error = function(error) {
@@ -264,21 +268,60 @@ ask_rill_server <- function(
   })
 
   # Show the conversation as it now stands, and hand the question back.
-  refuse <- function(question, document) {
+  refuse <- function(question, document, why = NULL) {
     shown_document_id <<- NULL
     clear_reader_chat(session)
     show_document(document)
     return_reader_question(session, question)
-    show_ask_rill_note(
-      "Rill is still answering your last question. Wait for it, or stop it."
+    if (!is.null(why)) {
+      show_ask_rill_note(why)
+    }
+    invisible(NULL)
+  }
+
+  destination_state <- function() {
+    question_destination_state(store, reader_id, config)
+  }
+  confirm_destination <- function(state, from_settings = FALSE) {
+    shiny::showModal(question_destination_confirmation_ui(
+      state,
+      memory = !is.null(memory_access),
+      from_settings = from_settings
+    ))
+  }
+  # Another session may have changed the Reader's choice, so every question
+  # looks it up. A question that has to wait stays in the question box.
+  hold <- function(state, question, document, request_key, retry_of) {
+    destination_changes(shiny::isolate(destination_changes()) + 1L)
+    if (is.null(retry_of)) {
+      refuse(question, document)
+    }
+    if (!is.null(state$missing)) {
+      show_ask_rill_note(question_destination_problem(state))
+      return(invisible(NULL))
+    }
+    held <<- list(
+      question = question,
+      document = document,
+      request_key = request_key,
+      retry_of = retry_of
     )
+    confirm_destination(state)
     invisible(NULL)
   }
 
   ask <- function(question, document, request_key, retry_of = NULL) {
     live <- live_question()
     if (!is.null(live) && !identical(live$run$request_key, request_key)) {
-      return(refuse(question, document))
+      return(refuse(
+        question,
+        document,
+        "Rill is still answering your last question. Wait for it, or stop it."
+      ))
+    }
+    destination <- destination_state()
+    if (!identical(destination$status, "allowed")) {
+      return(hold(destination, question, document, request_key, retry_of))
     }
     asked <- tryCatch(
       ask_rill(
@@ -453,9 +496,58 @@ ask_rill_server <- function(
   # The composer has no Stop button while Rill answers about another story.
   shiny::observeEvent(input$stop_other_answer, stop_answer(), ignoreInit = TRUE)
 
+  shiny::observeEvent(
+    input$questions_enable,
+    {
+      held <<- NULL
+      state <- destination_state()
+      if (is.null(state$missing)) {
+        confirm_destination(state, from_settings = TRUE)
+      }
+    },
+    ignoreInit = TRUE
+  )
+  shiny::observeEvent(
+    input$questions_disable,
+    {
+      set_questions_enabled(store, reader_id, FALSE, config)
+      destination_changes(destination_changes() + 1L)
+      stop_answer()
+      focus_destination_settings(session, "questions")
+    },
+    ignoreInit = TRUE
+  )
+  shiny::observeEvent(
+    input$questions_confirm,
+    {
+      set_questions_enabled(store, reader_id, TRUE, config)
+      destination_changes(destination_changes() + 1L)
+      shiny::removeModal()
+      waiting <- held
+      held <<- NULL
+      if (is.null(waiting)) {
+        focus_destination_settings(session, "questions")
+        return()
+      }
+      if (is.null(waiting$retry_of)) {
+        return_reader_question(session, "")
+        reader_chat_say(session, waiting$question, role = "user")
+      }
+      do.call(ask, waiting)
+    },
+    ignoreInit = TRUE
+  )
+
+  output$question_destination_settings <- shiny::renderUI({
+    destination_changes()
+    question_destination_settings_ui(destination_state())
+  })
+
   output$reader_agent_status <- shiny::renderUI({
     current <- open_document()
+    destination_changes()
     shiny::tagList(
+      question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
       reader_agent_status_ui(run(), elsewhere())
     )

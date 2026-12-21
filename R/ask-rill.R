@@ -150,6 +150,7 @@ ask_rill <- function(
   if (!is.null(existing)) {
     return(list(run = existing))
   }
+  assert_question_destination(store, reader_id, config)
 
   pinned <- retry_of$pinned_inputs
   if (!is.null(retry_of)) {

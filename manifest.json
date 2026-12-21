@@ -2782,7 +2782,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "397026b8438dab2cf6e9c2fbc6affe12"
+      "checksum": "338089ffeec9f7ffa8a5e245ed46ef7e"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -2803,7 +2803,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "051814be1b3ac297c7532eb886611103"
+      "checksum": "39c7182390e7ee07106df8af09abed9a"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2869,7 +2869,7 @@
       "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
     },
     "R/db.R": {
-      "checksum": "1a078a7cd24932446e250a1d7690f0aa"
+      "checksum": "7c885a4c0855d5d5b7ae418285da81e9"
     },
     "R/defuddle.R": {
       "checksum": "065005455babc0d203b617d18edf3252"
@@ -2893,10 +2893,7 @@
       "checksum": "be2b9d99930fe30da9b94bd8dee3caab"
     },
     "R/orientation-diagnostics.R": {
-      "checksum": "1098460366837f07f1bb87e618b358e9"
-    },
-    "R/orientation-destination.R": {
-      "checksum": "29c52aa7d462b88718c44f2583edfb5b"
+      "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
       "checksum": "546dccd5cd1ffaa5f8d6e9b201c9145a"
@@ -2914,7 +2911,7 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "b11bb32bcf19dd20aac59f5b6432c2c2"
+      "checksum": "ea3d58c3c23337a3a29f2b3de1edafcf"
     },
     "R/server.R": {
       "checksum": "cee1037fc4ee1cac89964f049a8c7939"
@@ -2977,16 +2974,16 @@
       "checksum": "0fae7ae80605e92ee885f52225c9cfe6"
     },
     "R/server-orientation.R": {
-      "checksum": "cf0c1ad2913130f3df5be090fef5e61d"
+      "checksum": "8ffd180a099561ea281e6436158e472d"
     },
     "R/ui-groups.R": {
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "ce88caec55f9e564878695a584b33172"
+      "checksum": "5dba4c1224400863b3527f0c3c144176"
     },
     "R/ui-orientation.R": {
-      "checksum": "c688ff0284a506e39f0f25423a5d2d3d"
+      "checksum": "d18dc997e11fbf463e378f5d6068c118"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
@@ -3052,10 +3049,10 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "944414df9b56b172ff88b6d3dc28d17d"
+      "checksum": "ab7c421e7704c8f6957b0e5fa2066ae6"
     },
     "R/server-ask-rill.R": {
-      "checksum": "3d9e99f7fb75257c625305ac07fc1b1d"
+      "checksum": "5e422e6196aedf7cf1b5afff5e581e28"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
@@ -3068,6 +3065,15 @@
     },
     "inst/app/www/passage.js": {
       "checksum": "e64c403dbe47a19e687164e989288cf8"
+    },
+    "R/data-destination.R": {
+      "checksum": "0ccdf1235f5bdf51eddd02bf71a313d5"
+    },
+    "R/ui-data-destination.R": {
+      "checksum": "c9ba7a548e90111759a63f68808f6f1d"
+    },
+    "inst/sql/022_data_destinations.sql": {
+      "checksum": "e4604c9e5f22c7bd75a74c277ff299eb"
     }
   },
   "users": null

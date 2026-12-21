@@ -415,8 +415,8 @@ testthat::test_that("Orientation settings disclose their Data Destination", {
     "orientation-confirmation-title"
   )
   testthat::expect_identical(
-    confirmation$attribs$`data-rill-orientation-confirmation`,
-    ""
+    confirmation$attribs$`data-rill-destination-confirmation`,
+    "orientation"
   )
   testthat::expect_identical(confirmation$attribs$role, "dialog")
   dialog_roles <- gregexpr('role="dialog"', confirmation_html, fixed = TRUE)

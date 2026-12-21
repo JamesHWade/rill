@@ -142,8 +142,16 @@ sample_rill_data <- function() {
         "the story for what the text supports. Numbers in an answer open those",
         "passages, and each one can be shown in the story."
       ),
-      "Choose the model before starting Rill, for example:",
-      "    RILL_AGENT_MODEL=openai\n    OPENAI_API_KEY=your-key",
+      paste(
+        "Choose the model before starting Rill, and link to the provider's data",
+        "policy, which Rill shows you before it sends anything. For example:"
+      ),
+      paste(
+        "    RILL_AGENT_MODEL=openai",
+        "    OPENAI_API_KEY=your-key",
+        "    RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/",
+        sep = "\n"
+      ),
       "Without a provider key, questions end with an error message.",
       sep = "\n\n"
     ),

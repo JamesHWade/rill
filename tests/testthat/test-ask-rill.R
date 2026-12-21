@@ -86,6 +86,7 @@ testthat::test_that("a question pins its inputs, streams, and keeps its answer",
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   store <- rill_store(config)
+  allow_test_questions(store, config)
   document <- store$memory$documents[[1L]]
   fakes <- local_fake_reader_agents()
   provenance <- list(card_id = "card")
@@ -162,6 +163,7 @@ testthat::test_that("an answer is stored with the passages it uses", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   store <- rill_store(config)
+  allow_test_questions(store, config)
   fakes <- local_fake_reader_agents()
   ask <- function() {
     ask_rill(
@@ -206,6 +208,7 @@ testthat::test_that("a question continues the conversation about its Document", 
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   store <- rill_store(config)
+  allow_test_questions(store, config)
   documents <- store$memory$documents[1:2]
   fakes <- local_fake_reader_agents()
   ask <- function(question, document = documents[[1L]], answer = NULL, ...) {
@@ -265,6 +268,7 @@ testthat::test_that("a question continues the conversation about its Document", 
   )
 
   config$agent_model <- "anthropic/another-model"
+  allow_test_questions(store, config)
   moved <- ask("Why?", answer = "Because.")
   testthat::expect_null(fakes$latest()$turns)
   testthat::expect_identical(moved$new_conversation, TRUE)
@@ -296,6 +300,7 @@ testthat::test_that("an agent that can't be set up leaves a failed run behind", 
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   store <- rill_store(config)
+  allow_test_questions(store, config)
   testthat::local_mocked_bindings(
     rill_reader_agent = \(...) rlang::abort("No key.", class = "test_no_key")
   )
@@ -322,6 +327,7 @@ testthat::test_that("a retry is refused once its conditions have changed", {
   config <- ask_rill_test_config()
   config$agent_model <- "openai/gpt-test"
   store <- rill_store(config)
+  allow_test_questions(store, config)
   document <- store$memory$documents[[1L]]
   fakes <- local_fake_reader_agents()
   ask <- function(memory_access = NULL, retry_of = NULL) {
@@ -373,9 +379,45 @@ testthat::test_that("a retry is refused once its conditions have changed", {
   testthat::expect_length(fakes$agents, 2L)
 
   config$agent_model <- "anthropic/another-model"
+  allow_test_questions(store, config)
   testthat::expect_error(
     ask(retry_of = without_memory),
     class = "rill_agent_runtime_changed"
   )
   testthat::expect_length(store$memory$agent_runs, runs)
+})
+
+testthat::test_that("a question isn't sent before the Reader agrees", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  ask <- function(reader_id, config) {
+    ask_rill(
+      store,
+      config,
+      reader_id = reader_id,
+      session_id = "session",
+      document = store$memory$documents[[1L]],
+      question = "Why?",
+      request_key = rill_id("ask", stats::runif(1))
+    )
+  }
+  allow_test_questions(store, config, "reader-2")
+
+  refused <- "rill_question_destination_unconfirmed"
+  testthat::expect_error(ask("reader-1", config), class = refused)
+  elsewhere <- config
+  elsewhere$agent_base_url <- "https://models.example/v1"
+  testthat::expect_error(ask("reader-2", elsewhere), class = refused)
+  testthat::expect_length(fakes$agents, 0L)
+  testthat::expect_length(
+    Filter(\(run) identical(run$kind, "question"), store$memory$agent_runs),
+    0L
+  )
+
+  testthat::expect_identical(
+    ask("reader-2", config)$run$status,
+    "running"
+  )
 })

@@ -976,39 +976,39 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   font-size: 0.875rem;
 }
 
-.orientation-destination-settings {
+.data-destination-settings {
   font-size: 0.875rem;
   line-height: 1.45;
 }
 
-.orientation-destination-settings summary {
+.data-destination-settings summary {
   padding: 4px 0;
   cursor: pointer;
 }
 
-.orientation-destination-name {
+.data-destination-name {
   font-weight: 700;
 }
 
-.orientation-destination-body {
+.data-destination-body {
   display: grid;
   gap: 8px;
   padding-top: 6px;
 }
 
-.orientation-destination-body p {
+.data-destination-body p {
   margin: 0;
 }
 
-.orientation-destination-caveat {
+.data-destination-caveat {
   color: var(--muted);
 }
 
-.orientation-destination-endpoint code {
+.data-destination-endpoint code {
   overflow-wrap: anywhere;
 }
 
-.orientation-destination-body .btn {
+.data-destination-body .btn {
   width: 100%;
   white-space: normal;
 }
@@ -2129,6 +2129,7 @@ div.story-list.shiny-html-output {
   font-weight: 400;
 }
 
+.reader-agent-note,
 .reader-agent-run-status,
 .reader-agent-retry {
   display: flex;
@@ -2707,13 +2708,13 @@ div.story-list.shiny-html-output {
   background: var(--paper);
 }
 
-.modal-content .btn-default {
+.modal-content .btn-default:not(.btn-primary) {
   border-color: var(--green);
   color: var(--ink);
   background-color: var(--paper);
 }
 
-.modal-content .btn-default:is(:hover, :focus-visible, :active) {
+.modal-content .btn-default:not(.btn-primary):is(:hover, :focus-visible, :active) {
   color: var(--on-primary);
   background-color: var(--green);
 }
@@ -3271,7 +3272,7 @@ div.story-list.shiny-html-output {
 
   .orientation-evidence summary,
   .orientation-evaluated summary,
-  .orientation-destination-settings summary {
+  .data-destination-settings summary {
     box-sizing: border-box;
     min-height: 2.75rem;
     padding-block: 12px;

@@ -32,7 +32,7 @@ orientation_known_error_classes <- function() {
     "rill_orientation_agent_stopped",
     "rill_orientation_confirmation_required",
     "rill_orientation_destination_disabled",
-    "rill_orientation_destination_invalid",
+    "rill_data_destination_invalid",
     "rill_orientation_duplicate_submission",
     "rill_orientation_endpoint_required",
     "rill_orientation_invalid",

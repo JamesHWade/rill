@@ -1,24 +1,27 @@
-orientation_destination_record <- function(store, reader_id) {
+# Each Reader decides where Rill may send their stories, once for Orientation
+# and once for questions. A choice holds for one exact destination.
+data_destination_record <- function(store, reader_id, purpose) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM orientation_destination_settings",
-        "WHERE reader_id = $1"
+        "SELECT * FROM data_destination_settings",
+        "WHERE reader_id = $1 AND purpose = $2"
       ),
-      params = list(reader_id)
+      params = list(reader_id, purpose)
     )
     if (!nrow(rows)) {
       return(NULL)
     }
     return(as.list(rows[1L, , drop = FALSE]))
   }
-  store$memory$orientation_destination_settings[[reader_id]] %||% NULL
+  store$memory$data_destination_settings[[purpose]][[reader_id]]
 }
 
-validate_orientation_destination_setting <- function(setting) {
+validate_data_destination_setting <- function(setting) {
   required <- c(
     "reader_id",
+    "purpose",
     "enabled",
     "destination_id",
     "destination_name",
@@ -27,8 +30,8 @@ validate_orientation_destination_setting <- function(setting) {
   )
   if (!is.list(setting) || any(!required %in% names(setting))) {
     cli::cli_abort(
-      "The Orientation destination setting is incomplete.",
-      class = "rill_orientation_destination_invalid"
+      "The data destination setting is incomplete.",
+      class = "rill_data_destination_invalid"
     )
   }
   valid_scalar_string <- function(value) {
@@ -57,6 +60,8 @@ validate_orientation_destination_setting <- function(setting) {
     is.na(policy_url)
   if (
     !valid_scalar_string(setting$reader_id) ||
+      !valid_scalar_string(setting$purpose) ||
+      !setting$purpose %in% c("orientation", "questions") ||
       !valid_scalar_string(setting$destination_id) ||
       !valid_scalar_string(setting$destination_name) ||
       !is.logical(setting$enabled) ||
@@ -67,26 +72,26 @@ validate_orientation_destination_setting <- function(setting) {
       external_enabled_without_policy
   ) {
     cli::cli_abort(
-      "The Orientation destination setting violates its consent contract.",
-      class = "rill_orientation_destination_invalid"
+      "The data destination setting violates its consent contract.",
+      class = "rill_data_destination_invalid"
     )
   }
   setting
 }
 
-store_save_orientation_destination <- function(store, setting) {
-  setting <- validate_orientation_destination_setting(setting)
+store_save_data_destination <- function(store, setting) {
+  setting <- validate_data_destination_setting(setting)
   if (identical(store$mode, "postgres")) {
     DBI::dbExecute(
       store$pool,
       paste(
-        "INSERT INTO orientation_destination_settings (",
+        "INSERT INTO data_destination_settings (",
         paste(
           "reader_id, enabled, destination_id, destination_name,",
-          "destination_kind, policy_url, confirmed_at, updated_at"
+          "destination_kind, policy_url, confirmed_at, updated_at, purpose"
         ),
-        ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        "ON CONFLICT (reader_id) DO UPDATE SET",
+        ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        "ON CONFLICT (reader_id, purpose) DO UPDATE SET",
         paste(
           "enabled = EXCLUDED.enabled,",
           "destination_id = EXCLUDED.destination_id,",
@@ -105,12 +110,15 @@ store_save_orientation_destination <- function(store, setting) {
         setting$destination_kind,
         setting$policy_url %||% as.character(NA),
         setting$confirmed_at %||% as.POSIXct(NA, tz = "UTC"),
-        setting$updated_at
+        setting$updated_at,
+        setting$purpose
       )
     )
     return(invisible(setting))
   }
-  store$memory$orientation_destination_settings[[setting$reader_id]] <- setting
+  store$memory$data_destination_settings[[setting$purpose]][[
+    setting$reader_id
+  ]] <- setting
   invisible(setting)
 }
 
@@ -120,7 +128,7 @@ orientation_destination_state <- function(store, reader_id, config) {
     base_url = config$agent_base_url %||% "",
     policy_url = config$agent_policy_url %||% ""
   )
-  record <- orientation_destination_record(store, reader_id)
+  record <- data_destination_record(store, reader_id, "orientation")
   matches <- !is.null(record) &&
     identical(record$destination_id, destination$id)
   externally_confirmed <- matches &&
@@ -208,10 +216,11 @@ confirm_orientation_destination <- function(
     )
   }
   now <- as.POSIXct(confirmed_at, tz = "UTC")
-  store_save_orientation_destination(
+  store_save_data_destination(
     store,
     list(
       reader_id = reader_id,
+      purpose = "orientation",
       enabled = TRUE,
       destination_id = destination$id,
       destination_name = destination$name,
@@ -273,18 +282,19 @@ set_orientation_enabled <- function(
     )
   }
 
-  record <- orientation_destination_record(store, reader_id)
+  record <- data_destination_record(store, reader_id, "orientation")
   now <- as.POSIXct(updated_at, tz = "UTC")
   if (!isTRUE(enabled) && !is.null(record)) {
     record$enabled <- FALSE
     record$updated_at <- now
-    store_save_orientation_destination(store, record)
+    store_save_data_destination(store, record)
   } else {
     destination <- state$destination
-    store_save_orientation_destination(
+    store_save_data_destination(
       store,
       list(
         reader_id = reader_id,
+        purpose = "orientation",
         enabled = isTRUE(enabled),
         destination_id = destination$id,
         destination_name = destination$name,
@@ -296,4 +306,75 @@ set_orientation_enabled <- function(
     )
   }
   orientation_destination_state(store, reader_id, config)
+}
+
+# Whether Rill may send this Reader's questions, with the story each is about:
+# "allowed", "unconfirmed", "off", or "unconfigured" when Rill can't say where
+# they would go or which policy applies there. A model inside the installation
+# needs no confirmation. Turning questions off holds for every destination.
+question_destination_state <- function(store, reader_id, config) {
+  destination <- rill_agent_data_destination_details(
+    config$agent_model,
+    base_url = config$agent_base_url %||% "",
+    policy_url = config$agent_policy_url %||% ""
+  )
+  record <- data_destination_record(store, reader_id, "questions")
+  internal <- identical(destination$kind, "installation")
+  missing <- if (!isTRUE(destination$endpoint_ready)) {
+    "RILL_AGENT_BASE_URL"
+  } else if (!internal && is.na(destination$policy_url)) {
+    "RILL_AGENT_POLICY_URL"
+  }
+  confirmed <- identical(record$destination_id, destination$id)
+  list(
+    destination = destination,
+    missing = missing,
+    status = if (!is.null(missing)) {
+      "unconfigured"
+    } else if (!is.null(record) && !isTRUE(record$enabled)) {
+      "off"
+    } else if (internal || confirmed) {
+      "allowed"
+    } else {
+      "unconfirmed"
+    }
+  )
+}
+
+assert_question_destination <- function(store, reader_id, config) {
+  state <- question_destination_state(store, reader_id, config)
+  if (!identical(state$status, "allowed")) {
+    cli::cli_abort(
+      "You haven't agreed to send questions to {state$destination$name}.",
+      class = "rill_question_destination_unconfirmed"
+    )
+  }
+  invisible(state)
+}
+
+set_questions_enabled <- function(store, reader_id, enabled, config) {
+  state <- question_destination_state(store, reader_id, config)
+  if (enabled && !is.null(state$missing)) {
+    cli::cli_abort(
+      "Set {.envvar {state$missing}} before sending questions.",
+      class = "rill_question_destination_unconfigured"
+    )
+  }
+  destination <- state$destination
+  now <- as.POSIXct(Sys.time(), tz = "UTC")
+  store_save_data_destination(
+    store,
+    list(
+      reader_id = reader_id,
+      purpose = "questions",
+      enabled = enabled,
+      destination_id = destination$id,
+      destination_name = destination$name,
+      destination_kind = destination$kind,
+      policy_url = destination$policy_url,
+      confirmed_at = if (enabled && destination$kind == "external") now,
+      updated_at = now
+    )
+  )
+  question_destination_state(store, reader_id, config)
 }

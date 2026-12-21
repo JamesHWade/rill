@@ -174,11 +174,24 @@ uncited_answer <- function(text) {
 ask_rill_test_config <- function() {
   config <- rill_config()
   config$orientation_enabled <- FALSE
+  config$agent_policy_url <- "https://provider.example/privacy"
   config
 }
 
+allow_test_questions <- function(store, config, reader_id = config$actor_id) {
+  set_questions_enabled(store, reader_id, TRUE, config)
+}
+
 # The Ask Rill panel on its own. Tests open a story with `open(document)`.
-ask_rill_test_app <- function(store, config, memory_access = NULL) {
+ask_rill_test_app <- function(
+  store,
+  config,
+  memory_access = NULL,
+  allowed = TRUE
+) {
+  if (allowed) {
+    allow_test_questions(store, config)
+  }
   function(input, output, session) {
     selected <- shiny::reactiveVal(NULL)
     opened_from <- shiny::reactiveVal(NULL)

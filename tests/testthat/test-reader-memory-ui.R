@@ -312,8 +312,9 @@ testthat::test_that("memory lookup failures cannot create an empty pinned run", 
     RILL_IDENTITY_MODE = "local",
     RILL_READER_MEMORY_ENABLED = "true"
   )
-  config <- rill_config()
+  config <- ask_rill_test_config()
   store <- rill_store(config)
+  allow_test_questions(store, config)
   access <- reader_memory_access(store, config$actor_id)
   saved <- reader_memory_accept(
     access,
