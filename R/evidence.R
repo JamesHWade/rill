@@ -198,15 +198,6 @@ passage_question_max_characters <- function() {
 }
 
 # A question about a passage the Reader selected.
-passage_question <- function(passage, question = NULL) {
-  paste0(
-    "> ",
-    passage,
-    "\n\n",
-    if (store_scalar_string(question)) {
-      trimws(question)
-    } else {
-      "What does this passage mean?"
-    }
-  )
+passage_question <- function(passage, question) {
+  paste0("> ", passage, "\n\n", trimws(question))
 }

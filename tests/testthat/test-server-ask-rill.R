@@ -458,13 +458,27 @@ testthat::test_that("the Reader can ask about a passage they selected", {
       session$setInputs(ask_passage = NULL)
       session$setInputs(ask_passage = list(quote = quote, question = question))
     }
+    quote <- function(quote, draft = "") {
+      session$setInputs(quote_passage = NULL)
+      session$setInputs(quote_passage = list(quote = quote, draft = draft))
+    }
     select("Rill is a feed reader.")
     open(document)
     select("Words that aren't there.")
     select(NULL)
     session$setInputs(ask_passage = "Rill is a feed reader.")
     select(evidence_text(document$markdown) |> strrep(2L))
-    testthat::expect_length(notes, 5L)
+    quote("Words that aren't there.")
+    testthat::expect_length(notes, 6L)
+    testthat::expect_null(chat$returned)
+
+    quote("Rill is\n\n a feed reader.")
+    testthat::expect_identical(chat$returned, "> Rill is a feed reader.\n\n")
+    quote("a feed reader", "Is that all?")
+    testthat::expect_identical(
+      chat$returned,
+      "> a feed reader\n\nIs that all?"
+    )
     testthat::expect_length(fakes$agents, 0L)
     testthat::expect_identical(chat$messages, character())
 
@@ -481,7 +495,7 @@ testthat::test_that("the Reader can ask about a passage they selected", {
     fakes$latest()$end()
     wait_until(\() agent_run_ended(panel$run()), session)
 
-    select("a feed reader")
+    select("a feed reader", "")
     testthat::expect_identical(
       panel$run()$pinned_inputs$question,
       "> a feed reader\n\nWhat does this passage mean?"

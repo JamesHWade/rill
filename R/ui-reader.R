@@ -38,7 +38,8 @@ reader_pane_ui <- function(config) {
         class = "reader-scroll",
         tabindex = "-1",
         shiny::uiOutput("reader_header", container = shiny::tags$div),
-        shiny::uiOutput("reader_body", container = shiny::tags$div)
+        shiny::uiOutput("reader_body", container = shiny::tags$div),
+        passage_actions_ui()
       )
     ),
     sidebar = bslib::sidebar(
@@ -109,6 +110,27 @@ reader_pane_ui <- function(config) {
     padding = 0,
     gap = 0,
     height = "100%"
+  )
+}
+
+# Appears beside text the Reader selects in a story.
+passage_actions_ui <- function() {
+  action <- function(label, icon, action) {
+    shiny::tags$button(
+      type = "button",
+      onclick = sprintf("rillAskAboutPassage('%s', this)", action),
+      bsicons::bs_icon(icon),
+      label
+    )
+  }
+  shiny::tags$div(
+    id = "passage-actions",
+    class = "passage-actions",
+    role = "toolbar",
+    `aria-label` = "Selected passage",
+    hidden = NA,
+    action("Explain", "stars", "explain"),
+    action("Ask about this\u2026", "chat-left-quote", "ask")
   )
 }
 

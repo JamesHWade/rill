@@ -2782,7 +2782,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "873acdac591aeb41d475912431029177"
+      "checksum": "397026b8438dab2cf6e9c2fbc6affe12"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -2803,7 +2803,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "0af1e208153811c2db5a619f1c7c92e7"
+      "checksum": "df70b0076c24775d05f4bf9295999b6f"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2914,7 +2914,7 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "931a4f98b729d37955766a12b5db41d3"
+      "checksum": "b11bb32bcf19dd20aac59f5b6432c2c2"
     },
     "R/server.R": {
       "checksum": "f07957b312b00ae84e5ed043d8c08342"
@@ -2923,7 +2923,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "6d661bf89689ebe658555abc2e39c3af"
+      "checksum": "efbf6b422ff51d210626746216cec4e6"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -2932,7 +2932,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "e59134867f61a90fb82daba78de52cf1"
+      "checksum": "17082ff8f1b0a749fef4bfe89bc55cf6"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -2992,10 +2992,10 @@
       "checksum": "85a62f800a7d36e2dd86bbaeb3bd8aa5"
     },
     "R/ui-reader.R": {
-      "checksum": "7d800c3af327904b6a92d284a74c193d"
+      "checksum": "76be101e0c26a6c4a94e0bea6d826bf8"
     },
     "R/ui-shell.R": {
-      "checksum": "f662cbd90c9cf0b640315a4ce714082c"
+      "checksum": "05ec8d5a9ede3aef507ec72ac0e34181"
     },
     "R/identity-admissions.R": {
       "checksum": "6bd019d4eb31546f6db211c4e3c41639"
@@ -3046,7 +3046,7 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "adc4fc9ccfcba0c42233b6851282377d"
+      "checksum": "dafa769fec68859031ff7bab09a7f38e"
     },
     "R/agent-run-live.R": {
       "checksum": "8e3952670064a093af9b011fc660fe85"
@@ -3055,16 +3055,19 @@
       "checksum": "944414df9b56b172ff88b6d3dc28d17d"
     },
     "R/server-ask-rill.R": {
-      "checksum": "593ae58d9b10eacdbc01ccf0ea06d402"
+      "checksum": "3d9e99f7fb75257c625305ac07fc1b1d"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "f9b279d65c2e6da51beef1d9de047c27"
+      "checksum": "12abe8da1443a11d79b6bd1c3318d238"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
+    },
+    "inst/app/www/passage.js": {
+      "checksum": "e64c403dbe47a19e687164e989288cf8"
     }
   },
   "users": null

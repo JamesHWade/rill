@@ -8,7 +8,8 @@ ask_rill_greeting <- function() {
     c(
       paste(
         "I answer from this story, and show you the passages I rely on.",
-        "Ask your own question, or start with one of these:"
+        "Select any part of the story to ask about it, type a question, or",
+        "start with one of these:"
       ),
       "",
       paste0(
@@ -101,5 +102,16 @@ ask_rill_ready_ui <- function(title) {
       onclick = "rillReopenLastAnswer()",
       "Read it"
     )
+  )
+}
+
+copy_answer_ui <- function(run) {
+  shiny::tags$button(
+    type = "button",
+    class = "btn",
+    onclick = "rillCopyAnswer(this)",
+    `data-answer` = answer_plain_text(run$response_text),
+    bsicons::bs_icon("copy"),
+    shiny::tags$span(`aria-live` = "polite", "Copy answer")
   )
 }

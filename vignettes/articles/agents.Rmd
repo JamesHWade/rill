@@ -23,6 +23,11 @@ told to back its answer with passages from the story, to keep the story's
 claims apart from its own reading, and to say when the story doesn't answer the
 question.
 
+To ask about one part of a story, select it. **Explain** asks what the passage
+means, and **Ask about this** puts it in the question box for you to add your
+own question. The passage has to be in the story, and can be up to 2,000
+characters long.
+
 A number such as [1] in an answer opens the passage behind it, and **Show in
 story** finds that passage in the article. Rill looks up every passage in its
 copy of the story before the answer can use it, so the words you see are the

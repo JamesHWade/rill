@@ -19,3 +19,11 @@ testthat::test_that("the greeting offers questions to start with", {
     3L
   )
 })
+
+testthat::test_that("a copied answer has no citation markers", {
+  button <- copy_answer_ui(list(response_text = "It says so. [^1] It does."))
+  testthat::expect_identical(
+    button$attribs[["data-answer"]],
+    "It says so. It does."
+  )
+})

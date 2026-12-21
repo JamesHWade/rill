@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {chromium} from 'playwright';
+
+const url = process.env.RILL_BROWSER_URL || 'http://127.0.0.1:3876';
+assert.ok(['127.0.0.1', 'localhost'].includes(new URL(url).hostname));
+const output = new URL('../../artifacts/passages/', import.meta.url);
+await fs.mkdir(output, {recursive: true});
+const browser = await chromium.launch({channel: 'chrome', headless: true});
+const errors = [];
+
+const quiet = page => page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false'
+  && !document.documentElement.classList.contains('shiny-busy'));
+const composer = '#reader_chat [contenteditable]';
+
+async function audit(page) {
+  await page.addScriptTag({path: new URL('./node_modules/axe-core/axe.min.js', import.meta.url).pathname});
+  const found = await page.evaluate(async () => (await axe.run(document,
+    {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa']})).violations.map(v => [v.id, ...v.nodes.map(n => n.target.join(' '))]));
+  assert.deepEqual(found, []);
+}
+
+const select = (page, paragraph) => page.evaluate(paragraph => {
+  const range = document.createRange();
+  range.selectNodeContents(document.querySelectorAll('#reader-document p')[paragraph]);
+  getSelection().removeAllRanges();
+  getSelection().addRange(range);
+  return getSelection().toString();
+}, paragraph);
+
+const only = process.env.WIDTHS?.split(',').map(Number);
+async function passages(width) {
+  const touch = width < 768;
+  const context = await browser.newContext({
+    viewport: {width, height: 900}, reducedMotion: 'reduce', hasTouch: touch, isMobile: touch,
+    permissions: ['clipboard-read', 'clipboard-write']
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(45000);
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await quiet(page);
+  if (touch) await page.evaluate(() => window.rillOpenQueue());
+  await page.locator('.story-card').first().click();
+  await page.locator('#reader-document p').first().waitFor();
+  await quiet(page);
+  const actions = page.locator('#passage-actions');
+  assert.ok(await actions.isHidden());
+
+  // The actions sit by the selection, inside the article, and leave with it.
+  const passage = await select(page, 1);
+  await actions.waitFor();
+  const [bar, article] = [await actions.boundingBox(),
+    await page.locator('.reader-scroll').boundingBox()];
+  assert.ok(bar.x >= article.x && bar.x + bar.width <= article.x + article.width,
+    `The actions fit at ${width}px`);
+  await audit(page);
+  await page.screenshot({path: new URL(`select-${width}.png`, output).pathname});
+  await page.evaluate(() => getSelection().removeAllRanges());
+  await actions.waitFor({state: 'hidden'});
+
+  // Explain asks at once, and the answer cites the story.
+  await select(page, 1);
+  await actions.getByRole('button', {name: 'Explain'}).click();
+  const answer = page.locator('.shiny-chat-messages');
+  await answer.getByText('This answer is a fixture.').waitFor();
+  assert.match(await page.locator('.shiny-chat-user-message').innerText(),
+    new RegExp(`${passage.slice(0, 20)}[^]*What does this passage mean`));
+  const citation = answer.locator('.shiny-aside-pill').first();
+  await citation.focus();
+  await page.keyboard.press('Enter');
+  const show = page.getByRole('button', {name: 'Show in story'});
+  await show.waitFor();
+  await page.screenshot({path: new URL(`citation-${width}.png`, output).pathname});
+  await audit(page);
+
+  // Show in story marks the exact words, where the Reader can see them.
+  const cited = await show.getAttribute('data-quote');
+  await show.click();
+  await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
+  await page.waitForFunction(() => document.activeElement.closest('#reader-document'));
+  const mark = await page.evaluate(() => {
+    const range = [...CSS.highlights.get('rill-passage')][0];
+    const {top, bottom, left, width} = range.getBoundingClientRect();
+    const pane = document.querySelector('.reader-scroll').getBoundingClientRect();
+    const seen = document.elementFromPoint(left + width / 2, top + 8);
+    return {
+      text: range.toString().replace(/\s+/g, ' '),
+      inView: top >= pane.top && bottom <= pane.bottom && Boolean(seen.closest('#reader-document')),
+      focused: document.activeElement.contains(range.startContainer)
+    };
+  });
+  assert.deepEqual(mark, {text: cited, inView: true, focused: true});
+  await page.screenshot({path: new URL(`passage-${width}.png`, output).pathname});
+
+  // Ask about this keeps the draft, and so does the A key.
+  if (touch) await page.locator('.reader-agent-trigger').click();
+  await page.locator(composer).click();
+  await page.keyboard.type('Is that all?');
+  if (touch) await page.evaluate(() => window.rillCloseAskRill());
+  else await page.locator('#reader-document p').nth(2).click();
+  const second = await select(page, 2);
+  if (touch) await actions.getByRole('button', {name: /Ask about this/}).click();
+  else await page.keyboard.press('a');
+  await page.waitForFunction(([composer, text]) => {
+    const box = document.querySelector(composer);
+    return box.innerText.includes(text) && box === document.activeElement;
+  }, [composer, second]);
+  assert.equal(await page.locator(composer).innerText(), `> ${second}\n\nIs that all?`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.shiny-chat-user-message').length === 2);
+  await quiet(page);
+
+  // With no draft, the Reader's words start below the passage.
+  if (touch) await page.evaluate(() => window.rillCloseAskRill());
+  await select(page, 2);
+  await actions.getByRole('button', {name: /Ask about this/}).click();
+  await page.waitForFunction(([composer, text]) => {
+    const box = document.querySelector(composer);
+    return box.innerText.includes(text) && box === document.activeElement;
+  }, [composer, second]);
+  await page.keyboard.type('Why?');
+  assert.match(await page.locator(composer).innerText(), /:\s*\n\s*Why\?$/);
+
+  await page.getByRole('button', {name: 'Copy answer'}).click();
+  await page.getByRole('button', {name: 'Copied'}).waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture.');
+  await context.close();
+}
+
+try {
+  for (const width of only || [320, 390, 900, 1440]) {
+    await passages(width);
+    console.log(`${width}: passages passed`);
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

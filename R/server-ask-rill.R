@@ -59,6 +59,7 @@ return_reader_question <- function(session, question) {
   shinychat::update_chat_user_input(
     "reader_chat",
     value = question,
+    focus = TRUE,
     session = session
   )
 }
@@ -79,6 +80,8 @@ show_ask_rill_note <- function(text) {
 # * `ask_passage`, a list of `quote` and an optional `question`, asks about text
 #   the Reader selected in the story. Send it with event priority. Rill ignores
 #   line breaks and spacing in the quote, but the words must be in the story.
+# * `quote_passage`, a list of `quote` and `draft`, puts the passage in the
+#   question box above whatever the Reader has written there.
 # * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
 # * `retry_agent_run` repeats a question that ended without an answer.
 #
@@ -356,24 +359,36 @@ ask_rill_server <- function(
     ignoreInit = TRUE
   )
 
+  # The passage the Reader selected, or NULL after saying what is wrong with it.
+  selected_passage <- function(quote, document) {
+    passage <- if (!is.null(document) && store_scalar_string(quote)) {
+      evidence_passage(quote, evidence_text(document$markdown))
+    }
+    problem <- if (is.null(passage)) {
+      "Rill couldn't find that passage in this story. Select it again."
+    } else if (nchar(passage) > passage_question_max_characters()) {
+      "That's a long passage. Select a few sentences to ask about."
+    }
+    if (is.null(problem)) {
+      return(passage)
+    }
+    show_ask_rill_note(problem)
+    NULL
+  }
+
   shiny::observeEvent(
     input$ask_passage,
     {
       request <- as.list(input$ask_passage)
       current <- open_document()
-      passage <- if (!is.null(current) && store_scalar_string(request$quote)) {
-        evidence_passage(request$quote, evidence_text(current$markdown))
-      }
-      problem <- if (is.null(passage)) {
-        "Rill couldn't find that passage in this story. Select it again."
-      } else if (nchar(passage) > passage_question_max_characters()) {
-        "That's a long passage. Select a few sentences to ask about."
-      }
-      if (!is.null(problem)) {
-        show_ask_rill_note(problem)
+      passage <- selected_passage(request$quote, current)
+      if (is.null(passage)) {
         return()
       }
-      question <- passage_question(passage, request$question)
+      question <- passage_question(
+        passage,
+        request$question %||% "What does this passage mean?"
+      )
       show_document(current)
       reader_chat_say(session, question, role = "user")
       request_count <<- request_count + 1L
@@ -382,6 +397,21 @@ ask_rill_server <- function(
         current,
         request_key = rill_id("ask-passage", session_id, request_count)
       )
+    },
+    ignoreInit = TRUE
+  )
+
+  shiny::observeEvent(
+    input$quote_passage,
+    {
+      request <- as.list(input$quote_passage)
+      passage <- selected_passage(request$quote, open_document())
+      if (!is.null(passage)) {
+        return_reader_question(
+          session,
+          passage_question(passage, request$draft %||% "")
+        )
+      }
     },
     ignoreInit = TRUE
   )
