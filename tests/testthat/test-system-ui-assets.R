@@ -170,7 +170,7 @@ testthat::test_that("type never drops below 12px and scales with the Reader's se
 testthat::test_that("every action in the page has a script behind it", {
   scripts <- paste(
     unlist(lapply(
-      c("app.js", "comfort.js", "queue.js"),
+      c("app.js", "comfort.js", "queue.js", "search.js"),
       function(name) {
         readLines(rill_package_file("app", "www", name), warn = FALSE)
       }
@@ -209,7 +209,7 @@ testthat::test_that("the shortcut list matches the keys the page handles", {
     readLines(rill_package_file("app", "www", "app.js"), warn = FALSE),
     collapse = "\n"
   )
-  handled <- regmatches(script, gregexpr('key === "[a-z?]+"', script))[[1L]]
+  handled <- regmatches(script, gregexpr('key === "[a-z?/]+"', script))[[1L]]
   help <- as.character(shortcut_help_ui())
   listed <- regmatches(help, gregexpr("(?<=<kbd>)[^<]+", help, perl = TRUE))
   listed <- sub("^esc$", "escape", tolower(listed[[1L]]))

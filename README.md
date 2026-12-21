@@ -22,6 +22,8 @@ of each article and say when they go beyond its text.
   and export keep them.
 - Shows Unread, All, Starred, Saved, Today, This week, and This month views.
   The calendar views follow your browser's time zone.
+- Searches titles, authors, and the text of every article in your Library, read
+  or not.
 - Opens a story straight from the feed's text, then fetches the full article
   in the background with [Defuddle](https://github.com/kepano/defuddle). Pages
   that need a login can be captured in your own browser and sent to Rill.
@@ -31,8 +33,8 @@ of each article and say when they go beyond its text.
 - Text settings change the size, typeface, and line length of articles on each
   device.
 - Keyboard shortcuts: <kbd>J</kbd> and <kbd>K</kbd> for the next and previous
-  story, <kbd>S</kbd> to save, <kbd>F</kbd> to star, <kbd>A</kbd> for Ask Rill,
-  and <kbd>?</kbd> for the rest.
+  story, <kbd>/</kbd> to search, <kbd>S</kbd> to save, <kbd>F</kbd> to star,
+  <kbd>A</kbd> for Ask Rill, and <kbd>?</kbd> for the rest.
 - Each story has its own address, so the browser's Back button, a reload, and a
   bookmark all work.
 

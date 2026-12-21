@@ -1318,7 +1318,7 @@
     showCompactSurface(destination);
   };
 
-  window.rillOpenQueue = function () {
+  window.rillOpenQueue = function (options = {}) {
     pendingReaderDestination = null;
     window.rillCancelQueueNavigation?.();
     const shell = document.querySelector(".app-shell");
@@ -1326,7 +1326,7 @@
       shell.classList.add("orientation-queue-visible");
     }
     if (compactReaderMode.matches) {
-      showCompactSurface("queue", { remember: true });
+      showCompactSurface("queue", { ...options, remember: true });
     } else {
       closeLibraryDrawer();
       showQueuePane();
@@ -1345,6 +1345,7 @@
     if (!window.Shiny) return;
     pendingReaderDestination = null;
     showQueueForLibrary();
+    document.dispatchEvent(new CustomEvent("rill:library-choice"));
     window.Shiny.setInputValue(
       input,
       { id, nonce: Math.random() },
@@ -1596,6 +1597,7 @@
     }
 
     if (event.target.closest?.(".rill-menu")?.querySelector(".show")) return;
+    if (event.target.closest?.(".queue-search")) return;
     if (closeLibraryDrawer()) {
       document.querySelector(".library-toggle")?.focus({ preventScroll: true });
       event.preventDefault();
@@ -1619,7 +1621,7 @@
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      (event.shiftKey && event.key !== "?")
+      (event.shiftKey && !["?", "/"].includes(event.key))
     ) {
       return;
     }
@@ -1645,6 +1647,10 @@
     if (key === "f") handled = toggleReaderAction("toggle_star");
     if (key === "m") handled = toggleRead();
     if (key === "a") handled = toggleAskRillFromKeyboard();
+    if (key === "/") {
+      window.rillOpenSearch();
+      handled = true;
+    }
     if (key === "?") {
       window.rillShowShortcuts();
       handled = true;
@@ -1673,6 +1679,8 @@
         handled = true;
       } else if (activeEntryId) {
         window.rillCloseReader();
+        handled = true;
+      } else if (window.rillCloseSearch()) {
         handled = true;
       } else if (
         shell &&

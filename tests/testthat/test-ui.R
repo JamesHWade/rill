@@ -1001,7 +1001,7 @@ testthat::test_that("each pane is a named landmark with its own skip link", {
 
 testthat::test_that("scripts and styles change address with their contents", {
   html <- htmltools::renderTags(rill_ui(rill_config()))$head
-  for (name in c("styles.css", "app.js", "queue.js")) {
+  for (name in c("styles.css", "app.js", "queue.js", "search.js")) {
     testthat::expect_match(html, rill_asset(name), fixed = TRUE)
     testthat::expect_match(
       rill_asset(name),

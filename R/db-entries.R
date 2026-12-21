@@ -12,13 +12,15 @@ store_list_entries <- function(
   folder = NULL,
   group_ids = NULL,
   group_match = "any",
-  ungrouped = FALSE
+  ungrouped = FALSE,
+  search = NULL
 ) {
   group_match <- match.arg(group_match, c("any", "all"))
   view <- normalize_entry_view(view)
   sort <- normalize_entry_sort(sort)
   limit <- max(1L, as.integer(limit))
   window <- entry_view_window(view, now, timezone)
+  terms <- parse_search_query(search)
 
   if (identical(store$mode, "postgres")) {
     scope <- library_scope_sql(
@@ -30,8 +32,9 @@ store_list_entries <- function(
       ungrouped = ungrouped,
       before = window$before
     )
-    clauses <- scope$sql
-    parameters <- scope$parameters
+    found <- search_filter_sql(terms, scope$parameters)
+    clauses <- c(scope$sql, found$sql)
+    parameters <- found$parameters
     if (!is.null(entry_ids)) {
       slots <- seq_along(entry_ids) + length(parameters)
       clauses <- c(
@@ -115,6 +118,9 @@ store_list_entries <- function(
       ,
       drop = FALSE
     ]
+  }
+  if (length(terms)) {
+    entries <- memory_search_entries(store, reader_id, entries, terms)
   }
   entries <- memory_entry_details(store, reader_id, entries)
   entries <- switch(

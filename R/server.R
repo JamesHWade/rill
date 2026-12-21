@@ -289,6 +289,12 @@ rill_server <- function(
       )
     }
 
+    # The search in progress, or NULL.
+    search_query <- shiny::reactive({
+      query <- trimws(input$story_search %||% "")
+      if (length(parse_search_query(query))) query
+    })
+
     current_context <- function() {
       view <- input$view %||% "unread"
       list(
@@ -300,6 +306,7 @@ rill_server <- function(
         ungrouped = selected_ungrouped(),
         theme_entry_ids = selected_orientation_theme()$entry_ids,
         sort = input$story_sort %||% "newest",
+        search = search_query(),
         calendar = if (view %in% c("today", "week", "month")) {
           calendar_window()$window
         }
@@ -1754,10 +1761,13 @@ rill_server <- function(
       telemetry_local_span("queue.entries")
       # Read before the list, so a bulk change never covers an unseen arrival.
       queue_as_of <<- store_library_as_of(store)
+      # A Reader who searches is looking for a story, read or not.
+      view <- input$view %||% "unread"
+      search <- search_query()
       store_list_entries(
         store,
         actor_id,
-        view = input$view %||% "unread",
+        view = if (!is.null(search) && view == "unread") "all" else view,
         feed_id = selected_feed(),
         folder = selected_folder(),
         group_ids = selected_group_ids(),
@@ -1768,7 +1778,8 @@ rill_server <- function(
         now = calendar$now,
         timezone = calendar$timezone,
         include_content = FALSE,
-        entry_ids = selected_orientation_theme()$entry_ids
+        entry_ids = selected_orientation_theme()$entry_ids,
+        search = search
       )
     })
     queue_entries <- shiny::reactive({
@@ -2216,7 +2227,22 @@ rill_server <- function(
     })
 
     output$read_actions <- shiny::renderUI({
-      read_actions_ui(selected_feed_title())
+      # These act on every story in scope, not only on the ones found.
+      if (is.null(search_query())) read_actions_ui(selected_feed_title())
+    })
+
+    output$search_status <- shiny::renderUI({
+      search <- search_query()
+      if (is.null(search)) {
+        return(NULL)
+      }
+      search_status_ui(
+        search,
+        nrow(queue_entries()),
+        queue_has_more(),
+        input$view %||% "unread",
+        selected_feed_title()
+      )
     })
 
     queue_batch <- queue_batch_server(
@@ -2243,13 +2269,20 @@ rill_server <- function(
       priority = 10
     )
     render_queue_cards <- queue_card_renderer()
+    find_matches <- search_match_finder(store, actor_id)
     output$story_list <- shiny::renderUI({
       queue_telemetry$activate()
       span <- telemetry_local_span("queue.render")
       rows <- entries()
       total <- nrow(rows)
       rows <- utils::head(rows, queue_batch())
-      rendered <- render_queue_cards(rows, selected_id(), preview_src)
+      search <- search_query()
+      rendered <- render_queue_cards(
+        rows,
+        selected_id(),
+        preview_src,
+        find_matches(rows, search)
+      )
       telemetry_attributes(
         span,
         list(
@@ -2278,7 +2311,14 @@ rill_server <- function(
           current_context(),
           algo = "xxhash64"
         ),
-        if (!total) {
+        if (!total && !is.null(search)) {
+          empty_search_ui(
+            search,
+            narrowed = !(input$view %||% "unread") %in%
+              c("unread", "all") ||
+              !is.null(selected_feed_title())
+          )
+        } else if (!total) {
           empty_story_list(
             input$view %||% "unread",
             selected_feed_title()
@@ -2519,6 +2559,19 @@ rill_server <- function(
     )
 
     shiny::observeEvent(
+      input$search_everywhere,
+      {
+        selected_orientation_theme(NULL)
+        selected_feed(NULL)
+        selected_folder(NULL)
+        selected_group_ids(character())
+        selected_ungrouped(FALSE)
+        shiny::updateRadioButtons(session, "view", selected = "all")
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
       input$select_group,
       {
         id <- input$select_group$id
@@ -2588,6 +2641,7 @@ rill_server <- function(
       selected_group_ids(character())
       selected_ungrouped(FALSE)
       selected_orientation_theme(theme)
+      shiny::updateTextInput(session, "story_search", value = "")
       browse_queue_pending(!identical(input$view %||% "unread", "unread"))
       shiny::updateRadioButtons(session, "view", selected = "unread")
       bump_refresh()

@@ -15,7 +15,7 @@ queue_icon <- local({
 
 queue_card_renderer <- function() {
   cache <- new.env(parent = emptyenv())
-  function(rows, selected_id, preview_src) {
+  function(rows, selected_id, preview_src, matches = \(entry) NULL) {
     ids <- as.character(rows$entry_id)
     remove <- setdiff(ls(cache, all.names = TRUE), ids)
     if (length(remove)) {
@@ -37,17 +37,19 @@ queue_card_renderer <- function() {
       time_label <- format_story_time(published, now)
       selected <- identical(selected_id, ids[[index]])
       preview <- preview_src(entry)
+      match <- matches(entry)
       key <- digest::digest(
         list(
           entry,
           selected,
           preview,
-          time_label
+          time_label,
+          match
         ),
         algo = "xxhash64"
       )
       if (is.null(previous) || !identical(previous$key, key)) {
-        card <- story_card(entry, index, selected, preview, time_label)
+        card <- story_card(entry, index, selected, preview, time_label, match)
         card$attribs$`data-queue-version` <- key
         previous <- list(
           key = key,
