@@ -2917,25 +2917,28 @@ testthat::test_that("Add feed offers the feeds of a site that has several", {
     published_feed("1", feed_url = address, title = "Podcast")
   })
 
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(new_feed_url = "example.com", add_feed = 0L)
-    session$setInputs(add_feed = 1L)
-    testthat::expect_identical(status_kind(), "info")
-    testthat::expect_match(status_text(), "Choose which")
-    testthat::expect_match(
-      output$feed_choices$html,
-      "value=\"https://example.com/podcast.xml\"",
-      fixed = TRUE
-    )
+  # Reading an output waits for every timer, including those of earlier tests.
+  later::with_temp_loop(
+    shiny::testServer(rill_server(config, store), {
+      session$setInputs(new_feed_url = "example.com", add_feed = 0L)
+      session$setInputs(add_feed = 1L)
+      testthat::expect_identical(status_kind(), "info")
+      testthat::expect_match(status_text(), "Choose which")
+      testthat::expect_match(
+        output$feed_choices$html,
+        "value=\"https://example.com/podcast.xml\"",
+        fixed = TRUE
+      )
 
-    session$setInputs(add_feed_choice = offered$url[[2L]])
-    testthat::expect_identical(status_kind(), "success")
-    testthat::expect_null(output$feed_choices)
-    testthat::expect_in(
-      offered$url[[2L]],
-      store_list_feeds(store, config$actor_id)$feed_url
-    )
-  })
+      session$setInputs(add_feed_choice = offered$url[[2L]])
+      testthat::expect_identical(status_kind(), "success")
+      testthat::expect_null(output$feed_choices)
+      testthat::expect_in(
+        offered$url[[2L]],
+        store_list_feeds(store, config$actor_id)$feed_url
+      )
+    })
+  )
 })
 
 testthat::test_that("uploading OPML reports the result and records an event", {
@@ -3136,9 +3139,7 @@ testthat::test_that("stopped Orientation attempts do not trace retained cards as
         shiny::testServer(rill_server(config, store), {
           session$flushReact()
           if (status == "cancelled") {
-            live_agent_run(store, config$actor_id, "orientation")$stop(
-              "orientation_disabled"
-            )
+            session$setInputs(orientation_disable = 1L)
           }
           agent$end(stop_reason = "wall_time_limit")
           wait_until(\() !orientation_session$preparing(), session)
@@ -3151,6 +3152,7 @@ testthat::test_that("stopped Orientation attempts do not trace retained cards as
             status == "cancelled"
           )
         })
+        set_orientation_enabled(store, config$actor_id, TRUE, config)
       }
     }),
     what = "traces"
@@ -3187,26 +3189,24 @@ testthat::test_that("Orientation exposes provider rejection and permits one expl
   provider_calls <- 0L
   resolve_retry <- NULL
   testthat::local_mocked_bindings(
-    orientation_cooldown = \(...) 0,
+    orientation_cooldown = \(...) if (provider_calls < index) 0 else 60,
     rill_orientation_agent = function(candidates, ...) {
       agent <- new.env(parent = emptyenv())
       agent$get_model <- \() "gpt-test"
       agent$get_provider <- \() stop("No provider object in this test.")
-      orientation_test_tool_state(
-        agent,
-        list(
-          status = "One source deserves attention.",
-          question = "What deserves a closer reading?",
-          cards = list(list(
-            document_id = candidates[[1L]]$document$document_id,
-            role = "anchor",
-            frame = "unresolved_question",
-            interpretation = "This source raises a useful question.",
-            why_now = "It is in the current unread set.",
-            evidence = substr(candidates[[1L]]$document$markdown, 1L, 80L)
-          ))
-        )
+      output <- list(
+        status = "One source deserves attention.",
+        question = "What deserves a closer reading?",
+        cards = list(list(
+          document_id = candidates[[1L]]$document$document_id,
+          role = "anchor",
+          frame = "unresolved_question",
+          interpretation = "This source raises a useful question.",
+          why_now = "It is in the current unread set.",
+          evidence = substr(candidates[[1L]]$document$markdown, 1L, 80L)
+        ))
       )
+      orientation_test_tool_state(agent, if (provider_calls == 2L) output)
       agent$run_async <- function(...) {
         provider_calls <<- provider_calls + 1L
         if (provider_calls <= 2L) {
@@ -3229,11 +3229,7 @@ testthat::test_that("Orientation exposes provider rejection and permits one expl
       for (index in seq_len(3L)) {
         shiny::testServer(rill_server(config, store), {
           session$flushReact()
-          deadline <- Sys.time() + 2
-          while (orientation_session$preparing() && Sys.time() < deadline) {
-            later::run_now(0.01)
-            session$flushReact()
-          }
+          wait_until(\() !is.null(orientation_session$failure()), session)
           html <- output$reader_header$html
           expected_message <- if (index < 3L) {
             "The project does not have model access."
@@ -3346,11 +3342,7 @@ testthat::test_that("Orientation exports nested failure diagnostics on its span 
   record <- otelsdk::with_otel_record(
     later::with_temp_loop(shiny::testServer(rill_server(config, store), {
       session$flushReact()
-      deadline <- Sys.time() + 2
-      while (orientation_session$preparing() && Sys.time() < deadline) {
-        later::run_now(0.01)
-        session$flushReact()
-      }
+      wait_until(\() !is.null(orientation_session$failure()), session)
       testthat::expect_match(output$reader_header$html, "Retry Orientation")
       testthat::expect_s3_class(orientation_session$failure(), "rlib_error_3_0")
       testthat::expect_match(output$reader_header$html, "Private source text")
