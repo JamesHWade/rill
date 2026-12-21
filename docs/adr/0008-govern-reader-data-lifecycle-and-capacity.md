@@ -41,11 +41,11 @@ the live system within 24 hours.
 The purge removes the Reader, external identity bindings, capture credentials,
 personal admission data, Subscriptions, organization, Entry state, Reading
 History, private Capture Entries and Documents, reading-copy selections,
-Orientations, Agent Runs, Data Destination settings, deferred questions, and
-Reader export jobs, partial files, completed archives, and download
-credentials. It also removes future Reader-owned Conversations, Reading
-Artifacts, Reader Memory, Approvals, and Action Receipts. A private Capture
-Entry is Reader-owned even when an implementation stores it in a shared table.
+Orientations, Agent Runs, Data Destination settings, and Reader export jobs,
+partial files, completed archives, and download credentials. It also removes
+future Reader-owned Conversations, Reading Artifacts, Reader Memory, Approvals,
+and Action Receipts. A private Capture Entry is Reader-owned even when an
+implementation stores it in a shared table.
 
 Shared Feeds, Feed Entries, and public Documents survive only according to the
 shared-source policy below. Deleting one Reader never removes source material
