@@ -167,25 +167,16 @@ testthat::test_that("PostgreSQL isolates Reader Libraries over shared Feeds", {
     store_list_entries(store, "reader-one", view = "unread")$entry_id,
     entry_id
   )
-  captured_document <- new_rill_document(
-    entry_id = entry_id,
-    source_url = sample$entries$url[sample$entries$entry_id == entry_id],
-    markdown = "Reader-owned captured copy.",
-    acquisition_method = "browser_capture",
-    producer = "reader-library-test",
-    reader_id = "reader-one"
-  )
-  store_save_document(store, captured_document)
   replay_event <- list(
-    event_id = "postgres-capture-replay",
+    event_id = "postgres-event-replay",
     reader_id = "reader-one",
     entry_id = entry_id,
-    session_id = "capture-replay",
-    event_type = "document_captured",
+    session_id = "event-replay",
+    event_type = "article_impression",
     happened_at = as.POSIXct("2026-09-03 12:00:00", tz = "UTC"),
-    surface = "capture_api",
+    surface = "reader",
     position = NA_integer_,
-    payload = list(document_id = captured_document$document_id)
+    payload = list()
   )
   store_record_event(store, replay_event)
 
@@ -278,11 +269,12 @@ testthat::test_that("PostgreSQL isolates Reader Libraries over shared Feeds", {
             "reader-one",
             entry_id
           ),
-          save = rill:::store_toggle_state(
+          save = rill:::store_set_entry_flag(
             worker_store,
             "reader-one",
             entry_id,
-            "saved"
+            "saved",
+            TRUE
           ),
           event = rill:::store_record_event(
             worker_store,
@@ -390,17 +382,6 @@ testthat::test_that("PostgreSQL isolates Reader Libraries over shared Feeds", {
   ))
   testthat::expect_identical(results$bulk$ok, TRUE)
   testthat::expect_length(results$bulk$value, 0L)
-  captured_entry <- store_get_entry_for_document_pin(
-    store,
-    "reader-one",
-    captured_document$document_id
-  )
-  testthat::expect_identical(captured_entry$entry_id, entry_id)
-  testthat::expect_null(store_get_entry_for_document_pin(
-    store,
-    "reader-two",
-    captured_document$document_id
-  ))
   testthat::expect_no_error(store_record_event(store, replay_event))
   testthat::expect_error(
     store_record_event(store, replay_event, require_new = TRUE),
@@ -420,11 +401,32 @@ testthat::test_that("PostgreSQL isolates Reader Libraries over shared Feeds", {
     store$pool,
     paste(
       "SELECT event_id FROM events",
-      "WHERE event_id IN ('revoked-reader-event', 'postgres-capture-replay')"
+      "WHERE event_id IN ('revoked-reader-event', 'postgres-event-replay')"
     )
   )
   testthat::expect_identical(
     events_after_revocation$event_id,
     replay_event$event_id
   )
+
+  captured_document <- new_rill_document(
+    entry_id = entry_id,
+    source_url = sample$entries$url[sample$entries$entry_id == entry_id],
+    markdown = "Reader-owned captured copy.",
+    acquisition_method = "browser_capture",
+    producer = "reader-library-test",
+    reader_id = "reader-one"
+  )
+  store_save_document(store, captured_document)
+  captured_entry <- store_get_entry_for_document_pin(
+    store,
+    "reader-one",
+    captured_document$document_id
+  )
+  testthat::expect_identical(captured_entry$entry_id, entry_id)
+  testthat::expect_null(store_get_entry_for_document_pin(
+    store,
+    "reader-two",
+    captured_document$document_id
+  ))
 })

@@ -1,47 +1,3 @@
-memory_reader_visible_entry_ids <- function(store, reader_id) {
-  subscriptions <- store$memory$subscriptions
-  active_feed_ids <- subscriptions$feed_id[
-    subscriptions$reader_id == reader_id &
-      subscriptions$status == "active"
-  ]
-  entries <- store$memory$entries
-  visible <- entries$feed_id %in% active_feed_ids
-  capture_feed_ids <- store$memory$feeds$feed_id[
-    store$memory$feeds$source_kind == "capture"
-  ]
-  capture_entries <- entries$feed_id %in% capture_feed_ids
-  owned_entry_ids <- vapply(
-    Filter(
-      \(document) identical(document$reader_id, reader_id),
-      store$memory$documents
-    ),
-    `[[`,
-    character(1),
-    "entry_id"
-  )
-  entries$entry_id[
-    visible & (!capture_entries | entries$entry_id %in% owned_entry_ids)
-  ]
-}
-
-postgres_capture_entry_visible_sql <- function(
-  reader_parameter,
-  entry_alias = "e",
-  feed_alias = "f"
-) {
-  paste0(
-    "(",
-    feed_alias,
-    ".source_kind <> 'capture' OR EXISTS (",
-    "SELECT 1 FROM documents private_document ",
-    "WHERE private_document.entry_id = ",
-    entry_alias,
-    ".entry_id AND private_document.reader_id = ",
-    reader_parameter,
-    "))"
-  )
-}
-
 store_list_feeds <- function(
   store,
   reader_id,
@@ -49,39 +5,46 @@ store_list_feeds <- function(
   active_only = TRUE
 ) {
   if (identical(store$mode, "postgres")) {
-    clauses <- c("s.reader_id = $1")
+    clauses <- c("sub.reader_id = $1")
     if (isTRUE(active_only)) {
-      clauses <- c(clauses, "s.status = 'active'")
+      clauses <- c(clauses, "sub.status = 'active'")
     }
+    # Counting each side before joining lets both use an index alone.
     feeds <- DBI::dbGetQuery(
       store$pool,
       paste(
-        paste(
-          "SELECT f.feed_id, f.feed_url, f.site_url, f.title, s.folder,",
-          "f.source_kind, f.etag, f.last_modified, f.poll_status,",
-          "f.last_polled_at, f.created_at, s.display_title, s.status,",
-          "s.subscribed_at, s.updated_at, s.deactivated_at,"
-        ),
-        "COUNT(e.entry_id) FILTER (WHERE st.read_at IS NULL AND NOT COALESCE(st.hidden, false))::integer AS unread_count,",
-        "COUNT(e.entry_id) FILTER (WHERE NOT COALESCE(st.hidden, false))::integer AS entry_count",
-        "FROM subscriptions s",
-        "JOIN feeds f ON f.feed_id = s.feed_id",
-        paste(
-          "LEFT JOIN entries e ON e.feed_id = f.feed_id AND",
-          postgres_capture_entry_visible_sql("$1")
-        ),
-        paste(
-          "LEFT JOIN entry_state st ON st.entry_id = e.entry_id",
-          "AND st.reader_id = $1"
-        ),
+        "WITH arrived AS (",
+        "SELECT feed_id, count(*) AS entries FROM entries GROUP BY feed_id",
+        "), seen AS (",
+        "SELECT feed_id, count(*) AS entries FROM entry_state",
+        "WHERE reader_id = $1 AND read_at IS NOT NULL GROUP BY feed_id",
+        "), captured AS (",
+        "SELECT e.feed_id, count(*) AS entries,",
+        "count(*) FILTER (WHERE",
+        library_unread_sql(),
+        ") AS unread FROM entries e WHERE e.entry_id IN",
+        "(SELECT entry_id FROM documents WHERE reader_id = $1)",
+        "GROUP BY e.feed_id)",
+        "SELECT f.feed_id, f.feed_url, f.site_url, f.title, sub.folder,",
+        "f.source_kind, f.etag, f.last_modified, f.poll_status,",
+        "f.last_polled_at, f.created_at, sub.display_title, sub.status,",
+        "sub.subscribed_at, sub.updated_at, sub.deactivated_at,",
+        "COALESCE(CASE WHEN",
+        library_followed_sql(),
+        "THEN arrived.entries - COALESCE(seen.entries, 0)",
+        "ELSE captured.unread END, 0)::integer AS unread_count,",
+        "COALESCE(CASE WHEN",
+        library_followed_sql(),
+        "THEN arrived.entries ELSE captured.entries END, 0)::integer",
+        "AS entry_count",
+        "FROM subscriptions sub JOIN feeds f ON f.feed_id = sub.feed_id",
+        "LEFT JOIN arrived ON arrived.feed_id = f.feed_id",
+        "LEFT JOIN seen ON seen.feed_id = f.feed_id",
+        "LEFT JOIN captured ON captured.feed_id = f.feed_id",
         "WHERE",
         paste(clauses, collapse = " AND "),
-        "GROUP BY f.feed_id, s.reader_id, s.folder, s.display_title,",
-        "s.status, s.subscribed_at, s.updated_at, s.deactivated_at",
-        paste(
-          "ORDER BY lower(s.folder),",
-          "lower(COALESCE(NULLIF(s.display_title, ''), f.title))"
-        )
+        "ORDER BY lower(sub.folder),",
+        "lower(COALESCE(NULLIF(sub.display_title, ''), f.title))"
       ),
       params = list(reader_id)
     )
@@ -111,36 +74,16 @@ store_list_feeds <- function(
   feeds$folder <- feeds$folder_subscription
   feeds$folder_subscription <- NULL
   feeds <- resolve_feed_titles(feeds)
-  visible_entry_ids <- memory_reader_visible_entry_ids(store, reader_id)
-  hidden_ids <- store$memory$state$entry_id[
-    store$memory$state$reader_id == reader_id &
-      store$memory$state$hidden %in% TRUE
-  ]
-  visible_entry_ids <- setdiff(visible_entry_ids, hidden_ids)
+  entries <- memory_library_entries(store, reader_id)
+  unread <- !entries$entry_id %in% memory_read_entry_ids(store, reader_id)
   feeds$unread_count <- vapply(
     feeds$feed_id,
-    function(feed_id) {
-      ids <- store$memory$entries$entry_id[
-        store$memory$entries$feed_id == feed_id &
-          store$memory$entries$entry_id %in% visible_entry_ids
-      ]
-      read_ids <- store$memory$state$entry_id[
-        store$memory$state$reader_id == reader_id &
-          !is.na(store$memory$state$read_at) &
-          nzchar(store$memory$state$read_at)
-      ]
-      sum(!ids %in% read_ids)
-    },
+    \(feed_id) sum(entries$feed_id == feed_id & unread),
     integer(1)
   )
   feeds$entry_count <- vapply(
     feeds$feed_id,
-    function(feed_id) {
-      sum(
-        store$memory$entries$feed_id == feed_id &
-          store$memory$entries$entry_id %in% visible_entry_ids
-      )
-    },
+    \(feed_id) sum(entries$feed_id == feed_id),
     integer(1)
   )
   if (!is.null(source_kind)) {

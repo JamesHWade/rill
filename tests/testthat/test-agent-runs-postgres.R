@@ -101,95 +101,10 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
   )
   testthat::expect_identical(unrelated$relation, "unrelated_records")
 
-  DBI::dbExecute(store$pool, "DROP TABLE subscription_groups")
-  DBI::dbExecute(store$pool, "DROP TABLE feed_groups")
-  DBI::dbExecute(
-    store$pool,
-    "DROP FUNCTION subscription_folder_group() CASCADE"
-  )
-  DBI::dbExecute(store$pool, "DROP TABLE schema_migrations")
-  DBI::dbExecute(store$pool, "DROP TABLE feed_url_aliases")
-  DBI::dbExecute(store$pool, "DROP TABLE feed_poll_outcomes")
-  DBI::dbExecute(store$pool, "DROP TABLE feed_poll_runs")
-  DBI::dbExecute(store$pool, "DROP TABLE article_preparations")
-  DBI::dbExecute(store$pool, "DROP TABLE reader_capture_credentials")
-  DBI::dbExecute(store$pool, "DROP TABLE reader_document_selections")
-  DBI::dbExecute(
-    store$pool,
-    paste(
-      "ALTER TABLE public_document_heads",
-      "DROP CONSTRAINT public_document_heads_document_fk"
-    )
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE public_document_heads DROP COLUMN ownership_key"
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE public_document_heads RENAME TO entry_document_heads"
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE documents DROP CONSTRAINT documents_selection_key"
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE documents DROP CONSTRAINT documents_scope_check"
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE documents DROP CONSTRAINT documents_reader_fk"
-  )
-  DBI::dbExecute(store$pool, "ALTER TABLE documents DROP COLUMN ownership_key")
-  DBI::dbExecute(store$pool, "ALTER TABLE documents DROP COLUMN reader_id")
-  DBI::dbExecute(store$pool, "DROP TABLE subscriptions CASCADE")
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE entry_state DROP COLUMN feed_id CASCADE"
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE entry_state RENAME COLUMN reader_id TO actor_id"
-  )
-  DBI::dbExecute(store$pool, "DROP INDEX entry_state_reader_idx")
-  DBI::dbExecute(
-    store$pool,
-    paste(
-      "CREATE INDEX entry_state_actor_idx",
-      "ON entry_state (actor_id, read_at, starred, saved)"
-    )
-  )
-  DBI::dbExecute(store$pool, "ALTER TABLE events DROP COLUMN feed_id CASCADE")
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE events RENAME COLUMN reader_id TO actor_id"
-  )
-  DBI::dbExecute(store$pool, "DROP INDEX events_reader_time_idx")
-  DBI::dbExecute(
-    store$pool,
-    paste(
-      "CREATE INDEX events_actor_time_idx",
-      "ON events (actor_id, happened_at DESC)"
-    )
-  )
-  DBI::dbExecute(
-    store$pool,
-    "ALTER TABLE entries DROP CONSTRAINT entries_feed_entry_key"
-  )
-  DBI::dbExecute(store$pool, "DROP TABLE reader_identity_events")
-  DBI::dbExecute(store$pool, "DROP TABLE reader_admission_requests")
-  DBI::dbExecute(store$pool, "DROP TABLE reader_external_identities")
-  DBI::dbExecute(store$pool, "DROP TABLE reader_feedback")
-  DBI::dbExecute(store$pool, "DROP TABLE reader_memory_index")
-  DBI::dbExecute(store$pool, "DROP TABLE readers CASCADE")
-  DBI::dbExecute(
-    store$pool,
-    "DROP TABLE orientation_destination_settings"
-  )
-  DBI::dbExecute(store$pool, "DROP TABLE deferred_reader_questions")
-  DBI::dbExecute(store$pool, "DROP TABLE IF EXISTS orientations")
-  DBI::dbExecute(store$pool, "DROP TABLE agent_runs")
+  # Start again from the initial release, which had no migration ledger.
+  DBI::dbExecute(admin, paste("DROP SCHEMA", schema_identifier, "CASCADE"))
+  DBI::dbExecute(admin, paste("CREATE SCHEMA", schema_identifier))
+  DBI::dbExecute(store$pool, migration_files[[1L]]$sql, immediate = TRUE)
   DBI::dbExecute(store$pool, "DROP TABLE subscription_preferences")
   DBI::dbExecute(
     store$pool,
@@ -250,7 +165,8 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
       "014_reader_feedback",
       "015_entry_previews",
       "016_reader_memory",
-      "017_feed_url_aliases"
+      "017_feed_url_aliases",
+      "018_fast_library"
     )
   )
   testthat::expect_match(migrations$checksum, "^[0-9a-f]{64}$")
@@ -262,14 +178,6 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     )
   )
   testthat::expect_identical(legacy_state$read_reason, "opened")
-  preferences <- DBI::dbGetQuery(
-    store$pool,
-    "SELECT to_regclass('subscription_preferences')::text AS relation"
-  )
-  testthat::expect_identical(
-    preferences$relation,
-    "subscription_preferences"
-  )
   subscriptions <- DBI::dbGetQuery(
     store$pool,
     paste(

@@ -18,7 +18,7 @@ testthat::test_that("queue actions acknowledge refreshed state and measure visib
         reader_queue_server(
           store,
           "queue-reader",
-          function(entry_id) NULL,
+          function(...) NULL,
           function(...) NULL,
           session,
           telemetry_enabled = TRUE
@@ -87,11 +87,11 @@ testthat::test_that("queue actions and conditional undo agree across stores", {
     testthat::expect_all_true(is.na(entry$last_opened_at))
     testthat::expect_null(store_queue_mark_read(store, "queue-reader", id))
     testthat::expect_identical(
-      store_queue_set_saved(store, "queue-reader", id, TRUE),
+      store_set_entry_flag(store, "queue-reader", id, "saved", TRUE),
       TRUE
     )
     testthat::expect_identical(
-      store_queue_set_saved(store, "queue-reader", id, TRUE),
+      store_set_entry_flag(store, "queue-reader", id, "saved", TRUE),
       FALSE
     )
     testthat::expect_identical(
@@ -123,7 +123,7 @@ testthat::test_that("queue actions and conditional undo agree across stores", {
       class = "rill_entry_forbidden"
     )
     testthat::expect_error(
-      store_queue_set_saved(store, "other-reader", id, TRUE),
+      store_set_entry_flag(store, "other-reader", id, "saved", TRUE),
       class = "rill_entry_forbidden"
     )
     testthat::expect_error(
@@ -140,7 +140,7 @@ testthat::test_that("queue requests replay without changing later reader decisio
       reader_queue_server(
         store,
         "queue-reader",
-        function(entry_id) NULL,
+        function(...) NULL,
         function(...) NULL,
         session
       )
@@ -181,7 +181,7 @@ testthat::test_that("transient undo failures retain the receipt for retry", {
       reader_queue_server(
         store,
         "queue-reader",
-        function(entry_id) NULL,
+        function(...) NULL,
         function(...) NULL,
         session
       )
@@ -214,7 +214,7 @@ testthat::test_that("Undo survives completed-result cache eviction", {
       reader_queue_server(
         store,
         "queue-reader",
-        function(entry_id) NULL,
+        function(...) NULL,
         function(...) NULL,
         session
       )

@@ -7,187 +7,145 @@ store_abort_entry_forbidden <- function() {
 
 store_entry_feed_for_reader <- function(store, reader_id, entry_id) {
   if (identical(store$mode, "postgres")) {
-    rows <- DBI::dbGetQuery(
+    feed_id <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT e.feed_id FROM entries e",
-        "JOIN feeds f ON f.feed_id = e.feed_id",
-        paste(
-          "JOIN subscriptions s ON s.feed_id = e.feed_id",
-          "AND s.reader_id = $1 AND s.status = 'active'"
-        ),
-        paste(
-          "WHERE e.entry_id = $2 AND",
-          postgres_capture_entry_visible_sql("$1")
-        )
+        "SELECT e.feed_id",
+        library_from_sql(),
+        "WHERE e.entry_id = $2 AND",
+        library_visible_sql()
       ),
       params = list(reader_id, entry_id)
-    )
-    if (nrow(rows) == 1L) {
-      return(rows$feed_id[[1L]])
-    }
+    )$feed_id
   } else {
-    entries <- store$memory$entries
-    entry_index <- match(entry_id, entries$entry_id)
-    if (!is.na(entry_index)) {
-      feed_id <- entries$feed_id[[entry_index]]
-      subscriptions <- store$memory$subscriptions
-      allowed <- subscriptions$reader_id == reader_id &
-        subscriptions$feed_id == feed_id &
-        subscriptions$status == "active"
-      if (
-        any(allowed) &&
-          entry_id %in% memory_reader_visible_entry_ids(store, reader_id)
-      ) {
-        return(feed_id)
-      }
-    }
+    entries <- memory_library_entries(store, reader_id)
+    feed_id <- entries$feed_id[entries$entry_id == entry_id]
   }
-  store_abort_entry_forbidden()
+  if (!length(feed_id)) {
+    store_abort_entry_forbidden()
+  }
+  feed_id[[1L]]
 }
 
+memory_state_index <- function(store, reader_id, entry_id, feed_id) {
+  state <- store$memory$state
+  index <- which(state$reader_id == reader_id & state$entry_id == entry_id)
+  if (length(index)) {
+    return(index[[1L]])
+  }
+  store$memory$state <- rbind(
+    state,
+    data.frame(
+      reader_id = reader_id,
+      entry_id = entry_id,
+      feed_id = feed_id,
+      read_at = NA_character_,
+      read_reason = NA_character_,
+      starred = FALSE,
+      saved = FALSE,
+      last_opened_at = NA_character_
+    )
+  )
+  nrow(store$memory$state)
+}
+
+# Runs one change to a Reader's state for one Entry, given as a `changed` CTE.
+postgres_change_entry_state <- function(store, params, changed) {
+  result <- DBI::dbGetQuery(
+    store$pool,
+    paste(
+      "WITH authorized AS (",
+      library_entry_sql(),
+      "), changed AS (",
+      changed,
+      ") SELECT EXISTS (SELECT 1 FROM authorized) AS authorized,",
+      "EXISTS (SELECT 1 FROM changed) AS changed"
+    ),
+    params = params
+  )
+  if (!isTRUE(result$authorized[[1L]])) {
+    store_abort_entry_forbidden()
+  }
+  isTRUE(result$changed[[1L]])
+}
+
+bulk_read_reasons <- c("bulk_all", "bulk_older_than_day")
+
+# Reports whether the story was unread. The first reason for reading a story is
+# kept, except that opening one replaces a reason that Undo could still reverse.
 store_mark_opened <- function(
   store,
   reader_id,
   entry_id,
   opened_at = utc_now()
 ) {
-  now <- opened_at
+  undoable <- c("manual_queue", bulk_read_reasons)
   if (identical(store$mode, "postgres")) {
     opened <- DBI::dbGetQuery(
       store$pool,
       paste(
-        paste(
-          "WITH authorized AS (SELECT e.entry_id, e.feed_id",
-          "FROM entries e"
-        ),
-        "JOIN feeds f ON f.feed_id = e.feed_id",
-        paste(
-          "JOIN subscriptions s ON s.feed_id = e.feed_id",
-          "AND s.reader_id = $1 AND s.status = 'active'"
-        ),
-        paste(
-          "WHERE e.entry_id = $2 AND",
-          postgres_capture_entry_visible_sql("$1"),
-          "FOR SHARE OF s)"
-        ),
-        paste(
-          "INSERT INTO entry_state",
-          "(reader_id, entry_id, feed_id, read_at, read_reason, last_opened_at)"
-        ),
-        paste(
-          "SELECT $1, entry_id, feed_id, $3, 'opened', $3",
-          "FROM authorized"
-        ),
+        "WITH authorized AS (",
+        library_entry_sql(),
+        "), before AS (SELECT read_at FROM entry_state",
+        "WHERE reader_id = $1 AND entry_id = $2)",
+        "INSERT INTO entry_state",
+        "(reader_id, entry_id, feed_id, read_at, read_reason, last_opened_at)",
+        "SELECT $1, entry_id, feed_id, $3, 'opened', $3 FROM authorized",
         "ON CONFLICT (reader_id, entry_id) DO UPDATE SET",
         "read_at = COALESCE(entry_state.read_at, EXCLUDED.read_at),",
-        paste(
-          "read_reason = CASE WHEN entry_state.read_at IS NULL",
-          "OR entry_state.read_reason = 'manual_queue'",
-          "THEN EXCLUDED.read_reason ELSE entry_state.read_reason END,"
-        ),
+        "read_reason = CASE WHEN entry_state.read_at IS NULL",
+        "OR entry_state.read_reason IN (",
+        paste0("'", undoable, "'", collapse = ", "),
+        ") THEN 'opened' ELSE entry_state.read_reason END,",
         "last_opened_at = EXCLUDED.last_opened_at",
-        "RETURNING entry_id"
+        "RETURNING (SELECT read_at FROM before) IS NULL AS was_unread"
       ),
-      params = list(reader_id, entry_id, now)
+      params = list(reader_id, entry_id, opened_at)
     )
     if (!nrow(opened)) {
       store_abort_entry_forbidden()
     }
-    return(invisible(NULL))
+    return(invisible(opened$was_unread[[1L]]))
   }
 
   feed_id <- store_entry_feed_for_reader(store, reader_id, entry_id)
-  index <- which(
-    store$memory$state$reader_id == reader_id &
-      store$memory$state$entry_id == entry_id
-  )
-  if (!length(index)) {
-    store$memory$state <- rbind(
-      store$memory$state,
-      data.frame(
-        reader_id = reader_id,
-        entry_id = entry_id,
-        feed_id = feed_id,
-        read_at = now,
-        read_reason = "opened",
-        starred = FALSE,
-        saved = FALSE,
-        hidden = FALSE,
-        last_opened_at = now,
-        stringsAsFactors = FALSE
-      )
-    )
-  } else {
-    if (
-      !nzchar(store$memory$state$read_at[[index]]) ||
-        is.na(store$memory$state$read_at[[index]])
-    ) {
-      store$memory$state$read_at[[index]] <- now
-      store$memory$state$read_reason[[index]] <- "opened"
-    }
-    if (identical(store$memory$state$read_reason[[index]], "manual_queue")) {
-      store$memory$state$read_reason[[index]] <- "opened"
-    }
-    store$memory$state$last_opened_at[[index]] <- now
+  index <- memory_state_index(store, reader_id, entry_id, feed_id)
+  was_unread <- is.na(store$memory$state$read_at[[index]])
+  if (was_unread) {
+    store$memory$state$read_at[[index]] <- opened_at
   }
-  invisible(NULL)
+  if (was_unread || store$memory$state$read_reason[[index]] %in% undoable) {
+    store$memory$state$read_reason[[index]] <- "opened"
+  }
+  store$memory$state$last_opened_at[[index]] <- opened_at
+  invisible(was_unread)
 }
 
 store_mark_unread <- function(store, reader_id, entry_id) {
   if (identical(store$mode, "postgres")) {
-    result <- DBI::dbGetQuery(
-      store$pool,
+    return(postgres_change_entry_state(
+      store,
+      list(reader_id, entry_id),
       paste(
-        paste(
-          "WITH authorized AS (SELECT e.entry_id, e.feed_id",
-          "FROM entries e"
-        ),
-        "JOIN feeds f ON f.feed_id = e.feed_id",
-        paste(
-          "JOIN subscriptions s ON s.feed_id = e.feed_id",
-          "AND s.reader_id = $1 AND s.status = 'active'"
-        ),
-        paste(
-          "WHERE e.entry_id = $2 AND",
-          postgres_capture_entry_visible_sql("$1"),
-          "FOR SHARE OF s),"
-        ),
-        "changed AS (UPDATE entry_state state SET",
-        "read_at = NULL, read_reason = NULL FROM authorized",
-        paste(
-          "WHERE state.reader_id = $1",
-          "AND state.entry_id = authorized.entry_id"
-        ),
-        "AND state.read_at IS NOT NULL RETURNING state.entry_id)",
-        paste(
-          "SELECT EXISTS (SELECT 1 FROM authorized) AS authorized,",
-          "EXISTS (SELECT 1 FROM changed) AS changed"
-        )
-      ),
-      params = list(reader_id, entry_id)
-    )
-    if (!isTRUE(result$authorized[[1L]])) {
-      store_abort_entry_forbidden()
-    }
-    return(isTRUE(result$changed[[1L]]))
+        "UPDATE entry_state state SET read_at = NULL, read_reason = NULL",
+        "FROM authorized WHERE state.reader_id = $1",
+        "AND state.entry_id = authorized.entry_id",
+        "AND state.read_at IS NOT NULL RETURNING state.entry_id"
+      )
+    ))
   }
 
-  store_entry_feed_for_reader(store, reader_id, entry_id)
-  index <- which(
-    store$memory$state$reader_id == reader_id &
-      store$memory$state$entry_id == entry_id
-  )
-  if (!length(index)) {
-    return(FALSE)
-  }
-  was_read <- !is.na(store$memory$state$read_at[[index]]) &&
-    nzchar(store$memory$state$read_at[[index]])
+  feed_id <- store_entry_feed_for_reader(store, reader_id, entry_id)
+  index <- memory_state_index(store, reader_id, entry_id, feed_id)
+  was_read <- !is.na(store$memory$state$read_at[[index]])
   store$memory$state$read_at[[index]] <- NA_character_
   store$memory$state$read_reason[[index]] <- NA_character_
   was_read
 }
 
+# Marks every unread story in a scope and returns the IDs that changed, which
+# `store_restore_unread()` accepts. `as_of` comes from `store_library_as_of()`
+# and leaves out stories that arrived after the Reader's list was read.
 store_mark_entries_read <- function(
   store,
   reader_id,
@@ -197,16 +155,11 @@ store_mark_entries_read <- function(
   folder = NULL,
   group_ids = NULL,
   group_match = "any",
-  ungrouped = FALSE
+  ungrouped = FALSE,
+  as_of = NULL
 ) {
   group_match <- match.arg(group_match, c("any", "all"))
-  allowed_reasons <- c("bulk_all", "bulk_older_than_day")
-  if (
-    !is.character(reason) ||
-      length(reason) != 1L ||
-      is.na(reason) ||
-      !reason %in% allowed_reasons
-  ) {
+  if (!rlang::is_string(reason) || !reason %in% bulk_read_reasons) {
     cli::cli_abort(
       "{.arg reason} must describe a supported bulk read action."
     )
@@ -214,155 +167,105 @@ store_mark_entries_read <- function(
   now <- utc_now()
 
   if (identical(store$mode, "postgres")) {
-    parameters <- list(reader_id, now, reason)
-    entry_clauses <- postgres_capture_entry_visible_sql("$1")
-    state_clauses <- c(
-      "s.read_at IS NULL",
-      "COALESCE(s.hidden, false) = false"
+    scope <- library_scope_sql(
+      list(reader_id, now, reason),
+      feed_id = feed_id,
+      folder = folder,
+      group_ids = group_ids,
+      group_match = group_match,
+      ungrouped = ungrouped,
+      before = before,
+      as_of = as_of
     )
-    if (!is.null(feed_id) && nzchar(feed_id)) {
-      parameters <- append(parameters, feed_id)
-      entry_clauses <- c(
-        entry_clauses,
-        paste0("e.feed_id = $", length(parameters))
-      )
-    }
-    if (!is.null(folder)) {
-      parameters <- append(parameters, folder)
-      entry_clauses <- c(
-        entry_clauses,
-        paste0("sub.folder = $", length(parameters))
-      )
-    }
-    group_filter <- group_filter_sql(
-      group_ids,
-      group_match,
-      ungrouped,
-      parameters
-    )
-    entry_clauses <- c(entry_clauses, group_filter$sql)
-    parameters <- group_filter$parameters
-    if (!is.null(before)) {
-      parameters[[length(parameters) + 1L]] <- before
-      entry_clauses <- c(
-        entry_clauses,
-        paste0(
-          "COALESCE(e.published_at, e.inserted_at) < $",
-          length(parameters)
-        )
-      )
-    }
-
     marked <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "WITH authorized_entries AS (SELECT e.* FROM entries e",
-        "JOIN feeds f ON f.feed_id = e.feed_id",
-        paste(
-          "JOIN subscriptions sub ON sub.feed_id = e.feed_id",
-          "AND sub.reader_id = $1 AND sub.status = 'active'"
-        ),
-        if (length(entry_clauses)) {
-          paste("WHERE", paste(entry_clauses, collapse = " AND "))
-        } else {
-          ""
-        },
-        "FOR SHARE OF sub)",
-        paste(
-          "INSERT INTO entry_state",
-          "(reader_id, entry_id, feed_id, read_at, read_reason)"
-        ),
-        "SELECT $1, e.entry_id, e.feed_id, $2, $3",
-        "FROM authorized_entries e",
-        paste(
-          "LEFT JOIN entry_state s ON s.entry_id = e.entry_id",
-          "AND s.reader_id = $1"
-        ),
+        "WITH authorized AS (SELECT e.entry_id, e.feed_id",
+        library_from_sql(),
         "WHERE",
-        paste(state_clauses, collapse = " AND "),
+        scope$sql,
+        "AND",
+        library_unread_sql(),
+        "FOR SHARE OF sub)",
+        "INSERT INTO entry_state",
+        "(reader_id, entry_id, feed_id, read_at, read_reason)",
+        "SELECT $1, entry_id, feed_id, $2, $3 FROM authorized",
         "ON CONFLICT (reader_id, entry_id) DO UPDATE SET",
         "read_at = EXCLUDED.read_at, read_reason = EXCLUDED.read_reason",
         "WHERE entry_state.read_at IS NULL",
         "RETURNING entry_id"
       ),
-      params = parameters
+      params = scope$parameters
     )
     return(as.character(marked$entry_id))
   }
 
-  active_feeds <- store_list_feeds(store, reader_id)
-  if (!is.null(folder)) {
-    active_feeds <- active_feeds[active_feeds$folder == folder, , drop = FALSE]
-  }
-  entries <- store$memory$entries[
-    store$memory$entries$feed_id %in%
-      active_feeds$feed_id &
-      store$memory$entries$entry_id %in%
-        memory_reader_visible_entry_ids(store, reader_id),
+  entries <- memory_library_entries(
+    store,
+    reader_id,
+    feed_id = feed_id,
+    folder = folder,
+    group_ids = group_ids,
+    group_match = group_match,
+    ungrouped = ungrouped,
+    before = before,
+    as_of = as_of
+  )
+  entries <- entries[
+    !entries$entry_id %in% memory_read_entry_ids(store, reader_id),
     ,
     drop = FALSE
   ]
-  keep <- rep(TRUE, nrow(entries))
-  group_feeds <- store_group_feed_ids(
-    store,
-    reader_id,
-    group_ids,
-    group_match,
-    ungrouped
-  )
-  if (!is.null(group_feeds)) {
-    keep <- keep & entries$feed_id %in% group_feeds
+  for (row in seq_len(nrow(entries))) {
+    index <- memory_state_index(
+      store,
+      reader_id,
+      entries$entry_id[[row]],
+      entries$feed_id[[row]]
+    )
+    store$memory$state$read_at[[index]] <- now
+    store$memory$state$read_reason[[index]] <- reason
   }
-  if (!is.null(feed_id) && nzchar(feed_id)) {
-    keep <- keep & entries$feed_id == feed_id
-  }
-  if (!is.null(before)) {
-    effective_time <- entry_effective_time(entries)
-    keep <- keep & !is.na(effective_time) & effective_time < before
+  as.character(entries$entry_id)
+}
+
+# Undoes a bulk read for exactly these stories and returns the IDs it restored.
+# A story that was opened or marked unread since then keeps its current state.
+store_restore_unread <- function(store, reader_id, entry_ids) {
+  if (identical(store$mode, "postgres")) {
+    # One JSON parameter, because a bulk change can pass PostgreSQL's limit.
+    restored <- DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "UPDATE entry_state SET read_at = NULL, read_reason = NULL",
+        "WHERE reader_id = $1 AND read_at IS NOT NULL AND read_reason IN (",
+        paste0("'", bulk_read_reasons, "'", collapse = ", "),
+        ") AND entry_id IN (SELECT jsonb_array_elements_text($2::jsonb))",
+        "RETURNING entry_id"
+      ),
+      params = list(
+        reader_id,
+        as.character(jsonlite::toJSON(as.character(entry_ids)))
+      )
+    )
+    return(as.character(restored$entry_id))
   }
 
   state <- store$memory$state
-  read_ids <- state$entry_id[
+  index <- which(
     state$reader_id == reader_id &
+      state$entry_id %in% entry_ids &
       !is.na(state$read_at) &
-      nzchar(state$read_at)
-  ]
-  hidden_ids <- state$entry_id[
-    state$reader_id == reader_id & state$hidden
-  ]
-  entry_ids <- entries$entry_id[keep]
-  entry_ids <- entry_ids[!entry_ids %in% c(read_ids, hidden_ids)]
-
-  for (entry_id in entry_ids) {
-    index <- which(
-      store$memory$state$reader_id == reader_id &
-        store$memory$state$entry_id == entry_id
-    )
-    if (!length(index)) {
-      store$memory$state <- rbind(
-        store$memory$state,
-        data.frame(
-          reader_id = reader_id,
-          entry_id = entry_id,
-          feed_id = entries$feed_id[match(entry_id, entries$entry_id)],
-          read_at = now,
-          read_reason = reason,
-          starred = FALSE,
-          saved = FALSE,
-          hidden = FALSE,
-          last_opened_at = NA_character_,
-          stringsAsFactors = FALSE
-        )
-      )
-    } else {
-      store$memory$state$read_at[[index]] <- now
-      store$memory$state$read_reason[[index]] <- reason
-    }
-  }
-  as.character(entry_ids)
+      state$read_reason %in% bulk_read_reasons
+  )
+  store$memory$state$read_at[index] <- NA_character_
+  store$memory$state$read_reason[index] <- NA_character_
+  as.character(state$entry_id[index])
 }
 
-store_toggle_state <- function(store, reader_id, entry_id, field) {
+# Stars or saves a story, or takes that back, and reports whether it changed.
+# Callers say what they want, so repeating a request can't reverse it.
+store_set_entry_flag <- function(store, reader_id, entry_id, field, value) {
   if (!field %in% c("starred", "saved")) {
     cli::cli_abort(
       "{.arg field} must be one of {.val starred} or {.val saved}, not {.val {field}}."
@@ -370,62 +273,29 @@ store_toggle_state <- function(store, reader_id, entry_id, field) {
   }
 
   if (identical(store$mode, "postgres")) {
-    query <- paste0(
-      "WITH authorized AS (SELECT e.entry_id, e.feed_id ",
-      "FROM entries e JOIN feeds f ON f.feed_id = e.feed_id ",
-      "JOIN subscriptions s ON s.feed_id = e.feed_id ",
-      "AND s.reader_id = $1 AND s.status = 'active' ",
-      "WHERE e.entry_id = $2 AND ",
-      postgres_capture_entry_visible_sql("$1"),
-      " FOR SHARE OF s) ",
-      "INSERT INTO entry_state (reader_id, entry_id, feed_id, ",
-      field,
-      ") ",
-      "SELECT $1, entry_id, feed_id, true FROM authorized ",
-      "ON CONFLICT (reader_id, entry_id) DO UPDATE SET ",
-      field,
-      " = NOT entry_state.",
-      field,
-      " RETURNING ",
-      field
-    )
-    result <- DBI::dbGetQuery(
-      store$pool,
-      query,
-      params = list(reader_id, entry_id)
-    )
-    if (!nrow(result)) {
-      store_abort_entry_forbidden()
-    }
-    return(isTRUE(result[[field]][[1]]))
+    return(postgres_change_entry_state(
+      store,
+      list(reader_id, entry_id, value),
+      paste(
+        "INSERT INTO entry_state (reader_id, entry_id, feed_id,",
+        field,
+        ") SELECT $1, a.entry_id, a.feed_id, $3 FROM authorized a",
+        "LEFT JOIN entry_state s",
+        "ON s.reader_id = $1 AND s.entry_id = a.entry_id",
+        paste0("WHERE COALESCE(s.", field, ", false) <> $3"),
+        "ON CONFLICT (reader_id, entry_id) DO UPDATE SET",
+        paste0(field, " = EXCLUDED.", field),
+        paste0("WHERE entry_state.", field, " <> EXCLUDED.", field),
+        "RETURNING entry_id"
+      )
+    ))
   }
 
   feed_id <- store_entry_feed_for_reader(store, reader_id, entry_id)
-  index <- which(
-    store$memory$state$reader_id == reader_id &
-      store$memory$state$entry_id == entry_id
-  )
-  if (!length(index)) {
-    row <- data.frame(
-      reader_id = reader_id,
-      entry_id = entry_id,
-      feed_id = feed_id,
-      read_at = NA_character_,
-      read_reason = NA_character_,
-      starred = FALSE,
-      saved = FALSE,
-      hidden = FALSE,
-      last_opened_at = NA_character_,
-      stringsAsFactors = FALSE
-    )
-    row[[field]] <- TRUE
-    store$memory$state <- rbind(store$memory$state, row)
-    return(TRUE)
-  }
-  store$memory$state[[field]][[index]] <- !isTRUE(store$memory$state[[field]][[
-    index
-  ]])
-  store$memory$state[[field]][[index]]
+  index <- memory_state_index(store, reader_id, entry_id, feed_id)
+  changed <- store$memory$state[[field]][[index]] != value
+  store$memory$state[[field]][[index]] <- value
+  changed
 }
 
 store_record_event <- function(store, event, require_new = FALSE) {
@@ -435,6 +305,9 @@ store_record_event <- function(store, event, require_new = FALSE) {
       "Reading History events require a Reader.",
       class = "rill_event_reader_invalid"
     )
+  }
+  if (identical(event$event_type, "dwell_heartbeat")) {
+    return(store_add_reading_time(store, reader_id, event))
   }
   payload <- jsonlite::toJSON(
     event$payload %||% list(),
@@ -474,22 +347,9 @@ store_record_event <- function(store, event, require_new = FALSE) {
             "WITH existing AS (SELECT event_id FROM events",
             "WHERE event_id = $1 AND reader_id = $2 AND entry_id = $3),"
           ),
-          paste(
-            "authorized AS (SELECT e.entry_id, e.feed_id",
-            "FROM entries e"
-          ),
-          "JOIN feeds f ON f.feed_id = e.feed_id",
-          paste(
-            "JOIN subscriptions s ON s.feed_id = e.feed_id",
-            "AND s.reader_id = $2 AND s.status = 'active'"
-          ),
-          paste(
-            "WHERE e.entry_id = $3",
-            "AND NOT EXISTS (SELECT 1 FROM existing)",
-            "AND",
-            postgres_capture_entry_visible_sql("$2"),
-            "FOR SHARE OF s),"
-          ),
+          "authorized AS (",
+          library_entry_sql("$2", "$3"),
+          "),",
           "inserted AS (INSERT INTO events",
           paste(
             "(event_id, reader_id, entry_id, feed_id, session_id, event_type,",
@@ -497,7 +357,7 @@ store_record_event <- function(store, event, require_new = FALSE) {
           ),
           paste(
             "SELECT $1, $2, entry_id, feed_id, $4, $5, $6, $7, $8, $9::jsonb",
-            "FROM authorized"
+            "FROM authorized WHERE NOT EXISTS (SELECT 1 FROM existing)"
           ),
           "ON CONFLICT (event_id) DO NOTHING RETURNING event_id)",
           paste(
@@ -580,6 +440,70 @@ store_record_event <- function(store, event, require_new = FALSE) {
       stringsAsFactors = FALSE
     )
     store$memory$events <- rbind(store$memory$events, row)
+  }
+  invisible(event)
+}
+
+# Reading time is one event for each session and story. The browser reports it
+# every few seconds, and a row for each report would soon outnumber the Library.
+store_add_reading_time <- function(store, reader_id, event) {
+  seconds <- as.integer(event$payload$dwell_seconds %||% NA_integer_)
+  seconds <- if (is.na(seconds)) 0L else max(0L, seconds)
+  row <- list(
+    event_id = rill_id(
+      "reading-time",
+      reader_id,
+      event$session_id,
+      event$entry_id
+    ),
+    reader_id = reader_id,
+    entry_id = event$entry_id %||% NA_character_,
+    session_id = event$session_id,
+    event_type = "reading_time",
+    happened_at = event$happened_at,
+    surface = event$surface %||% NA_character_,
+    position = as.integer(event$position %||% NA_integer_)
+  )
+
+  if (identical(store$mode, "postgres")) {
+    changed <- DBI::dbExecute(
+      store$pool,
+      paste(
+        "WITH authorized AS (",
+        library_entry_sql("$2", "$3"),
+        ") INSERT INTO events",
+        "(event_id, reader_id, entry_id, feed_id, session_id, event_type,",
+        "happened_at, surface, position, payload)",
+        "SELECT $1, $2, entry_id, feed_id, $4, $5, $6, $7, $8,",
+        "jsonb_build_object('dwell_seconds', $9::integer) FROM authorized",
+        "ON CONFLICT (event_id) DO UPDATE SET payload = jsonb_build_object(",
+        "'dwell_seconds', (events.payload ->> 'dwell_seconds')::integer",
+        "+ $9::integer)"
+      ),
+      params = c(unname(row), seconds)
+    )
+    if (!changed) {
+      store_abort_entry_forbidden()
+    }
+    return(invisible(event))
+  }
+
+  row$feed_id <- store_entry_feed_for_reader(store, reader_id, row$entry_id)
+  events <- store$memory$events
+  index <- match(row$event_id, events$event_id)
+  if (is.na(index)) {
+    row$payload <- as.character(jsonlite::toJSON(
+      list(dwell_seconds = seconds),
+      auto_unbox = TRUE
+    ))
+    store$memory$events <- rbind(events, as.data.frame(row)[names(events)])
+  } else {
+    total <- jsonlite::fromJSON(events$payload[[index]])$dwell_seconds + seconds
+    events$payload[[index]] <- as.character(jsonlite::toJSON(
+      list(dwell_seconds = total),
+      auto_unbox = TRUE
+    ))
+    store$memory$events <- events
   }
   invisible(event)
 }

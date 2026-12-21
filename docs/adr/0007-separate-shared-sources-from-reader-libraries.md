@@ -40,7 +40,8 @@ Reader's organization, state, and history so reactivation restores them. A
 guessed Entry identifier does not grant access.
 
 A Reader may also access their own Capture and an exact Document pinned by one
-of their historical records. A historical pin remains inspectable after an
+of their historical records. A story they captured stays in their Library, with
+its reading state, after they unsubscribe from its Feed. A historical pin remains inspectable after an
 unsubscribe, but grants no access to the Feed, other Entries, or later
 Documents. Reading History retains stable identifiers and event facts when
 source material becomes unavailable; it does not duplicate the source content.

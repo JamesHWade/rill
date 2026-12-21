@@ -2182,6 +2182,9 @@ testthat::test_that("reading actions report store failures without ending the se
     store$memory$entries$entry_id == "sample-entry-3",
   ]
   notices <- character()
+  testthat::local_mocked_bindings(
+    store_set_entry_flag = \(...) stop("database unavailable")
+  )
   shiny::testServer(rill_server(config, store), {
     session$sendNotification <- function(type, message) {
       notices <<- c(notices, as.character(message$html %||% ""))
@@ -2194,9 +2197,6 @@ testthat::test_that("reading actions report store failures without ending the se
     session$setInputs(select_entry = list(id = gone$entry_id))
     testthat::expect_identical(selected_id(), "sample-entry-2")
 
-    testthat::local_mocked_bindings(
-      store_toggle_state = \(...) stop("database unavailable")
-    )
     session$setInputs(toggle_star = 1)
     testthat::expect_identical(selected_id(), "sample-entry-2")
   })
@@ -4650,6 +4650,70 @@ testthat::test_that("marking a story unread keeps its open history", {
       c("entry_opened", "read_state_changed")
     )
     testthat::expect_identical(status_text(), "Marked story as unread")
+  })
+})
+
+testthat::test_that("starring, saving, and reopening leave counts and Orientation alone", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  entry_ids <- store$memory$entries$entry_id
+
+  later::with_temp_loop(shiny::testServer(rill_server(config, store), {
+    settle <- function() {
+      session$flushReact()
+      Sys.sleep(0.2)
+      later::run_now()
+      session$flushReact()
+    }
+    open_story <- function(entry_id, nonce) {
+      session$setInputs(
+        select_entry = list(id = entry_id, position = 1L, nonce = nonce)
+      )
+      settle()
+    }
+    session$setInputs(
+      select_entry = NULL,
+      toggle_star = NULL,
+      toggle_save = NULL
+    )
+    session$flushReact()
+    before_opening <- library_state_tick()
+    open_story(entry_ids[[1L]], 1)
+    testthat::expect_gt(library_state_tick(), before_opening)
+    open_story(entry_ids[[2L]], 2)
+
+    ticks <- \() c(refresh_tick(), library_state_tick())
+    before <- ticks()
+    open_story(entry_ids[[1L]], 3)
+    session$setInputs(toggle_star = 1L, toggle_save = 1L)
+    settle()
+
+    testthat::expect_identical(ticks(), before)
+    entry <- selected_entry()
+    testthat::expect_identical(c(entry$starred, entry$saved), c(TRUE, TRUE))
+    testthat::expect_identical(
+      utils::tail(store$memory$events$event_type, 2L),
+      c("star_changed", "save_changed")
+    )
+  }))
+})
+
+testthat::test_that("marking all as read leaves a story that arrived afterward", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(mark_all_read = NULL)
+    session$flushReact()
+    shown <- queue_entries()$entry_id
+    add_library_story(store, "arrival")
+    session$setInputs(mark_all_read = 1L)
+    session$flushReact()
+
+    testthat::expect_setequal(store$memory$state$entry_id, shown)
+    testthat::expect_identical(queue_entries()$entry_id, "arrival")
   })
 })
 

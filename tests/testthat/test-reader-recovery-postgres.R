@@ -41,7 +41,7 @@ testthat::test_that("fresh connections preserve two Readers and isolate session 
     "reader-one"
   )
   store_mark_opened(store, "reader-one", entry_id)
-  store_toggle_state(store, "reader-two", entry_id, "saved")
+  store_set_entry_flag(store, "reader-two", entry_id, "saved", TRUE)
   store_set_capture_credential(store, "reader-one", "reader-one-token")
   store_set_capture_credential(store, "reader-two", "reader-two-token")
   events_before <- DBI::dbGetQuery(

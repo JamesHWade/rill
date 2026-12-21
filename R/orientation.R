@@ -112,21 +112,26 @@ prepare_orientation_documents <- function(
     reader_id,
     view = "unread",
     limit = 500L,
-    sort = "newest"
+    sort = "newest",
+    include_content = FALSE
   )
-  documents <- store_list_documents(store, reader_id, entries$entry_id)
-  pending <- entries[
-    !as.character(entries$entry_id) %in% names(documents),
-    ,
-    drop = FALSE
-  ]
+  documents <- store_list_documents(
+    store,
+    reader_id,
+    entries$entry_id,
+    include_text = FALSE
+  )
+  pending <- setdiff(entries$entry_id, names(documents))
   limit <- as.integer(limit)
   prepared <- character()
-  for (index in seq_len(nrow(pending))) {
+  for (entry_id in pending) {
     if (length(prepared) >= limit) {
       break
     }
-    entry <- as.list(pending[index, , drop = FALSE])
+    entry <- store_get_entry(store, reader_id, entry_id)
+    if (is.null(entry)) {
+      next
+    }
     document <- tryCatch(
       document_fallback(entry, reason = "orientation-feed-copy"),
       rill_document_invalid = \(error) NULL
@@ -148,57 +153,143 @@ prepare_orientation_documents <- function(
   )
 }
 
-orientation_candidates <- function(
+orientation_unread_window <- function() {
+  500L
+}
+
+# The Reading Copies of the newest unread stories, without dismissed ones.
+orientation_candidate_documents <- function(
   store,
   reader_id,
-  limit = orientation_candidate_limit(),
-  dismissals
+  limit,
+  dismissals,
+  include_text
 ) {
+  field <- \(name) vapply(dismissals, `[[`, character(1), name)
+  if (identical(store$mode, "postgres")) {
+    query <- function(recent) {
+      DBI::dbGetQuery(
+        store$pool,
+        paste(
+          "WITH unread AS MATERIALIZED (SELECT e.entry_id,",
+          entry_date_sql(),
+          "AS effective_at,",
+          library_document_sql(),
+          "AS document_id",
+          library_from_sql(),
+          library_document_joins_sql(),
+          "WHERE",
+          library_visible_sql(),
+          "AND",
+          library_unread_sql(),
+          if (recent) paste("AND", library_recent_sql(entry_date_sql())),
+          "ORDER BY",
+          entry_sort_sql("newest", indexed = recent),
+          "LIMIT",
+          if (recent) 3L * limit else max(orientation_unread_window(), limit),
+          "), dismissed AS (",
+          "SELECT * FROM jsonb_to_recordset($2::jsonb)",
+          "AS dismissed(entry_id text, document_id text))",
+          "SELECT",
+          document_columns_sql(include_text),
+          "FROM (SELECT * FROM unread WHERE document_id IS NOT NULL",
+          "AND (entry_id, document_id) NOT IN",
+          "(SELECT entry_id, document_id FROM dismissed)",
+          "ORDER BY effective_at DESC, entry_id LIMIT",
+          limit,
+          ") candidate JOIN documents d USING (document_id)",
+          "ORDER BY candidate.effective_at DESC, candidate.entry_id"
+        ),
+        params = list(
+          reader_id,
+          as.character(jsonlite::toJSON(data.frame(
+            entry_id = field("entry_id"),
+            document_id = field("document_id")
+          )))
+        )
+      )
+    }
+    rows <- query(recent = TRUE)
+    if (nrow(rows) < limit) {
+      rows <- query(recent = FALSE)
+    }
+    return(lapply(
+      seq_len(nrow(rows)),
+      \(index) document_from_store_row(rows[index, , drop = FALSE])
+    ))
+  }
+
   entries <- store_list_entries(
     store,
     reader_id,
     view = "unread",
-    limit = max(500L, as.integer(limit)),
-    sort = "newest"
+    limit = max(orientation_unread_window(), limit),
+    sort = "newest",
+    include_content = FALSE
   )
-  documents <- store_list_documents(store, reader_id, entries$entry_id)
-  if (missing(dismissals)) {
-    dismissals <- store_get_orientation(store, reader_id)$dismissals %||% list()
-  }
-  dismissed <- vapply(
-    dismissals,
-    `[[`,
-    character(1),
-    "basis_hash"
+  documents <- store_list_documents(
+    store,
+    reader_id,
+    entries$entry_id,
+    include_text = include_text
   )
+  utils::head(
+    Filter(
+      \(document) !document$document_id %in% field("document_id"),
+      unname(documents[intersect(entries$entry_id, names(documents))])
+    ),
+    limit
+  )
+}
 
-  candidates <- lapply(seq_len(nrow(entries)), function(index) {
-    entry <- as.list(entries[index, , drop = FALSE])
-    document <- documents[[as.character(entry$entry_id)]] %||% NULL
-    basis_hash <- if (is.null(document)) {
-      NULL
-    } else {
-      orientation_card_basis(reader_id, entry$entry_id, document$document_id)
-    }
+# Everything but an Orientation run needs only identities and labels, so article
+# text is left out unless `include_text` asks for it.
+orientation_candidates <- function(
+  store,
+  reader_id,
+  limit = orientation_candidate_limit(),
+  dismissals = NULL,
+  include_text = TRUE
+) {
+  dismissals <- dismissals %||%
+    store_get_orientation(store, reader_id)$dismissals %||%
+    list()
+  documents <- orientation_candidate_documents(
+    store,
+    reader_id,
+    limit = as.integer(limit),
+    dismissals = dismissals,
+    include_text = include_text
+  )
+  entries <- store_list_entries(
+    store,
+    reader_id,
+    view = "all",
+    limit = max(1L, length(documents)),
+    include_content = FALSE,
+    entry_ids = vapply(documents, `[[`, character(1), "entry_id")
+  )
+  candidates <- lapply(documents, function(document) {
+    entry <- entries[entries$entry_id == document$entry_id, , drop = FALSE]
     list(
-      entry = entry,
+      entry = as.list(entry),
       document = document,
-      basis_hash = basis_hash,
-      dismissed = !is.null(basis_hash) && basis_hash %in% dismissed
+      basis_hash = orientation_card_basis(
+        reader_id,
+        document$entry_id,
+        document$document_id
+      ),
+      dismissed = FALSE
     )
   })
-  candidates <- Filter(
-    \(candidate) !is.null(candidate$document) && !isTRUE(candidate$dismissed),
-    candidates
-  )
   structure(
-    rill_orientation_bounded_candidates(utils::head(
-      candidates,
-      as.integer(limit)
+    rill_orientation_bounded_candidates(Filter(
+      \(candidate) length(candidate$entry$entry_id) == 1L,
+      candidates
     )),
-    unread_total = as.integer(sum(
-      store_list_feeds(store, reader_id)$unread_count
-    ))
+    unread_total = sum(
+      store_list_feeds(store, reader_id, active_only = FALSE)$unread_count
+    )
   )
 }
 
@@ -274,90 +365,39 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
     return(orientation_state_token(state))
   }
 
-  # Only the final fingerprint crosses the database connection on each poll.
+  # An open session asks every few seconds, so this has to cost far less than the
+  # state it guards. Read stories, arrivals, and Subscriptions stand in for the
+  # unread total, and only the newest unread stories are watched for a new copy.
   rows <- DBI::dbGetQuery(
     store$pool,
     paste(
-      "WITH orientation_record AS (",
-      paste(
-        "SELECT revision_id, updated_at, payload FROM orientations",
-        "WHERE reader_id = $1"
-      ),
-      "), unread_entries AS (",
-      paste(
-        "SELECT e.entry_id, e.feed_id, f.source_kind,",
-        "count(*) OVER () AS unread_total,",
-        "row_number() OVER (ORDER BY",
-        "COALESCE(e.published_at, e.inserted_at) DESC, e.entry_id) AS",
-        "queue_position"
-      ),
-      "FROM entries e",
-      "JOIN feeds f ON f.feed_id = e.feed_id",
-      paste(
-        "JOIN subscriptions sub ON sub.feed_id = e.feed_id",
-        "AND sub.reader_id = $1 AND sub.status = 'active'"
-      ),
-      paste(
-        "LEFT JOIN entry_state st ON st.entry_id = e.entry_id",
-        "AND st.reader_id = $1"
-      ),
-      "WHERE COALESCE(st.hidden, false) = false AND st.read_at IS NULL",
-      paste("AND", postgres_capture_entry_visible_sql("$1")),
-      paste(
-        "ORDER BY COALESCE(e.published_at, e.inserted_at) DESC,",
-        "e.entry_id LIMIT 500"
-      ),
-      "), candidate_documents AS (",
-      paste(
-        "SELECT unread.queue_position, unread.entry_id, d.document_id,",
-        "d.content_hash, d.record_hash"
-      ),
-      "FROM unread_entries unread",
-      paste(
-        "LEFT JOIN reader_document_selections selected",
-        "ON selected.reader_id = $1",
-        "AND selected.entry_id = unread.entry_id"
-      ),
-      paste(
-        "LEFT JOIN public_document_heads public",
-        "ON public.entry_id = unread.entry_id"
-      ),
-      paste(
-        "JOIN documents d ON d.document_id =",
-        "COALESCE(selected.document_id, public.document_id)"
-      ),
-      "WHERE (unread.source_kind <> 'capture' OR d.reader_id = $1)",
-      "AND NOT EXISTS (",
-      "SELECT 1 FROM orientation_record current,",
-      paste(
-        "jsonb_array_elements(COALESCE(",
-        "current.payload -> 'dismissals', '[]'::jsonb",
-        ")) dismissal"
-      ),
-      paste(
-        "WHERE dismissal ->> 'entry_id' = unread.entry_id",
-        "AND dismissal ->> 'document_id' = d.document_id"
-      ),
-      paste(
-        ") ORDER BY unread.queue_position LIMIT",
-        orientation_candidate_limit()
-      ),
-      "), fingerprint AS (",
-      "SELECT concat_ws('|',",
-      "COALESCE((SELECT max(unread_total)::text FROM unread_entries), '0'),",
-      paste(
-        "COALESCE((SELECT revision_id FROM orientation_record), ''),",
-        "COALESCE((SELECT extract(epoch FROM updated_at)::text",
-        "FROM orientation_record), ''),"
-      ),
-      "COALESCE((SELECT string_agg(concat_ws(':',",
-      paste(
-        "queue_position::text, entry_id, document_id, content_hash,",
-        "record_hash), '|' ORDER BY queue_position)"
-      ),
-      "FROM candidate_documents), '')",
-      ") AS value)",
-      "SELECT md5(value) AS poll_token FROM fingerprint"
+      "SELECT md5(concat_ws('|',",
+      "(SELECT concat(revision_id, extract(epoch FROM updated_at))",
+      "FROM orientations WHERE reader_id = $1),",
+      "(SELECT count(*) FROM entry_state",
+      "WHERE reader_id = $1 AND read_at IS NOT NULL),",
+      "(SELECT concat(count(*), max(updated_at)) FROM subscriptions",
+      "WHERE reader_id = $1 AND status = 'active'),",
+      "(SELECT e.inserted_at",
+      library_from_sql(),
+      "WHERE",
+      library_followed_sql(),
+      "ORDER BY e.inserted_at DESC LIMIT 1),",
+      "(SELECT string_agg(COALESCE(document_id, ''), ',') FROM (SELECT",
+      library_document_sql(),
+      "AS document_id",
+      library_from_sql(),
+      library_document_joins_sql(),
+      "WHERE",
+      library_visible_sql(),
+      "AND",
+      library_unread_sql(),
+      "AND",
+      library_recent_sql(entry_date_sql()),
+      "ORDER BY",
+      entry_sort_sql("newest"),
+      "LIMIT 100) watched)",
+      ")) AS poll_token"
     ),
     params = list(reader_id)
   )
@@ -367,14 +407,16 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
 orientation_status <- function(
   store,
   reader_id,
-  limit = orientation_candidate_limit()
+  limit = orientation_candidate_limit(),
+  include_text = FALSE
 ) {
   orientation <- store_get_orientation(store, reader_id)
   candidates <- orientation_candidates(
     store,
     reader_id,
     limit = limit,
-    dismissals = orientation$dismissals %||% list()
+    dismissals = orientation$dismissals %||% list(),
+    include_text = include_text
   )
   boundary <- orientation_boundary(candidates)
   unread_total <- orientation_unread_total(candidates)
@@ -936,11 +978,7 @@ store_dismiss_orientation_card <- function(
   }
 
   active_basis <- vapply(
-    orientation_candidates(
-      store,
-      reader_id,
-      limit = orientation_candidate_limit()
-    ),
+    orientation_candidates(store, reader_id, include_text = FALSE),
     `[[`,
     character(1),
     "basis_hash"
@@ -1081,7 +1119,8 @@ store_complete_orientation_run <- function(
     current_boundary <- orientation_boundary(orientation_candidates(
       target_store,
       orientation$reader_id,
-      limit = candidate_limit
+      limit = candidate_limit,
+      include_text = FALSE
     ))
     if (!identical(current_boundary$hash, orientation$boundary$hash)) {
       return(NULL)

@@ -76,7 +76,9 @@ preparation_entry <- function(store, entry_id, reader_id = NULL) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT e.*, f.title AS feed_title FROM entries e",
+        "SELECT",
+        entry_columns_sql(),
+        ", f.title AS feed_title FROM entries e",
         "JOIN feeds f ON f.feed_id = e.feed_id",
         "WHERE e.entry_id = $1 AND f.source_kind = 'subscription'",
         "AND",

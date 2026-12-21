@@ -171,10 +171,6 @@ testthat::test_that("migration 013 preserves existing folders and inactive membe
   DBI::dbExecute(store$pool, "DROP TABLE feed_groups")
   DBI::dbExecute(
     store$pool,
-    "DROP FUNCTION subscription_folder_group() CASCADE"
-  )
-  DBI::dbExecute(
-    store$pool,
     "DELETE FROM schema_migrations WHERE migration_id = '013_feed_groups'"
   )
   before <- DBI::dbGetQuery(

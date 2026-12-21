@@ -16,7 +16,12 @@ rill_orientation_bounded_string <- function(value, max_bytes) {
     return(NULL)
   }
   value <- as.character(value[[1L]])
-  if (is.na(value) || rill_orientation_json_bytes(value) <= max_bytes) {
+  # Escaping makes a byte at most six, so most labels need no JSON to measure.
+  if (
+    is.na(value) ||
+      6 * nchar(value, type = "bytes") + 2 <= max_bytes ||
+      rill_orientation_json_bytes(value) <= max_bytes
+  ) {
     return(value)
   }
 

@@ -64,6 +64,16 @@
 
 * Local extraction (`DEFUDDLE_BACKEND=local`) always uses the copy of Defuddle that ships with Rill. `DEFUDDLE_COMMAND` is gone, because a separately installed command fetches pages without Rill's address checks (#131).
 
+* A large Library stays quick. The queue, its counts, Orientation, and the background check for new stories no longer slow down as stories pile up, and starring or saving a story no longer reloads the whole view (#145).
+
+* **Mark all as read** changes only stories that had arrived when Rill last listed them, so a story that comes in while you read stays unread (#146).
+
+* A story you captured stays in your Library after you unsubscribe from its feed, along with its star, saved, and read state (#146).
+
+* Star and Save set what you asked for, so pressing the same button in two tabs no longer undoes the change (#146).
+
+* The demo opens stories beyond the newest 500 (#146).
+
 * Orientation finishes again when you have many unread stories. Its list of stories was being split into pieces, and fetching them used up the update's requests before it could make picks (#115).
 
 * Orientation updates get more room: 6 model requests, 160,000 tokens, and three minutes, so an update with many unread stories can still correct a rejected quote and finish (#116).

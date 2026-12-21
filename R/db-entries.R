@@ -21,195 +21,143 @@ store_list_entries <- function(
   window <- entry_view_window(view, now, timezone)
 
   if (identical(store$mode, "postgres")) {
-    parameters <- list(reader_id)
-    clauses <- c(
-      "COALESCE(s.hidden, false) = false",
-      postgres_capture_entry_visible_sql("$1")
+    scope <- library_scope_sql(
+      list(reader_id),
+      feed_id = feed_id,
+      folder = folder,
+      group_ids = group_ids,
+      group_match = group_match,
+      ungrouped = ungrouped,
+      before = window$before
     )
-
+    clauses <- scope$sql
+    parameters <- scope$parameters
     if (!is.null(entry_ids)) {
-      if (length(entry_ids)) {
-        slots <- seq_along(entry_ids) + length(parameters)
-        clauses <- c(
-          clauses,
-          paste0(
-            "e.entry_id IN (",
-            paste0("$", slots, collapse = ", "),
-            ")"
-          )
-        )
-        parameters <- c(parameters, as.list(entry_ids))
-      } else {
-        clauses <- c(clauses, "FALSE")
-      }
-    }
-
-    if (!is.null(feed_id) && nzchar(feed_id)) {
-      parameters <- append(parameters, feed_id)
-      clauses <- c(clauses, paste0("e.feed_id = $", length(parameters)))
-    }
-    if (!is.null(folder)) {
-      parameters <- append(parameters, folder)
-      clauses <- c(clauses, paste0("sub.folder = $", length(parameters)))
-    }
-    group_filter <- group_filter_sql(
-      group_ids,
-      group_match,
-      ungrouped,
-      parameters
-    )
-    clauses <- c(clauses, group_filter$sql)
-    parameters <- group_filter$parameters
-    if (identical(view, "unread")) {
-      clauses <- c(clauses, "s.read_at IS NULL")
-    }
-    if (identical(view, "starred")) {
-      clauses <- c(clauses, "COALESCE(s.starred, false) = true")
-    }
-    if (identical(view, "saved")) {
-      clauses <- c(clauses, "COALESCE(s.saved, false) = true")
+      slots <- seq_along(entry_ids) + length(parameters)
+      clauses <- c(
+        clauses,
+        if (length(entry_ids)) {
+          paste0("e.entry_id IN (", paste0("$", slots, collapse = ", "), ")")
+        } else {
+          "FALSE"
+        }
+      )
+      parameters <- c(parameters, as.list(entry_ids))
     }
     if (!is.null(window$since)) {
       parameters[[length(parameters) + 1L]] <- window$since
       clauses <- c(
         clauses,
-        paste0(
-          "COALESCE(e.published_at, e.inserted_at) >= $",
-          length(parameters)
-        )
+        paste0(entry_date_sql(), " >= $", length(parameters))
       )
     }
-    if (!is.null(window$before)) {
-      parameters[[length(parameters) + 1L]] <- window$before
-      clauses <- c(
-        clauses,
-        paste0(
-          "COALESCE(e.published_at, e.inserted_at) < $",
-          length(parameters)
-        )
+    clauses <- c(
+      clauses,
+      switch(
+        view,
+        starred = "s.starred",
+        saved = "s.saved"
       )
-    }
-
-    columns <- if (include_content) {
-      "e.*"
-    } else {
-      paste(
-        paste0("e.", setdiff(names(empty_entries()), "feed_content")),
-        collapse = ", "
-      )
-    }
-    query <- paste(
-      "SELECT",
-      columns,
-      ",",
-      paste(
-        "COALESCE(NULLIF(sub.display_title, ''), f.title) AS feed_title,",
-        "f.title AS source_feed_title, sub.folder,"
-      ),
-      "s.read_at, s.read_reason, COALESCE(s.starred, false) AS starred,",
-      "COALESCE(s.saved, false) AS saved, s.last_opened_at",
-      "FROM entries e",
-      "JOIN feeds f ON f.feed_id = e.feed_id",
-      paste(
-        "JOIN subscriptions sub ON sub.feed_id = e.feed_id",
-        "AND sub.reader_id = $1 AND sub.status = 'active'"
-      ),
-      "LEFT JOIN entry_state s ON s.entry_id = e.entry_id AND s.reader_id = $1",
-      "WHERE",
-      paste(clauses, collapse = " AND "),
-      "ORDER BY",
-      entry_sort_sql(sort),
-      "LIMIT",
-      limit
     )
-    return(DBI::dbGetQuery(store$pool, query, params = parameters))
+    unread <- identical(view, "unread")
+    query <- function(recent) {
+      if (recent) {
+        date <- if (sort == "newest") entry_date_sql() else "e.inserted_at"
+        clauses <- c(clauses, library_unread_sql(), library_recent_sql(date))
+      } else if (unread) {
+        clauses <- c(clauses, "s.read_at IS NULL")
+      }
+      DBI::dbGetQuery(
+        store$pool,
+        paste(
+          "SELECT",
+          entry_columns_sql(include_content),
+          ", COALESCE(NULLIF(sub.display_title, ''), f.title) AS feed_title,",
+          "f.title AS source_feed_title, f.site_url, sub.folder,",
+          "s.read_at, s.read_reason, COALESCE(s.starred, false) AS starred,",
+          "COALESCE(s.saved, false) AS saved, s.last_opened_at",
+          library_from_sql(),
+          "LEFT JOIN entry_state s ON s.entry_id = e.entry_id AND s.reader_id = $1",
+          "WHERE",
+          paste(clauses, collapse = " AND "),
+          "ORDER BY",
+          entry_sort_sql(sort, indexed = recent || !unread),
+          "LIMIT",
+          limit
+        ),
+        params = parameters
+      )
+    }
+    whole_library <- length(parameters) == 1L && !ungrouped
+    if (unread && whole_library && sort %in% c("newest", "recently_added")) {
+      rows <- query(recent = TRUE)
+      if (nrow(rows) == limit) {
+        return(rows)
+      }
+    }
+    return(query(recent = FALSE))
   }
 
-  memory_feeds <- store_list_feeds(store, reader_id)
-  entries <- merge(
-    store$memory$entries,
-    memory_feeds[c("feed_id", "title", "source_title", "folder")],
-    by = "feed_id",
-    all = FALSE,
-    sort = FALSE,
-    suffixes = c("", "_feed")
-  )
-  names(entries)[names(entries) == "title_feed"] <- "feed_title"
-  names(entries)[names(entries) == "source_title"] <- "source_feed_title"
-  entries <- entries[
-    entries$entry_id %in% memory_reader_visible_entry_ids(store, reader_id),
-    ,
-    drop = FALSE
-  ]
-
-  state <- store$memory$state[
-    store$memory$state$reader_id == reader_id,
-    ,
-    drop = FALSE
-  ]
-  if (nrow(state)) {
-    entries <- merge(
-      entries,
-      state,
-      by = c("entry_id", "feed_id"),
-      all.x = TRUE,
-      sort = FALSE
-    )
-  } else {
-    entries$read_at <- rep(NA_character_, nrow(entries))
-    entries$read_reason <- rep(NA_character_, nrow(entries))
-    entries$starred <- rep(FALSE, nrow(entries))
-    entries$saved <- rep(FALSE, nrow(entries))
-    entries$hidden <- rep(FALSE, nrow(entries))
-    entries$last_opened_at <- rep(NA_character_, nrow(entries))
-  }
-  entries$starred[is.na(entries$starred)] <- FALSE
-  entries$saved[is.na(entries$saved)] <- FALSE
-  entries$hidden[is.na(entries$hidden)] <- FALSE
-
-  keep <- !entries$hidden
-  group_feeds <- store_group_feed_ids(
+  entries <- memory_library_entries(
     store,
     reader_id,
-    group_ids,
-    group_match,
-    ungrouped
+    feed_id = feed_id,
+    folder = folder,
+    group_ids = group_ids,
+    group_match = group_match,
+    ungrouped = ungrouped,
+    before = window$before
   )
-  if (!is.null(group_feeds)) {
-    keep <- keep & entries$feed_id %in% group_feeds
-  }
-  if (!is.null(folder)) {
-    keep <- keep & entries$folder == folder
-  }
-  if (!is.null(feed_id) && nzchar(feed_id)) {
-    keep <- keep & entries$feed_id == feed_id
-  }
-  if (identical(view, "unread")) {
-    keep <- keep & (is.na(entries$read_at) | !nzchar(entries$read_at))
-  }
-  if (identical(view, "starred")) {
-    keep <- keep & entries$starred
-  }
-  if (identical(view, "saved")) {
-    keep <- keep & entries$saved
-  }
-  if (!is.null(window$since)) {
-    effective_time <- entry_effective_time(entries)
-    keep <- keep &
-      !is.na(effective_time) &
-      as.numeric(effective_time) >= as.numeric(window$since) &
-      as.numeric(effective_time) < as.numeric(window$before)
-  }
-
-  entries <- entries[keep, , drop = FALSE]
   if (!is.null(entry_ids)) {
     entries <- entries[entries$entry_id %in% entry_ids, , drop = FALSE]
   }
+  if (!is.null(window$since)) {
+    entries <- entries[
+      entry_effective_time(entries) >= window$since,
+      ,
+      drop = FALSE
+    ]
+  }
+  entries <- memory_entry_details(store, reader_id, entries)
+  entries <- switch(
+    view,
+    unread = entries[is.na(entries$read_at), , drop = FALSE],
+    starred = entries[entries$starred, , drop = FALSE],
+    saved = entries[entries$saved, , drop = FALSE],
+    entries
+  )
   if (!include_content) {
     entries$feed_content <- NULL
   }
   entries <- entries[entry_sort_index(entries, sort), , drop = FALSE]
   utils::head(entries, limit)
+}
+
+memory_entry_details <- function(store, reader_id, entries) {
+  feeds <- store$memory$feeds
+  feed <- match(entries$feed_id, feeds$feed_id)
+  subscriptions <- store$memory$subscriptions
+  subscriptions <- subscriptions[subscriptions$reader_id == reader_id, ]
+  subscription <- match(entries$feed_id, subscriptions$feed_id)
+  display_title <- subscriptions$display_title[subscription]
+  entries$source_feed_title <- feeds$title[feed]
+  entries$feed_title <- ifelse(
+    is.na(display_title) | !nzchar(display_title),
+    entries$source_feed_title,
+    display_title
+  )
+  entries$site_url <- feeds$site_url[feed]
+  entries$folder <- subscriptions$folder[subscription]
+
+  state <- store$memory$state
+  state <- state[state$reader_id == reader_id, ]
+  index <- match(entries$entry_id, state$entry_id)
+  entries$read_at <- state$read_at[index]
+  entries$read_reason <- state$read_reason[index]
+  entries$starred <- state$starred[index] %in% TRUE
+  entries$saved <- state$saved[index] %in% TRUE
+  entries$last_opened_at <- state$last_opened_at[index]
+  entries
 }
 
 normalize_entry_view <- function(view) {
@@ -294,25 +242,37 @@ normalize_entry_sort <- function(sort) {
   sort
 }
 
-entry_sort_sql <- function(sort) {
+entry_date_sql <- function() {
+  "COALESCE(e.published_at, e.inserted_at)"
+}
+
+# Adding zero to a date keeps PostgreSQL from sorting by walking its index.
+entry_sort_sql <- function(sort, indexed = TRUE) {
+  zero <- if (indexed) "" else " + interval '0'"
+  effective <- paste0(entry_date_sql(), zero)
   switch(
     normalize_entry_sort(sort),
-    newest = "COALESCE(e.published_at, e.inserted_at) DESC, e.entry_id",
-    oldest = "COALESCE(e.published_at, e.inserted_at) ASC, e.entry_id",
-    recently_added = paste(
-      "e.inserted_at DESC,",
-      "COALESCE(e.published_at, e.inserted_at) DESC, e.entry_id"
+    newest = paste(effective, "DESC, e.entry_id"),
+    oldest = paste(effective, "ASC, e.entry_id"),
+    recently_added = paste0(
+      "e.inserted_at",
+      zero,
+      " DESC, ",
+      effective,
+      " DESC, e.entry_id"
     ),
     feed = paste(
       paste0(
         "lower(COALESCE(NULLIF(sub.display_title, ''), f.title)) ",
         "COLLATE \"C\","
       ),
-      "COALESCE(e.published_at, e.inserted_at) DESC, e.entry_id"
+      entry_date_sql(),
+      "DESC, e.entry_id"
     ),
     title = paste(
       "lower(e.title) COLLATE \"C\",",
-      "COALESCE(e.published_at, e.inserted_at) DESC, e.entry_id"
+      entry_date_sql(),
+      "DESC, e.entry_id"
     )
   )
 }
@@ -360,47 +320,14 @@ entry_sort_index <- function(entries, sort) {
 }
 
 store_get_entry <- function(store, reader_id, entry_id) {
-  if (identical(store$mode, "postgres")) {
-    rows <- DBI::dbGetQuery(
-      store$pool,
-      paste(
-        "SELECT e.*,",
-        paste(
-          "COALESCE(NULLIF(sub.display_title, ''), f.title) AS feed_title,",
-          "f.title AS source_feed_title, f.site_url,"
-        ),
-        "s.read_at, s.read_reason, COALESCE(s.starred, false) AS starred,",
-        "COALESCE(s.saved, false) AS saved, s.last_opened_at",
-        "FROM entries e JOIN feeds f ON f.feed_id = e.feed_id",
-        paste(
-          "JOIN subscriptions sub ON sub.feed_id = e.feed_id",
-          "AND sub.reader_id = $1 AND sub.status = 'active'"
-        ),
-        "LEFT JOIN entry_state s ON s.entry_id = e.entry_id",
-        "AND s.reader_id = $1",
-        paste(
-          "WHERE e.entry_id = $2 AND",
-          postgres_capture_entry_visible_sql("$1")
-        )
-      ),
-      params = list(reader_id, entry_id)
-    )
-    if (!nrow(rows)) {
-      return(NULL)
-    }
-    return(as.list(rows[1, , drop = FALSE]))
-  }
-
-  entries <- store_list_entries(store, reader_id, view = "all", limit = 500L)
-  row <- entries[entries$entry_id == entry_id, , drop = FALSE]
-  if (!nrow(row)) {
-    return(NULL)
-  }
-  result <- as.list(row[1, , drop = FALSE])
-  result$site_url <- store$memory$feeds$site_url[
-    match(result$feed_id, store$memory$feeds$feed_id)
-  ]
-  result
+  rows <- store_list_entries(
+    store,
+    reader_id,
+    view = "all",
+    entry_ids = entry_id,
+    limit = 1L
+  )
+  if (!nrow(rows)) NULL else as.list(rows)
 }
 
 store_get_entry_for_document_pin <- function(store, reader_id, document_id) {
@@ -408,11 +335,10 @@ store_get_entry_for_document_pin <- function(store, reader_id, document_id) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT e.*,",
-        paste(
-          "COALESCE(NULLIF(sub.display_title, ''), f.title) AS feed_title,",
-          "f.title AS source_feed_title, f.site_url, sub.folder,"
-        ),
+        "SELECT",
+        entry_columns_sql(),
+        ", COALESCE(NULLIF(sub.display_title, ''), f.title) AS feed_title,",
+        "f.title AS source_feed_title, f.site_url, sub.folder,",
         "s.read_at, s.read_reason, COALESCE(s.starred, false) AS starred,",
         "COALESCE(s.saved, false) AS saved, s.last_opened_at",
         "FROM documents d JOIN entries e ON e.entry_id = d.entry_id",
@@ -462,53 +388,11 @@ store_get_entry_for_document_pin <- function(store, reader_id, document_id) {
     return(NULL)
   }
 
-  entry <- as.list(store$memory$entries[entry_index, , drop = FALSE])
-  feed_index <- match(entry$feed_id, store$memory$feeds$feed_id)
-  subscription_index <- which(
-    store$memory$subscriptions$reader_id == reader_id &
-      store$memory$subscriptions$feed_id == entry$feed_id
-  )
-  state_index <- which(
-    store$memory$state$reader_id == reader_id &
-      store$memory$state$entry_id == entry$entry_id
-  )
-  feed <- store$memory$feeds[feed_index, , drop = FALSE]
-  subscription <- store$memory$subscriptions[
-    utils::tail(subscription_index, 1L),
-    ,
-    drop = FALSE
-  ]
-  entry$feed_title <- if (
-    nrow(subscription) &&
-      !is.na(subscription$display_title[[1L]]) &&
-      nzchar(subscription$display_title[[1L]])
-  ) {
-    subscription$display_title[[1L]]
-  } else {
-    feed$title[[1L]]
-  }
-  entry$source_feed_title <- feed$title[[1L]]
-  entry$site_url <- feed$site_url[[1L]]
-  entry$folder <- if (nrow(subscription)) {
-    subscription$folder[[1L]]
-  } else {
-    NA_character_
-  }
-  state_defaults <- list(
-    read_at = NA_character_,
-    read_reason = NA_character_,
-    starred = FALSE,
-    saved = FALSE,
-    last_opened_at = NA_character_
-  )
-  for (field in names(state_defaults)) {
-    entry[[field]] <- if (length(state_index)) {
-      store$memory$state[[field]][[state_index[[1L]]]]
-    } else {
-      state_defaults[[field]]
-    }
-  }
-  entry
+  as.list(memory_entry_details(
+    store,
+    reader_id,
+    store$memory$entries[entry_index, , drop = FALSE]
+  ))
 }
 
 store_find_entry_by_url <- function(
@@ -521,14 +405,11 @@ store_find_entry_by_url <- function(
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT e.* FROM entries e",
-        "JOIN feeds f ON f.feed_id = e.feed_id",
-        paste(
-          "JOIN subscriptions s ON s.feed_id = e.feed_id",
-          "AND s.reader_id = $1 AND s.status = 'active'"
-        ),
-        "WHERE (e.url IN ($2, $3) OR e.canonical_url IN ($2, $3))",
-        paste("AND", postgres_capture_entry_visible_sql("$1")),
+        "SELECT",
+        entry_columns_sql(),
+        library_from_sql(),
+        "WHERE (e.url IN ($2, $3) OR e.canonical_url IN ($2, $3)) AND",
+        library_visible_sql(),
         "ORDER BY e.inserted_at, e.entry_id LIMIT 1"
       ),
       params = list(reader_id, source_url, canonical_url)
@@ -539,19 +420,15 @@ store_find_entry_by_url <- function(
     return(as.list(rows[1, , drop = FALSE]))
   }
 
-  entries <- store$memory$entries
-  subscriptions <- store$memory$subscriptions
-  feed_ids <- subscriptions$feed_id[
-    subscriptions$reader_id == reader_id &
-      subscriptions$status == "active"
+  entries <- memory_library_entries(store, reader_id)
+  urls <- c(source_url, canonical_url)
+  row <- entries[
+    entries$url %in%
+      urls |
+      (!is.na(entries$canonical_url) & entries$canonical_url %in% urls),
+    ,
+    drop = FALSE
   ]
-  canonical_matches <- !is.na(entries$canonical_url) &
-    entries$canonical_url %in% c(source_url, canonical_url)
-  matches <- entries$feed_id %in%
-    feed_ids &
-    entries$entry_id %in% memory_reader_visible_entry_ids(store, reader_id) &
-    (entries$url %in% c(source_url, canonical_url) | canonical_matches)
-  row <- entries[matches, , drop = FALSE]
   if (!nrow(row)) {
     return(NULL)
   }

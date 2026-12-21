@@ -245,10 +245,15 @@ rill_server <- function(
       })
     }
 
-    bump_entry_refresh <- function(entry_id) {
+    # Counts and Orientation depend only on what is read, so starring and saving
+    # leave them alone.
+    bump_entry_refresh <- function(entry_id, counts = TRUE) {
       queue_state_tick(shiny::isolate(queue_state_tick()) + 1L)
       if (identical(entry_id, shiny::isolate(selected_id()))) {
         selected_state_tick(shiny::isolate(selected_state_tick()) + 1L)
+      }
+      if (!counts) {
+        return(invisible(NULL))
       }
       session$onFlushed(
         function() {
@@ -1740,12 +1745,15 @@ rill_server <- function(
     # exist, and asking for more past the loaded page raises the limit.
     queue_page_size <- 150L
     queue_limit <- shiny::reactiveVal(queue_page_size)
+    queue_as_of <- NULL
     queue_query <- shiny::reactive({
       refresh_tick()
       queue_state_tick()
       calendar <- calendar_window()
       queue_telemetry$activate()
       telemetry_local_span("queue.entries")
+      # Read before the list, so a bulk change never covers an unseen arrival.
+      queue_as_of <<- store_library_as_of(store)
       store_list_entries(
         store,
         actor_id,
@@ -2730,18 +2738,18 @@ rill_server <- function(
           position <- selection$position
           provenance <- selection$provenance
         }
+        was_unread <- TRUE
         if (!identical(surface, "orientation")) {
-          opened <- attempt_reader_action(
+          was_unread <- attempt_reader_action(
             function() {
               telemetry_span(
                 "store.mark_opened",
                 store_mark_opened(store, actor_id, entry_id)
               )
-              TRUE
             },
             "Rill couldn't open that story. Try again."
           )
-          if (is.null(opened)) {
+          if (is.null(was_unread)) {
             return()
           }
         }
@@ -2774,7 +2782,7 @@ rill_server <- function(
           "rill-selection-accepted",
           list(surface = surface)
         )
-        bump_entry_refresh(entry_id)
+        bump_entry_refresh(entry_id, counts = was_unread)
       },
       ignoreInit = TRUE
     )
@@ -3228,19 +3236,30 @@ rill_server <- function(
       {
         entry <- selected_entry()
         shiny::req(isTRUE(entry$library_access))
-        value <- attempt_reader_action(
-          \() store_toggle_state(store, actor_id, entry$entry_id, "starred"),
+        value <- !isTRUE(entry$starred)
+        changed <- attempt_reader_action(
+          \() {
+            store_set_entry_flag(
+              store,
+              actor_id,
+              entry$entry_id,
+              "starred",
+              value
+            )
+          },
           "Rill couldn't star that story. Try again."
         )
-        if (is.null(value)) {
+        if (is.null(changed)) {
           return()
         }
-        record_event(
-          "star_changed",
-          entry$entry_id,
-          payload = list(value = value)
-        )
-        bump_refresh()
+        if (changed) {
+          record_event(
+            "star_changed",
+            entry$entry_id,
+            payload = list(value = value)
+          )
+        }
+        bump_entry_refresh(entry$entry_id, counts = FALSE)
       },
       ignoreInit = TRUE
     )
@@ -3266,7 +3285,7 @@ rill_server <- function(
         }
         status_kind("success")
         status_text("Marked story as unread")
-        bump_refresh()
+        bump_entry_refresh(entry$entry_id)
       },
       ignoreInit = TRUE
     )
@@ -3285,19 +3304,30 @@ rill_server <- function(
       {
         entry <- selected_entry()
         shiny::req(isTRUE(entry$library_access))
-        value <- attempt_reader_action(
-          \() store_toggle_state(store, actor_id, entry$entry_id, "saved"),
+        value <- !isTRUE(entry$saved)
+        changed <- attempt_reader_action(
+          \() {
+            store_set_entry_flag(
+              store,
+              actor_id,
+              entry$entry_id,
+              "saved",
+              value
+            )
+          },
           "Rill couldn't save that story. Try again."
         )
-        if (is.null(value)) {
+        if (is.null(changed)) {
           return()
         }
-        record_event(
-          "save_changed",
-          entry$entry_id,
-          payload = list(value = value)
-        )
-        bump_refresh()
+        if (changed) {
+          record_event(
+            "save_changed",
+            entry$entry_id,
+            payload = list(value = value)
+          )
+        }
+        bump_entry_refresh(entry$entry_id, counts = FALSE)
       },
       ignoreInit = TRUE
     )
@@ -3470,7 +3500,8 @@ rill_server <- function(
             group_match = selected_group_match(),
             ungrouped = selected_ungrouped(),
             before = before,
-            reason = reason
+            reason = reason,
+            as_of = queue_as_of
           )
         },
         "Rill couldn't mark those stories as read. Try again."
