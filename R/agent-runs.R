@@ -34,7 +34,7 @@ store_start_agent_run <- function(
   kind,
   request_key,
   pinned_inputs,
-  requested_at = utc_now(),
+  requested_at = Sys.time(),
   retry_of_run_id = NULL,
   worker_id = NULL,
   lease_at = requested_at
