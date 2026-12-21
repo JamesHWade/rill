@@ -22,7 +22,7 @@ testthat::test_that("rendered documents drop markup that browsers parse differen
     "<title></title><img src=x onerror=alert(4)></title>",
     paste0(
       "<iframe src='https://www.youtube.com/embed/18PIeJoxYtc'>",
-      "<p title='</iframe><img src=x onerror=alert(5)>'>fallback</p>",
+      "<p title='</iframe><img src=x onerror=alert(5)>'>text</p>",
       "</iframe>"
     ),
     "<p>Plain <?php echo 1; ?> text</p>"
@@ -33,7 +33,16 @@ testthat::test_that("rendered documents drop markup that browsers parse differen
   testthat::expect_no_match(clean, "onerror|<!--|<\\?", ignore.case = TRUE)
   testthat::expect_match(clean[[1L]], "Kept", fixed = TRUE)
   testthat::expect_match(clean[[5L]], "youtube-nocookie.com", fixed = TRUE)
-  testthat::expect_no_match(clean[[5L]], "fallback", fixed = TRUE)
+})
+
+testthat::test_that("an embedded video replaces the frame's own contents", {
+  clean <- sanitize_rendered_html(paste0(
+    "<iframe src='https://www.youtube.com/embed/18PIeJoxYtc'>",
+    "<p>Your browser can't show frames.</p></iframe>"
+  ))
+
+  testthat::expect_match(clean, "youtube-nocookie.com", fixed = TRUE)
+  testthat::expect_no_match(clean, "can't show frames", fixed = TRUE)
 })
 
 testthat::test_that("articles can't create app controls or components", {
