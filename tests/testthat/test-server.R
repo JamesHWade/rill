@@ -5499,6 +5499,46 @@ testthat::test_that("client telemetry accepts only known event types", {
   })
 })
 
+testthat::test_that("Add feed offers the feeds of a site that has several", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  offered <- data.frame(
+    title = c("News", "Podcast"),
+    url = c("https://example.com/news.xml", "https://example.com/podcast.xml")
+  )
+  testthat::local_mocked_bindings(find_feed = function(address) {
+    if (!address %in% offered$url) {
+      rlang::abort(
+        "Several feeds.",
+        class = "rill_feed_choice",
+        feeds = offered
+      )
+    }
+    published_feed("1", feed_url = address, title = "Podcast")
+  })
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(new_feed_url = "example.com", add_feed = 0L)
+    session$setInputs(add_feed = 1L)
+    testthat::expect_identical(status_kind(), "info")
+    testthat::expect_match(status_text(), "Choose which")
+    testthat::expect_match(
+      output$feed_choices$html,
+      "value=\"https://example.com/podcast.xml\"",
+      fixed = TRUE
+    )
+
+    session$setInputs(add_feed_choice = offered$url[[2L]])
+    testthat::expect_identical(status_kind(), "success")
+    testthat::expect_null(output$feed_choices)
+    testthat::expect_in(
+      offered$url[[2L]],
+      store_list_feeds(store, config$actor_id)$feed_url
+    )
+  })
+})
+
 testthat::test_that("uploading OPML reports the result and records an event", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

@@ -147,26 +147,6 @@ repair_xml <- function(xml) {
   paste0(opening, cdata, markup, collapse = "")
 }
 
-discover_feed_url <- function(page_url, html) {
-  document <- read_markup(html, as_html = TRUE)
-  link <- xml2::xml_find_first(
-    document,
-    paste0(
-      "//link[contains(translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
-      " 'abcdefghijklmnopqrstuvwxyz'), 'rss') or ",
-      "contains(translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
-      " 'abcdefghijklmnopqrstuvwxyz'), 'atom')][@href][1]"
-    )
-  )
-  if (inherits(link, "xml_missing")) {
-    cli::cli_abort("The page does not advertise an RSS or Atom feed.")
-  }
-  validate_public_http_url(xml2::url_absolute(
-    xml2::xml_attr(link, "href"),
-    page_url
-  ))
-}
-
 # These lookups name no namespaces, which saves xml2 from listing the whole
 # document's every time.
 xml_first_text <- function(node, xpath) {
@@ -612,18 +592,6 @@ feed_entry <- function(item, feed_id, site_url) {
   )
 }
 
-fetch_feed <- function(url) {
-  result <- fetch_feeds(data.frame(
-    feed_url = url,
-    etag = NA_character_,
-    last_modified = NA_character_
-  ))[[1L]]
-  if (inherits(result, "error")) {
-    stop(result)
-  }
-  result
-}
-
 # Returns one result per Feed: what it published, or the condition that stopped
 # it, so one broken Feed never affects the others.
 fetch_feeds <- function(feeds) {
@@ -686,7 +654,7 @@ read_fetched_feed <- function(fetched) {
 }
 
 ingest_feed_url <- function(store, reader_id, url, folder = NULL) {
-  saved <- store_save_fetched_feed(store, fetch_feed(url))
+  saved <- store_save_fetched_feed(store, find_feed(url))
   store_subscribe_feed(store, reader_id, saved$feed_id, folder = folder)
   saved
 }

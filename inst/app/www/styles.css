@@ -810,6 +810,22 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   line-height: 1.4;
 }
 
+.feed-choices {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.feed-choices p {
+  margin: 0;
+}
+
+.feed-choices .btn {
+  max-width: 100%;
+  text-align: start;
+}
+
 .opml-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

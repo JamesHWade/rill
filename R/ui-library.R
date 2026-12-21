@@ -319,6 +319,32 @@ feed_manager_ui <- function(feeds, selected = NULL) {
   )
 }
 
+feed_choices_ui <- function(feeds) {
+  shiny::tags$div(
+    class = "feed-choices",
+    role = "group",
+    `aria-label` = "Feeds this site offers",
+    shiny::tags$p("This site offers several feeds. Which one would you like?"),
+    lapply(seq_len(nrow(feeds)), function(index) {
+      shiny::tags$button(
+        type = "button",
+        class = "btn btn-sm btn-outline-primary",
+        title = feeds$url[[index]],
+        value = feeds$url[[index]],
+        onclick = paste0(
+          "Shiny.setInputValue('add_feed_choice', this.value, ",
+          "{priority: 'event'})"
+        ),
+        if (nzchar(feeds$title[[index]])) {
+          feeds$title[[index]]
+        } else {
+          feeds$url[[index]]
+        }
+      )
+    })
+  )
+}
+
 feed_tools_ui <- function(feeds = NULL, selected = NULL) {
   shiny::tags$div(
     class = "feed-tools",
@@ -331,17 +357,22 @@ feed_tools_ui <- function(feeds = NULL, selected = NULL) {
         shiny::tags$label(
           class = "visually-hidden",
           `for` = "new_feed_url",
-          "Feed or website URL"
+          "Website or feed address"
         ),
         shiny::textInput(
           "new_feed_url",
           label = NULL,
-          placeholder = "Feed or website URL"
+          placeholder = "Website or feed, such as example.com"
         ),
         bslib::input_task_button(
           "add_feed",
           "Add feed",
           class = "btn-add-feed"
+        ),
+        shiny::uiOutput(
+          "feed_choices",
+          container = shiny::tags$div,
+          `aria-live` = "polite"
         )
       ),
       shiny::tags$div(

@@ -429,7 +429,7 @@ testthat::test_that("feed bodies are parsed as text, never opened as paths or UR
   )
   testthat::expect_error(
     discover_feed_url("https://example.com/", path),
-    "does not advertise"
+    class = "rill_feed_not_advertised"
   )
   testthat::expect_identical(
     entry_preview_image(path, "https://example.com/post")$url,
@@ -454,7 +454,7 @@ testthat::test_that("feeds decode the encoding declared in their XML prolog", {
     )
   })
 
-  result <- fetch_feed("https://example.com/feed.xml")
+  result <- find_feed("https://example.com/feed.xml")
 
   testthat::expect_identical(result$feed$title, "Café")
   testthat::expect_identical(result$entries$title, "Crème brûlée")
@@ -484,7 +484,7 @@ testthat::test_that("UTF-16 feeds decode in full", {
         body = body
       )
     })
-    fetch_feed("https://example.com/feed.xml")
+    find_feed("https://example.com/feed.xml")
   }
 
   declared <- fetch(little_endian, "application/rss+xml; charset=UTF-16")
@@ -503,7 +503,7 @@ testthat::test_that("re-adding a Feed restores its saved folder", {
   store_unsubscribe_feed(store, "reader", feed$feed_id)
 
   testthat::local_mocked_bindings(
-    fetch_feed = function(url) {
+    find_feed = function(url) {
       list(
         feed = feed,
         entries = empty_entries(),
@@ -529,7 +529,7 @@ testthat::test_that("refresh counts new entries without counting updates again",
   )
   parsed <- parse_feed_document(xml, "https://example.com/rss")
   parsed$not_modified <- FALSE
-  testthat::local_mocked_bindings(fetch_feed = function(...) parsed)
+  testthat::local_mocked_bindings(find_feed = function(...) parsed)
 
   first <- ingest_feed_url(store, "reader", "https://example.com/rss")
   testthat::expect_identical(first$added, 1L)

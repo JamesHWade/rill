@@ -4,6 +4,8 @@
 
 * Articles that feeds publish as HTML appear as written. Indented paragraphs no longer turn into code blocks, asterisks stay in place, code samples keep their blank lines, and task lists show which items are done (#129).
 
+* Add feed accepts a bare site name such as `example.com`, `feed://` addresses, and sites that don't mention their feed. It skips comment feeds, and asks which one you want when a site offers several (#132).
+
 * Rill reads JSON Feed as well as RSS and Atom (#132).
 
 * Podcast episodes and other stories with audio or video have a player in the article, and YouTube stories show the video with its description (#132).
