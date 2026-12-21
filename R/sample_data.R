@@ -113,10 +113,13 @@ sample_rill_data <- function() {
         "|---|---|",
         "| J | Next story |",
         "| K | Previous story |",
-        "| O | Open the original page in a new tab |",
-        "| S | Save or unsave |",
         "| F | Star or unstar |",
+        "| S | Save or unsave |",
+        "| M | Mark read or unread |",
+        "| O | Open the original page in a new tab |",
+        "| A | Open or close Ask Rill |",
         "| Esc | Close the story |",
+        "| ? | Show every shortcut |",
         sep = "\n"
       ),
       paste(

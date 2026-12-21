@@ -37,6 +37,10 @@
 
     document.documentElement.dataset.rillThemeMode = nextMode;
     document.documentElement.dataset.bsTheme = resolvedTheme(nextMode);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      "content",
+      getComputedStyle(document.documentElement).getPropertyValue("--paper").trim()
+    );
     syncThemeControl(nextMode);
 
     if (persist) {
@@ -87,7 +91,9 @@
   let paneObserver = null;
   let panesFoldedForAsk = [];
   let readingPlace = null;
+  let shownStoryId = null;
   let agentFocusPending = false;
+  let agentOpenedFromKeyboard = false;
   const dialogOwnedEscapeEvents = new WeakSet();
   let connectionState = "starting";
   let hasConnected = false;
@@ -209,6 +215,7 @@
     setSystemStatus("ready", "Library ready", "Rill is ready for reading.", {
       hideAfter: 2400
     });
+    document.dispatchEvent(new CustomEvent("rill:ready"));
   }
 
   function handleShinyDisconnected() {
@@ -302,16 +309,23 @@
         }
       });
     });
-    // The toolbar re-renders after Star, Save, and Mark unread. Return keyboard
-    // focus to the same control when it still exists.
+    // The toolbar re-renders after Star, Save, and Mark unread. Keep an open menu
+    // open, and return keyboard focus to the same control when it still exists.
     events.on("shiny:value.rillToolbarFocus", function (event) {
       if (event.name !== "reader_toolbar") return;
+      const toolbar = document.getElementById("reader_toolbar");
       const active = document.activeElement;
-      if (!active?.id || !active.closest("#reader_toolbar")) return;
-      const id = active.id;
+      const id = toolbar.contains(active) ? active.id : "";
+      const menuOpen = Boolean(toolbar.querySelector(".dropdown-menu.show"));
+      if (!id && !menuOpen) return;
       window.requestAnimationFrame(function () {
-        const control = document.getElementById(id);
-        if (control && focusWasLost()) control.focus({ preventScroll: true });
+        const trigger = toolbar.querySelector('[data-bs-toggle="dropdown"]');
+        if (menuOpen && trigger) {
+          window.bootstrap?.Dropdown.getOrCreateInstance(trigger).show();
+        }
+        // Opening a menu focuses its button.
+        const control = id && document.getElementById(id);
+        if (control && (menuOpen || focusWasLost())) control.focus({ preventScroll: true });
       });
     });
     events.on("shiny:connected.rillSystemStatus", handleShinyConnected);
@@ -807,6 +821,7 @@
     if (nextSurface === "reader") pendingCompactQueue = false;
     compactSurface = nextSurface;
     syncMobileSurfaces(shell, hasReader, hasOrientation);
+    announceShownStory();
     if (options.focus !== false) {
       focusCompactSurface(nextSurface, hasReader);
     }
@@ -958,6 +973,24 @@
   }
 
   function syncReader() {
+    syncReaderState();
+    announceShownStory();
+  }
+
+  // On a phone, a story can stay open behind the queue. Only one on screen
+  // counts here.
+  function announceShownStory() {
+    const covered = compactReaderMode.matches && compactSurface !== "reader";
+    const id = covered ? null : activeEntryId;
+    if (id === shownStoryId) return;
+    shownStoryId = id;
+    const title = document.getElementById("reader-document")?.dataset.title;
+    document.dispatchEvent(new CustomEvent("rill:story", {
+      detail: { id, title: id ? title : null }
+    }));
+  }
+
+  function syncReaderState() {
     reportArticleTextReady();
     const documentNode = document.getElementById("reader-document");
     const nextId = documentNode && documentNode.dataset.entryId;
@@ -1343,6 +1376,11 @@
     );
   };
 
+  window.rillLeaveStory = function () {
+    if (compactReaderMode.matches) window.rillOpenQueue();
+    else window.rillCloseReader();
+  };
+
   window.rillTrack = function (type) {
     send(type, {
       dwell_seconds: readingDwellSeconds()
@@ -1512,10 +1550,29 @@
     return true;
   }
 
+  // The focused story in the queue, or else the open one.
+  function toggleRead() {
+    const row = document.activeElement?.closest(".story-row") ||
+      document.querySelector(".story-card.is-selected")?.closest(".story-row");
+    const button = row?.querySelector(".story-read") ||
+      document.getElementById("mark_unread");
+    if (!button) return false;
+    button.click();
+    return true;
+  }
+
+  function toggleAskRillFromKeyboard() {
+    const trigger = document.querySelector(".reader-agent-trigger");
+    if (!trigger) return false;
+    agentOpenedFromKeyboard = !paneExpanded("reader_agent_sidebar");
+    window.rillToggleAskRill(trigger);
+    return true;
+  }
+
   function visibleDialogOwnsEscape() {
     return matchingNodes(
       document,
-      '.modal.show, [role="dialog"], [role="alertdialog"]'
+      '.modal.show, dialog[open], [role="dialog"], [role="alertdialog"]'
     ).some(function (dialog) {
       return dialog.getClientRects().length > 0;
     });
@@ -1562,7 +1619,7 @@
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.shiftKey
+      (event.shiftKey && event.key !== "?")
     ) {
       return;
     }
@@ -1586,6 +1643,12 @@
     if (key === "o") handled = openOriginal();
     if (key === "s") handled = toggleReaderAction("toggle_save");
     if (key === "f") handled = toggleReaderAction("toggle_star");
+    if (key === "m") handled = toggleRead();
+    if (key === "a") handled = toggleAskRillFromKeyboard();
+    if (key === "?") {
+      window.rillShowShortcuts();
+      handled = true;
+    }
     if (key === "escape") {
       const shell = document.querySelector(".app-shell");
       if (
@@ -1655,6 +1718,9 @@
       width = scrollPane.clientWidth;
       restoreReadingPlace(scrollPane);
     }).observe(scrollPane);
+    document.addEventListener("rill:text-settings", function () {
+      restoreReadingPlace(scrollPane);
+    });
     scrollPane.addEventListener(
       "scroll",
       function () {
@@ -2003,9 +2069,18 @@
     return { sidebar, layout, main, toggle };
   }
 
+  // The keyboard goes straight to the question. A button leaves the choice of
+  // reading or asking, and a phone's keyboard, to the Reader.
   function focusAgentSidebar() {
     window.requestAnimationFrame(function () {
       const { sidebar } = readerAgentElements();
+      const question = agentOpenedFromKeyboard &&
+        sidebar?.querySelector('[contenteditable="true"], textarea:not([disabled])');
+      agentOpenedFromKeyboard = false;
+      if (question) {
+        question.focus({ preventScroll: true });
+        return;
+      }
       const heading = sidebar && sidebar.querySelector("#reader-agent-title");
       if (!heading) return;
       heading.setAttribute("tabindex", "-1");

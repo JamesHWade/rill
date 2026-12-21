@@ -169,9 +169,12 @@ testthat::test_that("type never drops below 12px and scales with the Reader's se
 
 testthat::test_that("every action in the page has a script behind it", {
   scripts <- paste(
-    unlist(lapply(c("app.js", "queue.js"), function(name) {
-      readLines(rill_package_file("app", "www", name), warn = FALSE)
-    })),
+    unlist(lapply(
+      c("app.js", "comfort.js", "queue.js"),
+      function(name) {
+        readLines(rill_package_file("app", "www", name), warn = FALSE)
+      }
+    )),
     collapse = "\n"
   )
   data <- sample_rill_data()
@@ -199,6 +202,43 @@ testthat::test_that("every action in the page has a script behind it", {
     called
   )
   testthat::expect_identical(missing, character())
+})
+
+testthat::test_that("the shortcut list matches the keys the page handles", {
+  script <- paste(
+    readLines(rill_package_file("app", "www", "app.js"), warn = FALSE),
+    collapse = "\n"
+  )
+  handled <- regmatches(script, gregexpr('key === "[a-z?]+"', script))[[1L]]
+  help <- as.character(shortcut_help_ui())
+  listed <- regmatches(help, gregexpr("(?<=<kbd>)[^<]+", help, perl = TRUE))
+  listed <- sub("^esc$", "escape", tolower(listed[[1L]]))
+
+  testthat::expect_setequal(listed, gsub('key === |"', "", unique(handled)))
+})
+
+testthat::test_that("every text setting has a style", {
+  styles <- paste(
+    readLines(rill_package_file("app", "www", "styles.css"), warn = FALSE),
+    collapse = "\n"
+  )
+  html <- as.character(text_settings_ui())
+  ids <- regmatches(
+    html,
+    gregexpr('(?<= id="rill_text_)[a-z]+-[a-z]+', html, perl = TRUE)
+  )[[1L]]
+  selectors <- sprintf(
+    '[data-text-%s="%s"]',
+    sub("-.*", "", ids),
+    sub(".*-", "", ids)
+  )
+  styled <- vapply(selectors, \(x) grepl(x, styles, fixed = TRUE), logical(1))
+
+  testthat::expect_length(ids, 9L)
+  testthat::expect_identical(
+    sub(".*-", "", ids[!styled]),
+    c("medium", "serif", "medium")
+  )
 })
 
 testthat::test_that("core text colors meet WCAG AA contrast", {

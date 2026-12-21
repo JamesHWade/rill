@@ -11,7 +11,7 @@ language model: Ask Rill answers questions about the story you are reading,
 and Orientation suggests what to read next. Both work from Rill's saved copy
 of each article and say when they go beyond its text.
 
-![The Rill reader: feeds and views on the left, the unread queue in the middle, and an article on the right.](man/figures/README-reader.png)
+![The Rill reader: views and feeds on the left, unread stories grouped by day in the middle, and an article on the right with its toolbar above it.](man/figures/README-reader.png)
 
 ## Features
 
@@ -28,9 +28,13 @@ of each article and say when they go beyond its text.
 - Ask Rill answers questions about the open story from its saved copy.
 - Orientation, when turned on, picks up to three unread stories and shows the
   passage behind each pick.
+- Text settings change the size, typeface, and line length of articles on each
+  device.
 - Keyboard shortcuts: <kbd>J</kbd> and <kbd>K</kbd> for the next and previous
-  story, <kbd>O</kbd> to open the original, <kbd>S</kbd> to save,
-  <kbd>F</kbd> to star, and <kbd>Esc</kbd> to close the story.
+  story, <kbd>S</kbd> to save, <kbd>F</kbd> to star, <kbd>A</kbd> for Ask Rill,
+  and <kbd>?</kbd> for the rest.
+- Each story has its own address, so the browser's Back button, a reload, and a
+  bookmark all work.
 
 ## Try the demo
 

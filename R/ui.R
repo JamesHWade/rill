@@ -27,14 +27,23 @@ rill_ui <- function(config) {
         sizes = "180x180",
         href = "rill-assets/apple-touch-icon.png"
       ),
-      shiny::tags$title("Rill \u2014 personal reader"),
+      shiny::tags$link(
+        rel = "manifest",
+        href = rill_asset("app.json"),
+        crossorigin = "use-credentials"
+      ),
+      shiny::tags$meta(name = "theme-color", content = "#fffdf7"),
+      shiny::tags$title("Rill"),
       shiny::tags$link(rel = "stylesheet", href = rill_asset("styles.css")),
+      shiny::tags$script(src = rill_asset("comfort.js")),
       shiny::tags$script(src = rill_asset("app.js")),
+      shiny::tags$script(src = rill_asset("address.js")),
       shiny::tags$script(src = rill_asset("queue.js"))
     ),
     rill_skip_links_ui(),
     rill_system_status_ui(),
     queue_notice_ui(),
+    shortcut_help_ui(),
     bslib::as_fill_carrier(
       shiny::tags$main(
         id = "rill-app",

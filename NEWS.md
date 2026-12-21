@@ -1,5 +1,13 @@
 # rill 0.0.0.9000
 
+* Each story has an address. The browser's Back button leaves a story instead of leaving Rill, a reload returns to the story you were reading, and you can bookmark one (#136).
+
+* Text settings, in the toolbar above an article, change its text size, typeface, and line length. Each device keeps its own choices, and your place in the article holds when they change (#136).
+
+* Press ? for the list of keyboard shortcuts, which now include M to mark a story read or unread and A to open or close Ask Rill (#136).
+
+* Links between parts of an article, such as footnotes, scroll to their target (#136).
+
 * Rill has a new reading layout. One toolbar above the article holds every story action, the Library lists Orientation and all of its views in one place, and Settings has its own menu. The queue groups stories by day, shows each story's source in color, and puts the title first (#134, #96).
 
 * Ask Rill opens beside the article instead of over it. When the window is too narrow for both, the Library and then the queue step aside, and they come back when you close Ask Rill. The article keeps your place throughout (#134, #95).

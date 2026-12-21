@@ -2782,7 +2782,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "84bc2e922e4e80bd47500a941f9d6ab8"
+      "checksum": "20e3c72fd9d184494a6132f65b897d6e"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -2803,7 +2803,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "a940f524c88fdcd1b2a893dd97553aba"
+      "checksum": "e3be645600027bb7e8ef68062c82b78d"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2914,7 +2914,7 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "e01f674acfab444e10aa13bbc8332dce"
+      "checksum": "56db51c40b0297bdf9d448d252197e86"
     },
     "R/server.R": {
       "checksum": "29faaa4e11b05db18ba08cdf7c4ab277"
@@ -2923,7 +2923,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "32fc65f1f0ddcdc61efb816ed5cb9f20"
+      "checksum": "989a0fd4a34d6c5046ccc3a99992c065"
     },
     "R/groups.R": {
       "checksum": "518bbf18f5d78808d5ae4748c836a632"
@@ -2989,7 +2989,7 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "5bf87212deb7a2b785fd934af5c97c82"
+      "checksum": "ce88caec55f9e564878695a584b33172"
     },
     "R/ui-orientation.R": {
       "checksum": "c688ff0284a506e39f0f25423a5d2d3d"
@@ -2998,10 +2998,10 @@
       "checksum": "39da83ef28c57061d262da95029bb2b5"
     },
     "R/ui-reader.R": {
-      "checksum": "69d44026f541301f86857a6086554969"
+      "checksum": "fccf05e657c6d30e4e208be0efd3228f"
     },
     "R/ui-shell.R": {
-      "checksum": "bc90206eb517471acbe530a9bf6f6460"
+      "checksum": "2d419e637916937dec6edac834863d58"
     },
     "R/identity-admissions.R": {
       "checksum": "6bd019d4eb31546f6db211c4e3c41639"
@@ -3026,6 +3026,15 @@
     },
     "R/feed-discovery.R": {
       "checksum": "f01806fbcf36a1b029462e54385a8ade"
+    },
+    "inst/app/www/address.js": {
+      "checksum": "9b93ebfa28eb555a9cd62b9ed1d8ab0e"
+    },
+    "inst/app/www/app.json": {
+      "checksum": "f7ef8533b1e4c3a2b81423871c4cfa65"
+    },
+    "inst/app/www/comfort.js": {
+      "checksum": "52c70c0ac90031ee38622075bc014e1f"
     }
   },
   "users": null

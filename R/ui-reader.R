@@ -226,6 +226,7 @@ reader_toolbar_ui <- function(entry, document) {
       bsicons::bs_icon("box-arrow-up-right"),
       shiny::tags$span(class = "tool-label", "Original")
     ),
+    text_settings_ui(),
     action(
       "Ask Rill",
       "chat-left-text",
@@ -372,6 +373,7 @@ reader_document_ui <- function(
     class = "reader-document",
     `data-entry-id` = entry_id,
     `data-document-id` = document$document_id,
+    `data-title` = document$title,
     `data-open-id` = open_id,
     `data-selection-surface` = selection_surface,
     render_document(document),
