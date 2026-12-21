@@ -50,7 +50,8 @@ question_history_turns <- function(history) {
       ellmer::UserTurn(list(ellmer::ContentText(run$pinned_inputs$question))),
       # An unknown cost would make Deputy's cost limit stop the next answer.
       ellmer::AssistantTurn(
-        list(ellmer::ContentText(run$response_text)),
+        # The markers only mean something to the run that made them.
+        list(ellmer::ContentText(answer_plain_text(run$response_text))),
         tokens = c(0, 0, 0),
         cost = 0
       )
@@ -79,7 +80,7 @@ question_run_reopens <- function(run, now = Sys.time(), window = 10 * 60) {
 }
 
 question_policy_version <- function() {
-  "ask-rill-v2"
+  "ask-rill-v3"
 }
 
 # Retry repeats the same question under the same conditions. When those have
@@ -162,6 +163,7 @@ ask_rill <- function(
         "basis"
       )
   }
+  evidence <- answer_evidence(document)
   agent <- tryCatch(
     rill_reader_agent(
       document = document,
@@ -170,7 +172,8 @@ ask_rill <- function(
       model = config$agent_model,
       base_url = config$agent_base_url %||% "",
       memory_access = memory_access,
-      memory_basis = memory_basis
+      memory_basis = memory_basis,
+      evidence = evidence
     ),
     error = \(error) error
   )
@@ -268,7 +271,7 @@ ask_rill <- function(
     wall_time_seconds = rill_agent_wall_time_seconds()
   )
   # The browser shows that Rill is on it before the provider holds up R.
-  later::later(\() stream_answer(live, agent, question), 0)
+  later::later(\() stream_answer(live, agent, question, evidence), 0)
   list(
     run = run,
     live = live,
@@ -277,20 +280,25 @@ ask_rill <- function(
   )
 }
 
-stream_answer <- function(live, agent, question) {
+stream_answer <- function(live, agent, question, evidence) {
   if (live$ended()) {
     return(invisible(NULL))
   }
+  draft <- ""
   finish_trace <- telemetry_finalizer(telemetry_start("ask_rill.answer"))
   end <- function(error = NULL) {
     result <- tryCatch(agent$last_run(), error = \(error) NULL)
+    if (!nzchar(trimws(live$text))) {
+      live$say(draft)
+    }
     ending <- answer_ending(result, error, live$text)
     live$finish(
       ending$reason,
       finished = ending$finished,
       usage = agent_result_usage(result),
       deputy_run_id = result$run_id,
-      response_text = live$text
+      response_text = live$text,
+      evidence = cited_evidence(live$text, live$evidence)
     )
     finish_trace(
       if (ending$finished) "ok" else "unset",
@@ -311,6 +319,13 @@ stream_answer <- function(live, agent, question) {
       chunk <- coro::await(stream())
       if (coro::is_exhausted(chunk)) {
         break
+      }
+      if (inherits(chunk, "ellmer::ContentToolResult")) {
+        live$evidence <- evidence$passages()
+        # Some models write the whole answer before they look anything up.
+        if (nzchar(trimws(live$text))) {
+          draft <<- live$text
+        }
       }
       live$say(answer_text_with(live$text, chunk))
     }

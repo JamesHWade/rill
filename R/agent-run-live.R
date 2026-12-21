@@ -215,7 +215,8 @@ supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
     finished = identical(stop_reason, "complete"),
     usage = list(),
     deputy_run_id = NULL,
-    response_text = NULL
+    response_text = NULL,
+    evidence = NULL
   ) {
     outcome <- agent_run_outcome(stop_reason, intent, finished)
     live$settle(function() {
@@ -228,7 +229,8 @@ supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
         usage = usage,
         terminal_reason = outcome$reason,
         deputy_run_id = deputy_run_id,
-        response_text = response_text
+        response_text = response_text,
+        evidence = evidence
       )
     })
   }

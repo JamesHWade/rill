@@ -300,7 +300,8 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
       "017_feed_url_aliases",
       "018_fast_library",
       "019_library_search",
-      "020_agent_run_kinds"
+      "020_agent_run_kinds",
+      "021_answer_evidence"
     )
   )
 })

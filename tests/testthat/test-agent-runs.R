@@ -619,6 +619,7 @@ testthat::test_that("a completed Agent Run keeps its answer and releases the Rea
     terminal_reason = "complete",
     deputy_run_id = "deputy-run-17",
     response_text = "The complete answer",
+    evidence = list(list(id = 1L, quote = "Exactly this.")),
     finished_at = finished_at
   )
 
@@ -627,6 +628,10 @@ testthat::test_that("a completed Agent Run keeps its answer and releases the Rea
   testthat::expect_identical(
     completed$response_text,
     "The complete answer"
+  )
+  testthat::expect_identical(
+    completed$evidence,
+    list(list(id = 1L, quote = "Exactly this."))
   )
   testthat::expect_null(completed$lease_expires_at)
   testthat::expect_identical(completed$usage, usage)

@@ -294,9 +294,11 @@ rill_agent_system_prompt <- function(document, memory = FALSE) {
         "enough."
       ),
       paste(
-        "- Support each point with a short, exact quotation from the story, in",
-        "quotation marks. Copy it word for word. Never quote words that are",
-        "not there."
+        "- Back what you say with passages from the story. First call",
+        "cite_passages once, with the exact words each point rests on. Then",
+        "write the answer in your own words, and put the marker for a passage,",
+        "such as [^1], right after the point it supports. The Reader can open",
+        "it there, so don't repeat or list the passages."
       ),
       paste(
         "- Keep what the story says apart from what you make of it. Say \"The",
@@ -444,20 +446,21 @@ rill_reader_agent <- function(
   base_url = "",
   chat = NULL,
   memory_access = NULL,
-  memory_basis = NULL
+  memory_basis = NULL,
+  evidence = answer_evidence(document)
 ) {
   if (is.null(chat)) {
     chat <- rill_agent_chat(model, base_url = base_url, echo = "none")
   }
 
-  tools <- list()
+  tools <- list(cite_passages_tool(evidence))
   if (!is.null(memory_access)) {
     if (is.null(memory_basis)) {
       memories <- reader_memory_list(memory_access, consult = TRUE)
       memory_basis <- lapply(memories, `[[`, "basis")
     }
     reader_memory_consult(memory_access, memory_basis)
-    tools <- list(reader_memory_tool(memory_access, memory_basis))
+    tools <- c(tools, reader_memory_tool(memory_access, memory_basis))
   }
   deputy::Agent$new(
     chat = chat,
@@ -467,7 +470,7 @@ rill_reader_agent <- function(
       memory = !is.null(memory_access)
     ),
     permissions = rill_agent_permissions(
-      if (is.null(memory_access)) character() else "reader_memory"
+      c("cite_passages", if (!is.null(memory_access)) "reader_memory")
     ),
     usage_limits = rill_agent_usage_limits(
       priced = rill_agent_model_priced(chat)

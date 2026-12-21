@@ -18,7 +18,7 @@ wait_until <- function(condition, session = NULL, timeout = 60) {
 
 # An agent whose replies the test controls. It works from the moment it is
 # asked until the test ends or fails it.
-fake_reader_agent <- function() {
+fake_reader_agent <- function(evidence) {
   agent <- new.env(parent = emptyenv())
   agent$asked <- character()
   agent$interrupts <- character()
@@ -69,7 +69,9 @@ fake_reader_agent <- function() {
   }
 
   agent$say <- \(text) deliver(ellmer::ContentText(text))
-  agent$use_tool <- \() deliver(ellmer::ContentToolResult("done"))
+  agent$cite <- function(...) {
+    deliver(ellmer::ContentToolResult(evidence$cite(c(...))))
+  }
   agent$end <- function(stop_reason = "complete", finish_reason = "success") {
     stop_with(stop_reason, finish_reason)
     deliver(coro::exhausted())
@@ -112,8 +114,8 @@ local_fake_reader_agents <- function(.env = parent.frame()) {
   fakes$documents <- character()
   fakes$latest <- \() fakes$agents[[length(fakes$agents)]]
   testthat::local_mocked_bindings(
-    rill_reader_agent = function(document, ...) {
-      agent <- fake_reader_agent()
+    rill_reader_agent = function(document, ..., evidence) {
+      agent <- fake_reader_agent(evidence)
       fakes$agents <- c(fakes$agents, list(agent))
       fakes$documents <- c(fakes$documents, document$document_id)
       agent
@@ -163,6 +165,10 @@ local_reader_chat <- function(.env = parent.frame()) {
     .env = .env
   )
   chat
+}
+
+uncited_answer <- function(text) {
+  paste0("assistant: ", text, "\n\n*No passage cited.*")
 }
 
 ask_rill_test_config <- function() {

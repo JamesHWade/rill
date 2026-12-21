@@ -134,6 +134,7 @@ store_finish_agent_run <- function(
   terminal_reason = NULL,
   deputy_run_id = NULL,
   response_text = NULL,
+  evidence = NULL,
   finished_at = utc_now()
 ) {
   if (!status %in% c("completed", "failed", "cancelled")) {
@@ -150,6 +151,7 @@ store_finish_agent_run <- function(
         "UPDATE agent_runs SET status = $4,",
         paste(
           "response_text = CASE WHEN $4 = 'completed' THEN $9::text END,",
+          "evidence = CASE WHEN $4 = 'completed' THEN $10::jsonb END,",
           "lease_expires_at = NULL,",
           "usage = $5::jsonb,",
           "terminal_reason = $6, deputy_run_id = $7, terminal_at = $8,",
@@ -170,7 +172,8 @@ store_finish_agent_run <- function(
         terminal_reason %||% NA_character_,
         deputy_run_id %||% NA_character_,
         finished_at,
-        response_text %||% NA_character_
+        response_text %||% NA_character_,
+        if (length(evidence)) agent_run_json(evidence) else NA_character_
       )
     )
     return(agent_run_from_rows(rows))
@@ -186,7 +189,10 @@ store_finish_agent_run <- function(
   }
 
   run$status <- status
-  run$response_text <- if (identical(status, "completed")) response_text
+  if (identical(status, "completed")) {
+    run$response_text <- response_text
+    run$evidence <- if (length(evidence)) evidence
+  }
   run$lease_expires_at <- NULL
   run$usage <- usage
   run$terminal_reason <- terminal_reason

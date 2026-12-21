@@ -29,7 +29,7 @@ testthat::test_that("asking streams an answer into the panel", {
     fakes$latest()$say("thing.")
     fakes$latest()$end()
     wait_until(\() agent_run_ended(panel$run()), session)
-    testthat::expect_identical(chat$messages, "assistant: Everything.")
+    testthat::expect_identical(chat$messages, uncited_answer("Everything."))
     testthat::expect_identical(chat$open, 0L)
     testthat::expect_identical(panel$run()$status, "completed")
     testthat::expect_identical(panel$last_answer(), panel$run())
@@ -115,7 +115,7 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     open(documents[[1L]])
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: Everything.")
+      c("user: What changed?", uncited_answer("Everything."))
     )
     testthat::expect_identical(panel$run()$status, "completed")
   })
@@ -276,7 +276,10 @@ testthat::test_that("a new session joins an answer that is on its way", {
     fakes$latest()$say("thing.")
     fakes$latest()$end()
     wait_until(\() agent_run_ended(panel$run()), session)
-    testthat::expect_identical(chat$messages[[2L]], "assistant: Everything.")
+    testthat::expect_identical(
+      chat$messages[[2L]],
+      uncited_answer("Everything.")
+    )
     testthat::expect_identical(panel$run()$status, "completed")
     testthat::expect_null(panel$resume())
     testthat::expect_length(fakes$agents, 1L)
@@ -401,4 +404,87 @@ testthat::test_that("clearing the reader chat keeps its greeting", {
   clear_reader_chat(session)
   testthat::expect_length(sent, 1L)
   testthat::expect_identical(sent[[1L]]$action, list(type = "clear"))
+})
+
+testthat::test_that("an answer keeps the passages it cites", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  documents <- store$memory$documents[1:2]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(documents[[1L]])
+    ask("What is it?")
+    fakes$latest()$say("Let me look.")
+    fakes$latest()$cite("Rill is a **feed reader**.", "Not there.")
+    fakes$latest()$say("A reader [^")
+    wait_until(\() identical(chat$messages, "assistant: A reader"), session)
+    fakes$latest()$say("1].")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    testthat::expect_match(
+      chat$messages,
+      "data-quote=\"Rill is a feed reader&#46;\"",
+      fixed = TRUE
+    )
+    testthat::expect_no_match(chat$messages, "No passage cited", fixed = TRUE)
+    answered <- chat$messages
+
+    open(documents[[2L]])
+    open(documents[[1L]])
+    testthat::expect_identical(
+      chat$messages,
+      c("user: What is it?", answered)
+    )
+  })
+})
+
+testthat::test_that("the Reader can ask about a passage they selected", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+  notes <- character()
+  testthat::local_mocked_bindings(
+    show_ask_rill_note = \(text, ...) notes <<- c(notes, text)
+  )
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    select <- function(quote, question = NULL) {
+      session$setInputs(ask_passage = NULL)
+      session$setInputs(ask_passage = list(quote = quote, question = question))
+    }
+    select("Rill is a feed reader.")
+    open(document)
+    select("Words that aren't there.")
+    select(NULL)
+    session$setInputs(ask_passage = "Rill is a feed reader.")
+    select(evidence_text(document$markdown) |> strrep(2L))
+    testthat::expect_length(notes, 5L)
+    testthat::expect_length(fakes$agents, 0L)
+    testthat::expect_identical(chat$messages, character())
+
+    select("Rill is\n\n a feed reader.", " Is that all? ")
+    testthat::expect_identical(
+      panel$run()$pinned_inputs$question,
+      "> Rill is a feed reader.\n\nIs that all?"
+    )
+    testthat::expect_identical(
+      chat$messages[[1L]],
+      "user: > Rill is a feed reader.\n\nIs that all?"
+    )
+    fakes$latest()$say("Yes.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+
+    select("a feed reader")
+    testthat::expect_identical(
+      panel$run()$pinned_inputs$question,
+      "> a feed reader\n\nWhat does this passage mean?"
+    )
+  })
 })

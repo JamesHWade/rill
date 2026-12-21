@@ -68,13 +68,7 @@ reader_pane_ui <- function(config) {
       ),
       shinychat::chat_ui(
         "reader_chat",
-        greeting = shinychat::chat_greeting(
-          paste(
-            "I answer from this story's text and say when I go beyond it.",
-            "Try asking for a summary, the main argument, or the evidence",
-            "behind a claim."
-          )
-        ),
+        greeting = ask_rill_greeting(),
         placeholder = "Ask about this story\u2026",
         height = "100%",
         fill = TRUE,
@@ -82,9 +76,9 @@ reader_pane_ui <- function(config) {
         footer = shiny::tags$span(
           paste0(
             if (isTRUE(config$reader_memory_enabled)) {
-              "Your question, the story's text, and your accepted Reader Memory go to "
+              "Your questions, the story's text, and your accepted Reader Memory go to "
             } else {
-              "Your question and the story's text go to "
+              "Your questions and the story's text go to "
             },
             rill_agent_data_destination(
               config$agent_model,

@@ -190,7 +190,8 @@ testthat::test_that("the Connect Cloud manifest uses its supported R runtime", {
       "R/reader-memory.R",
       "R/reader-memory-ui.R",
       "inst/sql/016_reader_memory.sql",
-      "inst/sql/020_agent_run_kinds.sql"
+      "inst/sql/020_agent_run_kinds.sql",
+      "inst/sql/021_answer_evidence.sql"
     )
   )
   testthat::expect_identical(manifest$platform, "4.6.0")

@@ -223,8 +223,12 @@ reader_memory_propose <- function(
       if (is.null(document)) {
         reader_memory_abort()
       }
-      positions <- gregexpr(quote, document$markdown, fixed = TRUE)[[1L]]
-      if (length(positions) != 1L || positions[[1L]] < 1L) {
+      story <- evidence_text(document$markdown)
+      passage <- evidence_passage(quote, story)
+      positions <- if (!is.null(passage)) {
+        gregexpr(passage, story, fixed = TRUE)[[1L]]
+      }
+      if (length(positions) != 1L) {
         reader_memory_invalid(
           "Choose a passage that occurs exactly once in the reading copy."
         )
@@ -234,7 +238,7 @@ reader_memory_propose <- function(
         content_hash = document$content_hash,
         record_hash = document$record_hash,
         start = as.integer(positions[[1L]]),
-        quote = quote,
+        quote = passage,
         source_url = document$source_url,
         title = document$title
       )
