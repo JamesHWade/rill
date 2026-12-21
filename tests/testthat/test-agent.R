@@ -207,35 +207,6 @@ testthat::test_that("a silent provider can't hold the app for long", {
   testthat::expect_identical(getOption("ellmer_timeout_s"), 600)
 })
 
-testthat::test_that("the reader Agent stream exposes its latest partial text", {
-  stream <- coro::async_generator(function() {
-    coro::yield("Source ")
-    coro::yield("evidence.")
-  })()
-  partials <- character()
-  complete <- NULL
-  tracked <- track_reader_agent_stream(
-    stream,
-    \(partial) partials <<- c(partials, partial),
-    on_complete = \(response) complete <<- response
-  )
-  collected <- NULL
-  error <- NULL
-
-  coro::async_collect(tracked) |>
-    promises::then(\(value) collected <<- value) |>
-    promises::catch(\(condition) error <<- condition)
-  timeout <- Sys.time() + 2
-  while (is.null(collected) && is.null(error) && Sys.time() < timeout) {
-    later::run_now(0.01)
-  }
-
-  testthat::expect_null(error)
-  testthat::expect_identical(collected, list("Source ", "evidence."))
-  testthat::expect_identical(partials, c("Source ", "Source evidence."))
-  testthat::expect_identical(complete, "Source evidence.")
-})
-
 testthat::test_that("a Deputy Agent is pinned to the selected Document", {
   document <- sample_rill_data()$documents[[1]]
   chat <- ellmer::chat_openai(
@@ -275,18 +246,4 @@ testthat::test_that("a Deputy Agent is pinned to the selected Document", {
       data_destination_id = rill_agent_data_destination_details("openai")$id
     )
   )
-})
-
-
-testthat::test_that("clearing the reader chat keeps its greeting", {
-  sent <- list()
-  session <- list(
-    ns = shiny::NS(NULL),
-    sendCustomMessage = function(type, message) {
-      sent[[length(sent) + 1L]] <<- message
-    }
-  )
-  clear_reader_chat(session)
-  testthat::expect_length(sent, 1L)
-  testthat::expect_identical(sent[[1L]]$action, list(type = "clear"))
 })

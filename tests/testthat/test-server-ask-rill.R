@@ -1,0 +1,404 @@
+testthat::test_that("asking streams an answer into the panel", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    ask("Is anything open?")
+    testthat::expect_match(chat$messages, "Open a story first", fixed = TRUE)
+    testthat::expect_null(panel$run())
+    chat$messages <- character()
+
+    open(document)
+    opened_from(list(card_id = "card"))
+    ask("  ")
+    testthat::expect_null(panel$run())
+    ask("What changed?")
+    testthat::expect_identical(panel$run()$status, "running")
+    testthat::expect_match(chat$status, "Answering")
+    testthat::expect_identical(
+      panel$run()$pinned_inputs$orientation_selection,
+      list(card_id = "card")
+    )
+
+    fakes$latest()$say("Every")
+    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+    fakes$latest()$say("thing.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    testthat::expect_identical(chat$messages, "assistant: Everything.")
+    testthat::expect_identical(chat$open, 0L)
+    testthat::expect_identical(panel$run()$status, "completed")
+    testthat::expect_identical(panel$last_answer(), panel$run())
+    testthat::expect_no_match(chat$status, "Answering")
+  })
+})
+
+testthat::test_that("a submission that arrives twice is asked once", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    session$setInputs(reader_chat_submission_id = "17")
+    ask("What changed?")
+    first <- panel$run()
+    ask("What changed?")
+    fakes$latest()$say("Everything.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    ask("What changed?")
+
+    testthat::expect_identical(panel$run()$run_id, first$run_id)
+    testthat::expect_identical(panel$run()$status, "completed")
+    testthat::expect_length(fakes$agents, 1L)
+  })
+})
+
+testthat::test_that("the Reader can leave a story and find its answer on return", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  documents <- unname(store$memory$documents[1:2])
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+  notes <- character()
+  testthat::local_mocked_bindings(
+    ask_rill_ready_ui = function(title) {
+      notes <<- c(notes, title)
+      title
+    }
+  )
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(documents[[1L]])
+    ask("What changed?")
+    fakes$latest()$say("Every")
+    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+
+    open(documents[[2L]])
+    testthat::expect_identical(chat$messages, character())
+    testthat::expect_identical(chat$open, 0L)
+    testthat::expect_null(panel$run())
+    testthat::expect_match(
+      chat$status,
+      documents[[1L]]$title,
+      fixed = TRUE
+    )
+    testthat::expect_match(chat$status, "stop_other_answer")
+
+    open(documents[[1L]])
+    testthat::expect_identical(
+      chat$messages,
+      c("user: What changed?", "assistant: Every")
+    )
+    testthat::expect_identical(panel$run()$status, "running")
+
+    open(documents[[2L]])
+    fakes$latest()$say("thing.")
+    fakes$latest()$end()
+    wait_until(\() length(notes) > 0L, session)
+    testthat::expect_identical(notes, documents[[1L]]$title)
+    testthat::expect_identical(chat$messages, character())
+    testthat::expect_identical(
+      panel$last_answer()$response_text,
+      "Everything."
+    )
+    testthat::expect_no_match(chat$status, "Still")
+
+    open(documents[[1L]])
+    testthat::expect_identical(
+      chat$messages,
+      c("user: What changed?", "assistant: Everything.")
+    )
+    testthat::expect_identical(panel$run()$status, "completed")
+  })
+})
+
+testthat::test_that("a second question waits its turn without being lost", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  documents <- unname(store$memory$documents[1:2])
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(documents[[1L]])
+    ask("What changed?")
+    first <- panel$run()
+    open(documents[[2L]])
+    ask("And here?")
+
+    testthat::expect_identical(chat$returned, "And here?")
+    testthat::expect_identical(chat$messages, character())
+    testthat::expect_length(fakes$agents, 1L)
+    testthat::expect_identical(
+      store_get_agent_run(store, config$actor_id, first$run_id)$status,
+      "running"
+    )
+
+    session$setInputs(stop_other_answer = 1L)
+    testthat::expect_identical(fakes$latest()$interrupts, "reader_cancelled")
+    fakes$latest()$end("reader_cancelled")
+    wait_until(
+      \() is.null(live_agent_run(store, config$actor_id, "question")),
+      session
+    )
+    ask("And here?")
+    testthat::expect_identical(panel$run()$status, "running")
+    testthat::expect_length(fakes$agents, 2L)
+  })
+})
+
+testthat::test_that("stopping keeps what was said and offers to ask again", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    fakes$latest()$say("Every")
+    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+    session$setInputs(reader_chat_cancel = 1L)
+    testthat::expect_match(chat$status, "Stopping")
+    fakes$latest()$end("reader_cancelled")
+    wait_until(\() agent_run_ended(panel$run()), session)
+
+    stopped <- panel$run()
+    testthat::expect_identical(stopped$status, "cancelled")
+    testthat::expect_identical(chat$messages, "assistant: Every")
+    testthat::expect_identical(panel$partial(stopped$run_id), "Every")
+    testthat::expect_match(chat$status, "Ask again")
+    testthat::expect_null(panel$last_answer())
+  })
+})
+
+testthat::test_that("Retry repeats a failed question as often as it takes", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    previous <- NULL
+    for (attempt in 1:3) {
+      fakes$latest()$fail()
+      wait_until(\() agent_run_ended(panel$run()), session)
+      testthat::expect_identical(panel$run()$status, "failed")
+      testthat::expect_identical(
+        panel$run()$retry_of_run_id,
+        previous$run_id
+      )
+      testthat::expect_match(chat$status, "API key")
+      previous <- panel$run()
+      # Shiny redraws the button, so each press looks like the first one.
+      session$setInputs(retry_agent_run = 0L)
+      session$setInputs(retry_agent_run = 1L)
+    }
+    testthat::expect_length(fakes$agents, 4L)
+    testthat::expect_identical(panel$run()$status, "running")
+    testthat::expect_identical(utils::tail(chat$messages, 1L), "assistant: ")
+  })
+})
+
+testthat::test_that("an answer that can't start says why", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  chat <- local_reader_chat()
+  logged <- list()
+  begin <- store_begin_agent_run
+  offline <- FALSE
+  testthat::local_mocked_bindings(
+    rill_reader_agent = \(...) stop("Can't find env var OPENAI_API_KEY."),
+    store_begin_agent_run = function(...) {
+      if (offline) stop("password=secret host=private") else begin(...)
+    },
+    telemetry_log = \(level, event, ...) logged <<- c(logged, event)
+  )
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    testthat::expect_match(chat$messages, "OPENAI_API_KEY", fixed = TRUE)
+    testthat::expect_identical(panel$run()$status, "failed")
+    testthat::expect_match(chat$status, "RILL_AGENT_MODEL")
+
+    chat$messages <- character()
+    offline <<- TRUE
+    ask("And now?")
+    testthat::expect_identical(
+      trimws(chat$messages),
+      "assistant: Rill couldn't start answering."
+    )
+  })
+  testthat::expect_contains(unlist(logged), "ask_rill.start_failed")
+})
+
+testthat::test_that("a new session joins an answer that is on its way", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(document)
+    ask("What changed?")
+    fakes$latest()$say("Every")
+    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+  })
+  chat$messages <- character()
+  testthat::expect_length(fakes$latest()$interrupts, 0L)
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    resumed <- panel$resume()
+    testthat::expect_identical(resumed$document_id, document$document_id)
+    open(resumed)
+    testthat::expect_identical(
+      chat$messages,
+      c("user: What changed?", "assistant: Every")
+    )
+    fakes$latest()$say("thing.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    testthat::expect_identical(chat$messages[[2L]], "assistant: Everything.")
+    testthat::expect_identical(panel$run()$status, "completed")
+    testthat::expect_null(panel$resume())
+    testthat::expect_length(fakes$agents, 1L)
+  })
+})
+
+testthat::test_that("an answer lost with its process can be asked for again", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(document)
+    ask("What changed?")
+  })
+  # A new process reads the same ledger, but holds none of the old handles.
+  store$live_runs <- new.env(parent = emptyenv())
+  chat$messages <- character()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(panel$resume())
+    testthat::expect_identical(chat$messages, "user: What changed?")
+    testthat::expect_identical(panel$run()$status, "interrupted")
+    testthat::expect_match(chat$status, "restarted")
+    session$setInputs(retry_agent_run = 1L)
+    testthat::expect_identical(panel$run()$status, "running")
+  })
+})
+
+testthat::test_that("fresh visits reopen only running or recently failed answers", {
+  now <- as.POSIXct("2026-09-01 12:00:00", tz = "UTC")
+  reopens <- function(status, minutes_ago = 0) {
+    question_run_reopens(
+      list(status = status, terminal_at = now - minutes_ago * 60),
+      now = now
+    )
+  }
+  testthat::expect_identical(reopens("running"), TRUE)
+  testthat::expect_identical(reopens("failed", 5), TRUE)
+  testthat::expect_identical(reopens("interrupted", 5), TRUE)
+  testthat::expect_identical(reopens("failed", 60), FALSE)
+  testthat::expect_identical(reopens("cancelled"), FALSE)
+  testthat::expect_identical(reopens("completed"), FALSE)
+  testthat::expect_identical(
+    question_run_reopens(list(status = "failed"), now),
+    FALSE
+  )
+})
+
+testthat::test_that("the panel says when earlier messages are left out", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+  access <- reader_memory_access(store, config$actor_id)
+  answer <- function(session, panel) {
+    fakes$latest()$say("Everything.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+  }
+
+  shiny::testServer(ask_rill_test_app(store, config, access), {
+    open(document)
+    ask("What changed?")
+    answer(session, panel)
+    ask("What else?")
+    answer(session, panel)
+    testthat::expect_no_match(chat$messages, "New conversation")
+    testthat::expect_length(fakes$latest()$turns, 2L)
+
+    reader_memory_accept(
+      access,
+      reader_memory_propose(access, "An accepted preference")
+    )
+    ask("And now?")
+    testthat::expect_match(chat$messages, "New conversation", all = FALSE)
+    testthat::expect_null(fakes$latest()$turns)
+  })
+})
+
+testthat::test_that("a growing message sends only what is new", {
+  sent <- list()
+  session <- shiny::MockShinySession$new()
+  testthat::local_mocked_bindings(
+    append_chat_message = function(session, text, chunk, operation = "append") {
+      sent[[length(sent) + 1L]] <<- list(text, chunk, operation)
+    }
+  )
+  answer <- reader_chat_stream(session)
+  answer$update("One")
+  answer$update("One")
+  answer$update("One two")
+  answer$update("Three")
+  answer$close()
+  answer$close()
+  answer$update("Four")
+  testthat::expect_identical(
+    sent,
+    list(
+      list("", "start", "append"),
+      list("One", TRUE, "append"),
+      list(" two", TRUE, "append"),
+      list("Three", TRUE, "replace"),
+      list("", "end", "append")
+    )
+  )
+})
+
+testthat::test_that("clearing the reader chat keeps its greeting", {
+  sent <- list()
+  session <- list(
+    ns = shiny::NS(NULL),
+    sendCustomMessage = function(type, message) {
+      sent[[length(sent) + 1L]] <<- message
+    }
+  )
+  clear_reader_chat(session)
+  testthat::expect_length(sent, 1L)
+  testthat::expect_identical(sent[[1L]]$action, list(type = "clear"))
+})

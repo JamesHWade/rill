@@ -425,45 +425,15 @@ rill_agent_runtime_identity <- function(
   )
 }
 
-track_reader_agent_stream <- function(
-  stream,
-  on_partial,
-  on_complete = \(response) invisible(NULL)
-) {
-  if (!inherits(stream, "coro_generator_instance")) {
-    return(stream)
+agent_result_usage <- function(result) {
+  usage <- result$usage %||% list()
+  if (inherits(usage, "AgentUsage")) {
+    usage <- unclass(usage)
   }
-
-  parts <- character()
-  coro::async_generator(function() {
-    repeat {
-      chunk <- coro::await(stream())
-      if (coro::is_exhausted(chunk)) {
-        response <- paste(parts, collapse = "")
-        if (nzchar(response)) {
-          on_complete(response)
-        }
-        break
-      }
-
-      changed <- FALSE
-      if (inherits(chunk, "ellmer::ContentToolResult")) {
-        parts <- character()
-        changed <- TRUE
-      } else if (inherits(chunk, "ellmer::ContentText")) {
-        parts <- c(parts, chunk@text)
-        changed <- TRUE
-      } else if (is.character(chunk) && length(chunk) == 1L) {
-        parts <- c(parts, chunk)
-        changed <- TRUE
-      }
-      if (changed) {
-        on_partial(paste(parts, collapse = ""))
-      }
-
-      coro::yield(chunk)
-    }
-  })()
+  if (!is.null(result$stop_reason)) {
+    usage$deputy_stop_reason <- result$stop_reason
+  }
+  usage
 }
 
 rill_reader_agent <- function(
@@ -473,7 +443,6 @@ rill_reader_agent <- function(
   model = "openai",
   base_url = "",
   chat = NULL,
-  on_stop = NULL,
   memory_access = NULL,
   memory_basis = NULL
 ) {
@@ -490,7 +459,7 @@ rill_reader_agent <- function(
     reader_memory_consult(memory_access, memory_basis)
     tools <- list(reader_memory_tool(memory_access, memory_basis))
   }
-  agent <- deputy::Agent$new(
+  deputy::Agent$new(
     chat = chat,
     tools = tools,
     system_prompt = rill_agent_system_prompt(
@@ -518,27 +487,4 @@ rill_reader_agent <- function(
       document_id = document$document_id
     )
   )
-
-  if (!is.null(on_stop)) {
-    agent$add_hook(deputy::HookMatcher$new(
-      event = "Stop",
-      timeout = 0,
-      callback = on_stop
-    ))
-  }
-  agent
-}
-
-append_reader_chat <- function(response, session) {
-  shinychat::chat_append(
-    "reader_chat",
-    response,
-    session = session
-  )
-}
-
-clear_reader_chat <- function(session) {
-  # `greeting = TRUE` would also remove the greeting, and Rill has no
-  # chat_server() to send it again.
-  shinychat::chat_clear("reader_chat", session = session)
 }

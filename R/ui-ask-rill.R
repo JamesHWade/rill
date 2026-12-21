@@ -13,46 +13,70 @@ reader_agent_document_note_ui <- function(document) {
   )
 }
 
-reader_agent_status_ui <- function(run, pending = NULL) {
-  if (!is.null(pending)) {
-    return(shiny::tags$p(
+# `run` is the newest question about the open Document. `elsewhere` names the
+# story of an answer that is still on its way for another Document.
+reader_agent_status_ui <- function(run, elsewhere = NULL) {
+  status <- function(icon, ...) {
+    shiny::tags$p(
       class = "reader-agent-run-status",
       role = "status",
       `aria-live` = "polite",
-      bsicons::bs_icon("hourglass-split"),
-      "Pausing Orientation to answer your question\u2026"
+      bsicons::bs_icon(icon),
+      ...
+    )
+  }
+  if (!is.null(elsewhere)) {
+    return(shiny::tagList(
+      status(
+        "stars",
+        paste0(
+          "Still answering your question about \u201c",
+          elsewhere$title,
+          "\u201d"
+        )
+      ),
+      shiny::actionButton("stop_other_answer", "Stop", class = "btn-sm")
     ))
   }
-  if (is.null(run) || identical(run$status, "completed")) {
+  if (is.null(run)) {
     return(NULL)
   }
-  if (run$status %in% c("pending", "running")) {
-    return(shiny::tags$p(
-      class = "reader-agent-run-status",
-      role = "status",
-      `aria-live` = "polite",
-      bsicons::bs_icon("stars"),
-      "Reading the story\u2026"
-    ))
-  }
-  if (identical(run$status, "cancelling")) {
-    return(shiny::tags$p(
-      class = "reader-agent-run-status",
-      role = "status",
-      `aria-live` = "polite",
-      bsicons::bs_icon("stop-circle"),
-      "Stopping the response\u2026"
-    ))
-  }
-
+  switch(
+    run$status,
+    pending = ,
+    running = return(status("stars", "Answering\u2026")),
+    cancelling = return(status("stop-circle", "Stopping\u2026")),
+    completed = {
+      if (!identical(run$terminal_reason, "max_tokens")) {
+        return(NULL)
+      }
+      return(status("scissors", agent_run_explanation(run)))
+    }
+  )
+  # Stopping was the Reader's own choice, so it isn't an alert.
+  stopped <- identical(run$status, "cancelled")
   shiny::tags$div(
     class = "reader-agent-retry",
-    role = "alert",
-    shiny::tags$p("The answer stopped before it finished."),
+    role = if (stopped) "status" else "alert",
+    shiny::tags$p(
+      if (stopped) "You stopped this answer." else agent_run_explanation(run)
+    ),
     shiny::actionButton(
       "retry_agent_run",
-      "Retry",
+      if (stopped) "Ask again" else "Retry",
       class = "btn-sm"
+    )
+  )
+}
+
+ask_rill_ready_ui <- function(title) {
+  shiny::tagList(
+    paste0("Rill answered your question about \u201c", title, "\u201d. "),
+    shiny::tags$button(
+      type = "button",
+      class = "btn btn-link btn-sm",
+      onclick = "rillReopenLastAnswer()",
+      "Read it"
     )
   )
 }

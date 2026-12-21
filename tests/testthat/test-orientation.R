@@ -375,7 +375,7 @@ testthat::test_that("invalid Orientation cards disappear without discarding vali
   store_mark_opened(store, reader_id, cards[[1]]$entry_id)
   changed <- orientation_status(store, reader_id, limit = 4L)
 
-  testthat::expect_identical(changed$due, TRUE)
+  testthat::expect_identical(changed$due, FALSE)
   testthat::expect_identical(
     vapply(changed$orientation$cards, `[[`, character(1), "document_id"),
     cards[[2]]$document_id
@@ -550,7 +550,7 @@ testthat::test_that("dismissing an Orientation card suppresses its unchanged bas
   )
   testthat::expect_identical(dismissed$why_now, "Why now 1")
   testthat::expect_identical(dismissed$dismissed_at, dismissed_at)
-  testthat::expect_identical(current$due, TRUE)
+  testthat::expect_identical(current$due, FALSE)
   testthat::expect_identical(
     vapply(current$orientation$cards, `[[`, character(1), "card_id"),
     orientation$cards[[2]]$card_id
@@ -807,7 +807,7 @@ testthat::test_that("a worker cannot publish another worker's Orientation", {
   )
 })
 
-testthat::test_that("publication rechecks its boundary at the store seam", {
+testthat::test_that("publication keeps to the boundary its run was given", {
   reader_id <- "reader-1"
   store <- local_orientation_backend_store("memory", reader_id)
   worker_id <- "worker-1"
@@ -838,20 +838,92 @@ testthat::test_that("publication rechecks its boundary at the store seam", {
     cards = list(),
     agent_run_id = run$run_id
   )
-  store_mark_opened(store, reader_id, candidates[[1L]]$entry$entry_id)
-
-  rejected <- store_complete_orientation_run(
+  elsewhere <- orientation
+  elsewhere$boundary$hash <- "another-boundary"
+  testthat::expect_null(store_complete_orientation_run(
     store,
-    orientation,
+    elsewhere,
     worker_id = worker_id
-  )
-
-  testthat::expect_null(rejected)
+  ))
   testthat::expect_null(store_get_orientation(store, reader_id))
   testthat::expect_identical(
     store_get_agent_run(store, reader_id, run$run_id)$status,
     "running"
   )
+
+  # Reading a story meanwhile changes the current boundary, not this one.
+  store_mark_opened(store, reader_id, candidates[[1L]]$entry$entry_id)
+  published <- store_complete_orientation_run(
+    store,
+    orientation,
+    worker_id = worker_id
+  )
+  testthat::expect_identical(published$run$status, "completed")
+  testthat::expect_identical(
+    store_get_orientation(store, reader_id)$boundary$hash,
+    boundary$hash
+  )
+})
+
+testthat::test_that("Rill checks again for used-up picks or new stories only", {
+  evaluated_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
+  candidate <- function(id, minutes = -60) {
+    list(
+      entry = list(
+        entry_id = id,
+        inserted_at = format(evaluated_at + minutes * 60)
+      )
+    )
+  }
+  known <- lapply(c("a", "b", "c"), candidate)
+  orientation <- function(cards) {
+    list(
+      cards = cards,
+      evaluated_at = evaluated_at,
+      boundary = list(candidates = lapply(known, `[[`, "entry"))
+    )
+  }
+  picks <- list(list(entry_id = "a"), list(entry_id = "b"))
+  due <- function(candidates, cards = picks, current = cards) {
+    orientation_is_due(orientation(cards), current, candidates)
+  }
+  arrivals <- function(count) {
+    lapply(seq_len(count), \(index) candidate(paste0("new-", index), 5))
+  }
+
+  testthat::expect_identical(orientation_is_due(NULL, list(), known), TRUE)
+  testthat::expect_identical(orientation_is_due(NULL, list(), list()), FALSE)
+  testthat::expect_identical(due(list(), current = list()), FALSE)
+  testthat::expect_identical(due(known), FALSE)
+  testthat::expect_identical(due(known[-1L], current = picks[2L]), FALSE)
+  testthat::expect_identical(due(known[3L], current = list()), TRUE)
+  testthat::expect_identical(due(c(known, arrivals(2L))), FALSE)
+  testthat::expect_identical(due(c(known, arrivals(3L))), TRUE)
+  testthat::expect_identical(due(c(known, arrivals(1L)), list()), TRUE)
+  # Reading a story brings older ones into view. Those aren't news.
+  older <- lapply(c("x", "y", "z"), candidate)
+  testthat::expect_identical(due(c(known[2:3], older)), FALSE)
+  # These arrived while the check was still running.
+  during <- lapply(c("x", "y", "z"), candidate, minutes = -1)
+  testthat::expect_identical(due(c(known, during)), TRUE)
+})
+
+testthat::test_that("automatic checks keep their distance from the last one", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  ended_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
+  after <- function(minutes) {
+    orientation_cooldown(store, "reader-1", now = ended_at + minutes * 60)
+  }
+  testthat::expect_identical(after(0), 0)
+  for (status in c("completed", "failed")) {
+    run <- register_orientation_test_run(store, "reader-1", "last", status)
+    run$terminal_at <- ended_at
+    store$memory$agent_runs[["last"]] <- run
+    testthat::expect_identical(after(10), 20 * 60)
+    testthat::expect_identical(after(31), 0)
+  }
+  register_orientation_test_run(store, "reader-1", "last", "cancelled")
+  testthat::expect_identical(after(10), 0)
 })
 
 testthat::test_that("Orientation field errors retain their native message and class", {

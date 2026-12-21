@@ -167,7 +167,8 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
       "016_reader_memory",
       "017_feed_url_aliases",
       "018_fast_library",
-      "019_library_search"
+      "019_library_search",
+      "020_agent_run_kinds"
     )
   )
   testthat::expect_match(migrations$checksum, "^[0-9a-f]{64}$")
@@ -203,7 +204,6 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     "reader-claim-failed",
     "reader-pending",
     "reader-pending-recovery",
-    "reader-priority",
     "reader-recovery",
     "reader-restart",
     "reader-restart-cancelling",
@@ -324,13 +324,23 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     store_start_agent_run(
       store,
       reader_id = "reader-1",
-      kind = "orientation",
-      request_key = "orientation-library-41",
+      kind = "question",
+      request_key = "ask-rill-message-19",
       pinned_inputs = list(document_id = "document-2"),
       requested_at = requested_at + 1
     ),
     class = "rill_agent_run_conflict"
   )
+  alongside <- store_start_agent_run(
+    store,
+    reader_id = "reader-1",
+    kind = "orientation",
+    request_key = "orientation-library-41",
+    pinned_inputs = list(document_id = "document-2"),
+    requested_at = requested_at + 1
+  )
+  testthat::expect_identical(alongside$status, "pending")
+  store_request_agent_run_cancel(store, "reader-1", alongside$run_id)
 
   claimed <- store_claim_agent_run(
     store,
@@ -343,19 +353,6 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
   testthat::expect_identical(claimed$status, "running")
   testthat::expect_identical(claimed$worker_id, "worker-1")
 
-  responded <- store_record_agent_run_response(
-    store,
-    reader_id = "reader-1",
-    run_id = first$run_id,
-    worker_id = "worker-1",
-    response_text = "The complete response",
-    updated_at = requested_at + 1.5
-  )
-  testthat::expect_identical(
-    responded$response_text,
-    "The complete response"
-  )
-
   completed <- store_finish_agent_run(
     store,
     reader_id = "reader-1",
@@ -365,6 +362,7 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     usage = list(requests = 1L, output_tokens = 42L),
     terminal_reason = "complete",
     deputy_run_id = "deputy-run-17",
+    response_text = "The complete response",
     finished_at = requested_at + 2
   )
   testthat::expect_identical(completed$status, "completed")
@@ -378,18 +376,6 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
   testthat::expect_identical(
     completed$response_text,
     "The complete response"
-  )
-  completed <- store_record_agent_run_response(
-    store,
-    reader_id = "reader-1",
-    run_id = first$run_id,
-    worker_id = "worker-1",
-    response_text = "The final complete response",
-    updated_at = requested_at + 2.5
-  )
-  testthat::expect_identical(
-    completed$response_text,
-    "The final complete response"
   )
   testthat::expect_identical(
     store_get_agent_run(store, "reader-1", first$run_id),
@@ -418,19 +404,6 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     requested_at = requested_at + 90
   )
   testthat::expect_identical(cancelling$status, "cancelling")
-  rejected <- store_finish_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = second$run_id,
-    worker_id = "worker-1",
-    status = "completed",
-    finished_at = requested_at + 90.5
-  )
-  testthat::expect_null(rejected)
-  testthat::expect_identical(
-    store_get_agent_run(store, "reader-1", second$run_id)$status,
-    "cancelling"
-  )
   cancelled <- store_finish_agent_run(
     store,
     reader_id = "reader-1",
@@ -440,154 +413,13 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     finished_at = requested_at + 91
   )
   testthat::expect_identical(cancelled$status, "cancelled")
-
-  priority <- store_start_agent_run(
-    store,
-    reader_id = "reader-priority",
-    kind = "orientation",
-    request_key = "orientation-priority",
-    pinned_inputs = list(document_id = "document-priority"),
-    requested_at = requested_at,
-    worker_id = "other-session"
-  )
-  priority <- store_claim_agent_run(
-    store,
-    reader_id = "reader-priority",
-    run_id = priority$run_id,
-    worker_id = "other-session",
-    started_at = requested_at + 1,
-    lease_expires_at = requested_at + 120
-  )
-  prioritized_at <- requested_at + 2
-  priority <- store_prioritize_reader_question(
-    store,
-    reader_id = "reader-priority",
-    requested_at = prioritized_at
-  )
-  testthat::expect_identical(priority$status, "cancelling")
-  testthat::expect_null(priority$terminal_reason)
-  testthat::expect_null(priority$terminal_at)
-  testthat::expect_identical(priority$worker_id, "other-session")
-  testthat::expect_identical(
-    priority$lease_expires_at,
-    requested_at + 120
-  )
-  testthat::expect_error(
-    store_start_agent_run(
-      store,
-      reader_id = "reader-priority",
-      kind = "question",
-      request_key = "question-before-orientation-stops",
-      pinned_inputs = list(document_id = "document-priority"),
-      requested_at = prioritized_at
-    ),
-    class = "rill_agent_run_conflict"
-  )
-  priority <- store_finish_agent_run(
-    store,
-    reader_id = "reader-priority",
-    run_id = priority$run_id,
-    worker_id = "other-session",
-    status = "cancelled",
-    terminal_reason = "reader_question",
-    finished_at = prioritized_at + 1
-  )
-  priority <- store_enrich_terminal_agent_run(
-    store,
-    reader_id = "reader-priority",
-    run_id = priority$run_id,
-    worker_id = "other-session",
-    usage = list(requests = 1L),
-    deputy_run_id = "deputy-orientation-late",
-    updated_at = prioritized_at + 1
-  )
-  testthat::expect_identical(priority$usage$requests, 1L)
-  testthat::expect_identical(
-    priority$deputy_run_id,
-    "deputy-orientation-late"
-  )
-  priority_question <- store_start_agent_run(
-    store,
-    reader_id = "reader-priority",
-    kind = "question",
-    request_key = "question-after-orientation",
-    pinned_inputs = list(document_id = "document-priority"),
-    requested_at = prioritized_at
-  )
-  testthat::expect_identical(priority_question$status, "pending")
-  store_request_agent_run_cancel(
-    store,
-    reader_id = "reader-priority",
-    run_id = priority_question$run_id,
-    requested_at = prioritized_at + 1
-  )
-
-  timed_out <- store_start_agent_run(
+  testthat::expect_null(store_finish_agent_run(
     store,
     reader_id = "reader-1",
-    kind = "question",
-    request_key = "ask-rill-message-timeout",
-    pinned_inputs = pinned_inputs
-  )
-  timed_out <- store_claim_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = timed_out$run_id,
+    run_id = second$run_id,
     worker_id = "worker-1",
-    lease_expires_at = requested_at + 120
-  )
-  timed_out <- store_finish_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = timed_out$run_id,
-    worker_id = "worker-1",
-    status = "failed",
-    terminal_reason = "wall_time_limit",
-    finished_at = requested_at + 92
-  )
-  settled <- store_enrich_timed_out_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = timed_out$run_id,
-    worker_id = "worker-1",
-    usage = list(requests = 1L, output_tokens = 12L),
-    deputy_run_id = "deputy-run-time-limited",
-    updated_at = requested_at + 93
-  )
-  testthat::expect_identical(settled$status, "failed")
-  testthat::expect_identical(settled$terminal_reason, "wall_time_limit")
-  testthat::expect_identical(settled$terminal_at, timed_out$terminal_at)
-  testthat::expect_identical(
-    settled$deputy_run_id,
-    "deputy-run-time-limited"
-  )
-  testthat::expect_equal(
-    settled$usage[c("requests", "output_tokens")],
-    list(requests = 1, output_tokens = 12)
-  )
-  duplicate <- store_enrich_timed_out_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = timed_out$run_id,
-    worker_id = "worker-1",
-    usage = list(requests = 1L, output_tokens = 12L),
-    deputy_run_id = "deputy-run-time-limited",
-    updated_at = requested_at + 94
-  )
-  testthat::expect_identical(
-    duplicate$deputy_run_id,
-    settled$deputy_run_id
-  )
-  rejected <- store_enrich_timed_out_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = timed_out$run_id,
-    worker_id = "worker-1",
-    usage = list(requests = 99L),
-    deputy_run_id = "different-deputy-run",
-    updated_at = requested_at + 95
-  )
-  testthat::expect_null(rejected)
+    status = "completed"
+  ))
 
   pending <- store_start_agent_run(
     store,
@@ -874,16 +706,6 @@ testthat::test_that("persisted runs retain exact lists of Reader Memory bases", 
       reader_memory_consult(access, reopened$pinned_inputs$reader_memory),
       records
     )
-    deferred <- store_save_deferred_reader_question(
-      store,
-      "reader",
-      "deferred",
-      pinned
-    )
-    testthat::expect_identical(
-      reader_memory_consult(access, deferred$pinned_inputs$reader_memory),
-      records
-    )
     store_claim_agent_run(
       store,
       "reader",
@@ -892,7 +714,14 @@ testthat::test_that("persisted runs retain exact lists of Reader Memory bases", 
       lease_expires_at = Sys.time() + 60
     )
     store_finish_agent_run(store, "reader", run$run_id, "worker", "failed")
-    retried <- store_retry_agent_run(store, "reader", run$run_id, "retry")
+    retried <- store_start_agent_run(
+      store,
+      "reader",
+      "question",
+      "retry",
+      reopened$pinned_inputs,
+      retry_of_run_id = run$run_id
+    )
     testthat::expect_identical(
       reader_memory_consult(access, retried$pinned_inputs$reader_memory),
       records

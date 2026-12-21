@@ -1,3 +1,6 @@
+# `later` and `onFlushed` callbacks run outside any reactive context, so
+# reading a reactive value there fails, and an uncaught error in a `later`
+# callback stops the app for every Reader. Run them in the session's reactive
 # domain, isolated, and log failures instead.
 rill_session_callback <- function(session, callback) {
   force(session)
@@ -40,19 +43,8 @@ rill_server <- function(
       utc_now(),
       stats::runif(1)
     )
-    in_session <- \(callback) rill_session_callback(session, callback)
-    # An observer that returns a promise makes Shiny hold every later input
-    # from the session, including Stop, until the promise settles. Answers
-    # stream in the background instead; shinychat already reports failures.
-    release_answer_promise <- function(result) {
-      if (promises::is.promise(result)) {
-        promises::catch(result, \(error) NULL)
-      }
-      invisible(NULL)
-    }
     selected_id <- shiny::reactiveVal(NULL)
     orientation_requested <- shiny::reactiveVal(FALSE)
-    restored_question <- shiny::reactiveVal(NULL)
     selected_document_id <- shiny::reactiveVal(NULL)
     reading_copy <- shiny::reactiveVal(NULL)
     cached_reading_copy <- NULL
@@ -110,8 +102,6 @@ rill_server <- function(
       feed_management_tick()
       store_list_groups(store, actor_id)
     })
-    orientation_control <- shiny::reactiveVal(NULL)
-    orientation_attempted_boundary <- shiny::reactiveVal(NULL)
     browse_queue_pending <- shiny::reactiveVal(FALSE)
     retained_ids <- shiny::reactiveVal(character())
     retained_context <- shiny::reactiveVal(NULL)
@@ -133,88 +123,6 @@ rill_server <- function(
     } else {
       NULL
     }
-    reader_agent <- shiny::reactiveVal(NULL)
-    reader_agent_document_id <- shiny::reactiveVal(NULL)
-    reader_agent_memory_basis <- shiny::reactiveVal(NULL)
-    reader_memory_context_notice <- shiny::reactiveVal(FALSE)
-    active_agent_run <- shiny::reactiveVal(NULL)
-    feedback_controller <- reader_feedback_server(
-      store,
-      actor_id,
-      active_agent_run,
-      session
-    )
-    draining_agent_run_id <- shiny::reactiveVal(NULL)
-    pending_reader_question <- shiny::reactiveVal(NULL)
-    agent_request_index <- shiny::reactiveVal(0L)
-    agent_run_deadlines <- new.env(parent = emptyenv())
-    agent_run_terminal_intents <- rill_question_terminal_intents
-    agent_run_stop_confirmations <- new.env(parent = emptyenv())
-    pending_reader_question_cancel <- NULL
-    deferred_reader_question_resume_cancel <- NULL
-    visible_agent_run_poll_cancel <- NULL
-
-    existing_active_agent_run <- tryCatch(
-      store_get_active_agent_run(store, actor_id),
-      error = \(error) NULL
-    )
-    existing_agent_run <- if (
-      !is.null(existing_active_agent_run) &&
-        identical(existing_active_agent_run$kind, "question")
-    ) {
-      existing_active_agent_run
-    } else if (is.null(existing_active_agent_run)) {
-      tryCatch(
-        store_get_latest_question_agent_run(store, actor_id),
-        error = \(error) NULL
-      )
-    } else {
-      NULL
-    }
-    completed_question <- tryCatch(
-      store_get_latest_question_agent_run(
-        store,
-        actor_id,
-        status = "completed"
-      ),
-      error = \(error) NULL
-    )
-    if (!is.null(completed_question)) {
-      document <- tryCatch(
-        store_get_document_by_id(
-          store,
-          actor_id,
-          completed_question$pinned_inputs$document_id
-        ),
-        error = \(error) NULL
-      )
-      if (!is.null(document)) {
-        restored_question(completed_question)
-      }
-    }
-    if (
-      !is.null(existing_agent_run) &&
-        identical(existing_agent_run$kind, "question") &&
-        (identical(existing_agent_run$status, "completed") ||
-          question_run_reopens(existing_agent_run))
-    ) {
-      active_agent_run(existing_agent_run)
-      if (!identical(existing_agent_run$status, "completed")) {
-        document <- tryCatch(
-          store_get_document_by_id(
-            store,
-            actor_id,
-            existing_agent_run$pinned_inputs$document_id
-          ),
-          error = \(error) NULL
-        )
-        if (!is.null(document)) {
-          selected_id(document$entry_id)
-          selected_document_id(document$document_id)
-        }
-      }
-    }
-
     bump_refresh <- function(feeds_changed = FALSE) {
       refresh_tick(shiny::isolate(refresh_tick()) + 1L)
       if (feeds_changed) {
@@ -313,10 +221,7 @@ rill_server <- function(
       )
     }
 
-    clear_selection <- function(clear_retained = TRUE, force = FALSE) {
-      if (!isTRUE(force) && reader_response_in_flight()) {
-        return(invisible(FALSE))
-      }
+    clear_selection <- function(clear_retained = TRUE) {
       selected_id(NULL)
       reading_copy(NULL)
       cached_reading_copy <<- NULL
@@ -327,7 +232,7 @@ rill_server <- function(
         retained_ids(character())
         retained_context(NULL)
       }
-      invisible(TRUE)
+      invisible(NULL)
     }
 
     retain_entry <- function(entry_id) {
@@ -373,1362 +278,6 @@ rill_server <- function(
       )
       invisible(event)
     }
-
-    terminal_agent_run_statuses <- c(
-      "completed",
-      "failed",
-      "cancelled",
-      "interrupted"
-    )
-    schedule_visible_agent_run_poll <- NULL
-    schedule_visible_agent_run_poll <- function(run_id, delay = 0.05) {
-      if (is.function(visible_agent_run_poll_cancel)) {
-        return(invisible(NULL))
-      }
-      visible_agent_run_poll_cancel <<- later::later(
-        in_session(function() {
-          visible_agent_run_poll_cancel <<- NULL
-          if (session$isClosed()) {
-            return(NULL)
-          }
-          visible <- shiny::isolate(active_agent_run())
-          if (is.null(visible) || !identical(visible$run_id, run_id)) {
-            return(NULL)
-          }
-          current <- tryCatch(
-            store_get_agent_run(store, actor_id, run_id),
-            error = function(error) {
-              telemetry_log(
-                "warn",
-                "agent_run.visible_poll_failed",
-                list("error.type" = class(error)[[1L]])
-              )
-              NULL
-            }
-          )
-          if (is.null(current)) {
-            schedule_visible_agent_run_poll(run_id, delay = 0.25)
-            return(NULL)
-          }
-          active_agent_run(current)
-          if (current$status %in% terminal_agent_run_statuses) {
-            if (
-              identical(current$status, "completed") &&
-                completed_response_may_arrive(current)
-            ) {
-              schedule_visible_agent_run_poll(run_id, delay = 0.25)
-              return(NULL)
-            }
-            if (identical(shiny::isolate(draining_agent_run_id()), run_id)) {
-              draining_agent_run_id(NULL)
-            }
-            if (
-              identical(current$status, "completed") &&
-                nzchar(current$response_text %||% "")
-            ) {
-              append_reader_chat(current$response_text, session)
-            }
-            return(NULL)
-          }
-          schedule_visible_agent_run_poll(run_id, delay = 0.25)
-          NULL
-        }),
-        delay = delay
-      )
-      invisible(NULL)
-    }
-
-    if (
-      !is.null(existing_agent_run) &&
-        (!existing_agent_run$status %in% terminal_agent_run_statuses ||
-          identical(existing_agent_run$status, "completed"))
-    ) {
-      schedule_visible_agent_run_poll(existing_agent_run$run_id)
-    }
-
-    reader_response_in_flight <- function() {
-      pending <- shiny::isolate(pending_reader_question())
-      deferred <- tryCatch(
-        store_get_deferred_reader_question(store, actor_id),
-        error = \(error) NULL
-      )
-      run <- shiny::isolate(active_agent_run())
-      !is.null(pending) ||
-        !is.null(deferred) ||
-        !is.null(shiny::isolate(draining_agent_run_id())) ||
-        (!is.null(run) &&
-          !run$status %in% terminal_agent_run_statuses)
-    }
-
-    shiny::observeEvent(active_agent_run(), {
-      run <- active_agent_run()
-      if (
-        identical(run$status, "completed") &&
-          store_scalar_string(run$pinned_inputs$document_id)
-      ) {
-        restored_question(run)
-      }
-    })
-
-    update_visible_agent_run <- function(run) {
-      if (session$isClosed()) {
-        return(invisible(run))
-      }
-      visible <- shiny::isolate(active_agent_run())
-      if (!is.null(visible) && identical(visible$run_id, run$run_id)) {
-        active_agent_run(run)
-      }
-      invisible(run)
-    }
-
-    cancel_agent_run_deadline <- function(run_id) {
-      canceller <- agent_run_deadlines[[run_id]]
-      if (is.function(canceller)) {
-        try(canceller(), silent = TRUE)
-      }
-      agent_run_deadlines[[run_id]] <- NULL
-      invisible(NULL)
-    }
-
-    finish_agent_run <- function(reason, context) {
-      run_id <- context$run_context$rill_agent_run_id %||% NULL
-      if (is.null(run_id)) {
-        telemetry_log(
-          "warn",
-          "agent_run.stop_uncorrelated",
-          list("terminal.reason" = reason %||% "unknown")
-        )
-        return(NULL)
-      }
-      agent_run_stop_confirmations[[run_id]] <- list(
-        reason = reason,
-        context = context
-      )
-      if (
-        !session$isClosed() &&
-          identical(shiny::isolate(draining_agent_run_id()), run_id)
-      ) {
-        draining_agent_run_id(NULL)
-      }
-      usage <- context$usage %||% list()
-      if (inherits(usage, "AgentUsage")) {
-        usage <- unclass(usage)
-      }
-      run <- store_get_agent_run(store, actor_id, run_id)
-      if (is.null(run)) {
-        agent_run_stop_confirmations[[run_id]] <- NULL
-        return(NULL)
-      }
-      terminal_intent <- agent_run_terminal_intents[[run_id]]
-      if (run$status %in% terminal_agent_run_statuses) {
-        cancel_agent_run_deadline(run_id)
-        rill_unregister_question_interrupt(run_id)
-        agent_run_terminal_intents[[run_id]] <- NULL
-        if (
-          identical(run$status, "failed") &&
-            identical(run$terminal_reason, "wall_time_limit")
-        ) {
-          enriched <- store_enrich_timed_out_agent_run(
-            store,
-            reader_id = actor_id,
-            run_id = run_id,
-            worker_id = session_id,
-            usage = usage,
-            deputy_run_id = context$run_id %||% NULL
-          )
-          if (is.null(enriched)) {
-            telemetry_log(
-              "warn",
-              "agent_run.stop_enrichment_rejected",
-              list("terminal.reason" = run$terminal_reason)
-            )
-          } else {
-            update_visible_agent_run(enriched)
-          }
-        } else {
-          enriched <- store_enrich_terminal_agent_run(
-            store,
-            reader_id = actor_id,
-            run_id = run_id,
-            worker_id = session_id,
-            usage = usage,
-            deputy_run_id = context$run_id %||% NULL
-          )
-          if (!is.null(enriched)) {
-            update_visible_agent_run(enriched)
-          }
-        }
-        agent_run_stop_confirmations[[run_id]] <- NULL
-        return(NULL)
-      }
-
-      reason <- as.character(reason %||% "unknown")[[1L]]
-      if (identical(terminal_intent, "wall_time_limit")) {
-        reason <- terminal_intent
-      } else if (
-        !is.null(terminal_intent) &&
-          rill_question_cancellation_confirmed(reason, terminal_intent)
-      ) {
-        reason <- terminal_intent
-      }
-      if (
-        identical(run$status, "cancelling") &&
-          identical(reason, "complete")
-      ) {
-        reason <- terminal_intent %||% "reader_cancelled"
-      }
-      status <- if (identical(reason, "complete")) "completed" else "failed"
-      if (reason %in% c("cancelled", "reader_cancelled")) {
-        run <- store_request_agent_run_cancel(
-          store,
-          reader_id = actor_id,
-          run_id = run$run_id
-        ) %||%
-          run
-        update_visible_agent_run(run)
-        status <- "cancelled"
-      }
-
-      finished <- store_finish_agent_run(
-        store,
-        reader_id = actor_id,
-        run_id = run$run_id,
-        worker_id = session_id,
-        status = status,
-        usage = usage,
-        terminal_reason = reason,
-        deputy_run_id = context$run_id %||% NULL
-      )
-      if (!is.null(finished)) {
-        cancel_agent_run_deadline(run_id)
-        rill_unregister_question_interrupt(run_id)
-        agent_run_terminal_intents[[run_id]] <- NULL
-        agent_run_stop_confirmations[[run_id]] <- NULL
-        update_visible_agent_run(finished)
-      }
-      NULL
-    }
-
-    fail_agent_run <- function(run, reason) {
-      failed <- store_finish_agent_run(
-        store,
-        reader_id = actor_id,
-        run_id = run$run_id,
-        worker_id = session_id,
-        status = "failed",
-        terminal_reason = reason
-      )
-      if (!is.null(failed)) {
-        cancel_agent_run_deadline(run$run_id)
-        rill_unregister_question_interrupt(run$run_id)
-        update_visible_agent_run(failed)
-      }
-      invisible(failed)
-    }
-
-    fail_unstarted_agent_run <- function(run_id, phase, reason) {
-      failed <- tryCatch(
-        store_fail_unstarted_agent_run(
-          store,
-          reader_id = actor_id,
-          run_id = run_id,
-          worker_id = session_id,
-          phase = phase,
-          terminal_reason = reason
-        ),
-        error = function(error) {
-          telemetry_log(
-            "warn",
-            "agent_run.claim_cleanup_failed",
-            list("error.type" = class(error)[[1]])
-          )
-          NULL
-        }
-      )
-      if (!is.null(failed)) {
-        active_agent_run(failed)
-      }
-      invisible(failed)
-    }
-
-    schedule_agent_run_deadline <- function(run, agent, deadline) {
-      current_read <- tryCatch(
-        list(value = store_get_agent_run(store, actor_id, run$run_id)),
-        error = function(error) {
-          telemetry_log(
-            "warn",
-            "agent_run.deadline_read_failed",
-            list("error.type" = class(error)[[1L]])
-          )
-          NULL
-        }
-      )
-      if (is.null(current_read)) {
-        retry_cancel <- NULL
-        retry_cancel <- later::later(
-          in_session(function() {
-            if (
-              !identical(
-                agent_run_deadlines[[run$run_id]],
-                retry_cancel
-              )
-            ) {
-              return(NULL)
-            }
-            agent_run_deadlines[[run$run_id]] <- NULL
-            schedule_agent_run_deadline(run, agent, deadline)
-            NULL
-          }),
-          delay = 0.25
-        )
-        agent_run_deadlines[[run$run_id]] <- retry_cancel
-        return(invisible(deadline))
-      }
-      current <- current_read$value
-      if (
-        is.null(current) ||
-          current$status %in% terminal_agent_run_statuses
-      ) {
-        return(invisible(deadline))
-      }
-
-      interrupt_attempts <- 0L
-      interrupt_outcome <- NULL
-      interrupt_started_at <- as.POSIXct(NA, tz = "UTC")
-      drain_cancel <- NULL
-      state_poll_cancel <- NULL
-      cancel_drain <- function() {
-        if (is.function(drain_cancel)) {
-          try(drain_cancel(), silent = TRUE)
-          drain_cancel <<- NULL
-        }
-        invisible(NULL)
-      }
-      cancel_state_poll <- function() {
-        if (is.function(state_poll_cancel)) {
-          try(state_poll_cancel(), silent = TRUE)
-          state_poll_cancel <<- NULL
-        }
-        invisible(NULL)
-      }
-      clear_run_control <- function() {
-        cancel_agent_run_deadline(run$run_id)
-        cancel_state_poll()
-        rill_unregister_question_interrupt(run$run_id)
-        agent_run_terminal_intents[[run$run_id]] <- NULL
-        agent_run_stop_confirmations[[run$run_id]] <- NULL
-        if (!session$isClosed()) {
-          draining_agent_run_id(NULL)
-        }
-        invisible(NULL)
-      }
-      terminalize_inactive <- function(intent) {
-        current <- store_get_agent_run(store, actor_id, run$run_id)
-        if (
-          is.null(current) ||
-            current$status %in% terminal_agent_run_statuses
-        ) {
-          clear_run_control()
-          return(invisible(current))
-        }
-        if (identical(current$status, "running")) {
-          current <- store_request_agent_run_cancel(
-            store,
-            reader_id = actor_id,
-            run_id = run$run_id
-          ) %||%
-            current
-        }
-        status <- if (identical(intent, "wall_time_limit")) {
-          "failed"
-        } else {
-          "cancelled"
-        }
-        terminal <- store_finish_agent_run(
-          store,
-          reader_id = actor_id,
-          run_id = run$run_id,
-          worker_id = current$worker_id,
-          status = status,
-          terminal_reason = intent
-        )
-        if (!is.null(terminal)) {
-          update_visible_agent_run(terminal)
-          clear_run_control()
-        }
-        invisible(terminal)
-      }
-      interrupt_unconfirmed <- function(intent) {
-        current <- store_get_agent_run(store, actor_id, run$run_id)
-        if (
-          is.null(current) ||
-            current$status %in% terminal_agent_run_statuses
-        ) {
-          clear_run_control()
-          return(invisible(current))
-        }
-        interrupted <- store_interrupt_agent_run(
-          store,
-          reader_id = actor_id,
-          run_id = run$run_id,
-          worker_id = current$worker_id,
-          terminal_reason = paste0("interrupt_unconfirmed:", intent)
-        )
-        if (!is.null(interrupted)) {
-          update_visible_agent_run(interrupted)
-          clear_run_control()
-        }
-        invisible(interrupted)
-      }
-      schedule_drain_heartbeat <- NULL
-      schedule_state_poll <- NULL
-      request_interrupt <- NULL
-      schedule_drain_heartbeat <- function(delay = 0.25) {
-        if (is.function(drain_cancel)) {
-          return(invisible(NULL))
-        }
-        drain_cancel <<- later::later(
-          in_session(function() {
-            drain_cancel <<- NULL
-            confirmation <- agent_run_stop_confirmations[[run$run_id]]
-            if (!is.null(confirmation)) {
-              try(
-                finish_agent_run(
-                  confirmation$reason,
-                  confirmation$context
-                ),
-                silent = TRUE
-              )
-            }
-            current <- tryCatch(
-              store_get_agent_run(store, actor_id, run$run_id),
-              error = function(error) {
-                telemetry_log(
-                  "warn",
-                  "agent_run.drain_read_failed",
-                  list("error.type" = class(error)[[1]])
-                )
-                NULL
-              }
-            )
-            if (
-              !is.null(current) &&
-                current$status %in% terminal_agent_run_statuses
-            ) {
-              if (!session$isClosed()) {
-                draining_agent_run_id(NULL)
-              }
-              clear_run_control()
-              return(NULL)
-            }
-            if (!is.null(current)) {
-              if (identical(current$status, "running")) {
-                current <- tryCatch(
-                  store_request_agent_run_cancel(
-                    store,
-                    reader_id = actor_id,
-                    run_id = run$run_id
-                  ),
-                  error = function(error) {
-                    telemetry_log(
-                      "warn",
-                      "agent_run.cancel_write_failed",
-                      list("error.type" = class(error)[[1]])
-                    )
-                    NULL
-                  }
-                ) %||%
-                  current
-              }
-              renewed <- tryCatch(
-                store_renew_agent_run_lease(
-                  store,
-                  reader_id = actor_id,
-                  run_id = run$run_id,
-                  worker_id = current$worker_id,
-                  lease_expires_at = Sys.time() + 30
-                ),
-                error = function(error) {
-                  telemetry_log(
-                    "warn",
-                    "agent_run.drain_lease_failed",
-                    list("error.type" = class(error)[[1]])
-                  )
-                  NULL
-                }
-              )
-              update_visible_agent_run(renewed %||% current)
-            }
-            intent <- agent_run_terminal_intents[[run$run_id]] %||%
-              "interrupted"
-            if (identical(interrupt_outcome, TRUE)) {
-              confirmation_seconds <- agent_run_interrupt_confirmation_seconds()
-              elapsed <- as.numeric(difftime(
-                Sys.time(),
-                interrupt_started_at,
-                units = "secs"
-              ))
-              if (elapsed >= confirmation_seconds) {
-                interrupt_unconfirmed(intent)
-              } else {
-                schedule_drain_heartbeat(
-                  delay = min(5, confirmation_seconds - elapsed)
-                )
-              }
-            } else {
-              request_interrupt(intent)
-            }
-            NULL
-          }),
-          delay = delay
-        )
-        invisible(NULL)
-      }
-      handle_interrupt_result <- function(reason, result) {
-        intent <- agent_run_terminal_intents[[run$run_id]] %||% reason
-        if (is.null(agent_run_terminal_intents[[run$run_id]])) {
-          agent_run_terminal_intents[[run$run_id]] <- intent
-        }
-        if (is.na(interrupt_started_at)) {
-          interrupt_started_at <<- Sys.time()
-        }
-        interrupt_attempts <<- interrupt_attempts + 1L
-        interrupt_outcome <<- result
-        if (identical(result, FALSE)) {
-          terminalize_inactive(intent)
-          return(invisible(NULL))
-        }
-        if (
-          !identical(result, TRUE) &&
-            interrupt_attempts >= agent_run_interrupt_retry_limit()
-        ) {
-          interrupt_unconfirmed(intent)
-          return(invisible(NULL))
-        }
-        delay <- if (identical(result, TRUE)) {
-          min(0.25, agent_run_interrupt_confirmation_seconds())
-        } else {
-          agent_run_interrupt_retry_delay(interrupt_attempts)
-        }
-        schedule_drain_heartbeat(delay = delay)
-        invisible(NULL)
-      }
-      rill_register_question_drain(
-        run$run_id,
-        on_result = handle_interrupt_result,
-        cancel = cancel_drain
-      )
-      request_interrupt <- function(reason) {
-        if (!session$isClosed()) {
-          draining_agent_run_id(run$run_id)
-        }
-        rill_signal_question_interrupt(
-          run$run_id,
-          reason,
-          fallback = \(reason) agent$interrupt(reason)
-        )
-      }
-      schedule_state_poll <- function(delay = 0.25) {
-        if (is.function(state_poll_cancel)) {
-          return(invisible(NULL))
-        }
-        state_poll_cancel <<- later::later(
-          in_session(function() {
-            state_poll_cancel <<- NULL
-            current <- tryCatch(
-              store_get_agent_run(store, actor_id, run$run_id),
-              error = function(error) {
-                telemetry_log(
-                  "warn",
-                  "agent_run.state_poll_failed",
-                  list("error.type" = class(error)[[1L]])
-                )
-                NULL
-              }
-            )
-            if (is.null(current)) {
-              schedule_state_poll()
-              return(NULL)
-            }
-            if (current$status %in% terminal_agent_run_statuses) {
-              clear_run_control()
-              return(NULL)
-            }
-            if (identical(current$status, "cancelling")) {
-              if (is.null(agent_run_terminal_intents[[run$run_id]])) {
-                agent_run_terminal_intents[[run$run_id]] <-
-                  "reader_cancelled"
-                update_visible_agent_run(current)
-                request_interrupt("reader_cancelled")
-              }
-              return(NULL)
-            }
-            schedule_state_poll()
-            NULL
-          }),
-          delay = delay
-        )
-        invisible(NULL)
-      }
-      schedule_state_poll()
-
-      delay <- max(
-        0,
-        as.numeric(difftime(deadline, Sys.time(), units = "secs"))
-      )
-      agent_run_deadlines[[run$run_id]] <- later::later(
-        in_session(function() {
-          agent_run_deadlines[[run$run_id]] <- NULL
-          terminal_intent <- agent_run_terminal_intents[[run$run_id]]
-          if (!is.null(terminal_intent)) {
-            if (is.null(interrupt_outcome)) {
-              request_interrupt(terminal_intent)
-            } else {
-              schedule_drain_heartbeat(delay = 0)
-            }
-            return(NULL)
-          }
-          agent_run_terminal_intents[[run$run_id]] <- "wall_time_limit"
-          current <- tryCatch(
-            store_request_agent_run_cancel(
-              store,
-              reader_id = actor_id,
-              run_id = run$run_id
-            ),
-            error = function(error) {
-              telemetry_log(
-                "warn",
-                "agent_run.deadline_write_failed",
-                list("error.type" = class(error)[[1]])
-              )
-              NULL
-            }
-          )
-          if (!is.null(current)) {
-            update_visible_agent_run(current)
-          }
-          request_interrupt("wall_time_limit")
-          NULL
-        }),
-        delay = delay
-      )
-      invisible(deadline)
-    }
-
-    record_agent_run_partials <- function(run, deadline) {
-      last_saved_at <- as.POSIXct(NA, tz = "UTC")
-      function(partial) {
-        feedback_controller$remember_partial(run$run_id, partial)
-        now <- Sys.time()
-        if (
-          nzchar(partial) &&
-            !is.na(last_saved_at) &&
-            as.numeric(difftime(now, last_saved_at, units = "secs")) < 1
-        ) {
-          return(invisible(NULL))
-        }
-        updated <- tryCatch(
-          store_record_agent_run_partial(
-            store,
-            reader_id = actor_id,
-            run_id = run$run_id,
-            worker_id = session_id,
-            partial_response = partial,
-            updated_at = now,
-            lease_expires_at = deadline
-          ),
-          error = function(error) {
-            telemetry_log(
-              "warn",
-              "agent_run.partial_write_failed",
-              list("error.type" = class(error)[[1]])
-            )
-            NULL
-          }
-        )
-        if (!is.null(updated)) {
-          last_saved_at <<- now
-          update_visible_agent_run(updated)
-        }
-        invisible(updated)
-      }
-    }
-
-    record_agent_run_response <- function(run) {
-      function(response) {
-        updated <- tryCatch(
-          store_record_agent_run_response(
-            store,
-            reader_id = actor_id,
-            run_id = run$run_id,
-            worker_id = session_id,
-            response_text = response
-          ),
-          error = function(error) {
-            telemetry_log(
-              "warn",
-              "agent_run.response_write_failed",
-              list("error.type" = class(error)[[1L]])
-            )
-            NULL
-          }
-        )
-        if (!is.null(updated)) {
-          update_visible_agent_run(updated)
-        }
-        invisible(updated)
-      }
-    }
-
-    reset_reader_chat <- function() {
-      reader_agent(NULL)
-      reader_agent_document_id(NULL)
-      active_agent_run(NULL)
-      reader_memory_context_notice(FALSE)
-      clear_reader_chat(session)
-    }
-
-    invalidate_reader_memory_context <- function() {
-      had_agent <- !is.null(reader_agent())
-      reader_agent(NULL)
-      reader_agent_document_id(NULL)
-      reader_agent_memory_basis(NULL)
-      if (had_agent) {
-        reader_memory_context_notice(TRUE)
-        shiny::showNotification(
-          "Reader Memory changed. This starts a new conversation.",
-          type = "message"
-        )
-      }
-      invisible(NULL)
-    }
-
-    reader_agent_for <- function(document, memory_basis = NULL) {
-      if (!is.null(memory_access)) {
-        memory_basis <- canonicalize_json_value(memory_basis %||% list())
-        reader_memory_consult(memory_access, memory_basis)
-      }
-      agent <- reader_agent()
-      if (
-        !is.null(agent) && !identical(reader_agent_memory_basis(), memory_basis)
-      ) {
-        invalidate_reader_memory_context()
-        agent <- NULL
-      }
-      if (
-        is.null(agent) ||
-          !identical(reader_agent_document_id(), document$document_id) ||
-          !identical(reader_agent_memory_basis(), memory_basis)
-      ) {
-        agent <- rill_reader_agent(
-          document = document,
-          reader_id = actor_id,
-          session_id = session_id,
-          model = config$agent_model,
-          base_url = config$agent_base_url %||% "",
-          on_stop = finish_agent_run,
-          memory_access = memory_access,
-          memory_basis = memory_basis
-        )
-        reader_agent(agent)
-        reader_agent_document_id(document$document_id)
-        reader_agent_memory_basis(memory_basis)
-        if (reader_memory_context_notice()) {
-          append_reader_chat(
-            paste0(
-              "**New conversation**\n\n",
-              "Reader Memory changed, so this question starts a new ",
-              "conversation. Earlier messages stay here but aren't sent to ",
-              "Rill."
-            ),
-            session
-          )
-          reader_memory_context_notice(FALSE)
-        }
-      }
-      agent
-    }
-
-    next_agent_request_key <- function(
-      prefix = "ask-rill",
-      request_token = NULL
-    ) {
-      if (!is.null(request_token) && length(request_token)) {
-        return(rill_id(prefix, session_id, as.character(request_token)[[1]]))
-      }
-      index <- shiny::isolate(agent_request_index()) + 1L
-      agent_request_index(index)
-      rill_id(prefix, session_id, index)
-    }
-
-    run_reader_question <- function(
-      question,
-      document,
-      retry_of = NULL,
-      request_token = NULL,
-      request_key = NULL,
-      pinned_inputs = NULL,
-      requested_at = NULL,
-      transition_at = NULL
-    ) {
-      if (!is.null(shiny::isolate(draining_agent_run_id()))) {
-        cli::cli_abort(
-          "The previous response is still stopping. Try again in a moment.",
-          class = "rill_agent_run_draining"
-        )
-      }
-      request_key <- request_key %||%
-        next_agent_request_key(
-          if (is.null(retry_of)) "ask-rill" else "ask-rill-retry",
-          request_token = request_token
-        )
-      run_id <- rill_id("agent-run", actor_id, request_key)
-      preserved_inputs <- pinned_inputs %||% retry_of$pinned_inputs %||% NULL
-      if (
-        !is.null(preserved_inputs) &&
-          !identical(
-            "reader_memory" %in% names(preserved_inputs),
-            !is.null(memory_access)
-          )
-      ) {
-        store_delete_deferred_reader_question(store, actor_id, request_key)
-        cli::cli_abort(
-          c(
-            "Reader Memory settings changed before Rill could answer.",
-            "i" = "Ask a new question to use the current memory setting."
-          ),
-          class = "rill_agent_memory_mode_changed"
-        )
-      }
-      memory_basis <- if (!is.null(memory_access)) {
-        if (!is.null(preserved_inputs)) {
-          preserved_inputs$reader_memory %||% list()
-        } else {
-          lapply(
-            reader_memory_list(memory_access, consult = TRUE),
-            `[[`,
-            "basis"
-          )
-        }
-      } else {
-        NULL
-      }
-      agent <- tryCatch(
-        reader_agent_for(document, memory_basis),
-        error = \(error) error
-      )
-      configured_destination <- rill_agent_data_destination_details(
-        config$agent_model,
-        base_url = config$agent_base_url %||% ""
-      )
-      runtime_identity <- if (inherits(agent, "error")) {
-        list(
-          model = config$agent_model,
-          data_destination = configured_destination$label,
-          data_destination_id = configured_destination$id
-        )
-      } else {
-        rill_agent_runtime_identity(
-          agent,
-          config$agent_model,
-          configured_destination = configured_destination$label,
-          configured_destination_id = configured_destination$id
-        )
-      }
-      identity_error <- tryCatch(
-        {
-          rill_assert_question_runtime_identity(
-            preserved_inputs,
-            runtime_identity
-          )
-          NULL
-        },
-        error = \(error) error
-      )
-      if (inherits(identity_error, "error")) {
-        store_delete_deferred_reader_question(store, actor_id, request_key)
-        stop(identity_error)
-      }
-      requested_at <- requested_at %||% Sys.time()
-      pinned_inputs <- pinned_inputs %||%
-        if (is.null(retry_of)) {
-          list(
-            submission_id = request_key,
-            entry_id = document$entry_id,
-            document_id = document$document_id,
-            document_content_hash = document$content_hash,
-            document_record_hash = document$record_hash,
-            orientation_selection = shiny::isolate(selected_orientation_provenance()),
-            research_scope = list(
-              kind = "selected_document",
-              document_ids = document$document_id
-            ),
-            data_destination = runtime_identity$data_destination,
-            data_destination_id = runtime_identity$data_destination_id,
-            question = question,
-            model = runtime_identity$model,
-            policy_version = "ask-rill-v2",
-            limits = rill_agent_run_limits(
-              agent$usage_limits %||% rill_agent_usage_limits()
-            )
-          )
-        } else {
-          NULL
-        }
-      if (
-        !is.null(memory_access) &&
-          is.null(preserved_inputs) &&
-          !is.null(pinned_inputs)
-      ) {
-        pinned_inputs$reader_memory <- memory_basis
-      }
-      run <- tryCatch(
-        store_start_prioritized_reader_question(
-          store,
-          reader_id = actor_id,
-          request_key = request_key,
-          pinned_inputs = pinned_inputs,
-          retry_of = retry_of,
-          requested_at = requested_at,
-          worker_id = session_id,
-          transition_at = transition_at %||% requested_at
-        ),
-        error = function(error) {
-          fail_unstarted_agent_run(
-            run_id,
-            "start",
-            paste0("start_error:", class(error)[[1]])
-          )
-          stop(error)
-        }
-      )
-      if (!is.null(run$preempted)) {
-        control <- orientation_control()
-        if (
-          !isTRUE(run$orientation_signalled) &&
-            !is.null(control) &&
-            identical(control$status, "running")
-        ) {
-          signal_interrupt <- control$signal_interrupt %||% control$interrupt
-          try(signal_interrupt("reader_question"), silent = TRUE)
-        }
-        bump_refresh()
-      }
-      preempted <- run$preempted
-      run <- run$run
-
-      if (is.null(run)) {
-        return(invisible(list(
-          waiting = TRUE,
-          preempted = preempted,
-          question = question,
-          document = document,
-          retry_of = retry_of,
-          request_token = request_token,
-          request_key = request_key,
-          pinned_inputs = pinned_inputs,
-          requested_at = requested_at
-        )))
-      }
-      if (!identical(run$status, "pending")) {
-        active_agent_run(run)
-        if (!run$status %in% terminal_agent_run_statuses) {
-          schedule_visible_agent_run_poll(run$run_id)
-        }
-        return(invisible(run))
-      }
-
-      started_at <- Sys.time()
-      deadline <- started_at + rill_agent_wall_time_seconds()
-      run <- tryCatch(
-        store_claim_agent_run(
-          store,
-          reader_id = actor_id,
-          run_id = run$run_id,
-          worker_id = session_id,
-          started_at = started_at,
-          lease_expires_at = deadline
-        ),
-        error = function(error) {
-          fail_unstarted_agent_run(
-            run_id,
-            "claim",
-            paste0("claim_error:", class(error)[[1]])
-          )
-          stop(error)
-        }
-      )
-      if (is.null(run)) {
-        fail_unstarted_agent_run(run_id, "claim", "claim_failed")
-        cli::cli_abort(
-          "The Agent Run could not be claimed.",
-          class = "rill_agent_run_claim_failed"
-        )
-      }
-      active_agent_run(run)
-      if (!inherits(agent, "error")) {
-        rill_register_question_interrupt(
-          run$run_id,
-          \(reason) agent$interrupt(reason)
-        )
-      }
-
-      result <- if (inherits(agent, "error")) {
-        agent
-      } else {
-        tryCatch(
-          {
-            response <- agent$stream_async(
-              question,
-              stream = "content",
-              run_context = list(rill_agent_run_id = run$run_id)
-            )
-            response <- track_reader_agent_stream(
-              response,
-              record_agent_run_partials(run, deadline),
-              on_complete = record_agent_run_response(run)
-            )
-            schedule_agent_run_deadline(run, agent, deadline)
-            appended <- append_reader_chat(response, session)
-            promises::then(appended, function(value) {
-              if (is.character(value) && length(value) == 1L) {
-                record_agent_run_response(run)(value)
-              }
-              value
-            })
-          },
-          error = \(error) error
-        )
-      }
-      if (inherits(result, "error")) {
-        fail_agent_run(
-          run,
-          paste0("setup_error:", class(result)[[1]])
-        )
-        shiny::showNotification(
-          conditionMessage(result),
-          type = "error",
-          duration = 8
-        )
-        append_reader_chat(
-          "Rill couldn't start that response. You can retry from this panel.",
-          session
-        )
-      }
-      invisible(result)
-    }
-
-    run_prioritized_reader_question <- function(
-      question,
-      document,
-      retry_of = NULL,
-      request_token = NULL,
-      request_key = NULL,
-      pinned_inputs = NULL,
-      requested_at = NULL,
-      transition_at = NULL
-    ) {
-      request_key <- request_key %||%
-        next_agent_request_key(
-          if (is.null(retry_of)) "ask-rill" else "ask-rill-retry",
-          request_token = request_token
-        )
-      pending <- shiny::isolate(pending_reader_question())
-      if (!is.null(pending)) {
-        if (identical(pending$request_key, request_key)) {
-          return(invisible(pending))
-        }
-        cli::cli_abort(
-          "Rill is still stopping Orientation before answering.",
-          class = "rill_agent_run_draining"
-        )
-      }
-
-      result <- run_reader_question(
-        question,
-        document,
-        retry_of = retry_of,
-        request_token = request_token,
-        request_key = request_key,
-        pinned_inputs = pinned_inputs,
-        requested_at = requested_at,
-        transition_at = transition_at
-      )
-      if (!is.list(result) || !isTRUE(result$waiting)) {
-        return(invisible(result))
-      }
-
-      pending_reader_question(result)
-      poll <- NULL
-      poll <- function() {
-        pending_reader_question_cancel <<- later::later(
-          in_session(function() {
-            pending_reader_question_cancel <<- NULL
-            pending <- shiny::isolate(pending_reader_question())
-            if (is.null(pending)) {
-              return(NULL)
-            }
-            durable_pending_read <- tryCatch(
-              list(value = store_get_deferred_reader_question(store, actor_id)),
-              error = function(error) {
-                telemetry_log(
-                  "warn",
-                  "agent_run.deferred_poll_failed",
-                  list(
-                    "read.target" = "deferred_question",
-                    "error.type" = class(error)[[1L]]
-                  )
-                )
-                NULL
-              }
-            )
-            if (is.null(durable_pending_read)) {
-              poll()
-              return(NULL)
-            }
-            durable_pending <- durable_pending_read$value
-            if (is.null(durable_pending)) {
-              adopted_read <- tryCatch(
-                list(
-                  value = store_get_agent_run_by_request_key(
-                    store,
-                    actor_id,
-                    pending$request_key
-                  )
-                ),
-                error = function(error) {
-                  telemetry_log(
-                    "warn",
-                    "agent_run.deferred_poll_failed",
-                    list(
-                      "read.target" = "question_agent_run",
-                      "error.type" = class(error)[[1L]]
-                    )
-                  )
-                  NULL
-                }
-              )
-              if (is.null(adopted_read)) {
-                poll()
-                return(NULL)
-              }
-              pending_reader_question(NULL)
-              adopted <- adopted_read$value
-              if (!is.null(adopted)) {
-                active_agent_run(adopted)
-                if (
-                  !adopted$status %in% terminal_agent_run_statuses ||
-                    identical(adopted$status, "completed")
-                ) {
-                  schedule_visible_agent_run_poll(adopted$run_id)
-                }
-              }
-              return(NULL)
-            }
-            current_read <- tryCatch(
-              list(
-                value = store_get_agent_run(
-                  store,
-                  actor_id,
-                  pending$preempted$run_id
-                )
-              ),
-              error = function(error) {
-                telemetry_log(
-                  "warn",
-                  "agent_run.deferred_poll_failed",
-                  list(
-                    "read.target" = "preempted_agent_run",
-                    "error.type" = class(error)[[1L]]
-                  )
-                )
-                NULL
-              }
-            )
-            if (is.null(current_read)) {
-              poll()
-              return(NULL)
-            }
-            current <- current_read$value
-            if (
-              !is.null(current) &&
-                !current$status %in% terminal_agent_run_statuses
-            ) {
-              poll()
-              return(NULL)
-            }
-
-            pending_reader_question(NULL)
-            orientation_attempted_boundary(NULL)
-            bump_refresh()
-            restarted <- tryCatch(
-              run_reader_question(
-                pending$question,
-                pending$document,
-                retry_of = pending$retry_of,
-                request_token = pending$request_token,
-                request_key = pending$request_key,
-                pinned_inputs = pending$pinned_inputs,
-                requested_at = pending$requested_at,
-                transition_at = Sys.time()
-              ),
-              error = function(error) {
-                error
-              }
-            )
-            if (inherits(restarted, "error")) {
-              if (!session$isClosed()) {
-                shiny::showNotification(
-                  conditionMessage(restarted),
-                  type = "error",
-                  duration = 8
-                )
-                append_reader_chat(
-                  paste(
-                    "Rill couldn't start that response after Orientation",
-                    "stopped."
-                  ),
-                  session
-                )
-              }
-            } else if (is.list(restarted) && isTRUE(restarted$waiting)) {
-              pending_reader_question(restarted)
-              poll()
-            }
-            NULL
-          }),
-          delay = 0.05
-        )
-        invisible(NULL)
-      }
-      poll()
-      invisible(result)
-    }
-
-    read_deferred_resume_value <- function(target, read) {
-      tryCatch(
-        list(value = read()),
-        error = function(error) {
-          telemetry_log(
-            "warn",
-            "agent_run.deferred_resume_failed",
-            list(
-              "read.target" = target,
-              "error.type" = class(error)[[1L]]
-            )
-          )
-          NULL
-        }
-      )
-    }
-    resume_deferred_reader_question <- NULL
-    schedule_deferred_reader_question_resume <- function(delay = 0.25) {
-      if (is.function(deferred_reader_question_resume_cancel)) {
-        return(invisible(NULL))
-      }
-      deferred_reader_question_resume_cancel <<- later::later(
-        in_session(function() {
-          deferred_reader_question_resume_cancel <<- NULL
-          if (!session$isClosed()) {
-            resume_deferred_reader_question()
-          }
-          NULL
-        }),
-        delay = delay
-      )
-      invisible(NULL)
-    }
-    resume_deferred_reader_question <- function() {
-      deferred_read <- read_deferred_resume_value(
-        "deferred_question",
-        \() store_get_deferred_reader_question(store, actor_id)
-      )
-      if (is.null(deferred_read)) {
-        schedule_deferred_reader_question_resume()
-        return(invisible(NULL))
-      }
-      deferred <- deferred_read$value
-      if (is.null(deferred)) {
-        return(invisible(NULL))
-      }
-      document_read <- read_deferred_resume_value(
-        "document",
-        \() {
-          store_get_document_by_id(
-            store,
-            actor_id,
-            deferred$pinned_inputs$document_id
-          )
-        }
-      )
-      if (is.null(document_read)) {
-        schedule_deferred_reader_question_resume()
-        return(invisible(NULL))
-      }
-      document <- document_read$value
-      if (is.null(document)) {
-        telemetry_log(
-          "error",
-          "agent_run.deferred_document_missing",
-          list("agent.request_key" = deferred$request_key)
-        )
-        return(invisible(NULL))
-      }
-      retry_of_read <- if (is.null(deferred$retry_of_run_id)) {
-        list(value = NULL)
-      } else {
-        read_deferred_resume_value(
-          "retry_agent_run",
-          \() {
-            store_get_agent_run(
-              store,
-              actor_id,
-              deferred$retry_of_run_id
-            )
-          }
-        )
-      }
-      if (is.null(retry_of_read)) {
-        schedule_deferred_reader_question_resume()
-        return(invisible(NULL))
-      }
-      retry_of <- retry_of_read$value
-      selected_id(document$entry_id)
-      selected_document_id(document$document_id)
-      resumed <- tryCatch(
-        run_prioritized_reader_question(
-          deferred$pinned_inputs$question,
-          document,
-          retry_of = retry_of,
-          request_key = deferred$request_key,
-          pinned_inputs = deferred$pinned_inputs,
-          requested_at = deferred$requested_at,
-          transition_at = Sys.time()
-        ),
-        error = \(error) error
-      )
-      if (inherits(resumed, "error") && !session$isClosed()) {
-        shiny::showNotification(
-          conditionMessage(resumed),
-          type = "error",
-          duration = 8
-        )
-        append_reader_chat(
-          if (inherits(resumed, "rill_agent_runtime_identity_changed")) {
-            paste(
-              "Rill didn't send your held question because its model changed.",
-              "Ask again to send it to the new model."
-            )
-          } else {
-            "Rill couldn't send your held question. Ask it again."
-          },
-          session
-        )
-      }
-      invisible(resumed)
-    }
-
-    session$onFlushed(in_session(resume_deferred_reader_question), once = TRUE)
 
     feeds <- shiny::reactive({
       refresh_tick()
@@ -1801,9 +350,7 @@ rill_server <- function(
       selected_id,
       refresh_tick,
       library_state_tick,
-      bump_refresh,
-      orientation_control,
-      orientation_attempted_boundary
+      bump_refresh
     )
 
     entries <- shiny::reactive({
@@ -1942,10 +489,34 @@ rill_server <- function(
         "memory",
         memory_access,
         selected_document,
-        changed = invalidate_reader_memory_context,
         demo = config$demo_mode
       )
     }
+
+    ask_rill_session <- ask_rill_server(
+      input,
+      output,
+      session,
+      config,
+      store,
+      reader_id = actor_id,
+      session_id = session_id,
+      document = selected_document,
+      orientation_selection = selected_orientation_provenance,
+      memory_access = memory_access
+    )
+    resumed_document <- ask_rill_session$resume()
+    if (!is.null(resumed_document)) {
+      selected_id(resumed_document$entry_id)
+      selected_document_id(resumed_document$document_id)
+    }
+    feedback_controller <- reader_feedback_server(
+      store,
+      actor_id,
+      ask_rill_session$run,
+      session,
+      partial = ask_rill_session$partial
+    )
 
     article_preparer <- article_preparation_controller(
       store,
@@ -2463,21 +1034,6 @@ rill_server <- function(
       suspendWhenHidden = FALSE
     )
 
-    output$reader_agent_status <- shiny::renderUI({
-      document <- if (!is.null(selected_id())) {
-        tryCatch(selected_document(), error = \(error) NULL)
-      }
-      shiny::tagList(
-        if (!is.null(document)) reader_agent_document_note_ui(document),
-        reader_agent_status_ui(active_agent_run(), pending_reader_question())
-      )
-    })
-    shiny::outputOptions(
-      output,
-      "reader_agent_status",
-      suspendWhenHidden = FALSE
-    )
-
     output$sidebar_status <- shiny::renderUI({
       text <- status_text()
       if (is.null(text)) {
@@ -2729,23 +1285,6 @@ rill_server <- function(
         if (identical(surface, "orientation")) {
           pinned_document_id <- request$document_id %||% NULL
         }
-        if (
-          (!identical(previous_id, entry_id) ||
-            !identical(previous_document_id, pinned_document_id)) &&
-            reader_response_in_flight()
-        ) {
-          shiny::showNotification(
-            "Wait for the current response to stop before changing stories.",
-            type = "warning"
-          )
-          if (identical(surface, "orientation")) {
-            session$sendCustomMessage(
-              "rill-orientation-action-rejected",
-              list(action = "select")
-            )
-          }
-          return()
-        }
         if (identical(surface, "orientation")) {
           selected_at <- utc_now()
           selection <- tryCatch(
@@ -2819,7 +1358,6 @@ rill_server <- function(
           !identical(previous_id, entry_id) ||
             !identical(previous_document_id, pinned_document_id)
         ) {
-          reset_reader_chat()
           reading_copy(NULL)
           cached_reading_copy <<- NULL
         }
@@ -2951,17 +1489,9 @@ rill_server <- function(
           return()
         }
         request_id <- request$request_id
-        opened <- clear_selection(clear_retained = FALSE)
-        if (isTRUE(opened)) {
-          orientation_requested(TRUE)
-          library_state_tick(shiny::isolate(library_state_tick()) + 1L)
-        } else {
-          shiny::showNotification(
-            "Finish or stop the current response before opening Orientation.",
-            type = "message",
-            duration = 5
-          )
-        }
+        clear_selection(clear_retained = FALSE)
+        orientation_requested(TRUE)
+        library_state_tick(shiny::isolate(library_state_tick()) + 1L)
         session$onFlushed(
           function() {
             session$sendCustomMessage(
@@ -2969,7 +1499,7 @@ rill_server <- function(
               list(
                 destination = "orientation",
                 request_id = request_id,
-                ok = isTRUE(opened)
+                ok = TRUE
               )
             )
           },
@@ -2980,7 +1510,7 @@ rill_server <- function(
     )
 
     output$recent_answer_control <- shiny::renderUI({
-      if (is.null(restored_question())) {
+      if (is.null(ask_rill_session$last_answer())) {
         return(NULL)
       }
       shiny::tags$button(
@@ -3000,49 +1530,23 @@ rill_server <- function(
           return()
         }
         request_id <- request$request_id
-        saved <- restored_question()
-        if (is.null(saved)) {
-          session$sendCustomMessage(
-            "rill-reader-destination",
-            list(
-              destination = "last_answer",
-              request_id = request_id,
-              ok = FALSE
-            )
-          )
-          return()
-        }
-        if (reader_response_in_flight()) {
-          shiny::showNotification(
-            "Finish or stop the current response before reopening an answer.",
-            type = "message",
-            duration = 5
-          )
-          session$sendCustomMessage(
-            "rill-reader-destination",
-            list(
-              destination = "last_answer",
-              request_id = request_id,
-              ok = FALSE
-            )
-          )
-          return()
-        }
-        run <- store_get_agent_run(store, actor_id, saved$run_id)
-        document <- if (!is.null(run)) {
+        saved <- ask_rill_session$last_answer()
+        document <- if (!is.null(saved)) {
           store_get_document_by_id(
             store,
             actor_id,
-            run$pinned_inputs$document_id
+            saved$pinned_inputs$document_id
           )
         }
         if (is.null(document)) {
-          restored_question(NULL)
-          shiny::showNotification(
-            "That answer's reading copy is no longer available.",
-            type = "message",
-            duration = 5
-          )
+          if (!is.null(saved)) {
+            ask_rill_session$last_answer(NULL)
+            shiny::showNotification(
+              "That answer's reading copy is no longer available.",
+              type = "message",
+              duration = 5
+            )
+          }
           session$sendCustomMessage(
             "rill-reader-destination",
             list(
@@ -3052,13 +1556,6 @@ rill_server <- function(
             )
           )
           return()
-        }
-        if (!identical(active_agent_run()$run_id, run$run_id)) {
-          reset_reader_chat()
-          active_agent_run(run)
-          if (nzchar(run$response_text %||% "")) {
-            append_reader_chat(run$response_text, session)
-          }
         }
         reading_copy(NULL)
         cached_reading_copy <<- NULL
@@ -3088,207 +1585,6 @@ rill_server <- function(
       {
         clear_selection(clear_retained = FALSE)
         bump_refresh()
-      },
-      ignoreInit = TRUE
-    )
-
-    shiny::observeEvent(
-      input$reader_chat_user_input,
-      {
-        question <- trimws(input$reader_chat_user_input %||% "")
-        if (!nzchar(question)) {
-          return()
-        }
-        if (is.null(selected_id())) {
-          append_reader_chat(
-            "Open a story first, then ask about it.",
-            session
-          )
-          return()
-        }
-
-        document <- tryCatch(selected_document(), error = \(error) error)
-        if (inherits(document, "error")) {
-          shiny::showNotification(
-            conditionMessage(document),
-            type = "error",
-            duration = 8
-          )
-          append_reader_chat(
-            "Rill couldn't prepare this story's reading copy.",
-            session
-          )
-          return()
-        }
-
-        started <- tryCatch(
-          run_prioritized_reader_question(
-            question,
-            document,
-            request_token = input$reader_chat_submission_id %||% NULL
-          ),
-          error = function(error) {
-            shiny::showNotification(
-              conditionMessage(error),
-              type = "error",
-              duration = 8
-            )
-            append_reader_chat(
-              "Rill couldn't start that response. Finish the current response or retry.",
-              session
-            )
-            NULL
-          }
-        )
-        release_answer_promise(started)
-      },
-      ignoreInit = TRUE
-    )
-
-    shiny::observeEvent(
-      input$reader_chat_cancel,
-      {
-        pending <- shiny::isolate(pending_reader_question()) %||%
-          tryCatch(
-            store_get_deferred_reader_question(store, actor_id),
-            error = \(error) NULL
-          )
-        if (!is.null(pending)) {
-          if (is.function(pending_reader_question_cancel)) {
-            try(pending_reader_question_cancel(), silent = TRUE)
-            pending_reader_question_cancel <<- NULL
-          }
-          store_delete_deferred_reader_question(
-            store,
-            actor_id,
-            pending$request_key
-          )
-          pending_reader_question(NULL)
-          # shinychat keeps its composer disabled until a message arrives.
-          append_reader_chat("Stopped before Rill started answering.", session)
-          return()
-        }
-        run <- active_agent_run()
-        if (
-          is.null(run) ||
-            run$status %in% terminal_agent_run_statuses
-        ) {
-          return()
-        }
-
-        cancelling <- store_request_agent_run_cancel(
-          store,
-          reader_id = actor_id,
-          run_id = run$run_id
-        )
-        if (is.null(cancelling)) {
-          return()
-        }
-        active_agent_run(cancelling)
-        existing_intent <- agent_run_terminal_intents[[cancelling$run_id]]
-        first_request <- is.null(existing_intent)
-        if (first_request) {
-          agent_run_terminal_intents[[cancelling$run_id]] <- "reader_cancelled"
-        }
-        if (
-          first_request &&
-            identical(cancelling$status, "cancelling")
-        ) {
-          draining_agent_run_id(cancelling$run_id)
-          agent <- reader_agent()
-          interrupted <- rill_signal_question_interrupt(
-            cancelling$run_id,
-            "reader_cancelled",
-            fallback = if (is.null(agent)) {
-              NULL
-            } else {
-              \(reason) agent$interrupt(reason)
-            }
-          )
-          if (length(interrupted) == 1L && is.na(interrupted)) {
-            telemetry_log(
-              "warn",
-              "agent_run.cancel_failed",
-              list("agent.run_id" = cancelling$run_id)
-            )
-          }
-          current <- store_get_agent_run(store, actor_id, cancelling$run_id)
-          if (identical(interrupted, FALSE)) {
-            draining_agent_run_id(NULL)
-            terminal <- if (
-              !is.null(current) &&
-                current$status %in% terminal_agent_run_statuses
-            ) {
-              current
-            } else {
-              store_finish_agent_run(
-                store,
-                reader_id = actor_id,
-                run_id = cancelling$run_id,
-                worker_id = cancelling$worker_id %||% session_id,
-                status = "cancelled",
-                terminal_reason = "reader_cancelled"
-              )
-            }
-          } else if (
-            !is.null(current) &&
-              current$status %in% terminal_agent_run_statuses
-          ) {
-            terminal <- current
-          } else {
-            terminal <- current %||% cancelling
-          }
-          if (!is.null(terminal)) {
-            if (terminal$status %in% terminal_agent_run_statuses) {
-              cancel_agent_run_deadline(terminal$run_id)
-            }
-            active_agent_run(terminal)
-          }
-        }
-      },
-      ignoreInit = TRUE
-    )
-
-    shiny::observeEvent(
-      input$retry_agent_run,
-      {
-        run <- active_agent_run()
-        if (
-          is.null(run) ||
-            !run$status %in% c("failed", "cancelled", "interrupted")
-        ) {
-          return()
-        }
-        document <- store_get_document_by_id(
-          store,
-          actor_id,
-          run$pinned_inputs$document_id
-        )
-        if (is.null(document)) {
-          shiny::showNotification(
-            "The story copy this question used is no longer available.",
-            type = "error"
-          )
-          return()
-        }
-
-        started <- tryCatch(
-          run_prioritized_reader_question(
-            run$pinned_inputs$question,
-            document,
-            retry_of = run,
-            request_token = input$retry_agent_run
-          ),
-          error = function(error) {
-            shiny::showNotification(
-              conditionMessage(error),
-              type = "error",
-              duration = 8
-            )
-            NULL
-          }
-        )
-        release_answer_promise(started)
       },
       ignoreInit = TRUE
     )
@@ -3468,13 +1764,6 @@ rill_server <- function(
       input$use_prepared_article,
       {
         shiny::req(!is.null(selected_id()), is.null(selected_document_id()))
-        if (reader_response_in_flight()) {
-          shiny::showNotification(
-            "Wait for the current answer before loading a new copy.",
-            type = "message"
-          )
-          return(invisible(NULL))
-        }
         entry <- selected_entry()
         shiny::req(isTRUE(entry$library_access))
         previous <- selected_document()
@@ -3505,7 +1794,6 @@ rill_server <- function(
           identical(current$document_id, document$document_id)
         )
         reading_copy(document)
-        reset_reader_chat()
         bump_refresh()
       },
       ignoreInit = TRUE
@@ -3647,19 +1935,7 @@ rill_server <- function(
       opening_telemetry$finish("disconnected")
       queue_telemetry$finish("disconnected")
       article_preparer$close()
-      if (is.function(pending_reader_question_cancel)) {
-        try(pending_reader_question_cancel(), silent = TRUE)
-        pending_reader_question_cancel <<- NULL
-      }
-      if (is.function(deferred_reader_question_resume_cancel)) {
-        try(deferred_reader_question_resume_cancel(), silent = TRUE)
-        deferred_reader_question_resume_cancel <<- NULL
-      }
       orientation_session$close()
-      if (is.function(visible_agent_run_poll_cancel)) {
-        try(visible_agent_run_poll_cancel(), silent = TRUE)
-        visible_agent_run_poll_cancel <<- NULL
-      }
     })
 
     if (isTRUE(config$refresh_on_start)) {

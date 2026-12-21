@@ -6,7 +6,6 @@ reader_memory_server <- function(
   id,
   access,
   document,
-  changed = function() NULL,
   demo = FALSE
 ) {
   shiny::moduleServer(id, function(input, output, session) {
@@ -235,7 +234,6 @@ reader_memory_server <- function(
     refresh <- function(memory_id, message) {
       pending(NULL)
       shown(NULL)
-      changed()
       tryCatch(
         {
           value <- reader_memory_read(access, memory_id)

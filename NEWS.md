@@ -78,6 +78,16 @@
 
 * The demo opens stories beyond the newest 500 (#146).
 
+* Ask Rill keeps a story's conversation. Opening a story shows your earlier questions about it, and a new question builds on them. Reopen last answer used to show an answer without its question, and Rill had forgotten both (#141).
+
+* You can leave a story while Ask Rill answers. Rill finishes in the background, says when the answer is ready, and shows it when you return (#141).
+
+* A question no longer stops an Orientation update or waits for it. Both run at the same time (#139).
+
+* Orientation updates less often and wastes less. Reading a story during an update no longer discards it, an update needs three new stories or a used-up set of picks, updates are at least 30 minutes apart, and nothing is sent to the model when you have no unread stories (#140).
+
+* Ask Rill says why an answer failed, such as a rejected API key, a rate limit, or a provider that didn't reply. An answer that was finished when a limit tripped is kept, and a second Retry works (#141).
+
 * A model provider that stops responding holds Rill up for at most two minutes, down from fifteen. Set the `ellmer_timeout_s` and `ellmer_max_tries` options to change the limits (#143).
 
 * Ask Rill reads long stories. A story of more than about 10,000 words used to reach the model as a description of the file, not its text. Rill now sends up to about 20,000 words, and tells you when a longer story is cut short (#138).

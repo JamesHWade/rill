@@ -178,7 +178,6 @@ rill_store <- function(config) {
     memory$reader_feedback <- list()
     memory$orientations <- list()
     memory$orientation_destination_settings <- list()
-    memory$deferred_reader_questions <- list()
     created_at <- utc_now()
     memory$readers <- data.frame(
       reader_id = legacy_reader_id,
@@ -225,7 +224,8 @@ rill_store <- function(config) {
       list(
         mode = "memory",
         memory = memory,
-        private_reader_id = legacy_reader_id
+        private_reader_id = legacy_reader_id,
+        live_runs = new.env(parent = emptyenv())
       ),
       class = "rill_store"
     )
@@ -290,7 +290,8 @@ rill_store <- function(config) {
     list(
       mode = "postgres",
       pool = database_pool,
-      private_reader_id = legacy_reader_id
+      private_reader_id = legacy_reader_id,
+      live_runs = new.env(parent = emptyenv())
     ),
     class = "rill_store"
   )

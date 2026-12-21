@@ -4,18 +4,6 @@ agent_run_pending_lease_seconds <- function() {
   30
 }
 
-agent_run_interrupt_retry_limit <- function() {
-  3L
-}
-
-agent_run_interrupt_retry_delay <- function(attempt) {
-  min(0.25 * 2^(max(1L, as.integer(attempt)) - 1L), 2)
-}
-
-agent_run_interrupt_confirmation_seconds <- function() {
-  30
-}
-
 store_with_agent_run_reader_lock <- function(store, reader_id, code) {
   if (
     identical(store$mode, "postgres") &&
@@ -100,7 +88,7 @@ store_start_agent_run <- function(
           ),
           paste(
             "WHERE NOT EXISTS (SELECT 1 FROM agent_runs",
-            "WHERE reader_id = $2",
+            "WHERE reader_id = $2 AND kind = $3",
             "AND status IN ('pending', 'running', 'cancelling'))"
           ),
           "ON CONFLICT (reader_id, request_key) DO NOTHING"
@@ -120,43 +108,26 @@ store_start_agent_run <- function(
       error = function(error) {
         if (
           grepl(
-            "agent_runs_one_active_reader_idx",
+            "agent_runs_one_active_idx",
             conditionMessage(error),
             fixed = TRUE
           )
         ) {
-          cli::cli_abort(
-            "Rill is already answering a question or updating Orientation. Try again when it finishes.",
-            class = "rill_agent_run_conflict",
-            parent = error
-          )
+          abort_agent_run_conflict(kind, error)
         }
         stop(error)
       }
     )
     run <- store_get_agent_run(store, reader_id, run_id)
     if (is.null(run)) {
-      cli::cli_abort(
-        "Rill is already answering a question or updating Orientation. Try again when it finishes.",
-        class = "rill_agent_run_conflict"
-      )
+      abort_agent_run_conflict(kind)
     }
     validate_agent_run_replay(run, kind, pinned_inputs, retry_of_run_id)
     return(run)
   }
 
-  active_runs <- Filter(
-    function(run) {
-      identical(run$reader_id, reader_id) &&
-        run$status %in% c("pending", "running", "cancelling")
-    },
-    store$memory$agent_runs
-  )
-  if (length(active_runs)) {
-    cli::cli_abort(
-      "Rill is already answering a question or updating Orientation. Try again when it finishes.",
-      class = "rill_agent_run_conflict"
-    )
+  if (!is.null(store_get_active_agent_run(store, reader_id, kind))) {
+    abort_agent_run_conflict(kind)
   }
 
   run <- list(
@@ -173,6 +144,18 @@ store_start_agent_run <- function(
   )
   store$memory$agent_runs[[run_id]] <- run
   run
+}
+
+abort_agent_run_conflict <- function(kind, parent = NULL) {
+  cli::cli_abort(
+    if (identical(kind, "question")) {
+      "Rill is still answering your last question."
+    } else {
+      "Rill is already updating Orientation."
+    },
+    class = "rill_agent_run_conflict",
+    parent = parent
+  )
 }
 
 validate_agent_run_replay <- function(
@@ -197,22 +180,23 @@ validate_agent_run_replay <- function(
   invisible(run)
 }
 
-store_get_active_agent_run <- function(store, reader_id) {
+store_get_active_agent_run <- function(store, reader_id, kind) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM agent_runs WHERE reader_id = $1",
+        "SELECT * FROM agent_runs WHERE reader_id = $1 AND kind = $2",
         "AND status IN ('pending', 'running', 'cancelling')",
         "ORDER BY requested_at LIMIT 1"
       ),
-      params = list(reader_id)
+      params = list(reader_id, kind)
     )
     return(agent_run_from_rows(rows))
   }
   active <- Filter(
     function(run) {
       identical(run$reader_id, reader_id) &&
+        identical(run$kind, kind) &&
         run$status %in% c("pending", "running", "cancelling")
     },
     store$memory$agent_runs
@@ -220,46 +204,78 @@ store_get_active_agent_run <- function(store, reader_id) {
   if (!length(active)) NULL else active[[1L]]
 }
 
-store_get_latest_question_agent_run <- function(
+store_get_latest_agent_run <- function(
   store,
   reader_id,
+  kind,
   status = NULL
 ) {
   if (identical(store$mode, "postgres")) {
-    params <- list(reader_id)
-    if (!is.null(status)) {
-      params <- c(params, list(status))
-    }
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM agent_runs",
-        "WHERE reader_id = $1 AND kind = 'question'",
-        if (!is.null(status)) "AND status = $2" else "",
+        "SELECT * FROM agent_runs WHERE reader_id = $1 AND kind = $2",
+        "AND ($3::text IS NULL OR status = $3)",
         "ORDER BY requested_at DESC LIMIT 1"
       ),
-      params = params
+      params = list(reader_id, kind, status %||% NA_character_)
     )
     return(agent_run_from_rows(rows))
   }
 
-  questions <- Filter(
+  runs <- Filter(
     \(run) {
       identical(run$reader_id, reader_id) &&
-        identical(run$kind, "question") &&
+        identical(run$kind, kind) &&
         (is.null(status) || identical(run$status, status))
     },
     store$memory$agent_runs
   )
-  if (!length(questions)) {
+  if (!length(runs)) {
     return(NULL)
   }
   requested_at <- vapply(
-    questions,
+    runs,
     \(run) as.numeric(as.POSIXct(run$requested_at, tz = "UTC")),
     numeric(1)
   )
-  questions[[which.max(requested_at)]]
+  runs[[which.max(requested_at)]]
+}
+
+# The Reader's newest questions about one Document, oldest first.
+store_list_question_agent_runs <- function(
+  store,
+  reader_id,
+  document_id,
+  limit = 10L
+) {
+  if (identical(store$mode, "postgres")) {
+    runs <- agent_runs_from_rows(DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "SELECT * FROM agent_runs",
+        "WHERE reader_id = $1 AND kind = 'question'",
+        "AND pinned_inputs->>'document_id' = $2",
+        "ORDER BY requested_at DESC, run_id LIMIT $3"
+      ),
+      params = list(reader_id, document_id, limit)
+    ))
+    return(rev(runs))
+  }
+  runs <- unname(Filter(
+    \(run) {
+      identical(run$reader_id, reader_id) &&
+        identical(run$kind, "question") &&
+        identical(run$pinned_inputs$document_id, document_id)
+    },
+    store$memory$agent_runs
+  ))
+  requested_at <- vapply(
+    runs,
+    \(run) as.numeric(as.POSIXct(run$requested_at, tz = "UTC")),
+    numeric(1)
+  )
+  utils::tail(runs[order(requested_at)], limit)
 }
 
 store_get_agent_run <- function(store, reader_id, run_id) {
@@ -280,32 +296,6 @@ store_get_agent_run <- function(store, reader_id, run_id) {
     return(NULL)
   }
   run
-}
-
-store_get_agent_run_by_request_key <- function(store, reader_id, request_key) {
-  if (identical(store$mode, "postgres")) {
-    rows <- DBI::dbGetQuery(
-      store$pool,
-      paste(
-        "SELECT * FROM agent_runs",
-        "WHERE reader_id = $1 AND request_key = $2"
-      ),
-      params = list(reader_id, request_key)
-    )
-    return(agent_run_from_rows(rows))
-  }
-
-  matches <- Filter(
-    \(run) {
-      identical(run$reader_id, reader_id) &&
-        identical(run$request_key, request_key)
-    },
-    store$memory$agent_runs
-  )
-  if (!length(matches)) {
-    return(NULL)
-  }
-  matches[[1L]]
 }
 
 store_claim_agent_run <- function(
@@ -358,41 +348,4 @@ store_claim_agent_run <- function(
   run$updated_at <- started_at
   store$memory$agent_runs[[run_id]] <- run
   run
-}
-
-
-store_retry_agent_run <- function(
-  store,
-  reader_id,
-  run_id,
-  request_key,
-  requested_at = utc_now(),
-  worker_id = NULL,
-  lease_at = requested_at
-) {
-  original <- store_get_agent_run(store, reader_id, run_id)
-  if (
-    is.null(original) ||
-      !original$status %in%
-        c(
-          "completed",
-          "failed",
-          "cancelled",
-          "interrupted"
-        )
-  ) {
-    return(NULL)
-  }
-
-  store_start_agent_run(
-    store,
-    reader_id = reader_id,
-    kind = original$kind,
-    request_key = request_key,
-    pinned_inputs = original$pinned_inputs,
-    requested_at = requested_at,
-    retry_of_run_id = original$run_id,
-    worker_id = worker_id,
-    lease_at = lease_at
-  )
 }

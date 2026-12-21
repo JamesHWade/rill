@@ -51,7 +51,6 @@ agent_run_from_row <- function(row) {
     "started_at",
     "worker_id",
     "lease_expires_at",
-    "partial_response",
     "response_text",
     "cancel_requested_at",
     "terminal_at",

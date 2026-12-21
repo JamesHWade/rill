@@ -268,10 +268,10 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
     worker_id = worker_id
   )
 
-  testthat::expect_null(stale_publication)
+  testthat::expect_identical(stale_publication$run$status, "completed")
   testthat::expect_identical(
-    store_get_agent_run(store, "reader-1", stale_run$run_id)$status,
-    "running"
+    store_get_orientation(store, "reader-1")$boundary$hash,
+    stale_boundary$hash
   )
 
   migrations <- DBI::dbGetQuery(
@@ -299,7 +299,8 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
       "016_reader_memory",
       "017_feed_url_aliases",
       "018_fast_library",
-      "019_library_search"
+      "019_library_search",
+      "020_agent_run_kinds"
     )
   )
 })

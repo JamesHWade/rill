@@ -673,7 +673,7 @@ register_feed_actions <- function(
         selected_feed(NULL)
       }
       if (identical(entry$feed_id, feed_id)) {
-        clear_selection(force = TRUE)
+        clear_selection()
       }
       status_kind("success")
       status_text(

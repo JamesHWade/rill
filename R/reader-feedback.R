@@ -25,8 +25,7 @@ feedback_reasons <- function() {
 
 feedback_question_ready <- function(run) {
   !is.null(run) &&
-    run$status %in% c("completed", "failed", "interrupted", "cancelled") &&
-    !completed_response_may_arrive(run)
+    agent_run_ended(run)
 }
 
 feedback_question_runs <- function(store, reader_id) {
@@ -595,20 +594,23 @@ feedback_dialog <- function(target, existing = NULL, return_focus = NULL) {
   htmltools::tagAppendAttributes(modal, `data-rill-return-focus` = return_focus)
 }
 
-reader_feedback_server <- function(store, reader_id, active_run, session) {
+# `partial(run_id)` returns what the Reader saw of an answer that never
+# finished, or NULL. Rill doesn't keep unfinished answers.
+reader_feedback_server <- function(
+  store,
+  reader_id,
+  active_run,
+  session,
+  partial = \(run_id) NULL
+) {
   input <- session$input
   output <- session$output
   feedback_pending <- shiny::reactiveVal(NULL)
   feedback_visible_orientation <- NULL
   feedback_visible_token <- NULL
-  feedback_partials <- list()
   question_target <- function(run) {
-    if (
-      !is.null(run) &&
-        !store_scalar_string(run$response_text) &&
-        !store_scalar_string(run$partial_response)
-    ) {
-      run$partial_response <- feedback_partials[[run$run_id]]
+    if (!is.null(run) && !store_scalar_string(run$response_text)) {
+      run$partial_response <- partial(run$run_id)
     }
     feedback_target(store, reader_id, "question", run)
   }
@@ -632,9 +634,6 @@ reader_feedback_server <- function(store, reader_id, active_run, session) {
   }
   output$reader_feedback_actions <- shiny::renderUI({
     run <- active_run()
-    if (!is.null(run) && completed_response_may_arrive(run)) {
-      shiny::invalidateLater(250, session)
-    }
     shiny::tagList(
       if (feedback_question_ready(run)) {
         feedback_action_button(
@@ -824,14 +823,6 @@ reader_feedback_server <- function(store, reader_id, active_run, session) {
   })
   list(
     pending = feedback_pending,
-    remember_partial = function(run_id, partial) {
-      feedback_partials[[run_id]] <<- NULL
-      if (store_scalar_string(partial)) {
-        feedback_partials[[run_id]] <<- partial
-        feedback_partials <<- utils::tail(feedback_partials, 50L)
-      }
-      invisible(NULL)
-    },
     set_orientation = function(orientation, candidates) {
       feedback_visible_orientation <<- orientation
       if (!is.null(feedback_visible_orientation)) {

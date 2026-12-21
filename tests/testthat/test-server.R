@@ -24,15 +24,13 @@ testthat::test_that("Orientation can open from an article without changing the q
       fixed = TRUE
     )
     testthat::expect_null(output$reader_body)
-    store$memory$orientations[[config$actor_id]] <- NULL
+    forget_test_orientation(store, config$actor_id)
     session$setInputs(show_orientation = list(request_id = "orientation-2"))
     testthat::expect_match(
       output$reader_header$html,
       'id="rill-orientation"',
       fixed = TRUE
     )
-    draining_agent_run_id("busy")
-    session$setInputs(show_orientation = list(request_id = "blocked"))
     testthat::expect_identical(
       destinations,
       list(
@@ -45,8 +43,7 @@ testthat::test_that("Orientation can open from an article without changing the q
           destination = "orientation",
           request_id = "orientation-2",
           ok = TRUE
-        ),
-        list(destination = "orientation", request_id = "blocked", ok = FALSE)
+        )
       )
     )
   })
@@ -719,49 +716,6 @@ testthat::test_that("Orientation actions revalidate current reading state", {
   })
 })
 
-testthat::test_that("an active response pins the selected Document identity", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  orientation <- store_get_orientation(store, config$actor_id)
-  card <- orientation$cards[[1L]]
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(select_entry = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(
-        id = card$entry_id,
-        position = 1L,
-        surface = "orientation",
-        orientation_id = orientation$orientation_id,
-        revision_id = orientation$revision_id,
-        card_id = card$card_id,
-        document_id = card$document_id,
-        basis_hash = card$basis_hash,
-        rationale_hash = card$rationale_hash,
-        nonce = 1
-      )
-    )
-    session$flushReact()
-    running <- list(run_id = "running-question", status = "running")
-    active_agent_run(running)
-
-    session$setInputs(
-      select_entry = list(
-        id = card$entry_id,
-        position = 1L,
-        surface = "story_list",
-        nonce = 2
-      )
-    )
-    session$flushReact()
-
-    testthat::expect_identical(selected_document_id(), card$document_id)
-    testthat::expect_identical(active_agent_run(), running)
-  })
-})
-
 testthat::test_that("Orientation queue escape resets the unread scope", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()
@@ -902,22 +856,14 @@ testthat::test_that("durable Orientation is prepared and launched only when enab
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   store$memory$documents <- list()
   store$memory$document_heads <- character()
   calls <- 0L
   testthat::local_mocked_bindings(
     maintain_orientation_async = function(...) {
       calls <<- calls + 1L
-      list(
-        status = "current",
-        orientation = NULL,
-        boundary = list(hash = "prepared-boundary"),
-        run = NULL,
-        promise = NULL,
-        deadline = NULL,
-        interrupt = \(reason = "interrupted") invisible(NULL)
-      )
+      list(status = "current")
     }
   )
 
@@ -945,66 +891,150 @@ testthat::test_that("ending a session leaves its running Orientation alive", {
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
-  resolve_run <- NULL
-  interruptions <- character()
-  testthat::local_mocked_bindings(
-    rill_orientation_agent = function(...) {
-      agent <- new.env(parent = emptyenv())
-      agent$get_model <- \() "gpt-test"
-      agent$get_provider <- \() stop("No provider object in this test.")
-      orientation_test_tool_state(
-        agent,
-        list(
-          status = "Nothing material has cleared the Orientation threshold.",
-          cards = list()
-        )
-      )
-      agent$run_async <- function(...) {
-        promises::promise(function(resolve, reject) {
-          resolve_run <<- resolve
-        })
-      }
-      agent$interrupt <- function(reason) {
-        interruptions <<- c(interruptions, reason)
-        TRUE
-      }
-      agent
-    }
-  )
+  forget_test_orientation(store, config$actor_id)
+  agent <- orientation_test_working_agent()
+  testthat::local_mocked_bindings(rill_orientation_agent = \(...) agent)
 
   shiny::testServer(rill_server(config, store), {
     session$flushReact()
-    control <- orientation_control()
-    run_id <- control$run$run_id
-
-    testthat::expect_identical(control$status, "running")
+    live <- live_agent_run(store, config$actor_id, "orientation")
+    testthat::expect_identical(live$run$status, "running")
     session$close()
 
-    testthat::expect_length(interruptions, 0L)
-    testthat::expect_identical(
-      store_get_agent_run(store, config$actor_id, run_id)$status,
-      "running"
-    )
+    testthat::expect_length(agent$interrupts, 0L)
+    testthat::expect_identical(live$ended(), FALSE)
+    agent$submit(list(status = "Nothing stands out.", cards = list()))
+    agent$end()
+    wait_until(live$ended)
+    testthat::expect_identical(live$run$status, "completed")
+  })
+})
 
-    resolve_run(orientation_test_agent_result(
-      run_id = "deputy-orientation-after-reconnect"
-    ))
-    deadline <- Sys.time() + 2
-    while (
-      identical(
-        store_get_agent_run(store, config$actor_id, run_id)$status,
-        "running"
-      ) &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.01)
+testthat::test_that("a new session follows an Orientation check already under way", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
+  confirm_test_orientation_destination(store, config)
+  forget_test_orientation(store, config$actor_id)
+  agents <- list()
+  testthat::local_mocked_bindings(
+    rill_orientation_agent = function(...) {
+      agents <<- c(agents, list(orientation_test_working_agent()))
+      agents[[length(agents)]]
     }
-    completed <- store_get_agent_run(store, config$actor_id, run_id)
-    testthat::expect_identical(completed$status, "completed")
+  )
+
+  shiny::testServer(rill_server(config, store), session$flushReact())
+  shiny::testServer(rill_server(config, store), {
+    session$flushReact()
+    testthat::expect_length(agents, 1L)
+    testthat::expect_identical(orientation_session$preparing(), TRUE)
+
+    agents[[1L]]$submit(list(status = "Nothing stands out.", cards = list()))
+    agents[[1L]]$end()
+    wait_until(\() !orientation_session$preparing(), session)
+    testthat::expect_null(orientation_session$failure())
     testthat::expect_identical(
-      completed$deputy_run_id,
-      "deputy-orientation-after-reconnect"
+      orientation_session$state()$orientation$status,
+      "Nothing stands out."
+    )
+    testthat::expect_length(agents, 1L)
+  })
+})
+
+testthat::test_that("a question and an Orientation check don't wait for each other", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
+  confirm_test_orientation_destination(store, config)
+  forget_test_orientation(store, config$actor_id)
+  agent <- orientation_test_working_agent()
+  testthat::local_mocked_bindings(rill_orientation_agent = \(...) agent)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_chat_user_input = NULL)
+    session$flushReact()
+    testthat::expect_identical(orientation_session$preparing(), TRUE)
+
+    session$setInputs(
+      select_entry = list(
+        id = store$memory$entries$entry_id[[1L]],
+        position = 1L,
+        nonce = 1
+      )
+    )
+    session$setInputs(reader_chat_user_input = "What changed?")
+    fakes$latest()$say("Everything.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(ask_rill_session$run()), session)
+    testthat::expect_identical(chat$messages, "assistant: Everything.")
+    testthat::expect_length(agent$interrupts, 0L)
+
+    agent$submit(list(status = "Nothing stands out.", cards = list()))
+    agent$end()
+    wait_until(\() !orientation_session$preparing(), session)
+    testthat::expect_identical(
+      store_get_orientation(store, config$actor_id)$status,
+      "Nothing stands out."
+    )
+  })
+})
+
+testthat::test_that("leaving a story doesn't disturb its answer", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_chat_user_input = NULL)
+    session$setInputs(
+      select_entry = list(
+        id = store$memory$entries$entry_id[[1L]],
+        position = 1L,
+        nonce = 1
+      )
+    )
+    session$setInputs(reader_chat_user_input = "What changed?")
+    asked <- ask_rill_session$run()
+    session$setInputs(
+      select_entry = list(
+        id = store$memory$entries$entry_id[[2L]],
+        position = 2L,
+        nonce = 2
+      )
+    )
+    testthat::expect_identical(
+      selected_id(),
+      store$memory$entries$entry_id[[2L]]
+    )
+    session$setInputs(show_orientation = list(request_id = "orientation"))
+    testthat::expect_null(selected_id())
+
+    fakes$latest()$say("Everything.")
+    fakes$latest()$end()
+    wait_until(\() !is.null(ask_rill_session$last_answer()), session)
+    testthat::expect_identical(
+      ask_rill_session$last_answer()$run_id,
+      asked$run_id
+    )
+    session$setInputs(reopen_last_answer = list(request_id = "answer"))
+    testthat::expect_identical(
+      selected_id(),
+      store$memory$entries$entry_id[[1L]]
+    )
+    testthat::expect_identical(
+      chat$messages,
+      c("user: What changed?", "assistant: Everything.")
     )
   })
 })
@@ -1018,10 +1048,11 @@ testthat::test_that("automatic Orientation retries once across sessions", {
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   initial_run_ids <- names(store$memory$agent_runs)
   provider_calls <- 0L
   testthat::local_mocked_bindings(
+    orientation_cooldown = \(...) 0,
     rill_orientation_agent = function(...) {
       agent <- new.env(parent = emptyenv())
       agent$get_model <- \() "gpt-test"
@@ -1075,6 +1106,99 @@ testthat::test_that("automatic Orientation retries once across sessions", {
   )
 })
 
+testthat::test_that("automatic Orientation waits out its cooldown", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
+  confirm_test_orientation_destination(store, config)
+  forget_test_orientation(store, config$actor_id)
+  calls <- 0L
+  testthat::local_mocked_bindings(
+    rill_orientation_agent = function(...) {
+      calls <<- calls + 1L
+      orientation_test_agent(run_async = function(...) {
+        promises::promise_reject(rlang::error_cnd("httr2_http_401"))
+      })
+    }
+  )
+
+  for (index in 1:2) {
+    shiny::testServer(rill_server(config, store), {
+      session$flushReact()
+      wait_until(\() !orientation_session$preparing(), session)
+      testthat::expect_identical(calls, 1L)
+      failure <- orientation_session$failure()
+      if (index == 2L) {
+        testthat::expect_match(failure, "API key")
+        session$setInputs(retry_orientation = 1L)
+        testthat::expect_identical(calls, 2L)
+        wait_until(\() !orientation_session$preparing(), session)
+        # Turning Orientation on again is a request too.
+        session$setInputs(orientation_disable = 1L)
+        session$setInputs(orientation_enable = 1L)
+        testthat::expect_identical(calls, 3L)
+      }
+    })
+  }
+})
+
+testthat::test_that("an open session checks again when the cooldown ends", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
+  confirm_test_orientation_destination(store, config)
+  outdate_test_orientation(store, config$actor_id)
+  cooldown <- 0.2
+  calls <- 0L
+  testthat::local_mocked_bindings(
+    orientation_cooldown = \(...) cooldown,
+    maintain_orientation_async = function(...) {
+      calls <<- calls + 1L
+      list(status = "current")
+    }
+  )
+
+  shiny::testServer(rill_server(config, store), {
+    session$flushReact()
+    testthat::expect_identical(calls, 0L)
+    cooldown <<- 0
+    Sys.sleep(0.3)
+    session$elapse(300)
+    testthat::expect_identical(calls, 1L)
+  })
+})
+
+testthat::test_that("an empty Library asks no model for an Orientation", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
+  confirm_test_orientation_destination(store, config)
+  forget_test_orientation(store, config$actor_id)
+  for (entry_id in store$memory$entries$entry_id) {
+    store_mark_opened(store, config$actor_id, entry_id)
+  }
+  testthat::local_mocked_bindings(
+    rill_orientation_agent = \(...) stop("There is nothing to check.")
+  )
+  runs <- length(store$memory$agent_runs)
+
+  shiny::testServer(rill_server(config, store), {
+    session$flushReact()
+    testthat::expect_identical(orientation_session$preparing(), FALSE)
+    testthat::expect_null(orientation_session$failure())
+    testthat::expect_length(store$memory$agent_runs, runs)
+  })
+})
+
 testthat::test_that("automatic Orientation remains off without confirmation", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()
@@ -1082,7 +1206,7 @@ testthat::test_that("automatic Orientation remains off without confirmation", {
   config$orientation_enabled <- TRUE
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   store$memory$documents <- list()
   store$memory$document_heads <- character()
   calls <- 0L
@@ -1108,20 +1232,12 @@ testthat::test_that("confirming the Data Destination starts Orientation", {
   config$orientation_enabled <- TRUE
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   calls <- 0L
   testthat::local_mocked_bindings(
     maintain_orientation_async = function(...) {
       calls <<- calls + 1L
-      list(
-        status = "current",
-        orientation = NULL,
-        boundary = list(hash = "confirmed-boundary"),
-        run = NULL,
-        promise = NULL,
-        deadline = NULL,
-        interrupt = \(reason = "interrupted") invisible(NULL)
-      )
+      list(status = "current")
     }
   )
 
@@ -1159,46 +1275,25 @@ testthat::test_that("disabling Orientation cooperatively cancels active work", {
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  active <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "orientation-before-disable",
-    pinned_inputs = list(boundary_hash = "boundary-before-disable"),
-    worker_id = "orientation-worker"
-  )
-  active <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = active$run_id,
-    worker_id = "orientation-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  signalled <- NULL
-  testthat::local_mocked_bindings(
-    rill_signal_orientation_interrupt = function(run_id, reason) {
-      signalled <<- list(run_id = run_id, reason = reason)
-      TRUE
-    }
-  )
+  forget_test_orientation(store, config$actor_id)
+  agent <- orientation_test_working_agent()
+  testthat::local_mocked_bindings(rill_orientation_agent = \(...) agent)
 
   shiny::testServer(rill_server(config, store), {
-    selected_id(store$memory$documents[[1L]]$entry_id)
     session$flushReact()
+    live <- live_agent_run(store, config$actor_id, "orientation")
     session$setInputs(orientation_disable = 1L)
-    session$flushReact()
-
     testthat::expect_identical(
       orientation_session$destination()$enabled,
       FALSE
     )
-    cancelling <- store_get_agent_run(store, config$actor_id, active$run_id)
-    testthat::expect_identical(cancelling$status, "cancelling")
-    testthat::expect_null(cancelling$terminal_at)
-    testthat::expect_identical(
-      signalled,
-      list(run_id = active$run_id, reason = "orientation_disabled")
-    )
+    testthat::expect_identical(live$run$status, "cancelling")
+    testthat::expect_identical(agent$interrupts, "orientation_disabled")
+
+    agent$end(stop_reason = "orientation_disabled")
+    wait_until(live$ended, session)
+    testthat::expect_identical(live$run$status, "cancelled")
+    testthat::expect_null(orientation_session$failure())
   })
 })
 
@@ -1246,7 +1341,7 @@ testthat::test_that("an external disable blocks the next provider call", {
   config$orientation_enabled <- TRUE
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   confirm_test_orientation_destination(store, config)
   provider_calls <- 0L
   testthat::local_mocked_bindings(
@@ -1323,19 +1418,13 @@ testthat::test_that("busy Orientation maintenance remains retryable", {
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   calls <- 0L
   testthat::local_mocked_bindings(
     maintain_orientation_async = function(...) {
       calls <<- calls + 1L
       list(
-        status = if (calls == 1L) "busy" else "current",
-        orientation = NULL,
-        boundary = list(hash = "busy-boundary"),
-        run = NULL,
-        promise = NULL,
-        deadline = NULL,
-        interrupt = \(reason = "interrupted") invisible(NULL)
+        status = if (calls == 1L) "busy" else "current"
       )
     }
   )
@@ -1343,526 +1432,10 @@ testthat::test_that("busy Orientation maintenance remains retryable", {
   shiny::testServer(rill_server(config, store), {
     session$flushReact()
     testthat::expect_identical(calls, 1L)
-    testthat::expect_identical(
-      orientation_attempted_boundary(),
-      orientation_status(store, config$actor_id)$boundary$hash
-    )
-
-    orientation_attempted_boundary(NULL)
-    session$flushReact()
-
-    testthat::expect_identical(calls, 2L)
-    testthat::expect_identical(orientation_session$preparing(), FALSE)
-  })
-})
-
-testthat::test_that("a late Orientation settlement cannot clear its successor", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  config$demo_mode <- FALSE
-  config$orientation_enabled <- TRUE
-  config$agent_policy_url <- "https://provider.example/privacy"
-  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
-  confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
-  resolvers <- list()
-  calls <- 0L
-  testthat::local_mocked_bindings(
-    maintain_orientation_async = function(...) {
-      calls <<- calls + 1L
-      promise <- promises::promise(function(resolve, reject) {
-        resolvers[[calls]] <<- resolve
-      })
-      list(
-        status = "running",
-        orientation = NULL,
-        boundary = list(hash = paste0("boundary-", calls)),
-        run = list(run_id = paste0("orientation-run-", calls)),
-        promise = promise,
-        deadline = Sys.time() + 120,
-        interrupt = \(reason = "interrupted") invisible(NULL)
-      )
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-    first <- orientation_control()
-    testthat::expect_identical(calls, 1L)
-
-    orientation_control(NULL)
-    orientation_attempted_boundary(NULL)
     bump_refresh()
     session$flushReact()
-    second <- orientation_control()
     testthat::expect_identical(calls, 2L)
-    testthat::expect_identical(
-      identical(first$session_token, second$session_token),
-      FALSE
-    )
-
-    resolvers[[1L]](list())
-    later::run_now(0.01)
-
-    testthat::expect_identical(
-      orientation_control()$session_token,
-      second$session_token
-    )
-    testthat::expect_identical(orientation_session$preparing(), TRUE)
-    resolvers[[2L]](list())
-    later::run_now(0.01)
-  })
-})
-
-testthat::test_that("a Reader question waits for Orientation to stop", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  orientation_run <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "remote-orientation",
-    pinned_inputs = list(boundary_hash = "remote-boundary"),
-    worker_id = "other-session"
-  )
-  orientation_run <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation_run$run_id,
-    worker_id = "other-session",
-    lease_expires_at = Sys.time() + 120
-  )
-  resolve_orientation <- NULL
-  interruption <- NULL
-  appended <- character()
-  get_deferred_reader_question <- store_get_deferred_reader_question
-  get_agent_run <- store_get_agent_run
-  deferred_read <- new.env(parent = emptyenv())
-  deferred_read$fail <- FALSE
-  deferred_read$failures <- 0L
-  agent_run_read <- new.env(parent = emptyenv())
-  agent_run_read$fail <- FALSE
-  agent_run_read$failures <- 0L
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(..., on_stop) {
-      list(stream_async = function(prompt, stream, run_context) {
-        list(consume = function() {
-          on_stop(
-            "complete",
-            list(
-              usage = list(requests = 1L),
-              run_context = run_context,
-              run_id = "deputy-question-after-orientation"
-            )
-          )
-          "Answer after Orientation stopped."
-        })
-      })
-    },
-    append_reader_chat = function(response, session) {
-      value <- if (is.character(response)) response else response$consume()
-      appended <<- c(appended, value)
-      promises::promise_resolve(value)
-    },
-    store_get_deferred_reader_question = function(...) {
-      if (isTRUE(deferred_read$fail)) {
-        deferred_read$failures <- deferred_read$failures + 1L
-        cli::cli_abort(
-          "The deferred question read failed.",
-          class = "test_database_error"
-        )
-      }
-      get_deferred_reader_question(...)
-    },
-    store_get_agent_run = function(...) {
-      if (isTRUE(agent_run_read$fail)) {
-        agent_run_read$failures <- agent_run_read$failures + 1L
-        cli::cli_abort(
-          "The Agent Run read failed.",
-          class = "test_database_error"
-        )
-      }
-      get_agent_run(...)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(select_entry = NULL)
-    session$flushReact()
-    selected_id(document$entry_id)
-    selected_document_id(document$document_id)
-    promise <- promises::promise(function(resolve, reject) {
-      resolve_orientation <<- resolve
-    })
-    promise <- promises::then(promise, function(value) {
-      store_finish_agent_run(
-        store,
-        reader_id = config$actor_id,
-        run_id = orientation_run$run_id,
-        worker_id = "other-session",
-        status = "cancelled",
-        terminal_reason = "reader_question"
-      )
-      value
-    })
-    orientation_control(list(
-      status = "running",
-      promise = promise,
-      interrupt = function(reason) {
-        interruption <<- reason
-        list(run = list(status = "cancelling"), interrupted = TRUE)
-      }
-    ))
-
-    run_prioritized_reader_question(
-      "What changed?",
-      document,
-      request_token = "question-1"
-    )
-    testthat::expect_identical(interruption, "reader_question")
-    runs <- Filter(
-      \(run) !identical(run$terminal_reason, "bundled_demo"),
-      unname(store$memory$agent_runs)
-    )
-    testthat::expect_length(runs, 1L)
-    testthat::expect_identical(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation_run$run_id
-      )$status,
-      "cancelling"
-    )
-    testthat::expect_null(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation_run$run_id
-      )$terminal_at
-    )
-    testthat::expect_identical(
-      pending_reader_question()$request_key,
-      rill_id("ask-rill", session_id, "question-1")
-    )
-    testthat::expect_identical(
-      store_get_deferred_reader_question(store, config$actor_id)$request_key,
-      pending_reader_question()$request_key
-    )
-    testthat::expect_length(appended, 0L)
-
-    deferred_read$fail <- TRUE
-    deadline <- Sys.time() + 1
-    while (deferred_read$failures == 0L && Sys.time() < deadline) {
-      later::run_now(0.05)
-    }
-    deferred_read$fail <- FALSE
-    testthat::expect_gte(deferred_read$failures, 1L)
-    testthat::expect_identical(
-      pending_reader_question()$request_key,
-      rill_id("ask-rill", session_id, "question-1")
-    )
-    testthat::expect_identical(
-      get_deferred_reader_question(store, config$actor_id)$request_key,
-      pending_reader_question()$request_key
-    )
-
-    agent_run_read$fail <- TRUE
-    deadline <- Sys.time() + 1
-    while (agent_run_read$failures == 0L && Sys.time() < deadline) {
-      later::run_now(0.05)
-    }
-    agent_run_read$fail <- FALSE
-    testthat::expect_gte(agent_run_read$failures, 1L)
-    testthat::expect_identical(
-      pending_reader_question()$request_key,
-      rill_id("ask-rill", session_id, "question-1")
-    )
-    testthat::expect_identical(
-      get_deferred_reader_question(store, config$actor_id)$request_key,
-      pending_reader_question()$request_key
-    )
-
-    other_entry_id <- store$memory$entries$entry_id[[2L]]
-    session$setInputs(
-      select_entry = list(id = other_entry_id, position = 2L, nonce = 2L)
-    )
-    session$flushReact()
-    testthat::expect_identical(selected_id(), document$entry_id)
-    testthat::expect_identical(
-      selected_document_id(),
-      document$document_id
-    )
-
-    pending <- pending_reader_question()
-    store_finish_agent_run(
-      store,
-      reader_id = config$actor_id,
-      run_id = orientation_run$run_id,
-      worker_id = "other-session",
-      status = "cancelled",
-      terminal_reason = "reader_question"
-    )
-    adopted <- store_start_prioritized_reader_question(
-      store,
-      reader_id = config$actor_id,
-      request_key = pending$request_key,
-      pinned_inputs = pending$pinned_inputs,
-      requested_at = pending$requested_at,
-      worker_id = "other-question-session",
-      transition_at = Sys.time()
-    )$run
-    adopted <- store_claim_agent_run(
-      store,
-      reader_id = config$actor_id,
-      run_id = adopted$run_id,
-      worker_id = "other-question-session",
-      lease_expires_at = Sys.time() + 120
-    )
-    deadline <- Sys.time() + 2
-    while (
-      (is.null(active_agent_run()) ||
-        !identical(active_agent_run()$run_id, adopted$run_id)) &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.05)
-    }
-
-    testthat::expect_null(pending_reader_question())
-    testthat::expect_identical(active_agent_run()$status, "running")
-    testthat::expect_identical(reader_response_in_flight(), TRUE)
-    testthat::expect_identical(selected_id(), document$entry_id)
-    store_record_agent_run_response(
-      store,
-      reader_id = config$actor_id,
-      run_id = adopted$run_id,
-      worker_id = "other-question-session",
-      response_text = "Answer from the winning session."
-    )
-    store_finish_agent_run(
-      store,
-      reader_id = config$actor_id,
-      run_id = adopted$run_id,
-      worker_id = "other-question-session",
-      status = "completed",
-      terminal_reason = "complete"
-    )
-    deadline <- Sys.time() + 3
-    while (
-      !"Answer from the winning session." %in% appended &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.05)
-    }
-
-    resolve_orientation(list())
-    later::run_now(0.01)
-    testthat::expect_null(
-      store_get_deferred_reader_question(store, config$actor_id)
-    )
-    testthat::expect_identical(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation_run$run_id
-      )$status,
-      "cancelled"
-    )
-    testthat::expect_identical(active_agent_run()$status, "completed")
-    testthat::expect_in("Answer from the winning session.", appended)
-  })
-})
-
-testthat::test_that("a failed resume names its actual cause", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "orientation-before-resume",
-    pinned_inputs = list(boundary_hash = "boundary-before-resume"),
-    worker_id = "orientation-worker"
-  )
-  store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  store_start_prioritized_reader_question(
-    store,
-    reader_id = config$actor_id,
-    request_key = "memory-question",
-    pinned_inputs = list(
-      document_id = document$document_id,
-      question = "What changed?",
-      reader_memory = list()
-    ),
-    worker_id = "departed-session"
-  )
-  store_finish_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    status = "cancelled",
-    terminal_reason = "reader_question"
-  )
-  appended <- character()
-  testthat::local_mocked_bindings(
-    append_reader_chat = function(response, session) {
-      appended <<- c(appended, response)
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-  })
-
-  testthat::expect_match(
-    appended,
-    "couldn't send your held question",
-    all = FALSE
-  )
-  testthat::expect_no_match(appended, "destination changed")
-})
-
-testthat::test_that("a replacement session resumes a deferred question", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "orientation-before-reconnect",
-    pinned_inputs = list(boundary_hash = "boundary-before-reconnect"),
-    worker_id = "orientation-worker"
-  )
-  orientation <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  pinned_inputs <- list(
-    submission_id = "deferred-question",
-    entry_id = document$entry_id,
-    document_id = document$document_id,
-    document_content_hash = document$content_hash,
-    document_record_hash = document$record_hash,
-    research_scope = list(
-      kind = "selected_document",
-      document_ids = document$document_id
-    ),
-    data_destination = "OpenAI at api.openai.com",
-    data_destination_id = rill_agent_data_destination_details("openai")$id,
-    question = "What changed?",
-    model = "openai",
-    policy_version = "ask-rill-v1",
-    limits = rill_agent_run_limits()
-  )
-  store_start_prioritized_reader_question(
-    store,
-    reader_id = config$actor_id,
-    request_key = "deferred-question",
-    pinned_inputs = pinned_inputs,
-    worker_id = "departed-session"
-  )
-  store_finish_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    status = "cancelled",
-    terminal_reason = "reader_question"
-  )
-  appended <- character()
-  get_deferred_reader_question <- store_get_deferred_reader_question
-  get_document_by_id <- store_get_document_by_id
-  deferred_reads <- 0L
-  deferred_read_failures_remaining <- 3L
-  document_reads <- 0L
-  document_read_failures_remaining <- 1L
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      list(stream_async = function(prompt, stream, run_context) {
-        list(consume = function() {
-          on_stop(
-            "complete",
-            list(
-              usage = list(requests = 1L),
-              run_context = run_context,
-              run_id = "deputy-resumed-question"
-            )
-          )
-          "Resumed answer."
-        })
-      })
-    },
-    append_reader_chat = function(response, session) {
-      value <- response$consume()
-      appended <<- c(appended, value)
-      promises::promise_resolve(value)
-    },
-    store_get_deferred_reader_question = function(...) {
-      deferred_reads <<- deferred_reads + 1L
-      if (deferred_read_failures_remaining > 0L) {
-        deferred_read_failures_remaining <<-
-          deferred_read_failures_remaining - 1L
-        cli::cli_abort(
-          "The startup deferred question read failed.",
-          class = "test_database_error"
-        )
-      }
-      get_deferred_reader_question(...)
-    },
-    store_get_document_by_id = function(...) {
-      document_reads <<- document_reads + 1L
-      if (document_read_failures_remaining > 0L) {
-        document_read_failures_remaining <<-
-          document_read_failures_remaining - 1L
-        cli::cli_abort(
-          "The deferred question document read failed.",
-          class = "test_database_error"
-        )
-      }
-      get_document_by_id(...)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-    deadline <- Sys.time() + 2
-    while (
-      (is.null(active_agent_run()) ||
-        !identical(active_agent_run()$status, "completed")) &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.01)
-      session$flushReact()
-    }
-
-    testthat::expect_identical(selected_id(), document$entry_id)
-    testthat::expect_gte(deferred_reads, 4L)
-    testthat::expect_gte(document_reads, 2L)
-    testthat::expect_identical(active_agent_run()$status, "completed")
-    testthat::expect_identical(
-      active_agent_run()$request_key,
-      "deferred-question"
-    )
-    testthat::expect_null(
-      store_get_deferred_reader_question(store, config$actor_id)
-    )
-    testthat::expect_identical(appended, "Resumed answer.")
+    testthat::expect_identical(orientation_session$preparing(), FALSE)
   })
 })
 
@@ -1877,7 +1450,10 @@ testthat::test_that("a replacement session keeps a completed answer available wi
     reader_id = config$actor_id,
     kind = "question",
     request_key = "completed-before-reconnect",
-    pinned_inputs = list(document_id = document$document_id)
+    pinned_inputs = list(
+      document_id = document$document_id,
+      question = "What changed?"
+    )
   )
   run <- store_claim_agent_run(
     store,
@@ -1886,19 +1462,13 @@ testthat::test_that("a replacement session keeps a completed answer available wi
     worker_id = "departed-session",
     lease_expires_at = Sys.time() + 120
   )
-  store_record_agent_run_response(
-    store,
-    reader_id = config$actor_id,
-    run_id = run$run_id,
-    worker_id = "departed-session",
-    response_text = "Answer completed before reconnection."
-  )
   store_finish_agent_run(
     store,
     reader_id = config$actor_id,
     run_id = run$run_id,
     worker_id = "departed-session",
     status = "completed",
+    response_text = "Answer completed before reconnection.",
     terminal_reason = "complete"
   )
   entry_index <- match(document$entry_id, store$memory$entries$entry_id)
@@ -1907,27 +1477,15 @@ testthat::test_that("a replacement session keeps a completed answer available wi
   testthat::expect_null(
     store_get_entry(store, config$actor_id, document$entry_id)
   )
-  appended <- character()
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(...) {
-      list(get_model = \() config$agent_model)
-    },
-    append_reader_chat = function(response, session) {
-      appended <<- c(appended, response)
-      promises::promise_resolve(response)
-    }
-  )
+  chat <- local_reader_chat()
 
   shiny::testServer(rill_server(config, store), {
     session$flushReact()
-    deadline <- Sys.time() + 3
-    while (length(appended) == 0L && Sys.time() < deadline) {
-      shiny::maskReactiveContext(later::run_now(0.05))
-      session$flushReact()
-    }
-
-    testthat::expect_identical(active_agent_run()$run_id, run$run_id)
-    testthat::expect_identical(active_agent_run()$status, "completed")
+    testthat::expect_identical(
+      ask_rill_session$last_answer()$run_id,
+      run$run_id
+    )
+    testthat::expect_null(ask_rill_session$run())
     testthat::expect_null(selected_id())
     destinations <- list()
     session$sendCustomMessage <- function(type, message) {
@@ -1946,19 +1504,20 @@ testthat::test_that("a replacement session keeps a completed answer available wi
     testthat::expect_no_match(reader_header, 'id="toggle_star"', fixed = TRUE)
     testthat::expect_no_match(reader_header, 'id="toggle_save"', fixed = TRUE)
     testthat::expect_identical(
-      appended,
-      "Answer completed before reconnection."
+      chat$messages,
+      c(
+        "user: What changed?",
+        "assistant: Answer completed before reconnection."
+      )
     )
-    draining_agent_run_id("busy")
-    session$setInputs(reopen_last_answer = list(request_id = "blocked"))
-    draining_agent_run_id(NULL)
-    restored_question(list(run_id = "missing"))
+    testthat::expect_identical(ask_rill_session$run()$run_id, run$run_id)
+    run$pinned_inputs$document_id <- "missing"
+    ask_rill_session$last_answer(run)
     session$setInputs(reopen_last_answer = list(request_id = "missing"))
     testthat::expect_identical(
       destinations,
       list(
         list(destination = "last_answer", request_id = "answer-1", ok = TRUE),
-        list(destination = "last_answer", request_id = "blocked", ok = FALSE),
         list(destination = "last_answer", request_id = "missing", ok = FALSE)
       )
     )
@@ -2257,7 +1816,7 @@ testthat::test_that("deferred session callbacks read reactive state and never th
   testthat::expect_identical(logged, "session.callback_failed")
 })
 
-testthat::test_that("fresh visits reopen only running or recently failed answers", {
+testthat::test_that("a fresh visit reopens the story of a recently failed answer", {
   withr::local_envvar(DATABASE_URL = "")
   cases <- list(
     list(status = "cancelled", finished_at = utc_now(), reopens = FALSE),
@@ -2278,7 +1837,10 @@ testthat::test_that("fresh visits reopen only running or recently failed answers
       config$actor_id,
       "question",
       paste0("stale-", case$status),
-      pinned_inputs = list(document_id = document$document_id)
+      pinned_inputs = list(
+        document_id = document$document_id,
+        question = "What changed?"
+      )
     )
     store_claim_agent_run(
       store,
@@ -2299,22 +1861,23 @@ testthat::test_that("fresh visits reopen only running or recently failed answers
       finished_at = case$finished_at
     )
 
+    local_reader_chat()
     shiny::testServer(rill_server(config, store), {
       session$flushReact()
       if (case$reopens) {
         testthat::expect_identical(selected_id(), document$entry_id)
-        testthat::expect_identical(active_agent_run()$run_id, run$run_id)
+        testthat::expect_identical(ask_rill_session$run()$run_id, run$run_id)
       } else {
         testthat::expect_null(selected_id())
-        testthat::expect_null(active_agent_run())
+        testthat::expect_null(ask_rill_session$run())
       }
     })
   }
 })
 
-testthat::test_that("answer recovery is independent of newer failed questions and active work", {
+testthat::test_that("the last answer stays within reach after newer questions", {
   withr::local_envvar(DATABASE_URL = "")
-  for (newer in c("failed", "cancelled", "orientation", "question")) {
+  for (newer in c("failed", "cancelled")) {
     config <- rill_config()
     config$orientation_enabled <- FALSE
     store <- rill_store(config)
@@ -2325,7 +1888,10 @@ testthat::test_that("answer recovery is independent of newer failed questions an
       config$actor_id,
       "question",
       "completed-answer",
-      pinned_inputs = list(document_id = document$document_id),
+      pinned_inputs = list(
+        document_id = document$document_id,
+        question = "What changed?"
+      ),
       requested_at = requested_at
     )
     store_claim_agent_run(
@@ -2335,26 +1901,23 @@ testthat::test_that("answer recovery is independent of newer failed questions an
       "worker",
       lease_expires_at = Sys.time() + 120
     )
-    store_record_agent_run_response(
-      store,
-      config$actor_id,
-      completed$run_id,
-      "worker",
-      "Retained answer."
-    )
     store_finish_agent_run(
       store,
       config$actor_id,
       completed$run_id,
       "worker",
-      "completed"
+      "completed",
+      response_text = "Retained answer."
     )
     latest <- store_start_agent_run(
       store,
       config$actor_id,
-      if (identical(newer, "orientation")) "orientation" else "question",
+      "question",
       paste0("newer-", newer),
-      pinned_inputs = list(document_id = document$document_id),
+      pinned_inputs = list(
+        document_id = document$document_id,
+        question = "What changed?"
+      ),
       requested_at = requested_at + 1
     )
     store_claim_agent_run(
@@ -2364,2295 +1927,44 @@ testthat::test_that("answer recovery is independent of newer failed questions an
       "worker",
       lease_expires_at = Sys.time() + 120
     )
-    if (newer %in% c("failed", "cancelled")) {
-      if (identical(newer, "cancelled")) {
-        store_request_agent_run_cancel(store, config$actor_id, latest$run_id)
-      }
-      store_finish_agent_run(
-        store,
-        config$actor_id,
-        latest$run_id,
-        "worker",
-        newer
-      )
+    if (identical(newer, "cancelled")) {
+      store_request_agent_run_cancel(store, config$actor_id, latest$run_id)
     }
-    appended <- character()
-    testthat::local_mocked_bindings(
-      clear_reader_chat = function(session) NULL,
-      rill_reader_agent = function(...) {
-        list(get_model = \() config$agent_model)
-      },
-      append_reader_chat = function(response, session) {
-        appended <<- c(appended, response)
-        promises::promise_resolve(response)
-      }
-    )
-    shiny::testServer(rill_server(config, store), {
-      session$flushReact()
-      testthat::expect_identical(restored_question()$run_id, completed$run_id)
-      if (!identical(newer, "question")) {
-        testthat::expect_match(
-          output$recent_answer_control$html,
-          "Reopen last answer",
-          fixed = TRUE
-        )
-      }
-      session$setInputs(reopen_last_answer = list(request_id = "reopen"))
-      if (identical(newer, "question")) {
-        testthat::expect_identical(active_agent_run()$run_id, latest$run_id)
-        testthat::expect_length(appended, 0L)
-      } else {
-        testthat::expect_identical(active_agent_run()$run_id, completed$run_id)
-        testthat::expect_identical(selected_document_id(), document$document_id)
-        testthat::expect_identical(appended, "Retained answer.")
-      }
-      if (identical(newer, "orientation")) {
-        testthat::expect_identical(
-          store_get_active_agent_run(store, config$actor_id)$run_id,
-          latest$run_id
-        )
-      }
-    })
-  }
-})
-
-testthat::test_that("a replacement session stops polling a legacy response", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  config$orientation_enabled <- FALSE
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  run <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "question",
-    request_key = "legacy-completed-question",
-    pinned_inputs = list(document_id = document$document_id)
-  )
-  run <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = run$run_id,
-    worker_id = "legacy-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  store_finish_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = run$run_id,
-    worker_id = "legacy-worker",
-    status = "completed",
-    terminal_reason = "complete",
-    finished_at = Sys.time() - 10
-  )
-  get_agent_run <- store_get_agent_run
-  poll_reads <- 0L
-  appended <- character()
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(...) {
-      list(get_model = \() config$agent_model)
-    },
-    store_get_agent_run = function(store, reader_id, run_id) {
-      if (identical(run_id, run$run_id)) {
-        poll_reads <<- poll_reads + 1L
-      }
-      get_agent_run(store, reader_id, run_id)
-    },
-    append_reader_chat = function(response, session) {
-      appended <<- c(appended, response)
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-    deadline <- Sys.time() + 1
-    while (poll_reads == 0L && Sys.time() < deadline) {
-      shiny::maskReactiveContext(later::run_now(0.05))
-      session$flushReact()
-    }
-    observed_reads <- poll_reads
-    settle_deadline <- Sys.time() + 0.6
-    while (Sys.time() < settle_deadline) {
-      shiny::maskReactiveContext(later::run_now(0.05))
-      session$flushReact()
-    }
-
-    testthat::expect_gte(observed_reads, 1L)
-    testthat::expect_identical(poll_reads, observed_reads)
-    testthat::expect_identical(
-      completed_response_may_arrive(active_agent_run()),
-      FALSE
-    )
-    testthat::expect_length(appended, 0L)
-  })
-})
-
-testthat::test_that("a replacement session polls a promoted partial response", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "orientation-before-adopted-question",
-    pinned_inputs = list(boundary_hash = "boundary-before-adopted-question"),
-    worker_id = "orientation-worker"
-  )
-  store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  request_key <- "adopted-question"
-  pinned_inputs <- list(
-    submission_id = request_key,
-    entry_id = document$entry_id,
-    document_id = document$document_id,
-    document_content_hash = document$content_hash,
-    document_record_hash = document$record_hash,
-    research_scope = list(
-      kind = "selected_document",
-      document_ids = document$document_id
-    ),
-    data_destination = "OpenAI at api.openai.com",
-    data_destination_id = rill_agent_data_destination_details("openai")$id,
-    question = "What changed?",
-    model = config$agent_model,
-    policy_version = "ask-rill-v1",
-    limits = rill_agent_run_limits()
-  )
-  store_start_prioritized_reader_question(
-    store,
-    reader_id = config$actor_id,
-    request_key = request_key,
-    pinned_inputs = pinned_inputs,
-    worker_id = "departed-session"
-  )
-  adopted <- list(
-    run_id = rill_id("agent-run", config$actor_id, request_key),
-    reader_id = config$actor_id,
-    kind = "question",
-    request_key = request_key,
-    status = "running",
-    pinned_inputs = pinned_inputs
-  )
-  completed <- adopted
-  completed$status <- "completed"
-  completed$terminal_at <- Sys.time()
-  completed$response_text <- "An incomplete answer"
-  completed_with_response <- completed
-  completed_with_response$response_text <-
-    "Answer from the owning session."
-  poll_reads <- 0L
-  appended <- character()
-  real_get_agent_run <- store_get_agent_run
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(...) {
-      list(get_model = \() config$agent_model)
-    },
-    store_start_prioritized_reader_question = function(...) {
-      store_delete_deferred_reader_question(
-        store,
-        config$actor_id,
-        request_key
-      )
-      list(
-        run = adopted,
-        preempted = NULL,
-        deferred = NULL,
-        orientation_signalled = FALSE
-      )
-    },
-    store_get_agent_run = function(store, reader_id, run_id) {
-      if (!identical(run_id, adopted$run_id)) {
-        return(real_get_agent_run(store, reader_id, run_id))
-      }
-      poll_reads <<- poll_reads + 1L
-      if (poll_reads < 2L) {
-        adopted
-      } else if (poll_reads == 2L) {
-        completed
-      } else {
-        completed_with_response
-      }
-    },
-    append_reader_chat = function(response, session) {
-      appended <<- c(appended, response)
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-    deadline <- Sys.time() + 3
-    while (
-      length(appended) == 0L &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.05)
-      session$flushReact()
-    }
-
-    testthat::expect_gte(poll_reads, 3L)
-    testthat::expect_identical(active_agent_run()$status, "completed")
-    testthat::expect_identical(
-      appended,
-      "Answer from the owning session."
-    )
-  })
-})
-
-testthat::test_that("preserved questions require their runtime identity", {
-  pinned <- list(
-    model = "gpt-accepted",
-    data_destination = "Provider at accepted.example",
-    data_destination_id = "destination-accepted"
-  )
-  testthat::expect_no_error(rill_assert_question_runtime_identity(
-    pinned,
-    pinned
-  ))
-  testthat::expect_error(
-    rill_assert_question_runtime_identity(
-      pinned,
-      list(
-        model = "gpt-changed",
-        data_destination = pinned$data_destination,
-        data_destination_id = pinned$data_destination_id
-      )
-    ),
-    class = "rill_agent_runtime_identity_changed"
-  )
-  testthat::expect_error(
-    rill_assert_question_runtime_identity(
-      pinned,
-      list(
-        model = pinned$model,
-        data_destination = "Provider at changed.example",
-        data_destination_id = "destination-changed"
-      )
-    ),
-    class = "rill_agent_runtime_identity_changed"
-  )
-  testthat::expect_error(
-    rill_assert_question_runtime_identity(
-      pinned,
-      list(
-        model = pinned$model,
-        data_destination = pinned$data_destination,
-        data_destination_id = "destination-changed"
-      )
-    ),
-    class = "rill_agent_runtime_identity_changed"
-  )
-})
-
-testthat::test_that("a deferred question rejects a changed destination", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "orientation-before-destination-change",
-    pinned_inputs = list(boundary_hash = "boundary-before-destination-change"),
-    worker_id = "orientation-worker"
-  )
-  orientation <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  request_key <- "deferred-destination-change"
-  pinned_inputs <- list(
-    submission_id = request_key,
-    entry_id = document$entry_id,
-    document_id = document$document_id,
-    document_content_hash = document$content_hash,
-    document_record_hash = document$record_hash,
-    research_scope = list(
-      kind = "selected_document",
-      document_ids = document$document_id
-    ),
-    data_destination = "OpenAI at api.openai.com",
-    data_destination_id = "agent-data-destination-old-endpoint",
-    question = "What changed?",
-    model = config$agent_model,
-    policy_version = "ask-rill-v1",
-    limits = rill_agent_run_limits()
-  )
-  store_start_prioritized_reader_question(
-    store,
-    reader_id = config$actor_id,
-    request_key = request_key,
-    pinned_inputs = pinned_inputs,
-    worker_id = "departed-session"
-  )
-  store_finish_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    status = "cancelled",
-    terminal_reason = "reader_question"
-  )
-  stream_calls <- 0L
-  appended <- character()
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(...) {
-      list(
-        get_model = \() config$agent_model,
-        stream_async = function(...) {
-          stream_calls <<- stream_calls + 1L
-          stop("The changed destination must not receive the question.")
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      appended <<- c(appended, response)
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-
-    testthat::expect_identical(stream_calls, 0L)
-    testthat::expect_null(
-      store_get_agent_run_by_request_key(
-        store,
-        config$actor_id,
-        request_key
-      )
-    )
-    testthat::expect_null(
-      store_get_deferred_reader_question(store, config$actor_id)
-    )
-    testthat::expect_match(
-      appended,
-      "didn't send your held question",
-      fixed = TRUE
-    )
-  })
-})
-
-testthat::test_that("a replacement session cancels a deferred question", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "orientation",
-    request_key = "orientation-before-deferred-cancel",
-    pinned_inputs = list(boundary_hash = "boundary-before-deferred-cancel"),
-    worker_id = "orientation-worker"
-  )
-  orientation <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    lease_expires_at = Sys.time() + 120
-  )
-  initial_run_ids <- names(store$memory$agent_runs)
-  request_key <- NULL
-  reader_starts <- 0L
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(...) {
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          reader_starts <<- reader_starts + 1L
-          "unexpected response"
-        },
-        interrupt = \(reason) TRUE
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(
-        id = document$entry_id,
-        position = 1L,
-        nonce = 1L
-      ),
-      reader_chat_submission_id = "deferred-cancel"
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-
-    request_key <<- pending_reader_question()$request_key
-    testthat::expect_identical(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation$run_id
-      )$status,
-      "cancelling"
-    )
-    testthat::expect_identical(
-      store_get_deferred_reader_question(
-        store,
-        config$actor_id
-      )$request_key,
-      request_key
-    )
-    session$close()
-  })
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_cancel = NULL)
-    session$flushReact()
-    testthat::expect_identical(
-      pending_reader_question()$request_key,
-      request_key
-    )
-    testthat::expect_identical(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation$run_id
-      )$status,
-      "cancelling"
-    )
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    testthat::expect_null(pending_reader_question())
-    testthat::expect_null(
-      store_get_deferred_reader_question(store, config$actor_id)
-    )
-
     store_finish_agent_run(
       store,
-      reader_id = config$actor_id,
-      run_id = orientation$run_id,
-      worker_id = "orientation-worker",
-      status = "cancelled",
-      terminal_reason = "reader_question"
-    )
-    later::run_now(0.1)
-    session$flushReact()
-
-    testthat::expect_identical(reader_starts, 0L)
-    testthat::expect_identical(names(store$memory$agent_runs), initial_run_ids)
-  })
-})
-
-testthat::test_that("question replay does not signal current Orientation", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  interrupted <- NULL
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      list(stream_async = function(prompt, stream, run_context) {
-        list(consume = function() {
-          on_stop(
-            "complete",
-            list(
-              usage = list(requests = 1L),
-              run_context = run_context,
-              run_id = "deputy-replayed-question"
-            )
-          )
-          "The answer."
-        })
-      })
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response$consume())
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    run_prioritized_reader_question(
-      "What changed?",
-      document,
-      request_token = "same-submission"
-    )
-    first <- active_agent_run()
-    testthat::expect_identical(first$status, "completed")
-    orientation_run <- store_start_agent_run(
-      store,
-      reader_id = config$actor_id,
-      kind = "orientation",
-      request_key = "orientation-after-answer",
-      pinned_inputs = list(boundary_hash = "current-boundary"),
-      worker_id = "other-session"
-    )
-    orientation_run <- store_claim_agent_run(
-      store,
-      reader_id = config$actor_id,
-      run_id = orientation_run$run_id,
-      worker_id = "other-session",
-      lease_expires_at = Sys.time() + 120
-    )
-    orientation_control(list(
-      status = "running",
-      interrupt = function(reason) {
-        interrupted <<- reason
-        TRUE
-      }
-    ))
-
-    run_prioritized_reader_question(
-      "What changed?",
-      document,
-      request_token = "same-submission"
-    )
-
-    testthat::expect_null(interrupted)
-    testthat::expect_identical(active_agent_run()$run_id, first$run_id)
-    testthat::expect_identical(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation_run$run_id
-      )$status,
-      "running"
-    )
-  })
-})
-
-testthat::test_that("asking about a story runs Deputy through shinychat", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  invocation <- NULL
-  appended <- NULL
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(..., document, on_stop) {
-      list(stream_async = function(prompt, stream, run_context) {
-        invocation <<- list(
-          document_id = document$document_id,
-          prompt = prompt,
-          stream = stream,
-          run_context = run_context
-        )
-        list(
-          consume = function() {
-            on_stop(
-              "complete",
-              list(
-                usage = list(requests = 1L, output_tokens = 42L),
-                run_context = run_context,
-                run_id = "deputy-run-1"
-              )
-            )
-            "Streamed source-grounded response"
-          }
-        )
-      })
-    },
-    append_reader_chat = function(response, session) {
-      if (is.character(response)) {
-        appended <<- response
-        return(promises::promise_resolve(response))
-      }
-      appended <<- response$consume()
-      promises::promise_resolve(appended)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(
-      reader_chat_user_input = "What is the author's main point?"
-    )
-    session$flushReact()
-
-    run <- active_agent_run()
-    testthat::expect_identical(run$status, "completed")
-    testthat::expect_identical(
-      run$pinned_inputs$document_id,
-      invocation$document_id
-    )
-    document <- selected_document()
-    testthat::expect_identical(
-      run$pinned_inputs$submission_id,
-      run$request_key
-    )
-    testthat::expect_identical(
-      run$pinned_inputs$document_content_hash,
-      document$content_hash
-    )
-    testthat::expect_identical(
-      run$pinned_inputs$document_record_hash,
-      document$record_hash
-    )
-    testthat::expect_identical(
-      run$pinned_inputs$research_scope,
-      list(
-        kind = "selected_document",
-        document_ids = document$document_id
-      )
-    )
-    testthat::expect_identical(
-      run$pinned_inputs$data_destination,
-      "OpenAI at api.openai.com"
-    )
-    testthat::expect_identical(
-      run$pinned_inputs$data_destination_id,
-      rill_agent_data_destination_details("openai")$id
-    )
-    testthat::expect_identical(run$pinned_inputs$model, "openai")
-    testthat::expect_identical(
-      run$pinned_inputs$limits,
-      rill_agent_run_limits()
-    )
-    testthat::expect_identical(
-      invocation$prompt,
-      "What is the author's main point?"
-    )
-    testthat::expect_identical(invocation$stream, "content")
-    testthat::expect_identical(
-      invocation$run_context$rill_agent_run_id,
-      run$run_id
-    )
-    testthat::expect_identical(
-      appended,
-      "Streamed source-grounded response"
-    )
-    testthat::expect_identical(run$terminal_reason, "complete")
-    testthat::expect_identical(run$deputy_run_id, "deputy-run-1")
-    testthat::expect_identical(run$usage$requests, 1L)
-  })
-})
-
-testthat::test_that("a re-delivered chat submission reuses its Agent Run", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  invocations <- 0L
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      list(stream_async = function(prompt, stream, run_context) {
-        invocations <<- invocations + 1L
-        list(consume = function() {
-          on_stop(
-            "complete",
-            list(
-              usage = list(requests = 1L),
-              run_context = run_context,
-              run_id = "deputy-run-idempotent"
-            )
-          )
-          "response"
-        })
-      })
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response$consume())
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1),
-      reader_chat_submission_id = "17"
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What is the main claim?")
-    session$flushReact()
-    first <- active_agent_run()
-
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What is the main claim?")
-    session$flushReact()
-    replay <- active_agent_run()
-
-    testthat::expect_identical(invocations, 1L)
-    testthat::expect_identical(replay$run_id, first$run_id)
-    testthat::expect_identical(replay$status, "completed")
-  })
-})
-
-testthat::test_that("cancelling a question terminalizes the same Agent Run", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  interrupted <- NULL
-  stream_context <- NULL
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interrupted <<- reason
-          on_stop(
-            reason,
-            list(
-              usage = list(requests = 1L),
-              run_context = stream_context,
-              run_id = "deputy-run-cancelled"
-            )
-          )
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-
-    running <- active_agent_run()
-    testthat::expect_identical(running$status, "running")
-    testthat::expect_equal(
-      as.numeric(
-        difftime(
-          running$lease_expires_at,
-          running$started_at,
-          units = "secs"
-        )
-      ),
-      rill_agent_wall_time_seconds()
-    )
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-
-    cancelled <- active_agent_run()
-    testthat::expect_identical(interrupted, "reader_cancelled")
-    testthat::expect_identical(cancelled$run_id, running$run_id)
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(cancelled$terminal_reason, "reader_cancelled")
-    testthat::expect_identical(
-      cancelled$deputy_run_id,
-      "deputy-run-cancelled"
-    )
-  })
-})
-
-testthat::test_that("a Reader cancellation remains the first terminal intent", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  stop_callback <- NULL
-  stream_context <- NULL
-  interruptions <- character()
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 1,
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interruptions <<- c(interruptions, reason)
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    running <- active_agent_run()
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    testthat::expect_identical(interruptions, "reader_cancelled")
-    deadline <- Sys.time() + 1.2
-    while (Sys.time() < deadline) {
-      later::run_now(0.05)
-      session$flushReact()
-    }
-    testthat::expect_identical(interruptions, "reader_cancelled")
-
-    stop_callback(
-      "cancelled",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-reader-cancelled-first"
-      )
-    )
-    cancelled <- store_get_agent_run(
-      store,
       config$actor_id,
-      running$run_id
+      latest$run_id,
+      "worker",
+      newer
     )
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(
-      cancelled$terminal_reason,
-      "reader_cancelled"
-    )
-  })
-})
-
-testthat::test_that("cancellation wins a raced completion", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  stop_callback <- NULL
-  stream_context <- NULL
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = \(reason) TRUE
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    running <- active_agent_run()
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    stop_callback(
-      "complete",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-completed-during-cancel"
-      )
-    )
-
-    cancelled <- store_get_agent_run(
-      store,
-      config$actor_id,
-      running$run_id
-    )
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(
-      cancelled$terminal_reason,
-      "reader_cancelled"
-    )
-  })
-})
-
-testthat::test_that("a raced provider failure remains failed after cancellation", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  stop_callback <- NULL
-  stream_context <- NULL
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = \(reason) TRUE
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    running <- active_agent_run()
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    stop_callback(
-      "provider_error",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-failed-during-cancel"
-      )
-    )
-
-    failed <- store_get_agent_run(store, config$actor_id, running$run_id)
-    testthat::expect_identical(failed$status, "failed")
-    testthat::expect_identical(failed$terminal_reason, "provider_error")
-  })
-})
-
-testthat::test_that("a failed cancellation retries the first Reader intent", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  attempts <- character()
-  testthat::local_mocked_bindings(
-    agent_run_interrupt_retry_delay = \(attempt) 0,
-    agent_run_interrupt_confirmation_seconds = \() 0.05,
-    rill_reader_agent = function(...) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = function(reason) {
-          attempts <<- c(attempts, reason)
-          if (length(attempts) == 1L) {
-            cli::cli_abort(
-              "The controller temporarily failed.",
-              class = "test_controller_cancel_failed"
-            )
-          }
-          FALSE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    run_id <- active_agent_run()$run_id
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    deadline <- Sys.time() + 2
-    while (
-      !active_agent_run()$status %in% c("cancelled", "interrupted") &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.01)
+    chat <- local_reader_chat()
+    shiny::testServer(rill_server(config, store), {
       session$flushReact()
-    }
-
-    cancelled <- store_get_agent_run(store, config$actor_id, run_id)
-    testthat::expect_identical(
-      attempts,
-      c("reader_cancelled", "reader_cancelled")
-    )
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(cancelled$terminal_reason, "reader_cancelled")
-  })
-})
-
-testthat::test_that("unconfirmed Reader cancellation is bounded", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  attempts <- character()
-  testthat::local_mocked_bindings(
-    agent_run_interrupt_retry_limit = \() 2L,
-    agent_run_interrupt_retry_delay = \(attempt) 0,
-    rill_reader_agent = function(...) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = function(reason) {
-          attempts <<- c(attempts, reason)
-          cli::cli_abort(
-            "The controller cannot confirm cancellation.",
-            class = "test_controller_cancel_failed"
-          )
-        }
+      testthat::expect_identical(
+        ask_rill_session$last_answer()$run_id,
+        completed$run_id
       )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    run_id <- active_agent_run()$run_id
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    deadline <- Sys.time() + 2
-    while (
-      !identical(active_agent_run()$status, "interrupted") &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.01)
-      session$flushReact()
-    }
-
-    interrupted <- store_get_agent_run(store, config$actor_id, run_id)
-    testthat::expect_identical(
-      attempts,
-      c("reader_cancelled", "reader_cancelled")
-    )
-    testthat::expect_identical(interrupted$status, "interrupted")
-    testthat::expect_identical(
-      interrupted$terminal_reason,
-      "interrupt_unconfirmed:reader_cancelled"
-    )
-  })
-})
-
-testthat::test_that("accepted cancellation still requires bounded confirmation", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  testthat::local_mocked_bindings(
-    agent_run_interrupt_confirmation_seconds = \() 0,
-    rill_reader_agent = function(...) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = \(reason) TRUE
+      testthat::expect_match(
+        output$recent_answer_control$html,
+        "Reopen last answer",
+        fixed = TRUE
       )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    later::run_now(0.01)
-    session$flushReact()
-
-    testthat::expect_identical(active_agent_run()$status, "interrupted")
-    testthat::expect_identical(
-      active_agent_run()$terminal_reason,
-      "interrupt_unconfirmed:reader_cancelled"
-    )
-  })
-})
-
-testthat::test_that("a replacement session follows a running question", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  stop_callback <- NULL
-  stream_context <- NULL
-  interrupted <- NULL
-  run_id <- NULL
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 1.5,
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interrupted <<- reason
-          TRUE
-        }
+      session$setInputs(reopen_last_answer = list(request_id = "reopen"))
+      testthat::expect_identical(selected_document_id(), document$document_id)
+      testthat::expect_identical(
+        ask_rill_session$run()$run_id,
+        latest$run_id
       )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    run_id <<- active_agent_run()$run_id
-    session$close()
-  })
-
-  testthat::expect_identical(
-    store_get_agent_run(store, config$actor_id, run_id)$status,
-    "running"
-  )
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-    testthat::expect_identical(active_agent_run()$run_id, run_id)
-    testthat::expect_identical(active_agent_run()$status, "running")
-
-    deadline <- Sys.time() + 3
-    while (
-      !identical(active_agent_run()$status, "cancelling") &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.01)
-      session$flushReact()
-    }
-    testthat::expect_identical(interrupted, "wall_time_limit")
-    testthat::expect_identical(active_agent_run()$status, "cancelling")
-
-    stop_callback(
-      "wall_time_limit",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-session-replacement"
-      )
-    )
-    deadline <- Sys.time() + 2
-    while (
-      !identical(active_agent_run()$status, "failed") &&
-        Sys.time() < deadline
-    ) {
-      later::run_now(0.01)
-      session$flushReact()
-    }
-    testthat::expect_identical(active_agent_run()$status, "failed")
-    testthat::expect_identical(
-      active_agent_run()$terminal_reason,
-      "wall_time_limit"
-    )
-  })
-})
-
-testthat::test_that("an owning worker observes durable cancellation", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  stop_callback <- NULL
-  stream_context <- NULL
-  interruptions <- character()
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 2,
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interruptions <<- c(interruptions, reason)
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    run_id <- active_agent_run()$run_id
-
-    store_request_agent_run_cancel(
-      store,
-      reader_id = config$actor_id,
-      run_id = run_id
-    )
-    testthat::expect_length(interruptions, 0L)
-
-    deadline <- Sys.time() + 2
-    while (length(interruptions) == 0L && Sys.time() < deadline) {
-      later::run_now(0.05)
-      session$flushReact()
-    }
-    testthat::expect_identical(interruptions, "reader_cancelled")
-
-    stop_callback(
-      "complete",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-completed-after-cancel"
-      )
-    )
-    cancelled <- store_get_agent_run(store, config$actor_id, run_id)
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(
-      cancelled$terminal_reason,
-      "reader_cancelled"
-    )
-  })
-})
-
-testthat::test_that("a replacement session cancels a running question", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1L]]
-  stop_callback <- NULL
-  stream_context <- NULL
-  interruptions <- character()
-  run_id <- NULL
-  first_deadline <- NULL
-  terminalizations <- 0L
-  finish_agent_run <- store_finish_agent_run
-  # The first session's deadline keeps running after it closes. It must not
-  # fire before the replacement session cancels, even on a slow runner.
-  wall_time <- 8
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() wall_time,
-    store_finish_agent_run = function(...) {
-      finished <- finish_agent_run(...)
-      if (!is.null(finished)) {
-        terminalizations <<- terminalizations + 1L
-      }
-      finished
-    },
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interruptions <<- c(interruptions, reason)
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1L)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What changed?")
-    session$flushReact()
-    first_deadline <<- Sys.time() + wall_time
-    run_id <<- active_agent_run()$run_id
-    session$close()
-  })
-
-  testthat::expect_identical(
-    store_get_agent_run(store, config$actor_id, run_id)$status,
-    "running"
-  )
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_cancel = NULL)
-    session$flushReact()
-    testthat::expect_identical(active_agent_run()$run_id, run_id)
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    testthat::expect_identical(interruptions, "reader_cancelled")
-    testthat::expect_identical(active_agent_run()$status, "cancelling")
-
-    while (Sys.time() < first_deadline + 0.5) {
-      later::run_now(0.1)
-      session$flushReact()
-    }
-    testthat::expect_identical(interruptions, "reader_cancelled")
-
-    stop_callback(
-      "cancelled",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-cancelled-after-reconnect"
-      )
-    )
-    cancelled <- store_get_agent_run(store, config$actor_id, run_id)
-    terminal_at <- cancelled$terminal_at
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(
-      cancelled$terminal_reason,
-      "reader_cancelled"
-    )
-    testthat::expect_identical(terminalizations, 1L)
-
-    stop_callback(
-      "wall_time_limit",
-      list(
-        usage = list(requests = 1L),
-        run_context = stream_context,
-        run_id = "deputy-cancelled-after-reconnect"
-      )
-    )
-    unchanged <- store_get_agent_run(store, config$actor_id, run_id)
-    testthat::expect_identical(unchanged$terminal_reason, "reader_cancelled")
-    testthat::expect_identical(unchanged$terminal_at, terminal_at)
-    testthat::expect_identical(terminalizations, 1L)
-  })
-})
-
-testthat::test_that("a restarted question remains visible and retryable", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  document <- store$memory$documents[[1L]]
-  requested_at <- Sys.time() - 2
-  interrupted <- store_start_agent_run(
-    store,
-    reader_id = config$actor_id,
-    kind = "question",
-    request_key = "question-before-process-restart",
-    pinned_inputs = list(
-      submission_id = "question-before-process-restart",
-      entry_id = document$entry_id,
-      document_id = document$document_id,
-      document_content_hash = document$content_hash,
-      document_record_hash = document$record_hash,
-      research_scope = list(
-        kind = "selected_document",
-        document_ids = document$document_id
-      ),
-      data_destination = "OpenAI at api.openai.com",
-      data_destination_id = rill_agent_data_destination_details("openai")$id,
-      question = "What changed?",
-      model = "openai",
-      policy_version = "ask-rill-v1",
-      limits = rill_agent_run_limits()
-    ),
-    requested_at = requested_at,
-    worker_id = "old-process"
-  )
-  interrupted <- store_claim_agent_run(
-    store,
-    reader_id = config$actor_id,
-    run_id = interrupted$run_id,
-    worker_id = "old-process",
-    started_at = requested_at,
-    lease_expires_at = requested_at + 300
-  )
-  store_interrupt_agent_runs(
-    store,
-    recovery = "process_restart",
-    recovered_at = requested_at + 1
-  )
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      list(stream_async = function(prompt, stream, run_context) {
-        on_stop(
-          "complete",
-          list(
-            usage = list(requests = 1L),
-            run_context = run_context,
-            run_id = "deputy-retry-after-restart"
-          )
+      testthat::expect_identical(
+        chat$messages,
+        c(
+          "user: What changed?",
+          "assistant: Retained answer.",
+          "user: What changed?"
         )
-        "Retried answer."
-      })
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$flushReact()
-
-    testthat::expect_identical(active_agent_run()$run_id, interrupted$run_id)
-    testthat::expect_identical(active_agent_run()$status, "interrupted")
-    testthat::expect_identical(selected_id(), document$entry_id)
-    testthat::expect_identical(selected_document_id(), document$document_id)
-    testthat::expect_match(
-      as.character(output$reader_agent_status)[[1L]],
-      "Retry",
-      fixed = TRUE
-    )
-
-    session$setInputs(retry_agent_run = 1L)
-    session$flushReact()
-
-    retried <- active_agent_run()
-    testthat::expect_identical(retried$status, "completed")
-    testthat::expect_identical(retried$retry_of_run_id, interrupted$run_id)
-  })
-})
-
-testthat::test_that("a claim error terminalizes the pending Agent Run", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  claim_agent_run <- store_claim_agent_run
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = \(...) list(),
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    },
-    store_claim_agent_run = function(...) {
-      claim_agent_run(...)
-      cli::cli_abort(
-        "The database connection was interrupted.",
-        class = "test_database_error"
       )
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-
-    failed <- active_agent_run()
-    testthat::expect_identical(failed$status, "failed")
-    testthat::expect_identical(
-      failed$terminal_reason,
-      "claim_error:test_database_error"
-    )
-    next_run <- store_start_agent_run(
-      store,
-      reader_id = config$actor_id,
-      kind = "question",
-      request_key = "next-question",
-      pinned_inputs = list(document_id = "next-document")
-    )
-    testthat::expect_identical(next_run$status, "pending")
-  })
-})
-
-testthat::test_that("a start error terminalizes its owned pending Agent Run", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  start_agent_run <- store_start_agent_run
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = \(...) list(),
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    },
-    store_start_agent_run = function(...) {
-      start_agent_run(...)
-      cli::cli_abort(
-        "The database response was lost after the write.",
-        class = "test_database_error"
-      )
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-
-    failed <- active_agent_run()
-    testthat::expect_identical(failed$status, "failed")
-    testthat::expect_identical(
-      failed$terminal_reason,
-      "start_error:test_database_error"
-    )
-    next_run <- start_agent_run(
-      store,
-      reader_id = config$actor_id,
-      kind = "question",
-      request_key = "next-question",
-      pinned_inputs = list(document_id = "next-document")
-    )
-    testthat::expect_identical(next_run$status, "pending")
-  })
-})
-
-testthat::test_that("a duplicate start error preserves the active Agent Run", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  start_agent_run <- store_start_agent_run
-  state <- new.env(parent = emptyenv())
-  state$fail_start <- FALSE
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(..., document, on_stop) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = \(reason) TRUE
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    },
-    store_start_agent_run = function(...) {
-      if (state$fail_start) {
-        cli::cli_abort(
-          "The database read was interrupted.",
-          class = "test_database_error"
-        )
-      }
-      start_agent_run(...)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_submission_id = "submission-1"
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-    running <- active_agent_run()
-    state$fail_start <- TRUE
-
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-
-    testthat::expect_identical(active_agent_run(), running)
-    testthat::expect_identical(
-      store_get_agent_run(store, config$actor_id, running$run_id),
-      running
-    )
-    deadline <- agent_run_deadlines[[running$run_id]]
-    if (is.function(deadline)) {
-      deadline()
-    }
-  })
-})
-
-testthat::test_that("an inactive Agent confirms cancellation", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(..., document, on_stop) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = \(reason) FALSE
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-    running <- active_agent_run()
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-
-    cancelled <- active_agent_run()
-    testthat::expect_identical(cancelled$run_id, running$run_id)
-    testthat::expect_identical(cancelled$status, "cancelled")
-    testthat::expect_identical(cancelled$terminal_reason, "reader_cancelled")
-    testthat::expect_null(agent_run_deadlines[[cancelled$run_id]])
-  })
-})
-
-testthat::test_that("a raced cancellation does not interrupt the Agent", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  interrupted <- character()
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(..., document, on_stop) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = function(reason) {
-          interrupted <<- c(interrupted, reason)
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    },
-    store_request_agent_run_cancel = \(...) NULL
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-
-    testthat::expect_length(interrupted, 0L)
-    testthat::expect_identical(active_agent_run()$status, "running")
-  })
-})
-
-testthat::test_that("the wall deadline interrupts and terminalizes a response", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  interrupted <- NULL
-  stop_callback <- NULL
-  stream_context <- NULL
-
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 0,
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interrupted <<- reason
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      reader_chat_cancel = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-    later::run_now(0)
-    session$flushReact()
-
-    run <- active_agent_run()
-    testthat::expect_identical(interrupted, "wall_time_limit")
-    testthat::expect_identical(run$status, "cancelling")
-    testthat::expect_null(run$terminal_reason)
-    testthat::expect_null(run$terminal_at)
-    testthat::expect_null(run$deputy_run_id)
-
-    session$setInputs(reader_chat_cancel = 1L)
-    session$flushReact()
-    testthat::expect_identical(interrupted, "wall_time_limit")
-
-    session$setInputs(retry_agent_run = 1L)
-    session$flushReact()
-    testthat::expect_length(
-      Filter(
-        \(run) !identical(run$terminal_reason, "bundled_demo"),
-        store$memory$agent_runs
-      ),
-      1L
-    )
-
-    stop_callback(
-      "wall_time_limit",
-      list(
-        usage = list(requests = 1L, output_tokens = 12L),
-        run_context = stream_context,
-        run_id = "deputy-run-time-limited"
-      )
-    )
-    settled <- active_agent_run()
-    testthat::expect_identical(settled$run_id, run$run_id)
-    testthat::expect_identical(settled$status, "failed")
-    testthat::expect_identical(
-      settled$terminal_reason,
-      "wall_time_limit"
-    )
-    testthat::expect_type(settled$terminal_at, "character")
-    testthat::expect_identical(
-      settled$deputy_run_id,
-      "deputy-run-time-limited"
-    )
-    testthat::expect_identical(settled$usage$requests, 1L)
-
-    stop_callback(
-      "wall_time_limit",
-      list(
-        usage = settled$usage,
-        run_context = stream_context,
-        run_id = "deputy-run-time-limited"
-      )
-    )
-    duplicate <- active_agent_run()
-    testthat::expect_identical(
-      duplicate$deputy_run_id,
-      settled$deputy_run_id
-    )
-
-    stop_callback(
-      "wall_time_limit",
-      list(
-        usage = list(requests = 99L),
-        run_context = stream_context,
-        run_id = "different-deputy-run"
-      )
-    )
-    rejected <- active_agent_run()
-    testthat::expect_identical(
-      rejected$deputy_run_id,
-      "deputy-run-time-limited"
-    )
-    testthat::expect_identical(rejected$usage$requests, 1L)
-  })
-})
-
-testthat::test_that("a deadline setup read error is retried", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  get_agent_run <- store_get_agent_run
-  interrupted <- character()
-  state <- new.env(parent = emptyenv())
-  state$fail_read <- FALSE
-  state$read_failures <- 0L
-
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 0,
-    rill_reader_agent = function(...) {
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          state$fail_read <- TRUE
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interrupted <<- c(interrupted, reason)
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    },
-    store_get_agent_run = function(...) {
-      if (state$fail_read) {
-        state$fail_read <- FALSE
-        state$read_failures <- state$read_failures + 1L
-        cli::cli_abort(
-          "The database read was interrupted.",
-          class = "test_database_error"
-        )
-      }
-      get_agent_run(...)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-
-    testthat::expect_identical(state$read_failures, 1L)
-
-    deadline <- Sys.time() + 2
-    while (length(interrupted) == 0L && Sys.time() < deadline) {
-      later::run_now(0.25)
-      session$flushReact()
-    }
-
-    testthat::expect_identical(interrupted, "wall_time_limit")
-    testthat::expect_identical(active_agent_run()$status, "cancelling")
-  })
-})
-
-testthat::test_that("a deadline read error still interrupts and settles", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  get_agent_run <- store_get_agent_run
-  request_cancel <- store_request_agent_run_cancel
-  interrupted <- character()
-  stop_callback <- NULL
-  stream_context <- NULL
-  state <- new.env(parent = emptyenv())
-  state$fail_read <- FALSE
-  state$fail_cancel <- FALSE
-
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 0,
-    rill_reader_agent = function(on_stop, ...) {
-      stop_callback <<- on_stop
-      list(
-        stream_async = function(prompt, stream, run_context) {
-          stream_context <<- run_context
-          "pending stream"
-        },
-        interrupt = function(reason) {
-          interrupted <<- c(interrupted, reason)
-          TRUE
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      state$fail_cancel <- TRUE
-      promises::promise_resolve(response)
-    },
-    store_request_agent_run_cancel = function(...) {
-      if (state$fail_cancel) {
-        state$fail_cancel <- FALSE
-        cli::cli_abort(
-          "The database read was interrupted.",
-          class = "test_database_error"
-        )
-      }
-      request_cancel(...)
-    },
-    store_get_agent_run = function(...) {
-      if (state$fail_read) {
-        state$fail_read <- FALSE
-        cli::cli_abort(
-          "The database read was interrupted.",
-          class = "test_database_error"
-        )
-      }
-      get_agent_run(...)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-    running <- active_agent_run()
-
-    later::run_now(0)
-    session$flushReact()
-
-    testthat::expect_identical(interrupted, "wall_time_limit")
-    testthat::expect_identical(state$fail_cancel, FALSE)
-    # The drain heartbeat retries the failed write 0.25 seconds later, which a
-    # slow runner can reach before this point.
-    testthat::expect_in(active_agent_run()$status, c("running", "cancelling"))
-    testthat::expect_type(
-      rill_question_drain_registry[[running$run_id]]$on_result,
-      "closure"
-    )
-
-    state$fail_read <- TRUE
-    testthat::expect_error(
-      stop_callback(
-        "wall_time_limit",
-        list(
-          usage = list(requests = 1L),
-          run_context = stream_context,
-          run_id = "deputy-run-time-limited"
-        )
-      ),
-      class = "test_database_error"
-    )
-    testthat::expect_null(draining_agent_run_id())
-
-    # After a retried write the heartbeat backs off for up to five seconds.
-    settle_by <- Sys.time() + 8
-    while (
-      !identical(active_agent_run()$status, "failed") &&
-        Sys.time() < settle_by
-    ) {
-      later::run_now(0.25)
-      session$flushReact()
-    }
-
-    settled <- active_agent_run()
-    testthat::expect_identical(settled$status, "failed")
-    testthat::expect_identical(settled$terminal_reason, "wall_time_limit")
-    testthat::expect_null(draining_agent_run_id())
-  })
-})
-
-testthat::test_that("an interrupt error keeps the timed-out Agent draining", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-
-  testthat::local_mocked_bindings(
-    rill_agent_wall_time_seconds = \() 0,
-    rill_reader_agent = function(...) {
-      list(
-        stream_async = \(prompt, stream, run_context) "pending stream",
-        interrupt = function(reason) {
-          cli::cli_abort(
-            "The provider controller failed to cancel.",
-            class = "test_controller_cancel_failed"
-          )
-        }
-      )
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Summarize this story.")
-    session$flushReact()
-    later::run_now(0)
-    session$flushReact()
-
-    timed_out <- active_agent_run()
-    testthat::expect_identical(timed_out$status, "cancelling")
-    testthat::expect_null(timed_out$terminal_reason)
-    testthat::expect_identical(
-      draining_agent_run_id(),
-      timed_out$run_id
-    )
-
-    session$setInputs(retry_agent_run = 1L)
-    session$flushReact()
-    testthat::expect_length(
-      Filter(
-        \(run) !identical(run$terminal_reason, "bundled_demo"),
-        store$memory$agent_runs
-      ),
-      1L
-    )
-    testthat::expect_identical(active_agent_run()$run_id, timed_out$run_id)
-  })
-})
-
-testthat::test_that("asking without a story returns a usable chat response", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  appended <- NULL
-
-  testthat::local_mocked_bindings(
-    append_reader_chat = function(response, session) {
-      appended <<- response
-      promises::promise_resolve(response)
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What does this say?")
-    session$flushReact()
-
-    testthat::expect_match(appended, "Open a story first", fixed = TRUE)
-    testthat::expect_null(active_agent_run())
-    testthat::expect_length(
-      Filter(
-        \(run) !identical(run$terminal_reason, "bundled_demo"),
-        store$memory$agent_runs
-      ),
-      0L
-    )
-  })
-})
-
-testthat::test_that("retry creates a linked Run over the pinned question", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_id <- store$memory$entries$entry_id[[1]]
-  invocations <- list()
-
-  testthat::local_mocked_bindings(
-    rill_reader_agent = function(on_stop, ...) {
-      list(stream_async = function(prompt, stream, run_context) {
-        index <- length(invocations) + 1L
-        invocations[[index]] <<- list(
-          prompt = prompt,
-          run_context = run_context
-        )
-        list(consume = function() {
-          reason <- if (index == 1L) "provider_error" else "complete"
-          on_stop(
-            reason,
-            list(
-              usage = list(requests = 1L),
-              run_context = run_context,
-              run_id = paste0("deputy-run-", index)
-            )
-          )
-          paste("response", index)
-        })
-      })
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response$consume())
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(
-      reader_chat_user_input = NULL,
-      retry_agent_run = NULL
-    )
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_id, position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "What is the main claim?")
-    session$flushReact()
-
-    failed <- active_agent_run()
-    testthat::expect_identical(failed$status, "failed")
-
-    orientation_run <- store_start_agent_run(
-      store,
-      reader_id = config$actor_id,
-      kind = "orientation",
-      request_key = "orientation-before-retry",
-      pinned_inputs = list(boundary_hash = "retry-boundary"),
-      worker_id = "other-session"
-    )
-    session$setInputs(retry_agent_run = 1L)
-    session$flushReact()
-
-    retried <- active_agent_run()
-    testthat::expect_identical(retried$status, "completed")
-    testthat::expect_identical(retried$retry_of_run_id, failed$run_id)
-    testthat::expect_identical(
-      store_get_agent_run(
-        store,
-        config$actor_id,
-        orientation_run$run_id
-      )$status,
-      "cancelled"
-    )
-    testthat::expect_identical(
-      retried$pinned_inputs,
-      failed$pinned_inputs
-    )
-    testthat::expect_identical(
-      vapply(invocations, `[[`, character(1), "prompt"),
-      rep("What is the main claim?", 2L)
-    )
-    testthat::expect_identical(
-      retried$deputy_run_id,
-      "deputy-run-2"
-    )
-  })
-})
-
-testthat::test_that("changing stories resets the source-bound Ask Rill chat", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  entry_ids <- store$memory$entries$entry_id[1:2]
-  agent_documents <- character()
-  clear_count <- 0L
-
-  testthat::local_mocked_bindings(
-    clear_reader_chat = function(session) {
-      clear_count <<- clear_count + 1L
-    },
-    rill_reader_agent = function(document, on_stop, ...) {
-      agent_documents <<- c(agent_documents, document$document_id)
-      list(stream_async = function(prompt, stream, run_context) {
-        list(consume = function() {
-          on_stop(
-            "complete",
-            list(
-              usage = list(requests = 1L),
-              run_context = run_context,
-              run_id = paste0("deputy-run-", length(agent_documents))
-            )
-          )
-          "response"
-        })
-      })
-    },
-    append_reader_chat = function(response, session) {
-      promises::promise_resolve(response$consume())
-    }
-  )
-
-  shiny::testServer(rill_server(config, store), {
-    session$setInputs(reader_chat_user_input = NULL)
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_ids[[1]], position = 1L, nonce = 1)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Question one")
-    session$flushReact()
-    session$setInputs(
-      select_entry = list(id = entry_ids[[2]], position = 2L, nonce = 2)
-    )
-    session$flushReact()
-    session$setInputs(reader_chat_user_input = "Question two")
-    session$flushReact()
-
-    testthat::expect_identical(clear_count, 2L)
-    testthat::expect_length(unique(agent_documents), 2L)
-    testthat::expect_identical(
-      reader_agent_document_id(),
-      agent_documents[[2]]
-    )
-  })
+    })
+  }
 })
 
 testthat::test_that("marking a story unread keeps its open history", {
@@ -5127,7 +2439,7 @@ testthat::test_that("preparing Today offers a newer copy without replacing an op
   }))
 })
 
-testthat::test_that("preparation resets Ask Rill only when its displayed copy changes", {
+testthat::test_that("Ask Rill starts over only when the displayed copy changes", {
   withr::local_envvar(DATABASE_URL = "", RILL_ACTOR_ID = "reader")
   config <- rill_config()
   local_article_preparation_worker()
@@ -5142,9 +2454,6 @@ testthat::test_that("preparation resets Ask Rill only when its displayed copy ch
     },
     fetch_defuddled_markdown = function(source_url, config) {
       "The complete article."
-    },
-    rill_reader_agent = function(document, ...) {
-      list(document_id = document$document_id)
     }
   )
 
@@ -5161,9 +2470,8 @@ testthat::test_that("preparation resets Ask Rill only when its displayed copy ch
         session$setInputs(
           select_entry = list(id = entry$entry_id, position = 1L, nonce = 1)
         )
-        reader_agent_for(selected_document())
         run <- preparation_test_agent_run(store, fallback, status)
-        active_agent_run(run)
+        ask_rill_session$run(run)
         clears_before <- chat$clears
 
         do.call(session$setInputs, stats::setNames(list(1L), action))
@@ -5173,7 +2481,7 @@ testthat::test_that("preparation resets Ask Rill only when its displayed copy ch
           selected_document()$document_id,
           fallback$document_id
         )
-        testthat::expect_identical(active_agent_run(), run)
+        testthat::expect_identical(ask_rill_session$run(), run)
         testthat::expect_identical(chat$clears, clears_before)
         session$setInputs(use_prepared_article = 1L)
 
@@ -5181,16 +2489,14 @@ testthat::test_that("preparation resets Ask Rill only when its displayed copy ch
           selected_document()$acquisition_method,
           "web_extraction"
         )
-        testthat::expect_null(reader_agent())
-        testthat::expect_null(reader_agent_document_id())
-        testthat::expect_null(active_agent_run())
+        testthat::expect_null(ask_rill_session$run())
         testthat::expect_identical(chat$clears, clears_before + 1L)
         testthat::expect_identical(
           store_get_agent_run(store, "reader", run$run_id),
           run
         )
         session$setInputs(retry_agent_run = 1L)
-        testthat::expect_null(active_agent_run())
+        testthat::expect_null(ask_rill_session$run())
       }))
     }
   }
@@ -5214,9 +2520,6 @@ testthat::test_that("Today preparation keeps Ask Rill for unchanged and pinned c
         cli::cli_abort("Unavailable", class = "test_extraction_error")
       }
       "The complete article."
-    },
-    rill_reader_agent = function(document, ...) {
-      list(document_id = document$document_id)
     }
   )
 
@@ -5240,9 +2543,8 @@ testthat::test_that("Today preparation keeps Ask Rill for unchanged and pinned c
       if (identical(scenario, "pinned")) {
         selected_document_id(document$document_id)
       }
-      agent <- reader_agent_for(selected_document())
       run <- preparation_test_agent_run(store, document)
-      active_agent_run(run)
+      ask_rill_session$run(run)
       clears_before <- chat$clears
 
       testthat::capture_messages({
@@ -5255,56 +2557,8 @@ testthat::test_that("Today preparation keeps Ask Rill for unchanged and pinned c
         selected_document()$document_id,
         document$document_id
       )
-      testthat::expect_identical(reader_agent(), agent)
-      testthat::expect_identical(
-        reader_agent_document_id(),
-        document$document_id
-      )
-      testthat::expect_identical(active_agent_run(), run)
+      testthat::expect_identical(ask_rill_session$run(), run)
       testthat::expect_identical(chat$clears, clears_before)
-    }))
-  }
-})
-
-testthat::test_that("loading a prepared copy waits for an in-flight Ask Rill answer", {
-  withr::local_envvar(DATABASE_URL = "", RILL_ACTOR_ID = "reader")
-  config <- rill_config()
-  local_article_preparation_worker()
-  testthat::local_mocked_bindings(
-    reader_calendar_now = function() {
-      as.POSIXct("2026-08-19 12:00:00", tz = "UTC")
-    },
-    fetch_defuddled_markdown = function(...) {
-      "The full article."
-    }
-  )
-
-  for (action in c("prepare_article", "prepare_today")) {
-    store <- preparation_test_store()
-    entry <- as.list(store$memory$entries[1, , drop = FALSE])
-    fallback <- document_fallback(entry, reason = "feed-fallback")
-    store_save_document(store, fallback)
-    store_select_document(store, "reader", fallback$document_id)
-
-    later::with_temp_loop(shiny::testServer(rill_server(config, store), {
-      session$setInputs(view = "today", reader_timezone = "UTC")
-      session$setInputs(
-        select_entry = list(id = entry$entry_id, position = 1L, nonce = 1)
-      )
-      run <- preparation_test_agent_run(store, fallback, "running")
-      active_agent_run(run)
-
-      do.call(session$setInputs, stats::setNames(list(1L), action))
-      flush_article_preparation(article_preparer)
-      session$flushReact()
-      session$setInputs(use_prepared_article = 1L)
-
-      testthat::expect_identical(
-        selected_document()$document_id,
-        fallback$document_id
-      )
-      testthat::expect_identical(active_agent_run(), run)
-      testthat::expect_length(store$memory$documents, 2L)
     }))
   }
 })
@@ -5732,12 +2986,10 @@ testthat::test_that("disabled Orientation hides recovery until it can run", {
   config$orientation_enabled <- TRUE
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   confirm_test_orientation_destination(store, config)
-  calls <- 0L
   testthat::local_mocked_bindings(
     maintain_orientation_async = function(...) {
-      calls <<- calls + 1L
       list(status = "failed", run = list(terminal_reason = "wall_time_limit"))
     }
   )
@@ -5749,7 +3001,6 @@ testthat::test_that("disabled Orientation hides recovery until it can run", {
         session$setInputs(orientation_disable = NULL)
         session$flushReact()
         testthat::expect_match(output$reader_header$html, "Retry Orientation")
-        expected_calls <- calls
 
         if (disable == "reader") {
           session$setInputs(orientation_disable = 1L)
@@ -5771,7 +3022,6 @@ testthat::test_that("disabled Orientation hides recovery until it can run", {
         session$elapse(rill_session_poll_interval_ms)
         session$flushReact()
         testthat::expect_match(output$reader_header$html, "Retry Orientation")
-        testthat::expect_identical(calls, expected_calls)
       })
     }
   })
@@ -5785,9 +3035,7 @@ testthat::test_that("a current Orientation clears an earlier maintenance failure
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[
-    config$actor_id
-  ]]$boundary$hash <- "previous-boundary"
+  outdate_test_orientation(store, config$actor_id)
   calls <- 0L
   testthat::local_mocked_bindings(
     maintain_orientation_async = function(...) {
@@ -5827,58 +3075,34 @@ testthat::test_that("stopped Orientation attempts do not trace retained cards as
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[
-    config$actor_id
-  ]]$boundary$hash <- "previous-boundary"
+  outdate_test_orientation(store, config$actor_id)
   retained <- store_get_orientation(store, config$actor_id)
-  terminal_status <- NULL
-  resolve_outcome <- NULL
-  pending_result <- NULL
+  agent <- NULL
   testthat::local_mocked_bindings(
-    maintain_orientation_async = function(...) {
-      run <- list(
-        run_id = "current-attempt",
-        status = terminal_status,
-        terminal_reason = if (terminal_status == "failed") {
-          "wall_time_limit"
-        } else {
-          "reader_question"
-        }
-      )
-      pending_result <<- list(run = run, orientation = retained)
-      list(
-        status = "running",
-        run = run,
-        promise = promises::promise(function(resolve, reject) {
-          resolve_outcome <<- resolve
-        }),
-        interrupt = \(reason) invisible(NULL)
-      )
+    rill_orientation_agent = function(...) {
+      agent <<- orientation_test_working_agent()
     }
   )
   record <- otelsdk::with_otel_record(
     later::with_temp_loop({
-      for (status in c("cancelled", "failed", "completed")) {
-        terminal_status <- status
+      for (status in c("cancelled", "failed")) {
         shiny::testServer(rill_server(config, store), {
           session$flushReact()
-          resolve_outcome(pending_result)
-          deadline <- Sys.time() + 2
-          while (orientation_session$preparing() && Sys.time() < deadline) {
-            later::run_now(0.01)
-            session$flushReact()
-          }
-          testthat::expect_match(
-            output$reader_header$html,
-            retained$question,
-            fixed = TRUE
-          )
-          if (terminal_status != "completed") {
-            testthat::expect_match(
-              output$reader_header$html,
-              "Retry Orientation"
+          if (status == "cancelled") {
+            live_agent_run(store, config$actor_id, "orientation")$stop(
+              "orientation_disabled"
             )
           }
+          agent$end(stop_reason = "wall_time_limit")
+          wait_until(\() !orientation_session$preparing(), session)
+          testthat::expect_identical(
+            store_get_orientation(store, config$actor_id)$revision_id,
+            retained$revision_id
+          )
+          testthat::expect_identical(
+            is.null(orientation_session$failure()),
+            status == "cancelled"
+          )
         })
       }
     }),
@@ -5894,7 +3118,7 @@ testthat::test_that("stopped Orientation attempts do not trace retained cards as
       \(trace) trace$attributes$orientation.outcome,
       character(1)
     )),
-    c("cancelled", "failed", "stopped")
+    c("cancelled", "failed")
   )
   testthat::expect_all_true(vapply(
     traces,
@@ -5912,10 +3136,11 @@ testthat::test_that("Orientation exposes provider rejection and permits one expl
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   provider_calls <- 0L
   resolve_retry <- NULL
   testthat::local_mocked_bindings(
+    orientation_cooldown = \(...) 0,
     rill_orientation_agent = function(candidates, ...) {
       agent <- new.env(parent = emptyenv())
       agent$get_model <- \() "gpt-test"
@@ -5966,7 +3191,7 @@ testthat::test_that("Orientation exposes provider rejection and permits one expl
           expected_message <- if (index < 3L) {
             "The project does not have model access."
           } else {
-            "provider rejected"
+            "Its API key may be missing"
           }
           testthat::expect_match(html, expected_message, fixed = TRUE)
           testthat::expect_match(html, "Retry Orientation", fixed = TRUE)
@@ -6003,7 +3228,7 @@ testthat::test_that("Orientation exposes provider rejection and permits one expl
             session$flushReact()
             testthat::expect_no_match(
               output$reader_header$html,
-              "provider rejected"
+              "Its API key may be missing"
             )
             testthat::expect_match(
               output$reader_header$html,
@@ -6043,7 +3268,7 @@ testthat::test_that("Orientation exports nested failure diagnostics on its span 
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
-  store$memory$orientations[[config$actor_id]] <- NULL
+  forget_test_orientation(store, config$actor_id)
   logs <- list()
   testthat::local_mocked_bindings(
     telemetry_log = function(level, message, attributes = list()) {

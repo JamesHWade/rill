@@ -205,11 +205,11 @@ testthat::test_that("the server saves the response frozen when its dialog opened
       response_text = "First answer",
       pinned_inputs = list(question = "Why?")
     )
-    active_agent_run(source)
+    ask_rill_session$run(source)
     session$setInputs(rate_response = source$run_id)
     frozen <- feedback_controller$pending()
     source$response_text <- "Changed answer"
-    active_agent_run(source)
+    ask_rill_session$run(source)
     session$setInputs(
       feedback_rating = "not_helpful",
       feedback_reasons = "clarity",
@@ -386,7 +386,17 @@ testthat::test_that("failed streamed text is available for rating only in its se
   config <- rill_config()
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, config$actor_id)
-    shiny::testServer(rill_server(config, store), {
+    server <- function(input, output, session) {
+      active <- shiny::reactiveVal(NULL)
+      controller <- reader_feedback_server(
+        store,
+        config$actor_id,
+        active,
+        session,
+        partial = \(run_id) "The last text before failure"
+      )
+    }
+    shiny::testServer(server, {
       for (status in c("failed", "cancelled", "interrupted")) {
         run <- store_start_agent_run(
           store,
@@ -394,18 +404,15 @@ testthat::test_that("failed streamed text is available for rating only in its se
           "question",
           status,
           pinned_inputs = list(question = "Why?"),
-          worker_id = session_id
+          worker_id = "worker"
         )
         run <- store_claim_agent_run(
           store,
           config$actor_id,
           run$run_id,
-          session_id,
+          "worker",
           lease_expires_at = Sys.time() + 60
         )
-        record_partial <- record_agent_run_partials(run, Sys.time() + 60)
-        record_partial("Initial text")
-        record_partial("The last text before failure")
         if (identical(status, "cancelled")) {
           store_request_agent_run_cancel(store, config$actor_id, run$run_id)
         }
@@ -414,7 +421,7 @@ testthat::test_that("failed streamed text is available for rating only in its se
             store,
             config$actor_id,
             run$run_id,
-            session_id,
+            "worker",
             "test_interrupt"
           )
         } else {
@@ -422,14 +429,13 @@ testthat::test_that("failed streamed text is available for rating only in its se
             store,
             config$actor_id,
             run$run_id,
-            session_id,
+            "worker",
             status
           )
         }
-        testthat::expect_null(run$partial_response)
-        active_agent_run(run)
+        active(run)
         session$setInputs(rate_response = run$run_id)
-        target <- feedback_controller$pending()
+        target <- controller$pending()
         testthat::expect_identical(
           target$snapshot$output$response_state,
           "partial"
@@ -670,76 +676,6 @@ testthat::test_that("response rating clicks cannot move to a newer attempt", {
     }
   )
 })
-
-testthat::test_that("completed response feedback waits for the chat arrival grace period", {
-  for (backend in c("memory", "postgres")) {
-    store <- local_orientation_backend_store(backend, "reader")
-    arriving <- feedback_test_run(store, "reader", "arriving", Sys.time() + 60)
-    testthat::expect_length(feedback_question_runs(store, "reader"), 0L)
-    arriving$response_text <- NULL
-    active <- shiny::reactiveVal(arriving)
-    shiny::testServer(
-      function(input, output, session) {
-        controller <- reader_feedback_server(store, "reader", active, session)
-      },
-      {
-        controller$remember_partial(arriving$run_id, "Unfinished text")
-        session$flushReact()
-        if (identical(backend, "memory")) {
-          testthat::expect_no_match(
-            output$reader_feedback_actions$html,
-            'id="rate_response"'
-          )
-        }
-        session$setInputs(rate_response = arriving$run_id)
-        testthat::expect_null(controller$pending())
-        session$setInputs(
-          feedback_response_id = arriving$run_id,
-          open_feedback_response = 1
-        )
-        testthat::expect_null(controller$pending())
-        arriving$response_text <- "Final answer"
-        active(arriving)
-        session$flushReact()
-        if (identical(backend, "memory")) {
-          testthat::expect_no_match(
-            output$reader_feedback_actions$html,
-            'id="rate_response"'
-          )
-        }
-        arriving$terminal_at <- Sys.time() - 60
-        active(arriving)
-        session$flushReact()
-        if (identical(backend, "memory")) {
-          testthat::expect_match(
-            output$reader_feedback_actions$html,
-            'id="rate_response"'
-          )
-        }
-        session$setInputs(rate_response = arriving$run_id)
-        testthat::expect_identical(
-          controller$pending()$snapshot$output$response,
-          "Final answer"
-        )
-        testthat::expect_identical(
-          controller$pending()$snapshot$output$response_state,
-          "complete"
-        )
-        arriving$response_text <- NULL
-        testthat::expect_identical(
-          feedback_target(
-            store,
-            "reader",
-            "question",
-            arriving
-          )$snapshot$output$response_state,
-          "unavailable"
-        )
-      }
-    )
-  }
-})
-
 
 testthat::test_that("retained Markdown is readable without active markup or nested scrolling", {
   response <- "## Answer\n\n**Evidence** and [unsafe](javascript:alert(1)).\n\n<script>alert(1)</script>\n\n![remote](https://example.com/image.png)"
