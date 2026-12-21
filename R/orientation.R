@@ -1297,7 +1297,7 @@ validate_orientation <- function(store, orientation) {
         "An Orientation card does not identify its immutable Document."
       )
     }
-    if (!grepl(evidence, document$markdown, fixed = TRUE)) {
+    if (!grepl(evidence, evidence_text(document$markdown), fixed = TRUE)) {
       orientation_abort(
         "Orientation Source Evidence must appear exactly in its Document."
       )

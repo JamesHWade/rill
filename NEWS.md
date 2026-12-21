@@ -92,6 +92,8 @@
 
 * Orientation updates less often and wastes less. Reading a story during an update no longer discards it, an update needs three new stories or a used-up set of picks, updates are at least 30 minutes apart, and nothing is sent to the model when you have no unread stories (#140).
 
+* Orientation shows each passage as the story does, without Markdown, and no longer rejects a quotation over a line break or a curly quote (#122).
+
 * Ask Rill says why an answer failed, such as a rejected API key, a rate limit, or a provider that didn't reply. An answer that was finished when a limit tripped is kept, and a second Retry works (#141).
 
 * A model provider that stops responding holds Rill up for at most two minutes, down from fifteen. Set the `ellmer_timeout_s` and `ellmer_max_tries` options to change the limits (#143).

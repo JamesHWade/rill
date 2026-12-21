@@ -281,8 +281,8 @@ rill_orientation_system_prompt <- function() {
     "Never select a candidate marked dismissed.",
     "Every card needs one Interpretation sentence of at most thirty words,",
     "a why-now tag of at most twelve words that starts with the reason,",
-    "and a short exact contiguous Source Evidence passage copied from the",
-    "returned markdown, including its formatting and whitespace.",
+    "and a short contiguous Source Evidence passage copied word for word",
+    "from the returned markdown.",
     "Do not paraphrase evidence or insert ellipses. Candidates marked",
     "text_tier opening only show their opening, so quote only from that",
     "opening. Model knowledge is not Source Evidence.",
@@ -480,7 +480,8 @@ rill_orientation_output_cards <- function(output, inspected_payload) {
         nchar(source_text) - nchar(marker)
       )
     }
-    if (!grepl(evidence, source_text, fixed = TRUE)) {
+    evidence <- evidence_passage(evidence, evidence_text(source_text))
+    if (is.null(evidence)) {
       orientation_abort(
         "Orientation Source Evidence was not in the inspected source text."
       )
