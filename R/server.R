@@ -799,10 +799,41 @@ rill_server <- function(
       )
     })
 
+    a_day_ago <- \() Sys.time() - 24 * 60 * 60
     output$read_actions <- shiny::renderUI({
       # These act on every story in scope, not only on the ones found.
-      if (is.null(search_query())) read_actions_ui(selected_feed_title())
+      if (is.null(search_query())) read_actions_ui()
     })
+    output$read_action_choices <- shiny::renderUI({
+      refresh_tick()
+      library_state_tick()
+      # The queue sets the cutoff, so a count never includes a later arrival.
+      shiny::isolate(queue_query())
+      unread <- function(before = NULL) {
+        store_count_unread(
+          store,
+          actor_id,
+          feed_id = selected_feed(),
+          folder = selected_folder(),
+          group_ids = selected_group_ids(),
+          group_match = selected_group_match(),
+          ungrouped = selected_ungrouped(),
+          before = before,
+          as_of = queue_as_of
+        )
+      }
+      read_action_choices_ui(
+        unread(),
+        unread(before = a_day_ago()),
+        selected_feed_title()
+      )
+    })
+    # Counted ahead, so the numbers are there when the menu opens.
+    shiny::outputOptions(
+      output,
+      "read_action_choices",
+      suspendWhenHidden = FALSE
+    )
 
     output$search_status <- shiny::renderUI({
       search <- search_query()
@@ -1648,7 +1679,7 @@ rill_server <- function(
       ignoreInit = TRUE
     )
 
-    reader_queue_server(
+    queue_actions <- reader_queue_server(
       store,
       actor_id,
       bump_entry_refresh,
@@ -1884,32 +1915,43 @@ rill_server <- function(
         )
       }
 
-      status <- if (identical(reason, "bulk_older_than_day")) {
-        if (count) {
-          paste(
-            "Marked",
-            count,
-            if (count == 1L) "story" else "stories",
-            "older than a day as read"
-          )
-        } else {
-          "No unread stories older than a day"
-        }
-      } else if (count) {
-        paste(
-          "Marked",
-          count,
-          if (count == 1L) "story" else "stories",
-          "as read"
-        )
+      older <- if (identical(reason, "bulk_older_than_day")) {
+        " older than a day"
+      }
+      status <- if (count) {
+        paste0("Marked ", count_stories(count), older, " as read")
       } else {
-        "No unread stories to mark"
+        paste0("No unread stories", older)
       }
       status_kind("success")
       status_text(status)
-      shiny::showNotification(status, type = "message")
+      queue_actions$announce(
+        status,
+        undo = if (count) \() undo_bulk_read(marked)
+      )
       bump_refresh()
       invisible(marked)
+    }
+
+    # Only the stories that change covered, and not the ones read since.
+    undo_bulk_read <- function(entry_ids) {
+      restored <- length(store_restore_unread(store, actor_id, entry_ids))
+      if (restored) {
+        record_event(
+          "read_state_bulk_changed",
+          surface = "reading_queue",
+          payload = list(count = restored, reason = "undo_bulk")
+        )
+      }
+      bump_refresh()
+      message <- if (restored) {
+        paste("Marked", count_stories(restored), "as unread")
+      } else {
+        "These stories changed since then. Their current state was kept."
+      }
+      status_kind("success")
+      status_text(message)
+      list(ok = restored > 0L, message = message)
     }
 
     shiny::observeEvent(
@@ -1924,7 +1966,7 @@ rill_server <- function(
       input$mark_older_read,
       {
         mark_scope_read(
-          before = Sys.time() - 24 * 60 * 60,
+          before = a_day_ago(),
           reason = "bulk_older_than_day"
         )
       },

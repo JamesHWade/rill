@@ -230,7 +230,7 @@
     });
   }
 
-  function notice(message, undo = null, entryId = null, error = false) {
+  function notice(message, {undo = null, entryId = null, error = false, stays = error} = {}) {
     const box = document.getElementById("queue-notice");
     if (!box) return;
     box.hidden = false;
@@ -240,7 +240,7 @@
     undoAction = undo ? {id: undo, entryId} : null;
     clearTimeout(noticeTimer);
     noticeStarted = 0;
-    noticeRemaining = error ? 0 : 8000;
+    noticeRemaining = stays ? 0 : 8000;
     resumeNotice();
   }
 
@@ -262,7 +262,7 @@
     const row = rowFor(id);
     if (!connected()) {
       reveal(row);
-      notice("Reconnect to Rill before changing this story.", null, null, true);
+      notice("Reconnect to Rill before changing this story.", {error: true});
       return;
     }
     const requestId = transitionId();
@@ -303,7 +303,10 @@
           document.querySelector(".story-sort select");
         target?.focus({preventScroll: true});
       }
-      notice(result.message, result.undo, result.entry_id, !result.ok);
+      notice(result.message, {
+        undo: result.undo, entryId: result.entry_id, error: !result.ok,
+        stays: result.stays || !result.ok
+      });
       if (request) {
         const domReady = performance.now() - request.started;
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
@@ -356,7 +359,9 @@
       submit(button);
     } else if (event.target.closest("#queue-undo") && undoAction) {
       if (!connected()) {
-        notice("Reconnect to Rill before undoing this action.", undoAction.id, undoAction.entryId, true);
+        notice("Reconnect to Rill before undoing this action.", {
+          undo: undoAction.id, entryId: undoAction.entryId, error: true
+        });
         return;
       }
       if (pending.has(undoAction.id)) return;
@@ -371,6 +376,10 @@
       }, {priority: "event"});
     } else if (event.target.closest("#queue-notice-dismiss")) {
       dismissNotice();
+    } else if (event.target.closest(".btn-read-action")) {
+      const trigger = document.querySelector(".read-actions-trigger");
+      window.bootstrap?.Dropdown.getInstance(trigger)?.hide();
+      trigger.focus();
     } else {
       closeSwipes();
     }
@@ -496,7 +505,7 @@
             reveal(row);
           });
           pending.clear();
-          notice("Connection lost. Check the story's status after reconnecting.", null, null, true);
+          notice("Connection lost. Check the story's status after reconnecting.", {error: true});
         }
       });
     }

@@ -85,6 +85,7 @@ story_sidebar_ui <- function() {
       class = "story-list",
       `aria-keyshortcuts` = "j k"
     ),
+    queue_notice_ui(),
     id = "story_sidebar",
     class = "story-pane",
     width = "372px",
@@ -163,26 +164,46 @@ preparation_failures_ui <- function(failures) {
   )$allTags()
 }
 
-read_actions_ui <- function(feed_title = NULL) {
-  scope <- if (is.null(feed_title)) "all feeds" else feed_title
-
+read_actions_ui <- function() {
   rill_menu(
     icon_button("Mark several as read", "check2-all", "read-actions-trigger"),
     class = "read-actions-menu",
+    shiny::uiOutput("read_action_choices")
+  )
+}
+
+count_stories <- function(count) {
+  paste(
+    format(count, big.mark = ",", trim = TRUE),
+    if (count == 1L) "story" else "stories"
+  )
+}
+
+read_action_choices_ui <- function(unread, older, feed_title = NULL) {
+  scope <- feed_title %||% "all feeds"
+  if (!unread) {
+    return(shiny::tags$p(
+      class = "read-actions-scope",
+      paste0("Nothing is unread in ", scope, ".")
+    ))
+  }
+  shiny::tagList(
     shiny::tags$p(
       class = "read-actions-scope",
       paste("Applies to", scope, "in every view.")
     ),
     shiny::actionButton(
       "mark_all_read",
-      "Mark all as read",
+      paste("Mark", count_stories(unread), "as read"),
       class = "btn-read-action"
     ),
-    shiny::actionButton(
-      "mark_older_read",
-      "Mark older than a day as read",
-      class = "btn-read-action"
-    )
+    if (older) {
+      shiny::actionButton(
+        "mark_older_read",
+        paste("Mark", count_stories(older), "older than a day as read"),
+        class = "btn-read-action"
+      )
+    }
   )
 }
 

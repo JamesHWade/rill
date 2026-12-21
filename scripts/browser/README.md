@@ -69,6 +69,10 @@ Run `node search.mjs` to check search at phone, tablet, and desktop widths: the
 result, clearing and closing, and searching everywhere from an empty view.
 Screenshots go to `artifacts/search/`.
 
+Run `node undo.mjs` to check that marking every story as read says how many it
+changes and can be undone from the keyboard, on a phone and a desktop.
+Screenshots go to `artifacts/undo/`.
+
 Run `node passages.mjs` to check passages at the same widths: asking about a
 selection, opening a citation from the keyboard, showing it in the story, and
 copying an answer. The fixture app answers with a stand-in, so nothing goes to a

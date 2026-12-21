@@ -502,13 +502,27 @@ testthat::test_that("today offers a reading-copy preparation action", {
   )
 })
 
-testthat::test_that("reading status actions explain their scope", {
-  html <- htmltools::renderTags(read_actions_ui("The R Blog"))$html
-
-  testthat::expect_match(html, 'id="mark_all_read"', fixed = TRUE)
-  testthat::expect_match(html, 'id="mark_older_read"', fixed = TRUE)
-  testthat::expect_match(html, "The R Blog", fixed = TRUE)
-  testthat::expect_match(html, "in every view", fixed = TRUE)
+testthat::test_that("bulk actions say how many stories they change", {
+  choices <- function(...) {
+    ui <- xml2::read_html(as.character(shiny::div(read_action_choices_ui(...))))
+    xml2::xml_text(xml2::xml_find_all(ui, ".//p | .//button"), trim = TRUE)
+  }
+  testthat::expect_identical(
+    choices(1234L, 1L),
+    c(
+      "Applies to all feeds in every view.",
+      "Mark 1,234 stories as read",
+      "Mark 1 story older than a day as read"
+    )
+  )
+  testthat::expect_identical(
+    choices(2L, 0L, "The R Blog"),
+    c("Applies to The R Blog in every view.", "Mark 2 stories as read")
+  )
+  testthat::expect_identical(
+    choices(0L, 0L, "The R Blog"),
+    "Nothing is unread in The R Blog."
+  )
 })
 
 testthat::test_that("the toolbar shows each story state and its shortcut", {
