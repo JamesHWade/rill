@@ -198,3 +198,24 @@ testthat::test_that("the bulk cutoff excludes stories that arrived later", {
     )
   }
 })
+
+testthat::test_that("unread stories keep the order of the whole Library", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    ids <- store_list_entries(store, "reader", view = "all")$entry_id
+    store_mark_opened(store, "reader", ids[[2L]])
+    store_mark_opened(store, "reader", ids[[4L]])
+    store_mark_unread(store, "reader", ids[[4L]])
+
+    for (sort in c("newest", "oldest", "recently_added", "feed", "title")) {
+      listed <- \(view) {
+        store_list_entries(store, "reader", view = view, sort = sort)$entry_id
+      }
+      testthat::expect_identical(
+        listed("unread"),
+        setdiff(listed("all"), ids[[2L]]),
+        info = paste(backend, sort)
+      )
+    }
+  }
+})

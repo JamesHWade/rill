@@ -181,7 +181,7 @@ store_mark_entries_read <- function(
       store$pool,
       paste(
         "WITH authorized AS (SELECT e.entry_id, e.feed_id",
-        library_from_sql(),
+        library_from_sql(state = TRUE),
         "WHERE",
         scope$sql,
         "AND",

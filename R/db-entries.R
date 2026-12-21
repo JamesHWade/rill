@@ -55,6 +55,7 @@ store_list_entries <- function(
       clauses,
       switch(
         view,
+        unread = library_unread_sql(),
         starred = "s.starred",
         saved = "s.saved"
       )
@@ -63,9 +64,7 @@ store_list_entries <- function(
     query <- function(recent) {
       if (recent) {
         date <- if (sort == "newest") entry_date_sql() else "e.inserted_at"
-        clauses <- c(clauses, library_unread_sql(), library_recent_sql(date))
-      } else if (unread) {
-        clauses <- c(clauses, "s.read_at IS NULL")
+        clauses <- c(clauses, library_recent_sql(date))
       }
       DBI::dbGetQuery(
         store$pool,
@@ -76,8 +75,7 @@ store_list_entries <- function(
           "f.title AS source_feed_title, f.site_url, sub.folder,",
           "s.read_at, s.read_reason, COALESCE(s.starred, false) AS starred,",
           "COALESCE(s.saved, false) AS saved, s.last_opened_at",
-          library_from_sql(),
-          "LEFT JOIN entry_state s ON s.entry_id = e.entry_id AND s.reader_id = $1",
+          library_from_sql(state = TRUE),
           "WHERE",
           paste(clauses, collapse = " AND "),
           "ORDER BY",
@@ -246,20 +244,23 @@ entry_date_sql <- function() {
   "COALESCE(e.published_at, e.inserted_at)"
 }
 
-# Adding zero to a date keeps PostgreSQL from sorting by walking its index.
+# `indexed = FALSE` is for unread stories only, whose `read_at` is always NULL.
+# Naming it changes no order, but makes PostgreSQL leave out read stories before
+# it sorts, instead of sorting the Library and checking stories one at a time.
 entry_sort_sql <- function(sort, indexed = TRUE) {
-  zero <- if (indexed) "" else " + interval '0'"
-  effective <- paste0(entry_date_sql(), zero)
+  by <- function(date) {
+    if (indexed) date else paste0("COALESCE(s.read_at, ", date, ")")
+  }
+  effective <- by(entry_date_sql())
   switch(
     normalize_entry_sort(sort),
     newest = paste(effective, "DESC, e.entry_id"),
     oldest = paste(effective, "ASC, e.entry_id"),
-    recently_added = paste0(
-      "e.inserted_at",
-      zero,
-      " DESC, ",
+    recently_added = paste(
+      by("e.inserted_at"),
+      "DESC,",
       effective,
-      " DESC, e.entry_id"
+      "DESC, e.entry_id"
     ),
     feed = paste(
       paste0(

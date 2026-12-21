@@ -2902,7 +2902,7 @@
       "checksum": "961873e3e09fa82a611f878a9fb37e3b"
     },
     "R/orientation.R": {
-      "checksum": "2f44e9070113abb1b8b46629e284ecb5"
+      "checksum": "b57fba381068f5d556eef82a01f49408"
     },
     "R/polling.R": {
       "checksum": "66017af9405c9d69832992d94863093c"
@@ -2962,16 +2962,16 @@
       "checksum": "3349d7e0d0513f72eaafa5fb83e55091"
     },
     "R/db-entries.R": {
-      "checksum": "d8430003233dbbe20e6f19568b363bcc"
+      "checksum": "51aa4606d30d9aab3251fc2060b0aa75"
     },
     "R/db-feeds.R": {
-      "checksum": "d29d328db33472d2c704547e1d865227"
+      "checksum": "7427fa1fc0868da7f87272b5e84b08b5"
     },
     "R/db-migrations.R": {
       "checksum": "44b1469a985d7e5bc82bb479a86063d6"
     },
     "R/db-state.R": {
-      "checksum": "df022c5e53f5f32bad9479298ebc2c25"
+      "checksum": "ef1e75c1d9d900309347e7bcdf6d4341"
     },
     "R/document-render.R": {
       "checksum": "002287c31c6ba0f45d5120df2cb097ff"
@@ -3037,7 +3037,7 @@
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
     },
     "R/db-library.R": {
-      "checksum": "ea1309535fd99f8a8d09fa4fb9d7981b"
+      "checksum": "bdafb1348511999fae2404339319508d"
     },
     "inst/sql/018_fast_library.sql": {
       "checksum": "88814a82ae0df81fe463e7707e13c9bf"

@@ -9,10 +9,19 @@ entry_columns_sql <- function(include_content = TRUE, alias = "e") {
   paste0(alias, ".", columns, collapse = ", ")
 }
 
-library_from_sql <- function(reader = "$1") {
+# `state` adds the Reader's state as `s`, which `library_unread_sql()` needs.
+library_from_sql <- function(reader = "$1", state = FALSE) {
   paste(
     "FROM entries e JOIN feeds f ON f.feed_id = e.feed_id",
     "JOIN subscriptions sub ON sub.feed_id = e.feed_id AND sub.reader_id =",
+    reader,
+    if (state) library_state_sql(reader)
+  )
+}
+
+library_state_sql <- function(reader = "$1") {
+  paste(
+    "LEFT JOIN entry_state s ON s.entry_id = e.entry_id AND s.reader_id =",
     reader
   )
 }
@@ -33,12 +42,10 @@ library_visible_sql <- function(reader = "$1") {
   )
 }
 
-library_unread_sql <- function(reader = "$1") {
-  paste(
-    "NOT EXISTS (SELECT 1 FROM entry_state seen WHERE seen.reader_id =",
-    reader,
-    "AND seen.entry_id = e.entry_id AND seen.read_at IS NOT NULL)"
-  )
+# COALESCE hides the test from the planner. Its statistics say that a Reader who
+# has caught up has nothing unread, and it then reads new stories the slow way.
+library_unread_sql <- function() {
+  "COALESCE(s.read_at IS NULL, true)"
 }
 
 # An index finds recent unread stories at once, but it has to step over every
@@ -174,7 +181,7 @@ store_count_unread <- function(
         store$pool,
         paste(
           "SELECT count(*)::integer AS unread",
-          library_from_sql(),
+          library_from_sql(state = TRUE),
           "WHERE",
           scope$sql,
           "AND",
