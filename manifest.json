@@ -2872,7 +2872,7 @@
       "checksum": "1e4c517fca8371e50fbc80429f17db71"
     },
     "R/defuddle.R": {
-      "checksum": "d7d6b04971b3b5966d7877512075986e"
+      "checksum": "79813ffe0affd6c719a31c8bdd6af594"
     },
     "R/documents.R": {
       "checksum": "5dcf49da675db48e2493adc1bad1f409"
@@ -2974,7 +2974,7 @@
       "checksum": "d37178044a0a7c17b49bc97a95e6a3b9"
     },
     "R/document-render.R": {
-      "checksum": "ba0efb8a7ea5682e81c5e48c1685c296"
+      "checksum": "002287c31c6ba0f45d5120df2cb097ff"
     },
     "R/question-runtime.R": {
       "checksum": "cc1dfea3adb254eb87df4d198030e41b"

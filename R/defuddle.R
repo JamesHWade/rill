@@ -406,37 +406,17 @@ document_fallback <- function(entry, reason = "feed-content") {
 
 feed_content_markdown <- function(content, source_url) {
   has_html <- grepl("<[A-Za-z][A-Za-z0-9-]*([[:space:]][^<>]*)?/?>", content)
-  html <- commonmark::markdown_html(
-    content,
-    footnotes = TRUE,
-    extensions = c("table", "strikethrough", "autolink", "tasklist")
-  )
-  parsed <- xml2::read_html(paste0("<div>", html, "</div>"))
-  links_changed <- FALSE
-  nodes <- xml2::xml_find_all(parsed, ".//*[@href or @src or @poster]")
-  for (node in nodes) {
-    for (attribute in intersect(
-      names(xml2::xml_attrs(node)),
-      c("href", "src", "poster")
-    )) {
-      destination <- xml2::xml_attr(node, attribute)
-      if (attribute == "href" && startsWith(destination, "#")) {
-        next
-      }
-      absolute <- xml2::url_absolute(destination, source_url)
-      links_changed <- links_changed || !identical(destination, absolute)
-      xml2::xml_attr(node, attribute) <- absolute
-    }
+  html <- if (has_html && !has_markdown_syntax(content)) {
+    content
+  } else {
+    commonmark::markdown_html(
+      content,
+      footnotes = TRUE,
+      extensions = c("table", "strikethrough", "autolink", "tasklist")
+    )
   }
-  html <- paste(
-    vapply(
-      xml2::xml_children(xml2::xml_find_first(parsed, ".//body")),
-      as.character,
-      character(1)
-    ),
-    collapse = "\n"
-  )
-  html <- sanitize_rendered_html(html)
+  relative <- has_relative_destinations(html)
+  html <- sanitize_rendered_html(html, source_url)
   parsed <- xml2::read_html(paste0("<div>", html, "</div>"))
   if (
     !nzchar(trimws(xml2::xml_text(parsed))) &&
@@ -453,10 +433,30 @@ feed_content_markdown <- function(content, source_url) {
       class = "rill_document_invalid"
     )
   }
-  if (!has_html && !links_changed) {
+  if (!has_html && !relative) {
     return(content)
   }
-  html
+  html_as_markdown_block(html)
+}
+
+# Feeds carry HTML, but some publish Markdown with HTML embedded in it. Text
+# that opens with a tag is always HTML.
+has_markdown_syntax <- function(content) {
+  !grepl("^\\s*<[A-Za-z!]", content) &&
+    grepl(
+      "(^|\n) {0,3}(#{1,6}|[-*+]|>|```)( |\\w|$)|\\]\\(|\\]\\[|\\*\\*\\w|<(https?|mailto):",
+      content,
+      perl = TRUE
+    )
+}
+
+has_relative_destinations <- function(html) {
+  parsed <- xml2::read_html(paste0("<div>", html, "</div>"))
+  destinations <- xml2::xml_text(xml2::xml_find_all(
+    parsed,
+    ".//@href | .//@src | .//@poster"
+  ))
+  any(!grepl("^([A-Za-z][A-Za-z0-9+.-]*:|#)", trimws(destinations)))
 }
 
 save_prepared_document <- function(store, reader_id, previous, document) {

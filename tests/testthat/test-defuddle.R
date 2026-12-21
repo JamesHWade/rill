@@ -166,11 +166,11 @@ testthat::test_that("resolving source URLs keeps in-document fragment links loca
 
   testthat::expect_identical(
     xml2::xml_attr(xml2::xml_find_all(html, ".//a"), "href"),
-    c("#notes", "#details")
+    c("#user-content-notes", "#user-content-details")
   )
   testthat::expect_identical(
     xml2::xml_attr(xml2::xml_find_all(html, ".//h2"), "id"),
-    c("notes", "details")
+    c("user-content-notes", "user-content-details")
   )
   testthat::expect_identical(
     xml2::xml_attr(xml2::xml_find_all(html, ".//img"), "src"),
@@ -195,7 +195,7 @@ testthat::test_that("resolving source URLs keeps generated footnotes local", {
       ),
       "href"
     ),
-    c("#fn-note", "#fnref-note")
+    c("#user-content-fn-note", "#user-content-fnref-note")
   )
   testthat::expect_identical(
     xml2::xml_attr(xml2::xml_find_all(html, ".//img"), "src"),
@@ -276,6 +276,49 @@ testthat::test_that("feed copies recognize HTML tag boundaries", {
     )
     testthat::expect_match(xml2::xml_text(html), "Read this.", fixed = TRUE)
   }
+})
+
+testthat::test_that("feed HTML is never read as Markdown", {
+  entry <- as.list(sample_rill_data()$entries[1, , drop = FALSE])
+  entry$feed_content <- paste(
+    "<div>",
+    "    <p>First 2*3*4</p>",
+    "",
+    "    <p>Second</p>",
+    "",
+    "    <pre><code>one",
+    "",
+    "",
+    "    *two*</code></pre>",
+    "</div>",
+    sep = "\n"
+  )
+
+  document <- document_fallback(entry)
+  html <- xml2::read_html(as.character(render_document(document)))
+
+  testthat::expect_identical(
+    xml2::xml_text(xml2::xml_find_all(html, ".//p")),
+    c("First 2*3*4", "Second")
+  )
+  testthat::expect_identical(
+    xml2::xml_text(xml2::xml_find_all(html, ".//pre")),
+    "one\n\n\n    *two*"
+  )
+  testthat::expect_length(xml2::xml_find_all(html, ".//em"), 0L)
+})
+
+testthat::test_that("feed HTML keeps text that has no element of its own", {
+  html <- xml2::read_html(feed_content_markdown(
+    "1986. A great <em>year</em> for wine<br>\n<br>\n    and films",
+    "https://example.com/article"
+  ))
+
+  testthat::expect_identical(
+    gsub("\\s+", " ", xml2::xml_text(html)),
+    "1986. A great year for wine and films"
+  )
+  testthat::expect_length(xml2::xml_find_all(html, ".//ol | .//pre"), 0L)
 })
 
 testthat::test_that("feed fallbacks retain article structure safely", {
