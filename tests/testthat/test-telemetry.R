@@ -197,15 +197,13 @@ testthat::test_that("a real worker exports extraction on its parent preparation 
     OTEL_EXPORTER_OTLP_TRACES_FILE_ALIAS = file.path(directory, "alias.jsonl")
   ))
   store <- preparation_test_store()
+  store$memory$entries$url[[1L]] <- "http://localhost/private-article"
   entry <- as.list(store$memory$entries[1, , drop = FALSE])
   record <- otelsdk::with_otel_record(
     {
       job <- start_article_preparation(
         store,
-        list(
-          defuddle_backend = "local",
-          defuddle_command = "rill-no-such-extractor"
-        ),
+        list(defuddle_backend = "local"),
         "reader",
         entry$entry_id
       )
@@ -220,7 +218,7 @@ testthat::test_that("a real worker exports extraction on its parent preparation 
     what = "traces"
   )
 
-  testthat::expect_identical(record$value$failure$code, "extractor_missing")
+  testthat::expect_identical(record$value$failure$code, "extraction_failed")
   spans <- read_telemetry_spans(path)
   worker <- spans$article.worker.extract
   testthat::expect_identical(
@@ -235,7 +233,7 @@ testthat::test_that("a real worker exports extraction on its parent preparation 
   testthat::expect_identical(record$traces$article.prepare$status, "error")
   testthat::expect_no_match(
     paste(readLines(path), collapse = "\n"),
-    "example.com|rill-no-such-extractor|exception.stacktrace"
+    "localhost|private-article|exception.stacktrace"
   )
 })
 testthat::test_that("browser timing follows replacement article nodes exactly once", {

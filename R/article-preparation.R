@@ -436,8 +436,7 @@ start_article_preparation <- function(
     c(
       "defuddle_backend",
       "defuddle_base_url",
-      "defuddle_api_key",
-      "defuddle_command"
+      "defuddle_api_key"
     )
   )]
   process <- tryCatch(

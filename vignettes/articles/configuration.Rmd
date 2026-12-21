@@ -62,8 +62,7 @@ article explains what each feature sends to the provider.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DEFUDDLE_BACKEND` | `hosted` | `hosted` sends public article URLs to the Defuddle API. `local` runs a Defuddle command inside your installation. |
-| `DEFUDDLE_COMMAND` | `defuddle` | Command for the `local` backend: `bundled` for the copy shipped with Rill (needs Node.js 18+ or Deno 2+), `defuddle` for a global npm install, or a path to an executable. |
+| `DEFUDDLE_BACKEND` | `hosted` | `hosted` sends public article URLs to the Defuddle API. `local` runs the copy of Defuddle that ships with Rill inside your installation (needs Node.js 18+ or Deno 2+). |
 | `DEFUDDLE_API_KEY` | unset | Optional key for the hosted API. |
 | `DEFUDDLE_BASE_URL` | `https://defuddle.md` | Hosted API address. |
 | `RILL_CAPTURE_TOKEN` | unset | Turns on `POST /api/v1/captures` for pages captured in your browser. Use a long random value. |

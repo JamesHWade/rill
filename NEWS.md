@@ -22,6 +22,10 @@
 
 * Rill now connects to feeds and article pages only at public addresses it looked up and checked beforehand, so a host name can't be pointed at your private network between the check and the request. These connections don't use an HTTP proxy (#131).
 
+* An extracted article no longer replaces a feed's copy that holds much more of the story, for example when the page answers with a cookie notice, a bot check, or only the opening (#130).
+
+* Local extraction (`DEFUDDLE_BACKEND=local`) always uses the copy of Defuddle that ships with Rill. `DEFUDDLE_COMMAND` is gone, because a separately installed command fetches pages without Rill's address checks (#131).
+
 * Orientation finishes again when you have many unread stories. Its list of stories was being split into pieces, and fetching them used up the update's requests before it could make picks (#115).
 
 * Orientation updates get more room: 6 model requests, 160,000 tokens, and three minutes, so an update with many unread stories can still correct a rejected quote and finish (#116).

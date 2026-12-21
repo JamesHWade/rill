@@ -8,7 +8,7 @@ const output = path.resolve(directory, "../../inst/defuddle");
 await mkdir(output, { recursive: true });
 const result = await build({
   absWorkingDir: directory,
-  entryPoints: ["node_modules/defuddle/dist/cli.js"],
+  entryPoints: ["extract.mjs"],
   outfile: path.join(output, "defuddle.cjs"),
   bundle: true,
   platform: "node",

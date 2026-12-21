@@ -6,6 +6,7 @@ testthat::test_that("extracted date text does not prevent saving a reading copy"
     entry <- as.list(entries[index, , drop = FALSE])
     entry$entry_id <- entry$external_id <- paste0("publication-date-", index)
     entry$url <- paste0("https://example.org/publication-date-", index)
+    entry$feed_content <- "Teaser."
     store_upsert_entries(store, as.data.frame(entry))
     testthat::local_mocked_bindings(fetch_defuddled_markdown = function(...) {
       paste(
@@ -39,6 +40,7 @@ testthat::test_that("PostgreSQL preparation claims deduplicate and reject stale 
   entry$entry_id <- "background-entry"
   entry$external_id <- "background-entry"
   entry$url <- "https://example.org/background-entry"
+  entry$feed_content <- "Teaser."
   entry$published_at <- utc_now()
   store_upsert_entries(store, as.data.frame(entry))
   fallback <- reading_document(store, "reader", entry)

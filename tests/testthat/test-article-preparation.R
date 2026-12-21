@@ -172,7 +172,7 @@ testthat::test_that("workers receive only public entry and extraction settings",
   })
   config <- list(
     defuddle_backend = "local",
-    defuddle_command = "defuddle",
+    defuddle_base_url = "https://defuddle.md",
     database_url = "private-db",
     auth0_client_secret = "private-auth",
     agent_api_key = "private-model"
@@ -181,7 +181,7 @@ testthat::test_that("workers receive only public entry and extraction settings",
   withr::defer(close_article_preparation(job))
   testthat::expect_named(
     request$config,
-    c("defuddle_backend", "defuddle_command")
+    c("defuddle_backend", "defuddle_base_url")
   )
   testthat::expect_identical(request$entry$entry_id, id)
   testthat::expect_no_match(
@@ -192,12 +192,10 @@ testthat::test_that("workers receive only public entry and extraction settings",
 
 testthat::test_that("the real article worker reports failure without discarding its feed copy", {
   store <- preparation_test_store()
+  store$memory$entries$url[[1L]] <- "http://localhost/article"
   entry <- as.list(store$memory$entries[1, , drop = FALSE])
   fallback <- reading_document(store, "reader", entry)
-  config <- list(
-    defuddle_backend = "local",
-    defuddle_command = "rill-test-no-such-extractor"
-  )
+  config <- list(defuddle_backend = "local")
   job <- start_article_preparation(store, config, "reader", entry$entry_id)
   withr::defer(close_article_preparation(job))
   testthat::expect_type(job, "list")
@@ -205,7 +203,7 @@ testthat::test_that("the real article worker reports failure without discarding 
   messages <- testthat::capture_messages({
     result <- poll_article_preparation(job, store, config)
   })
-  testthat::expect_identical(result$failure$code, "extractor_missing")
+  testthat::expect_identical(result$failure$code, "extraction_failed")
   testthat::expect_match(messages, result$failure$reference, fixed = TRUE)
   testthat::expect_identical(
     store_get_document(store, "reader", entry$entry_id)$document_id,

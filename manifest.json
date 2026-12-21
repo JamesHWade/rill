@@ -2761,10 +2761,10 @@
       "checksum": "3f80dc51d967299855400561a88ebbd6"
     },
     "inst/defuddle/defuddle.cjs": {
-      "checksum": "0a947373a43e3d7ed875aac55695f795"
+      "checksum": "c88ad63a7440735315bd2fecaccee674"
     },
     "inst/defuddle/LICENSES.txt": {
-      "checksum": "22c5864f46effa673b70cf8af3094b96"
+      "checksum": "33d8d38e3dc5f50cf77b8a930945c9b3"
     },
     "inst/defuddle/version.txt": {
       "checksum": "b38630ea116d02ff1c8e90bd7437eb56"
@@ -2860,19 +2860,19 @@
       "checksum": "0e3d8d2ca4b3108fe9cc730f8d53796e"
     },
     "R/article-preparation.R": {
-      "checksum": "8d40a5c5ae66cf3813223f9c3ba86610"
+      "checksum": "01cf6a51093a90ccfe29b290590ba6da"
     },
     "R/capture.R": {
       "checksum": "abcb82a29dd76278aefe85555c4f369a"
     },
     "R/config.R": {
-      "checksum": "e6af9935a176a2750d29f9372071f22e"
+      "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
     },
     "R/db.R": {
       "checksum": "a3f8053ae8c3f50fccea9cee4654694c"
     },
     "R/defuddle.R": {
-      "checksum": "79813ffe0affd6c719a31c8bdd6af594"
+      "checksum": "09728baf0c744b56c147ee23452b364e"
     },
     "R/documents.R": {
       "checksum": "5dcf49da675db48e2493adc1bad1f409"
