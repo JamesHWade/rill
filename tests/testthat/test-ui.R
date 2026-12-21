@@ -252,6 +252,22 @@ testthat::test_that("feed management exposes OPML import and export", {
   testthat::expect_no_match(inactive, 'id="unsubscribe_feed"', fixed = TRUE)
 })
 
+testthat::test_that("the Reader sees where Rill is looking for a Feed", {
+  testthat::expect_null(feed_search_ui(list(status = "idle")))
+  html <- as.character(feed_search_ui(list(
+    status = "looking",
+    address = "<b>example.com"
+  )))
+  testthat::expect_match(html, "Looking for a feed at", fixed = TRUE)
+  testthat::expect_match(html, "&lt;b&gt;example.com", fixed = TRUE)
+  testthat::expect_match(html, "Stop looking", fixed = TRUE)
+  testthat::expect_match(
+    as.character(feed_manager_ui(NULL, address = "example.com")),
+    'value="example.com"',
+    fixed = TRUE
+  )
+})
+
 testthat::test_that("populated story output remains a scroll container", {
   styles <- paste(
     readLines(rill_package_file("app", "www", "styles.css"), warn = FALSE),

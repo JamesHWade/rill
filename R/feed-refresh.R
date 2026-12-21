@@ -43,9 +43,7 @@ start_feed_refresh <- function(
     },
     add = TRUE
   )
-  package_path <- getNamespaceInfo(asNamespace("rill"), "path")
-  development <- file.exists(file.path(package_path, "R", "feed-refresh.R"))
-  process <- launch_feed_refresh(request, directory, package_path, development)
+  process <- launch_feed_refresh(request, directory)
   launched <- TRUE
   list2env(
     list(
@@ -60,9 +58,20 @@ start_feed_refresh <- function(
   )
 }
 
-launch_feed_refresh <- function(request, directory, package_path, development) {
+launch_feed_refresh <- function(request, directory) {
+  start_worker(
+    "run_background_feed_refresh",
+    list(request, directory),
+    directory
+  )
+}
+
+# Runs one of Rill's functions, given by name, in an R process of its own.
+start_worker <- function(run, arguments, directory) {
+  package_path <- getNamespaceInfo(asNamespace("rill"), "path")
+  development <- file.exists(file.path(package_path, "R", "feed-refresh.R"))
   callr::r_bg(
-    function(request, directory, package_path, development) {
+    function(run, arguments, package_path, development) {
       if (development) {
         pkgload::load_all(
           package_path,
@@ -73,12 +82,9 @@ launch_feed_refresh <- function(request, directory, package_path, development) {
       } else {
         loadNamespace("rill", lib.loc = dirname(package_path))
       }
-      get("run_background_feed_refresh", asNamespace("rill"))(
-        request,
-        directory
-      )
+      do.call(get(run, asNamespace("rill")), arguments)
     },
-    args = list(request, directory, package_path, development),
+    args = list(run, arguments, package_path, development),
     supervise = TRUE,
     user_profile = FALSE,
     stdout = file.path(directory, "stdout"),

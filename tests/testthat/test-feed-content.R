@@ -66,6 +66,22 @@ testthat::test_that("untitled posts are named after their opening words", {
   )
 })
 
+testthat::test_that("an untitled post's summary goes on from its title", {
+  post <- "Just landed in Berlin. The weather is lovely."
+  testthat::expect_identical(opening_words(post), "Just landed in Berlin.")
+  testthat::expect_identical(
+    text_after_opening(post),
+    "The weather is lovely."
+  )
+  testthat::expect_identical(text_after_opening("Good morning!"), NA_character_)
+  testthat::expect_identical(text_after_opening(NA_character_), NA_character_)
+
+  long <- paste(rep("word", 40L), collapse = " ")
+  opening <- sub("\u2026$", "", opening_words(long))
+  rest <- sub("^\u2026", "", text_after_opening(long))
+  testthat::expect_identical(paste(opening, rest), long)
+})
+
 testthat::test_that("audio and video attached to a story play in its article", {
   article <- function(item) {
     rss <- paste0(

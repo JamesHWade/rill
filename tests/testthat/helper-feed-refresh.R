@@ -4,12 +4,9 @@ local_feed_refresh_worker <- function(
   .env = parent.frame()
 ) {
   testthat::local_mocked_bindings(
-    launch_feed_refresh = function(
-      request,
-      directory,
-      package_path,
-      development
-    ) {
+    launch_feed_refresh = function(request, directory) {
+      package_path <- getNamespaceInfo(asNamespace("rill"), "path")
+      development <- file.exists(file.path(package_path, "R", "feed-refresh.R"))
       callr::r_bg(
         function(request, directory, package_path, development, delay, gate) {
           if (development) {

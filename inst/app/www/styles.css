@@ -2824,6 +2824,19 @@ div.story-list.shiny-html-output {
   color: var(--muted);
 }
 
+.feed-search-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.feed-search-progress p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .feed-choices {
   display: grid;
   justify-items: start;
@@ -2939,7 +2952,9 @@ div.story-list.shiny-html-output {
 
 /* Notifications ----------------------------------------------------------- */
 
-.shiny-notification {
+.shiny-notification.shiny-notification {
+  margin-block: 8px;
+  padding: 14px 3rem 14px 18px;
   border: 1px solid var(--line) !important;
   border-left: 4px solid var(--green) !important;
   border-radius: 8px !important;
@@ -3353,16 +3368,17 @@ div.story-list.shiny-html-output {
     grid-column: 1 / -1;
   }
 
-  #shiny-notification-panel {
+  /* bslib repeats the id to outrank Shiny, so this has to as well. */
+  #shiny-notification-panel#shiny-notification-panel {
     right: 10px;
     bottom: calc(3.5rem + 12px + env(safe-area-inset-bottom));
     left: 10px;
     width: auto;
   }
 
-  .shiny-notification {
+  .shiny-notification.shiny-notification {
     width: 100% !important;
-    margin-inline: 0 !important;
+    margin: 8px 0 0;
   }
 
   .modal-dialog {

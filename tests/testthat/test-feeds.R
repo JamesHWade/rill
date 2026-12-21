@@ -502,17 +502,8 @@ testthat::test_that("re-adding a Feed restores its saved folder", {
   store_move_feed(store, "reader", feed$feed_id, "Research")
   store_unsubscribe_feed(store, "reader", feed$feed_id)
 
-  testthat::local_mocked_bindings(
-    find_feed = function(url) {
-      list(
-        feed = feed,
-        entries = empty_entries(),
-        not_modified = FALSE
-      )
-    }
-  )
-
-  ingest_feed_url(store, "reader", feed$feed_url)
+  found <- list(feed = feed, entries = empty_entries(), not_modified = FALSE)
+  add_found_feed(store, "reader", found)
 
   restored <- store_list_feeds(store, "reader")
   restored <- restored[restored$feed_id == feed$feed_id, , drop = FALSE]
@@ -529,9 +520,7 @@ testthat::test_that("refresh counts new entries without counting updates again",
   )
   parsed <- parse_feed_document(xml, "https://example.com/rss")
   parsed$not_modified <- FALSE
-  testthat::local_mocked_bindings(find_feed = function(...) parsed)
-
-  first <- ingest_feed_url(store, "reader", "https://example.com/rss")
+  first <- add_found_feed(store, "reader", parsed)
   testthat::expect_identical(first$added, 1L)
   parsed$entries$title <- "Updated title"
   second <- store_save_fetched_feed(store, parsed, first$feed)

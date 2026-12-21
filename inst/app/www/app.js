@@ -339,6 +339,17 @@
       setAppBusy(false);
       announceLibraryReady();
     });
+    // "Stop looking" and a site's Feeds go away once they're used.
+    events.on("shiny:value.rillFeedSearchFocus", function (event) {
+      if (event.name !== "feed_search") return;
+      const region = document.getElementById("feed_search");
+      if (!region.contains(document.activeElement)) return;
+      window.requestAnimationFrame(function () {
+        if (!focusWasLost()) return;
+        const next = region.querySelector("button") || document.getElementById("new_feed_url");
+        next?.focus({ preventScroll: true });
+      });
+    });
     events.on("shiny:value.rillLibraryReady", function (event) {
       if (event.name === "story_list") announceLibraryReady();
     });
@@ -1624,6 +1635,14 @@
     event.preventDefault();
   }
 
+  function submitFeedAddress(event) {
+    if (event.key !== "Enter" || event.isComposing || event.target.id !== "new_feed_url") return;
+    event.preventDefault();
+    // Shiny waits for a pause in typing unless the field says it has changed.
+    event.target.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("add_feed")?.click();
+  }
+
   function handleShortcut(event) {
     if (
       event.defaultPrevented ||
@@ -2431,6 +2450,7 @@
   // the menu is closed. Rill has to see the key first.
   window.addEventListener("keydown", handleAskRillEscape, true);
   document.addEventListener("keydown", handleShortcut);
+  document.addEventListener("keydown", submitFeedAddress);
   document.addEventListener("click", handleSkipLink);
   // `toggle` doesn't bubble. The server reads the open Groups when it
   // re-renders the Library, so expanded Groups survive count updates.
