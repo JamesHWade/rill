@@ -234,6 +234,15 @@ settings_menu_ui <- function(config) {
       )
     },
     shiny::uiOutput(shiny::NS("access_requests", "launcher")),
+    shiny::tags$section(
+      class = "shortcut-help-entry",
+      shiny::tags$button(
+        type = "button",
+        class = "btn-link",
+        onclick = "rillShowShortcuts()",
+        "Keyboard shortcuts"
+      )
+    ),
     identity_sign_out_ui(config)
   )
 }

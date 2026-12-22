@@ -1,0 +1,21 @@
+{
+  "name": "Rill",
+  "description": "A calm reader for the sites you follow",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#fffdf7",
+  "theme_color": "#fffdf7",
+  "icons": [
+    {
+      "src": "rill-otter-mark.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

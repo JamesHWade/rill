@@ -146,32 +146,135 @@ rill_reading_otter <- function(class) {
   )
 }
 
-appearance_control_ui <- function() {
-  options <- list(
-    system = list(icon = "circle-half", label = "System"),
-    light = list(icon = "sun", label = "Light"),
-    dark = list(icon = "moon-stars", label = "Dark")
-  )
-
+# A row of choices that the browser keeps for this device. `app.js` reads and
+# saves them, so no Shiny input is involved. Each choice is a label, or a label
+# with an icon.
+choice_control_ui <- function(name, legend, choices, selected, legend_class) {
   shiny::tags$fieldset(
-    class = "appearance-control",
-    shiny::tags$legend(class = "visually-hidden", "Appearance"),
-    lapply(names(options), function(value) {
-      option <- options[[value]]
-      input_id <- paste0("rill-theme-", value)
+    class = "choice-control",
+    shiny::tags$legend(class = legend_class, legend),
+    lapply(names(choices), function(value) {
+      id <- paste(name, value, sep = "-")
       shiny::tags$label(
-        class = "appearance-option",
-        `for` = input_id,
+        class = "choice-option",
+        `for` = id,
         shiny::tags$input(
-          id = input_id,
+          id = id,
           type = "radio",
-          name = "rill_theme_mode",
+          name = name,
           value = value,
-          checked = if (identical(value, "system")) NA else NULL
+          checked = if (identical(value, selected)) NA
         ),
-        bsicons::bs_icon(option$icon),
-        option$label
+        choices[[value]]
       )
     })
+  )
+}
+
+appearance_control_ui <- function() {
+  choice_control_ui(
+    "rill_theme_mode",
+    "Appearance",
+    list(
+      system = shiny::tagList(bsicons::bs_icon("circle-half"), "System"),
+      light = shiny::tagList(bsicons::bs_icon("sun"), "Light"),
+      dark = shiny::tagList(bsicons::bs_icon("moon-stars"), "Dark")
+    ),
+    selected = "system",
+    legend_class = "visually-hidden"
+  )
+}
+
+text_settings_ui <- function() {
+  size <- function(label, class) {
+    shiny::tagList(
+      shiny::tags$span(class = class, `aria-hidden` = "true", "A"),
+      shiny::tags$span(class = "visually-hidden", label)
+    )
+  }
+  rill_menu(
+    icon_button("Text settings", "type", id = "rill-text-settings"),
+    class = "text-settings",
+    choice_control_ui(
+      "rill_text_size",
+      "Text size",
+      list(
+        small = size("Small", "size-small"),
+        medium = size("Medium", "size-medium"),
+        large = size("Large", "size-large"),
+        larger = size("Larger", "size-larger")
+      ),
+      selected = "medium",
+      legend_class = "choice-legend"
+    ),
+    choice_control_ui(
+      "rill_text_face",
+      "Typeface",
+      list(
+        serif = shiny::tags$span(class = "face-serif", "Serif"),
+        sans = "Sans"
+      ),
+      selected = "serif",
+      legend_class = "choice-legend"
+    ),
+    shiny::tags$div(
+      class = "text-width",
+      choice_control_ui(
+        "rill_text_width",
+        "Line length",
+        list(narrow = "Short", medium = "Medium", wide = "Long"),
+        selected = "medium",
+        legend_class = "choice-legend"
+      )
+    )
+  )
+}
+
+shortcut_help_ui <- function() {
+  group <- function(title, ...) {
+    keys <- list(...)
+    shiny::tagList(
+      shiny::tags$h3(title),
+      shiny::tags$dl(
+        lapply(keys, function(key) {
+          shiny::tags$div(
+            shiny::tags$dt(lapply(key[-1L], shiny::tags$kbd)),
+            shiny::tags$dd(key[[1L]])
+          )
+        })
+      )
+    )
+  }
+  shiny::tags$dialog(
+    id = "rill-shortcuts",
+    class = "shortcut-help",
+    `aria-labelledby` = "rill-shortcuts-title",
+    shiny::tags$header(
+      shiny::tags$h2(id = "rill-shortcuts-title", "Keyboard shortcuts"),
+      shiny::tags$form(
+        method = "dialog",
+        shiny::tags$button(
+          type = "submit",
+          class = "btn-close",
+          `aria-label` = "Close"
+        )
+      )
+    ),
+    group(
+      "Moving around",
+      c("Next story", "J"),
+      c("Previous story", "K"),
+      c("Close what's open, one step at a time", "Esc"),
+      c("Show this list", "?")
+    ),
+    group(
+      "With a story",
+      c("Star or unstar", "F"),
+      c("Save or unsave", "S"),
+      c("Mark read or unread", "M"),
+      c("Open the original in a new tab", "O"),
+      c("Open or close Ask Rill", "A")
+    ),
+    shiny::tags$p("Shortcuts pause while you type in a field.")
   )
 }
