@@ -108,6 +108,7 @@ testthat::test_that("reading actions flush before refreshing library navigation"
 })
 
 testthat::test_that("background acquisition is queued after the reading copy is flushed", {
+  local_article_preparation_pause()
   withr::local_envvar(DATABASE_URL = "", RILL_ACTOR_ID = "reader")
   config <- rill_config()
   store <- preparation_test_store()
@@ -212,6 +213,7 @@ testthat::test_that("calendar captions distinguish UTC browsers from unavailable
 })
 
 testthat::test_that("Prepare uses the same local day as the visible queue", {
+  local_article_preparation_pause()
   withr::local_envvar(DATABASE_URL = "", TZ = "UTC")
   config <- rill_config()
   store <- rill_store(config)
@@ -352,6 +354,7 @@ testthat::test_that("cold and warm opens render while a real worker is still blo
 })
 
 testthat::test_that("successful feed refresh queues recent public article preparation", {
+  local_article_preparation_pause()
   withr::local_envvar(
     DATABASE_URL = "",
     RILL_ACTOR_ID = "reader",
@@ -2707,6 +2710,7 @@ testthat::test_that("calendar views filter the queue and clear the reader", {
 })
 
 testthat::test_that("preparing today queues acquisition and records the request", {
+  local_article_preparation_pause()
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()
   store <- preparation_test_store()
