@@ -480,6 +480,32 @@ testthat::test_that("invalid Source Evidence can be corrected before submission 
   )
 })
 
+testthat::test_that("a card shows its passage as the story does", {
+  source <- list(list(
+    document_id = "document-1",
+    entry_id = "entry-1",
+    dismissed = FALSE,
+    markdown = "Rill is a **feed reader**\nfor [slow](https://example.com) readers."
+  ))
+  cards <- rill_orientation_output_cards(
+    list(
+      status = "One pick is ready.",
+      question = "What is it for?",
+      cards = list(list(
+        document_id = "document-1",
+        interpretation = "It has a clear audience.",
+        why_now = "It is unread.",
+        evidence = "a **feed reader** for [slow](https://example.com) readers"
+      ))
+    ),
+    source
+  )
+  testthat::expect_identical(
+    cards[[1L]]$evidence,
+    "a feed reader for slow readers"
+  )
+})
+
 testthat::test_that("ellmer returns a rejected quotation to the model for correction", {
   store <- local_orientation_backend_store("memory", "reader-1")
   candidates <- orientation_candidates(store, "reader-1", limit = 1L)

@@ -168,7 +168,8 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
       "017_feed_url_aliases",
       "018_fast_library",
       "019_library_search",
-      "020_agent_run_kinds"
+      "020_agent_run_kinds",
+      "021_answer_evidence"
     )
   )
   testthat::expect_match(migrations$checksum, "^[0-9a-f]{64}$")
@@ -363,6 +364,7 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     terminal_reason = "complete",
     deputy_run_id = "deputy-run-17",
     response_text = "The complete response",
+    evidence = list(list(id = 1L, quote = "Exactly \u201cthis\u201d.")),
     finished_at = requested_at + 2
   )
   testthat::expect_identical(completed$status, "completed")
@@ -376,6 +378,10 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
   testthat::expect_identical(
     completed$response_text,
     "The complete response"
+  )
+  testthat::expect_identical(
+    completed$evidence,
+    list(list(id = 1L, quote = "Exactly \u201cthis\u201d."))
   )
   testthat::expect_identical(
     store_get_agent_run(store, "reader-1", first$run_id),

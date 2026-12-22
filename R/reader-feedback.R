@@ -110,6 +110,7 @@ feedback_target <- function(store, reader_id, kind, source) {
       } else {
         "unavailable"
       },
+      evidence = run$evidence,
       status = run$status
     )
   }
@@ -496,7 +497,17 @@ feedback_output_ui <- function(output) {
       )
     },
     if (store_scalar_string(output$response)) {
-      feedback_answer_ui(output$response)
+      feedback_answer_ui(
+        gsub("\\[\\^([0-9]+)\\]", "[\\1]", output$response)
+      )
+    },
+    if (length(output$evidence)) {
+      shiny::tagList(
+        shiny::tags$p(shiny::tags$strong("Source evidence")),
+        lapply(output$evidence, function(passage) {
+          shiny::tags$blockquote(paste0("[", passage$id, "] ", passage$quote))
+        })
+      )
     },
     lapply(output$cards, function(card) {
       shiny::tags$div(

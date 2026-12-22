@@ -19,8 +19,15 @@ Open a story and choose **Ask Rill**. The panel beside the story sends your
 question and the story's stored copy to the provider, and the footer names
 where it goes. Rill sends the first 120,000 bytes of the copy, about 20,000
 English words, and says so in the panel when a story is longer. The agent is
-told to quote the story word for word, to keep the story's claims apart from
-its own reading, and to say when the story doesn't answer the question.
+told to back its answer with passages from the story, to keep the story's
+claims apart from its own reading, and to say when the story doesn't answer the
+question.
+
+A number such as [1] in an answer opens the passage behind it, and **Show in
+story** finds that passage in the article. Rill looks up every passage in its
+copy of the story before the answer can use it, so the words you see are the
+story's own. Rill can't check that a passage supports the point made from it.
+That part is yours to judge. An answer without any passage says so.
 
 Each question runs with fixed limits: at most 8 model requests, 16 tool calls,
 200,000 tokens, US$2 of estimated cost, and five minutes. The cost limit
@@ -38,8 +45,9 @@ question at a time.
 
 Rill keeps a record of each question: the question, the answer, which copy of
 the story it used, and how it ended. When you open a story, the panel shows
-your latest questions about that copy, and a new question continues that
-conversation. **Reopen last answer** in the Library takes you to your latest
+your latest questions about that copy. A new question continues that
+conversation, so up to 40,000 bytes of it go to the provider again. **Reopen last
+answer** in the Library takes you to your latest
 answer. In the demo, these records last until R restarts.
 
 ## Orientation

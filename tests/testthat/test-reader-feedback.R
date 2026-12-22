@@ -381,6 +381,28 @@ testthat::test_that("feedback previews label source evidence separately from int
   )
 })
 
+testthat::test_that("feedback previews show the passages an answer cites", {
+  run <- list(
+    run_id = "run-1",
+    reader_id = "reader-1",
+    kind = "question",
+    status = "completed",
+    pinned_inputs = list(question = "Is it hot?"),
+    response_text = "Yes [^2].",
+    evidence = list(list(id = 2L, quote = "Fire is hot."))
+  )
+  store <- rill_store(list(demo_mode = TRUE, actor_id = "reader-1"))
+  target <- feedback_target(store, "reader-1", "question", run)
+  preview <- xml2::read_html(as.character(
+    feedback_output_ui(target$snapshot$output)
+  ))
+  testthat::expect_match(xml2::xml_text(preview), "Yes [2].", fixed = TRUE)
+  testthat::expect_identical(
+    xml2::xml_text(xml2::xml_find_all(preview, ".//blockquote")),
+    "[2] Fire is hot."
+  )
+})
+
 testthat::test_that("failed streamed text is available for rating only in its session until saved", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

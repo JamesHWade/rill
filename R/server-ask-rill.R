@@ -63,12 +63,24 @@ return_reader_question <- function(session, question) {
   )
 }
 
+show_ask_rill_note <- function(text) {
+  shiny::showNotification(text, type = "message")
+}
+
 # The panel follows the open Document: it shows that Document's questions and
 # answers, and joins an answer that is still on its way. Leaving a story only
 # stops watching. The answer finishes, and is there on return.
 #
 # `document()` is the open Document, and may fail when no story is open.
 # `orientation_selection()` is what led the Reader to it.
+#
+# The page sends these inputs:
+# * `reader_chat_user_input`, with `reader_chat_submission_id`, asks a question.
+# * `ask_passage`, a list of `quote` and an optional `question`, asks about text
+#   the Reader selected in the story. Send it with event priority. Rill ignores
+#   line breaks and spacing in the quote, but the words must be in the story.
+# * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
+# * `retry_agent_run` repeats a question that ended without an answer.
 #
 # The result is a list:
 # * `run()`: the newest question about the open Document, or NULL.
@@ -135,9 +147,12 @@ ask_rill_server <- function(
 
   watch_here <- function(live) {
     answer <- reader_chat_stream(session)
+    show <- function(text) {
+      answer$update(answer_markdown(text, live$evidence, streaming = TRUE))
+    }
     close_answer <<- answer$close
     unwatch <<- live$watch(
-      on_text = in_session(answer$update),
+      on_text = in_session(show),
       on_change = in_session(function(current) {
         run(current)
         if (!agent_run_ended(current)) {
@@ -145,8 +160,9 @@ ask_rill_server <- function(
         }
         if (identical(current$status, "completed")) {
           last_answer(current)
+          answer$update(answer_message(current))
         } else if (nzchar(live$text)) {
-          partials[[current$run_id]] <<- live$text
+          partials[[current$run_id]] <<- answer_plain_text(live$text)
         } else {
           answer$update("*No answer.*")
         }
@@ -154,7 +170,7 @@ ask_rill_server <- function(
       })
     )
     run(live$run)
-    answer$update(live$text)
+    show(live$text)
   }
 
   watch_elsewhere <- function(live) {
@@ -220,7 +236,7 @@ ask_rill_server <- function(
       }
       reader_chat_say(session, past$pinned_inputs$question, role = "user")
       if (answered) {
-        reader_chat_say(session, past$response_text %||% "*No answer.*")
+        reader_chat_say(session, answer_message(past))
       }
       if (newest) {
         if (identical(past$run_id, live$run$run_id)) {
@@ -250,9 +266,8 @@ ask_rill_server <- function(
     clear_reader_chat(session)
     show_document(document)
     return_reader_question(session, question)
-    shiny::showNotification(
-      "Rill is still answering your last question. Wait for it, or stop it.",
-      type = "message"
+    show_ask_rill_note(
+      "Rill is still answering your last question. Wait for it, or stop it."
     )
     invisible(NULL)
   }
@@ -342,6 +357,36 @@ ask_rill_server <- function(
   )
 
   shiny::observeEvent(
+    input$ask_passage,
+    {
+      request <- as.list(input$ask_passage)
+      current <- open_document()
+      passage <- if (!is.null(current) && store_scalar_string(request$quote)) {
+        evidence_passage(request$quote, evidence_text(current$markdown))
+      }
+      problem <- if (is.null(passage)) {
+        "Rill couldn't find that passage in this story. Select it again."
+      } else if (nchar(passage) > passage_question_max_characters()) {
+        "That's a long passage. Select a few sentences to ask about."
+      }
+      if (!is.null(problem)) {
+        show_ask_rill_note(problem)
+        return()
+      }
+      question <- passage_question(passage, request$question)
+      show_document(current)
+      reader_chat_say(session, question, role = "user")
+      request_count <<- request_count + 1L
+      ask(
+        question,
+        current,
+        request_key = rill_id("ask-passage", session_id, request_count)
+      )
+    },
+    ignoreInit = TRUE
+  )
+
+  shiny::observeEvent(
     input$retry_agent_run,
     {
       previous <- run()
@@ -375,8 +420,7 @@ ask_rill_server <- function(
     stop_answer(),
     ignoreInit = TRUE
   )
-  # While Rill answers about another story, its Stop button isn't in the
-  # composer.
+  # The composer has no Stop button while Rill answers about another story.
   shiny::observeEvent(input$stop_other_answer, stop_answer(), ignoreInit = TRUE)
 
   output$reader_agent_status <- shiny::renderUI({

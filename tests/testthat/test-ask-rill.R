@@ -158,6 +158,50 @@ testthat::test_that("a question pins its inputs, streams, and keeps its answer",
   testthat::expect_length(fakes$agents, 1L)
 })
 
+testthat::test_that("an answer is stored with the passages it uses", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  ask <- function() {
+    ask_rill(
+      store,
+      config,
+      reader_id = config$actor_id,
+      session_id = "session",
+      document = store$memory$documents[[1L]],
+      question = "What is it?",
+      request_key = rill_id("ask", stats::runif(1))
+    )
+  }
+  asked <- ask()
+  fakes$latest()$cite("On a phone", "Rill is a feed reader.")
+  fakes$latest()$say("A reader [^2].")
+  fakes$latest()$end()
+  wait_until(asked$live$ended)
+  testthat::expect_identical(
+    asked$live$run$evidence,
+    list(list(id = 2L, quote = "Rill is a feed reader."))
+  )
+
+  # The next question starts numbering again. This model answers before it
+  # looks anything up.
+  asked <- ask()
+  testthat::expect_identical(fakes$latest()$turns[[2L]]@text, "A reader.")
+  fakes$latest()$say("It has columns [^1].")
+  fakes$latest()$cite("Rill has three columns.")
+  fakes$latest()$end()
+  wait_until(asked$live$ended)
+  testthat::expect_identical(
+    asked$live$run$response_text,
+    "It has columns [^1]."
+  )
+  testthat::expect_identical(
+    asked$live$run$evidence,
+    list(list(id = 1L, quote = "Rill has three columns."))
+  )
+})
+
 testthat::test_that("a question continues the conversation about its Document", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()

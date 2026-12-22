@@ -113,6 +113,30 @@ testthat::test_that("only explicit acceptance creates isolated Reader Memory", {
   }
 })
 
+testthat::test_that("an interpretation accepts a passage copied from the page", {
+  store <- local_orientation_backend_store("memory", "reader")
+  access <- reader_memory_access(store, "reader")
+  captured <- capture_document(
+    store,
+    capture_test_payload(markdown = "Slow is **smooth**.\n\nSmooth is fast."),
+    "reader"
+  )
+  propose <- function(quote) {
+    reader_memory_propose(
+      access,
+      "Pace matters.",
+      "interpretation",
+      captured$document_id,
+      quote
+    )$anchor$quote
+  }
+  testthat::expect_identical(
+    propose("is smooth.\n\nSmooth"),
+    "is smooth. Smooth"
+  )
+  testthat::expect_error(propose("is"), class = "rill_memory_unavailable")
+})
+
 testthat::test_that("interpretations retain exact private Document passages", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader")
@@ -158,7 +182,10 @@ testthat::test_that("interpretations retain exact private Document passages", {
     saved <- reader_memory_accept(access, proposal)
     retained <- reader_memory_read(access, saved$memory_id)
     testthat::expect_identical(retained$kind, "interpretation")
-    testthat::expect_identical(retained$evidence[[1L]]$quote, quote)
+    testthat::expect_identical(
+      retained$evidence[[1L]]$quote,
+      evidence_text(quote)
+    )
     testthat::expect_identical(
       retained$evidence[[1L]]$document_id,
       document$document_id
@@ -363,7 +390,7 @@ testthat::test_that("Deputy gets only bound read-only memory context", {
   )
   testthat::expect_named(
     rill_agent_chat_call(agent, "get_tools", list()),
-    "reader_memory"
+    c("cite_passages", "reader_memory")
   )
   testthat::expect_match(
     rill_agent_chat_call(agent, "get_system_prompt"),

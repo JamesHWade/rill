@@ -9,3 +9,13 @@ testthat::test_that("the Reader sees how much of a long story Rill can use", {
     fixed = TRUE
   )
 })
+
+testthat::test_that("the greeting offers questions to start with", {
+  greeting <- xml2::read_html(commonmark::markdown_html(
+    as.character(ask_rill_greeting())
+  ))
+  testthat::expect_length(
+    xml2::xml_find_all(greeting, "//li/span[@class = 'suggestion submit']"),
+    3L
+  )
+})

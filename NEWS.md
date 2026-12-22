@@ -84,7 +84,15 @@
 
 * A question no longer stops an Orientation update or waits for it. Both run at the same time (#139).
 
+* Ask Rill shows the passages behind an answer. A number in the answer opens the exact words from the story, which Rill has looked up in its copy, and an answer without a passage says so (#122).
+
+* The Ask Rill panel suggests a few questions to start with (#142).
+
+* An interpretation in Reader Memory accepts a passage copied from the page. Links, bold text, and line breaks in the passage used to make Rill reject it (#122).
+
 * Orientation updates less often and wastes less. Reading a story during an update no longer discards it, an update needs three new stories or a used-up set of picks, updates are at least 30 minutes apart, and nothing is sent to the model when you have no unread stories (#140).
+
+* Orientation shows each passage as the story does, without Markdown, and no longer rejects a quotation over a line break or a curly quote (#122).
 
 * Ask Rill says why an answer failed, such as a rejected API key, a rate limit, or a provider that didn't reply. An answer that was finished when a limit tripped is kept, and a second Retry works (#141).
 
@@ -94,7 +102,7 @@
 
 * Ask Rill and Orientation work with models that have no published price, such as those served by Ollama. Token, request, and time limits still apply to them (#138).
 
-* Ask Rill's answers are asked to be short, to quote the story word for word, and to keep what the story says apart from Rill's own reading of it (#138).
+* Ask Rill's answers are asked to be short and to keep what the story says apart from Rill's own reading of it. They can no longer load images or other content from the web (#138).
 
 * Orientation finishes again when you have many unread stories. Its list of stories was being split into pieces, and fetching them used up the update's requests before it could make picks (#115).
 

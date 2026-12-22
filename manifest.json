@@ -2854,7 +2854,7 @@
       "checksum": "67caa83b6476783b01c398b937c3d078"
     },
     "R/agent.R": {
-      "checksum": "5abd2d1db220c2b798cb6cc3f1d35df9"
+      "checksum": "621b7b139942add19a2f356e7e278b93"
     },
     "R/app.R": {
       "checksum": "eb45bf304ac393b83e9629db8706f2a3"
@@ -2890,7 +2890,7 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "c6f9babacfa34e740202fcf22777f56d"
+      "checksum": "be2b9d99930fe30da9b94bd8dee3caab"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "1098460366837f07f1bb87e618b358e9"
@@ -2902,7 +2902,7 @@
       "checksum": "546dccd5cd1ffaa5f8d6e9b201c9145a"
     },
     "R/orientation.R": {
-      "checksum": "d8d33809f173a2fc193e84535e6e4710"
+      "checksum": "81c152b4d3d9ac0100352d890992731e"
     },
     "R/polling.R": {
       "checksum": "66017af9405c9d69832992d94863093c"
@@ -2932,7 +2932,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "37ad4c4362aa138247ff0085dd8f0c8c"
+      "checksum": "e59134867f61a90fb82daba78de52cf1"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -2947,13 +2947,13 @@
       "checksum": "30aaeef030997d8f24081430af128862"
     },
     "R/reader-memory.R": {
-      "checksum": "f07465a8ba6a3c83d4252daa24219733"
+      "checksum": "69906ee7873d9c61dee5a07bd09bd6f7"
     },
     "R/agent-run-storage.R": {
-      "checksum": "e8da06c490288b40d678040bdd194fba"
+      "checksum": "02d4f37822f4a9aaa74d737e336a701c"
     },
     "R/agent-run-terminalization.R": {
-      "checksum": "8756e90a0ee4a111339942abf09dc63b"
+      "checksum": "0a057c0b5c187249397a290cbb51fc8a"
     },
     "R/db-documents.R": {
       "checksum": "3349d7e0d0513f72eaafa5fb83e55091"
@@ -2992,7 +2992,7 @@
       "checksum": "85a62f800a7d36e2dd86bbaeb3bd8aa5"
     },
     "R/ui-reader.R": {
-      "checksum": "e6afcd98ec686704b266811cc7e261c0"
+      "checksum": "7d800c3af327904b6a92d284a74c193d"
     },
     "R/ui-shell.R": {
       "checksum": "f662cbd90c9cf0b640315a4ce714082c"
@@ -3046,19 +3046,25 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "4ef9efb8ca5eb15ab9a84f8816f936ee"
+      "checksum": "adc4fc9ccfcba0c42233b6851282377d"
     },
     "R/agent-run-live.R": {
-      "checksum": "ea15148ba872dd1a41deef4fdbd2653d"
+      "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "79038ee56881d7078f99f17ad27e93f6"
+      "checksum": "944414df9b56b172ff88b6d3dc28d17d"
     },
     "R/server-ask-rill.R": {
-      "checksum": "946cc1e8b2f0f96d777f528c370af268"
+      "checksum": "593ae58d9b10eacdbc01ccf0ea06d402"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
+    },
+    "R/evidence.R": {
+      "checksum": "f9b279d65c2e6da51beef1d9de047c27"
+    },
+    "inst/sql/021_answer_evidence.sql": {
+      "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
     }
   },
   "users": null

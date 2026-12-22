@@ -1,3 +1,26 @@
+ask_rill_greeting <- function() {
+  suggestions <- c(
+    "What are the main points?",
+    "What evidence does it give?",
+    "What does it leave unanswered?"
+  )
+  shinychat::chat_greeting(paste(
+    c(
+      paste(
+        "I answer from this story, and show you the passages I rely on.",
+        "Ask your own question, or start with one of these:"
+      ),
+      "",
+      paste0(
+        "- <span class=\"suggestion submit\">",
+        suggestions,
+        "</span>"
+      )
+    ),
+    collapse = "\n"
+  ))
+}
+
 reader_agent_document_note_ui <- function(document) {
   share <- rill_agent_document_text(document$markdown)$share
   if (share == 1) {

@@ -67,6 +67,13 @@ agent_run_from_row <- function(row) {
     }
   }
 
+  evidence <- value("evidence")
+  if (!is.null(evidence)) {
+    run$evidence <- jsonlite::fromJSON(
+      as.character(evidence),
+      simplifyVector = FALSE
+    )
+  }
   usage <- value("usage")
   if (!is.null(usage)) {
     run$usage <- jsonlite::fromJSON(

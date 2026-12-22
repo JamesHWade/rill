@@ -975,7 +975,7 @@ testthat::test_that("a question and an Orientation check don't wait for each oth
     fakes$latest()$say("Everything.")
     fakes$latest()$end()
     wait_until(\() agent_run_ended(ask_rill_session$run()), session)
-    testthat::expect_identical(chat$messages, "assistant: Everything.")
+    testthat::expect_identical(chat$messages, uncited_answer("Everything."))
     testthat::expect_length(agent$interrupts, 0L)
 
     agent$submit(list(status = "Nothing stands out.", cards = list()))
@@ -1034,7 +1034,7 @@ testthat::test_that("leaving a story doesn't disturb its answer", {
     )
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: Everything.")
+      c("user: What changed?", uncited_answer("Everything."))
     )
   })
 })
@@ -1507,7 +1507,7 @@ testthat::test_that("a replacement session keeps a completed answer available wi
       chat$messages,
       c(
         "user: What changed?",
-        "assistant: Answer completed before reconnection."
+        uncited_answer("Answer completed before reconnection.")
       )
     )
     testthat::expect_identical(ask_rill_session$run()$run_id, run$run_id)
@@ -1959,7 +1959,7 @@ testthat::test_that("the last answer stays within reach after newer questions", 
         chat$messages,
         c(
           "user: What changed?",
-          "assistant: Retained answer.",
+          uncited_answer("Retained answer."),
           "user: What changed?"
         )
       )

@@ -63,7 +63,7 @@ testthat::test_that("the prompt holds the whole Document and its source once", {
     1L
   )
   testthat::expect_match(prompt, paste("Title:", document$title), fixed = TRUE)
-  testthat::expect_match(prompt, "exact quotation", fixed = TRUE)
+  testthat::expect_match(prompt, "cite_passages", fixed = TRUE)
   testthat::expect_no_match(prompt, "only its first", fixed = TRUE)
   testthat::expect_no_match(prompt, "reader_memory", fixed = TRUE)
   testthat::expect_match(
@@ -222,7 +222,10 @@ testthat::test_that("a Deputy Agent is pinned to the selected Document", {
   )
 
   testthat::expect_r6_class(agent, "Agent")
-  testthat::expect_length(rill_agent_chat_call(agent, "get_tools", list()), 0L)
+  testthat::expect_named(
+    rill_agent_chat_call(agent, "get_tools"),
+    "cite_passages"
+  )
   testthat::expect_identical(
     rill_agent_chat_call(agent, "get_system_prompt"),
     rill_agent_system_prompt(document)

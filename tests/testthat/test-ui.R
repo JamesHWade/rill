@@ -559,7 +559,7 @@ testthat::test_that("the reader includes source-bounded Ask Rill chat", {
   testthat::expect_match(html, 'id="reader_agent_context"', fixed = TRUE)
   testthat::expect_match(
     html,
-    "Your question and the story's text go to OpenAI",
+    "Your questions and the story's text go to OpenAI",
     fixed = TRUE
   )
 })
