@@ -41,6 +41,7 @@
   --notice-background: #243936;
   --notice-ink: #fffdf7;
   --notice-action: #ffcf7a;
+  --mark: #fbe6b0;
   --shadow: 0 16px 40px rgba(36, 57, 54, 0.12);
   --ui-font: "Atkinson Hyperlegible", Aptos, "Segoe UI", sans-serif;
   --reading-font: Literata, Georgia, serif;
@@ -1117,6 +1118,57 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   display: none;
 }
 
+/* While a search is open, its field stands where the queue's title was. */
+.queue-search {
+  display: none;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.is-searching .queue-search {
+  display: flex;
+}
+
+.is-searching :is(.queue-title, .search-open, .reader-return) {
+  display: none;
+}
+
+.queue-search .shiny-input-container {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.queue-search input {
+  height: 2rem;
+  padding: 2px 10px;
+  background: var(--paper);
+  font-size: 0.875rem;
+}
+
+/* The close button already does what the browser's own one would. */
+.queue-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-status {
+  margin: 0;
+  padding: 0 16px 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.story-card mark {
+  padding: 0;
+  border-radius: 2px;
+  color: var(--ink);
+  background: var(--mark);
+}
+
 .calendar-context-slot:not(:empty),
 .prepare-today-control:not(:empty) {
   flex: 0 0 auto;
@@ -1515,6 +1567,10 @@ div.story-list.shiny-html-output {
 .empty-list p {
   margin: 0;
   line-height: 1.5;
+}
+
+.empty-list .btn {
+  margin-top: 16px;
 }
 
 .empty-otter {
@@ -3109,6 +3165,12 @@ div.story-list.shiny-html-output {
     font-size: 1.375rem;
   }
 
+  /* A phone's browser zooms in on a field with text smaller than 16px. */
+  .queue-search input {
+    height: 2.75rem;
+    font-size: max(1rem, 16px);
+  }
+
   .reader-return {
     display: inline-flex;
     height: 2.75rem;
@@ -3347,6 +3409,13 @@ div.story-list.shiny-html-output {
 }
 
 /* The name of the list matters more than the word beside the icon. */
+/* On the narrowest phones the search field needs the sort's room. */
+@container stories (max-width: 21rem) {
+  .is-searching .story-sort {
+    display: none;
+  }
+}
+
 @container stories (max-width: 23rem) {
   .reader-return span {
     position: absolute;

@@ -264,6 +264,7 @@ shortcut_help_ui <- function() {
       "Moving around",
       c("Next story", "J"),
       c("Previous story", "K"),
+      c("Search stories", "/"),
       c("Close what's open, one step at a time", "Esc"),
       c("Show this list", "?")
     ),

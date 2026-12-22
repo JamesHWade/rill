@@ -66,6 +66,11 @@ Run `node comfort.mjs` to check story addresses (Back, Forward, reload, and
 bookmarks), text settings and their persistence, the keyboard shortcut list, and
 links within an article. Screenshots go to `artifacts/comfort/`.
 
+Run `node search.mjs` to check search at phone, tablet, and desktop widths: the
+<kbd>/</kbd> shortcut with the queue open or folded away, moving to the first
+result, clearing and closing, and searching everywhere from an empty view.
+Screenshots go to `artifacts/search/`.
+
 Run `RILL_LEGACY_MEDIA_QUERIES=true node pane-focus.mjs` to repeat the pane
 workflow using Rill's legacy MediaQueryList listeners. Third-party component
 media queries retain their normal browser APIs.

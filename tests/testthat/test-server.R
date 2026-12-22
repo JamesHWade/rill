@@ -2018,6 +2018,40 @@ testthat::test_that("queues longer than one page load more stories on request", 
   })
 })
 
+testthat::test_that("searching covers read stories and one place at a time", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$orientation_enabled <- FALSE
+  store <- rill_store(config)
+  store_queue_mark_read(store, config$actor_id, "sample-entry-2")
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(view = "unread")
+    testthat::expect_disjoint(queue_entries()$entry_id, "sample-entry-2")
+    testthat::expect_match(output$read_actions$html, "Mark", fixed = TRUE)
+    testthat::expect_null(output$search_status)
+
+    session$setInputs(story_search = " mouse ")
+    testthat::expect_identical(queue_entries()$entry_id, "sample-entry-2")
+    testthat::expect_match(output$search_status$html, "1 match in all stories")
+    testthat::expect_match(output$story_list$html, "<mark>mouse</mark>")
+    testthat::expect_null(output$read_actions)
+
+    session$setInputs(view = "starred")
+    testthat::expect_match(output$story_list$html, "No matches", fixed = TRUE)
+    testthat::expect_match(output$story_list$html, "search_everywhere")
+    session$setInputs(search_everywhere = 1L, view = "all")
+    testthat::expect_identical(queue_entries()$entry_id, "sample-entry-2")
+
+    session$setInputs(story_search = "nothing-like-this")
+    testthat::expect_match(output$story_list$html, "No matches", fixed = TRUE)
+    testthat::expect_no_match(output$story_list$html, "search_everywhere")
+
+    session$setInputs(story_search = "-", view = "unread")
+    testthat::expect_null(output$search_status)
+    testthat::expect_disjoint(queue_entries()$entry_id, "sample-entry-2")
+  })
+})
+
 testthat::test_that("the load-more button counts the remaining stories", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

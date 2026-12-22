@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Search your Library from above the queue, or press /. It finds words in titles, authors, and whole articles, marks them in the results, and keeps to the view and feed you're in, with one click to look everywhere. Quotes find an exact phrase and a minus sign leaves a word out (#133).
+
 * Each story has an address. The browser's Back button leaves a story instead of leaving Rill, a reload returns to the story you were reading, and you can bookmark one (#136).
 
 * Text settings, in the toolbar above an article, change its text size, typeface, and line length. Each device keeps its own choices, and your place in the article holds when they change (#136).

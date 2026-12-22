@@ -13,6 +13,7 @@ story_sidebar_ui <- function() {
         shiny::uiOutput("list_title", container = shiny::tags$div),
         shiny::uiOutput("story_count", container = shiny::tags$div)
       ),
+      search_ui(),
       shiny::tags$div(
         class = "queue-controls",
         shiny::tags$button(
@@ -22,6 +23,13 @@ story_sidebar_ui <- function() {
           hidden = NA,
           bsicons::bs_icon("book"),
           shiny::tags$span("Reading")
+        ),
+        icon_button(
+          "Search stories",
+          "search",
+          class = "search-open",
+          onclick = "rillOpenSearch()",
+          `aria-keyshortcuts` = "/"
         ),
         shiny::tags$div(
           class = "story-sort",
@@ -52,6 +60,11 @@ story_sidebar_ui <- function() {
       )
     ),
     shiny::uiOutput(
+      "search_status",
+      container = shiny::tags$div,
+      role = "status"
+    ),
+    shiny::uiOutput(
       "calendar_context",
       container = shiny::tags$div,
       class = "calendar-context-slot"
@@ -80,6 +93,35 @@ story_sidebar_ui <- function() {
     fillable = TRUE,
     padding = 0,
     gap = 0
+  )
+}
+
+# The field takes the place of the queue's title while a search is open.
+search_ui <- function() {
+  field <- shiny::textInput(
+    "story_search",
+    label = NULL,
+    placeholder = "Search stories"
+  )
+  field <- htmltools::tagQuery(field)$find("input")$removeAttrs(
+    "type"
+  )$addAttrs(
+    type = "search",
+    `aria-label` = "Search stories",
+    autocomplete = "off",
+    enterkeyhint = "search",
+    maxlength = search_query_limit
+  )$allTags()
+  shiny::tags$div(
+    class = "queue-search",
+    role = "search",
+    field,
+    icon_button(
+      "Close search",
+      "x-lg",
+      class = "search-close",
+      onclick = "rillCloseSearch()"
+    )
   )
 }
 
@@ -165,7 +207,8 @@ story_card <- function(
   index,
   selected = FALSE,
   preview_src = NULL,
-  time_label = format_story_time(entry$published_at)
+  time_label = format_story_time(entry$published_at),
+  match = NULL
 ) {
   entry_id <- as.character(entry$entry_id)
   is_read <- !is.na(entry$read_at) && nzchar(as.character(entry$read_at))
@@ -193,9 +236,14 @@ story_card <- function(
     digest::digest(entry_id, algo = "xxhash64")
   )
   summary_id <- paste0(description_id, "-summary")
+  summary <- if (!is.null(match$snippet)) {
+    search_marks_ui(match$snippet)
+  } else if (store_scalar_string(entry$summary)) {
+    entry$summary
+  }
   image_id <- paste0(description_id, "-image")
   descriptions <- c(
-    if (store_scalar_string(entry$summary)) summary_id,
+    if (!is.null(summary)) summary_id,
     if (!is.na(image) && store_scalar_string(entry$preview_image_alt)) image_id
   )
   read_action <- if (is_read) "mark_unread" else "mark_read"
@@ -280,10 +328,14 @@ story_card <- function(
         ),
         shiny::tags$span(
           class = "story-text",
-          shiny::tags$h3(title),
-          if (store_scalar_string(entry$summary)) {
-            shiny::tags$p(id = summary_id, entry$summary)
-          }
+          shiny::tags$h3(
+            if (length(match$title) > 1L) {
+              search_marks_ui(match$title)
+            } else {
+              title
+            }
+          ),
+          if (!is.null(summary)) shiny::tags$p(id = summary_id, summary)
         ),
         if (!is.na(image)) {
           shiny::tags$img(
@@ -410,6 +462,26 @@ queue_notice_ui <- function() {
       `aria-label` = "Dismiss message",
       bsicons::bs_icon("x-lg")
     )
+  )
+}
+
+empty_search_ui <- function(search, narrowed = FALSE) {
+  shiny::tags$div(
+    class = "empty-list",
+    shiny::tags$h3("No matches"),
+    shiny::tags$p(paste0("Nothing here matches \u201c", search, "\u201d.")),
+    if (narrowed) {
+      shiny::actionButton(
+        "search_everywhere",
+        "Search all stories",
+        class = "btn-outline-primary"
+      )
+    } else {
+      shiny::tags$p(
+        "Rill looks for the start of each word in titles, authors, and articles.",
+        "Quotes find an exact phrase, and a minus sign leaves a word out."
+      )
+    }
   )
 }
 

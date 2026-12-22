@@ -113,6 +113,7 @@ sample_rill_data <- function() {
         "|---|---|",
         "| J | Next story |",
         "| K | Previous story |",
+        "| / | Search your stories |",
         "| F | Star or unstar |",
         "| S | Save or unsave |",
         "| M | Mark read or unread |",
