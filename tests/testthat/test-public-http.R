@@ -1,0 +1,165 @@
+testthat::test_that("local network feed URLs are rejected", {
+  testthat::expect_snapshot(
+    validate_public_http_url("http://127.0.0.1/feed"),
+    error = TRUE
+  )
+  testthat::expect_snapshot(
+    validate_public_http_url("http://192.168.1.2/rss"),
+    error = TRUE
+  )
+  testthat::expect_equal(
+    validate_public_http_url("https://example.com/feed"),
+    "https://example.com/feed"
+  )
+})
+
+testthat::test_that("loopback names, private ranges, and IPv6 literals are rejected", {
+  for (url in c(
+    "http://anything.localhost:3000/feed",
+    "http://localhost./feed",
+    "http://100.64.1.1/feed",
+    "http://2130706433/feed",
+    "http://[::1]:8080/feed",
+    "http://[fd00::1]/feed"
+  )) {
+    testthat::expect_error(
+      validate_public_http_url(url),
+      class = "rill_url_invalid"
+    )
+  }
+  testthat::expect_identical(
+    validate_public_http_url("https://123.example.com/rss"),
+    "https://123.example.com/rss"
+  )
+})
+
+testthat::test_that("feed URLs require an HTTP scheme", {
+  testthat::expect_snapshot(
+    validate_public_http_url("example.com/feed"),
+    error = TRUE
+  )
+})
+
+testthat::test_that("redirects are checked before each request", {
+  requested <- character()
+  local_web(function(req) {
+    requested <<- c(requested, req$url)
+    switch(
+      req$url,
+      "https://example.com/feed" = redirect(req, "/moved.xml", 302L),
+      "https://example.com/moved.xml" = redirect(
+        req,
+        "http://127.0.0.1/internal"
+      ),
+      httr2::response(200L, req$url, body = charToRaw("<rss/>"))
+    )
+  })
+
+  refused <- fetch_public("https://example.com/feed")[[1L]]
+  testthat::expect_s3_class(refused, "rill_url_invalid")
+  testthat::expect_identical(
+    requested,
+    c("https://example.com/feed", "https://example.com/moved.xml")
+  )
+
+  requested <- character()
+  fetched <- fetch_public("https://example.com/other")[[1L]]
+  testthat::expect_identical(httr2::resp_url(fetched$response), requested)
+})
+
+testthat::test_that("names that lead to a private network are never connected to", {
+  requested <- character()
+  local_web(
+    function(req) {
+      requested <<- c(requested, req$url)
+      httr2::response(200L, req$url, body = charToRaw("<rss/>"))
+    },
+    addresses = function(host) {
+      if (identical(host, "rebound.example")) {
+        c("93.184.216.34", "10.0.0.5")
+      } else {
+        "93.184.216.34"
+      }
+    }
+  )
+
+  fetched <- fetch_public(c(
+    "https://rebound.example/feed",
+    "https://public.example/feed"
+  ))
+
+  testthat::expect_s3_class(fetched[[1L]], "rill_url_invalid")
+  testthat::expect_identical(requested, "https://public.example/feed")
+})
+
+testthat::test_that("connections are pinned to the address that was checked", {
+  local_web(function(req) {
+    httr2::response(200L, req$url, body = charToRaw(req$options$resolve))
+  })
+
+  fetched <- fetch_public(c(
+    "https://example.com/feed",
+    "http://example.org:8080/feed"
+  ))
+
+  testthat::expect_identical(
+    vapply(
+      fetched,
+      \(result) httr2::resp_body_string(result$response),
+      character(1)
+    ),
+    c("example.com:443:93.184.216.34", "example.org:8080:93.184.216.34")
+  )
+})
+
+testthat::test_that("only moves the site calls permanent change an address", {
+  local_web(function(req) {
+    switch(
+      req$url,
+      "https://old.example/feed" = redirect(req, "https://new.example/feed"),
+      "https://new.example/feed" = redirect(req, "https://cdn.example/1", 302L),
+      # A later permanent hop belongs to the temporary address.
+      "https://cdn.example/1" = redirect(req, "https://cdn.example/2"),
+      httr2::response(200L, req$url, body = charToRaw("<rss/>"))
+    )
+  })
+
+  fetched <- fetch_public("https://old.example/feed")[[1L]]
+
+  testthat::expect_identical(fetched$url, "https://new.example/feed")
+  testthat::expect_identical(fetched$moved_from, "https://old.example/feed")
+  testthat::expect_identical(
+    httr2::resp_url(fetched$response),
+    "https://cdn.example/2"
+  )
+})
+
+testthat::test_that("endless redirects and oversized responses are refused", {
+  local_web(function(req) {
+    if (identical(req$url, "https://example.com/big")) {
+      return(httr2::response(200L, req$url, body = raw(11)))
+    }
+    redirect(req, "https://example.com/loop")
+  })
+
+  fetched <- fetch_public(
+    c("https://example.com/loop", "https://example.com/big"),
+    max_bytes = 10
+  )
+
+  testthat::expect_s3_class(fetched[[1L]], "rill_redirect_limit")
+  testthat::expect_s3_class(fetched[[2L]], "rill_response_too_large")
+})
+
+testthat::test_that("retries only honour short Retry-After waits", {
+  short <- httr2::response(503L, headers = list(`Retry-After` = "5"))
+  long <- httr2::response(503L, headers = list(`Retry-After` = "86400"))
+  missing <- httr2::response(429L)
+  testthat::expect_identical(short_retry_is_allowed(short), TRUE)
+  testthat::expect_identical(short_retry_is_allowed(long), FALSE)
+  testthat::expect_identical(short_retry_is_allowed(missing), TRUE)
+  testthat::expect_identical(
+    short_retry_is_allowed(httr2::response(404L)),
+    FALSE
+  )
+})

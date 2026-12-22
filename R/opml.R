@@ -8,9 +8,10 @@ empty_opml_subscriptions <- function() {
   )
 }
 
-opml_attribute <- function(node, name) {
-  value <- trimws(xml2::xml_attr(node, name) %||% "")
-  if (nzchar(value)) value else NA_character_
+opml_attribute <- function(nodes, name) {
+  values <- trimws(xml2::xml_attr(nodes, name))
+  values[!nzchar(values)] <- NA_character_
+  values
 }
 
 opml_label <- function(value) {
@@ -21,9 +22,11 @@ opml_label <- function(value) {
 }
 
 opml_folder <- function(node) {
+  # Naming no namespaces saves xml2 from listing the whole file's every time.
   ancestors <- xml2::xml_find_all(
     node,
-    "ancestor::*[local-name()='outline' and not(@xmlUrl)]"
+    "ancestor::*[local-name()='outline' and not(@xmlUrl)]",
+    ns = character()
   )
   if (!length(ancestors)) {
     return("Unsorted")
@@ -45,7 +48,8 @@ opml_folder <- function(node) {
 opml_is_commented <- function(node) {
   ancestors <- xml2::xml_find_all(
     node,
-    "ancestor-or-self::*[local-name()='outline']"
+    "ancestor-or-self::*[local-name()='outline']",
+    ns = character()
   )
   values <- xml2::xml_attr(ancestors, "isComment")
   values[is.na(values)] <- ""
@@ -88,7 +92,7 @@ read_opml <- function(file) {
   }
 
   document <- tryCatch(
-    xml2::read_xml(file, options = "NONET"),
+    read_lenient_xml(decode_markup(readBin(file, "raw", size))),
     error = function(error) {
       cli::cli_abort(
         "Can't parse {.path {file}} as XML.",
@@ -140,33 +144,38 @@ read_opml <- function(file) {
     return(result)
   }
 
-  rows <- lapply(nodes, function(node) {
-    feed_url <- opml_attribute(node, "xmlUrl")
-    title <- opml_attribute(node, "title") %||%
-      opml_attribute(node, "text") %||%
-      feed_url
-    row <- data.frame(
-      title = opml_label(title),
-      feed_url = feed_url,
-      site_url = opml_attribute(node, "htmlUrl"),
-      folder = opml_folder(node),
-      stringsAsFactors = FALSE
-    )
-    metadata <- xml2::xml_attr(
-      node,
-      "rill:groups",
-      ns = c(rill = "https://rill.run/opml")
-    )
-    row$groups <- list(
-      if (is.na(metadata)) {
-        if (tolower(row$folder) == "unsorted") character() else row$folder
+  titles <- opml_attribute(nodes, "title")
+  untitled <- is.na(titles)
+  titles[untitled] <- opml_attribute(nodes, "text")[untitled]
+  untitled <- is.na(titles)
+  feed_urls <- opml_attribute(nodes, "xmlUrl")
+  titles[untitled] <- feed_urls[untitled]
+  subscriptions <- data.frame(
+    title = vapply(titles, opml_label, character(1), USE.NAMES = FALSE),
+    feed_url = feed_urls,
+    site_url = opml_attribute(nodes, "htmlUrl"),
+    folder = vapply(nodes, opml_folder, character(1)),
+    stringsAsFactors = FALSE
+  )
+  metadata <- xml2::xml_attr(
+    nodes,
+    "rill:groups",
+    ns = c(rill = "https://rill.run/opml")
+  )
+  subscriptions$groups <- Map(
+    function(folder, groups) {
+      if (!is.na(groups)) {
+        opml_decode_groups(groups)
+      } else if (tolower(folder) == "unsorted") {
+        character()
       } else {
-        opml_decode_groups(metadata)
+        folder
       }
-    )
-    row
-  })
-  subscriptions <- do.call(rbind, rows)
+    },
+    subscriptions$folder,
+    metadata,
+    USE.NAMES = FALSE
+  )
   subscriptions <- subscriptions[
     !is.na(subscriptions$feed_url) & nzchar(subscriptions$feed_url),
     ,
@@ -456,7 +465,7 @@ opml_public_site_url <- function(value) {
 format_opml_import_status <- function(
   summary,
   demo_mode = FALSE,
-  refresh_hint = FALSE
+  refreshing = FALSE
 ) {
   pieces <- character()
   if (summary$imported > 0L) {
@@ -467,26 +476,6 @@ format_opml_import_status <- function(
         summary$imported,
         if (summary$imported == 1L) "feed" else "feeds",
         if (isTRUE(demo_mode)) "for this session" else NULL
-      )
-    )
-  }
-  if (summary$stories > 0L) {
-    pieces <- c(
-      pieces,
-      paste(
-        summary$stories,
-        "new",
-        if (summary$stories == 1L) "story" else "stories"
-      )
-    )
-  }
-  if (summary$refresh_failed > 0L) {
-    pieces <- c(
-      pieces,
-      paste(
-        summary$refresh_failed,
-        if (summary$refresh_failed == 1L) "feed" else "feeds",
-        "couldn't refresh"
       )
     )
   }
@@ -504,17 +493,23 @@ format_opml_import_status <- function(
     return("No feed subscriptions found in that OPML file")
   }
   message <- paste(pieces, collapse = " \u00b7 ")
-  if (isTRUE(refresh_hint) && summary$imported > 0L) {
-    message <- paste0(message, ". Refresh feeds to fetch stories.")
+  if (!length(summary$new_feed_ids)) {
+    return(message)
   }
-  message
+  paste0(
+    message,
+    if (refreshing) {
+      ". Fetching their stories now."
+    } else {
+      ". Refresh feeds to fetch their stories."
+    }
+  )
 }
 
 import_opml_subscriptions <- function(
   store,
   actor_id,
   subscriptions,
-  refresh = TRUE,
   progress = NULL
 ) {
   subscriptions <- normalize_opml_subscriptions(
@@ -536,9 +531,8 @@ import_opml_subscriptions <- function(
     imported = 0L,
     added = 0L,
     updated = 0L,
-    stories = 0L,
-    refresh_failed = 0L,
     failed = 0L,
+    new_feed_ids = character(),
     errors = character()
   )
 
@@ -558,8 +552,11 @@ import_opml_subscriptions <- function(
       next
     }
 
-    existing_index <- match(feed_url, existing$feed_url)
     existing_feed <- store_find_feed_by_url(store, feed_url)
+    existing_index <- match(
+      existing_feed$feed_id %||% "",
+      existing$feed_id
+    )
     is_new <- is.na(existing_index) ||
       !identical(existing$status[[existing_index]], "active")
     feed <- list(
@@ -639,23 +636,9 @@ import_opml_subscriptions <- function(
     summary$imported <- summary$imported + 1L
     if (is_new) {
       summary$added <- summary$added + 1L
+      summary$new_feed_ids <- c(summary$new_feed_ids, feed$feed_id)
     } else {
       summary$updated <- summary$updated + 1L
-    }
-
-    if (isTRUE(refresh)) {
-      refreshed <- tryCatch(
-        refresh_feed(store, feed),
-        error = function(error) error
-      )
-      if (inherits(refreshed, "error")) {
-        summary$refresh_failed <- summary$refresh_failed + 1L
-        summary$errors <- c(summary$errors, conditionMessage(refreshed))
-        feed$poll_status <- "error"
-        try(store_upsert_feed(store, feed), silent = TRUE)
-      } else {
-        summary$stories <- summary$stories + as.integer(refreshed$added %||% 0L)
-      }
     }
   }
 

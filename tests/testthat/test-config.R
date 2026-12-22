@@ -13,7 +13,6 @@ testthat::test_that("configuration defaults to the bundled demo", {
     OAUTH2_PROXY_REDIRECT_URL = NA,
     RILL_ENV = NA,
     DEFUDDLE_BACKEND = NA,
-    DEFUDDLE_COMMAND = NA,
     RILL_AGENT_MODEL = NA,
     RILL_AGENT_BASE_URL = NA,
     OPENAI_BASE_URL = NA,
@@ -43,7 +42,6 @@ testthat::test_that("configuration defaults to the bundled demo", {
   testthat::expect_identical(config$auth0_redirect_uri, "")
   testthat::expect_identical(config$demo_mode, TRUE)
   testthat::expect_identical(config$defuddle_backend, "hosted")
-  testthat::expect_identical(config$defuddle_command, "defuddle")
   testthat::expect_identical(config$agent_model, "openai")
   testthat::expect_identical(config$agent_base_url, "")
   testthat::expect_identical(config$agent_policy_url, "")
@@ -65,7 +63,6 @@ testthat::test_that("configuration reads explicit environment settings", {
     OAUTH2_PROXY_REDIRECT_URL = "https://reader.example/oauth2/callback",
     RILL_ENV = "test",
     DEFUDDLE_BACKEND = "LOCAL",
-    DEFUDDLE_COMMAND = "/opt/defuddle/bin/defuddle",
     RILL_AGENT_MODEL = "anthropic/claude-sonnet-4-5-20250929",
     RILL_AGENT_BASE_URL = "https://gateway.example/v1/",
     RILL_AGENT_POLICY_URL = "https://provider.example/terms",
@@ -97,10 +94,6 @@ testthat::test_that("configuration reads explicit environment settings", {
   testthat::expect_identical(config$app_env, "test")
   testthat::expect_identical(config$demo_mode, FALSE)
   testthat::expect_identical(config$defuddle_backend, "local")
-  testthat::expect_identical(
-    config$defuddle_command,
-    "/opt/defuddle/bin/defuddle"
-  )
   testthat::expect_identical(
     config$agent_model,
     "anthropic/claude-sonnet-4-5-20250929"

@@ -38,8 +38,10 @@ captured in your browser are never replaced.
 
 Failed attempts are retried after 5, 10, 20, 40, and then 80 minutes. After
 five failures Rill stops retrying on its own, but you can still retry from the
-story once the last wait has passed. Some publishers block extraction. Those stories stay readable
-from the feed copy, and **Original** opens the publisher's page.
+story once the last wait has passed. Some publishers block extraction, and
+some pages show less of a story than their feed does, such as a cookie notice
+or only the opening. Those stories stay readable from the feed copy, and
+**Original** opens the publisher's page.
 
 Only public article URLs from your subscriptions are sent for extraction,
 never captured pages or anything about your reading. Rill keeps YouTube and
@@ -52,20 +54,16 @@ By default Rill sends article URLs to the hosted Defuddle API at
 `defuddle.md`, which fetches and extracts the page. Set `DEFUDDLE_API_KEY` if
 you have a key.
 
-To keep extraction inside your installation, use the copy of the Defuddle
-command-line tool that ships with Rill. It needs Node.js 18 or later, or
-Deno 2 or later (Posit Connect Cloud provides Deno), and downloads nothing at
-run time:
+To keep extraction inside your installation, use the copy of Defuddle that
+ships with Rill. It needs Node.js 18 or later, or Deno 2 or later (Posit
+Connect Cloud provides Deno), and downloads nothing at run time:
 
 ```text
 DEFUDDLE_BACKEND=local
-DEFUDDLE_COMMAND=bundled
 ```
 
-To use your own installation instead, run `npm install -g defuddle` and set
-`DEFUDDLE_COMMAND=defuddle`, or set `DEFUDDLE_COMMAND` to the path of the
-executable. Rill runs `defuddle parse <url> --md --frontmatter` and applies
-the same public-URL check as the hosted backend.
+Rill fetches the page itself, checks that every address it connects to is
+public, and gives Defuddle only the page.
 
 ## Capturing pages from your browser
 

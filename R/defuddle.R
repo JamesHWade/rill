@@ -35,7 +35,7 @@ fetch_defuddled_markdown <- function(source_url, config) {
   telemetry_span(
     "article.extract",
     if (identical(backend, "local")) {
-      fetch_defuddled_markdown_local(source_url, config)
+      fetch_defuddled_markdown_local(source_url)
     } else {
       fetch_defuddled_markdown_hosted(source_url, config)
     },
@@ -134,22 +134,13 @@ extraction_response_attributes <- function(response) {
 
 fetch_defuddled_markdown_local <- function(
   source_url,
-  config,
-  runner = run_defuddle_cli
+  runner = run_bundled_defuddle
 ) {
-  source_url <- validate_public_http_url(source_url)
-  result <- runner(
-    config$defuddle_command %||% "defuddle",
-    c(
-      "parse",
-      source_url,
-      "--md",
-      "--frontmatter",
-      "--user-agent",
-      rill_user_agent()
-    ),
-    timeout = 30
-  )
+  page <- fetch_article_page(source_url)
+  file <- tempfile("rill-article-", fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
+  writeLines(page$html, file, useBytes = TRUE)
+  result <- runner(c(file, page$url), timeout = 30)
 
   if (!identical(result$status, 0L)) {
     detail <- trimws(result$stderr %||% result$stdout %||% "")
@@ -157,73 +148,46 @@ fetch_defuddled_markdown_local <- function(
     if (!nzchar(detail)) {
       detail <- paste0("The command exited with status ", result$status, ".")
     }
-    http_match <- regmatches(
-      detail,
-      regexec(
-        "^Error: Failed to fetch: ([45][0-9]{2})(?: |$)",
-        detail,
-        perl = TRUE
-      )
-    )[[1]]
-    if (length(http_match)) {
-      cli::cli_abort(
-        "The source returned HTTP {http_match[[2]]} during local extraction.",
-        class = c("rill_defuddle_http_failed", "rill_defuddle_cli_failed"),
-        http_status = as.integer(http_match[[2]])
-      )
-    }
     cli::cli_abort(
       c("Local Defuddle extraction failed.", "x" = "{detail}"),
       class = "rill_defuddle_cli_failed"
     )
   }
+  result$stdout
+}
 
-  markdown <- result$stdout %||% ""
-  if (!nzchar(trimws(markdown))) {
+# The extractor gets a file rather than the address, so it never connects to a
+# host that Rill has not checked.
+fetch_article_page <- function(url) {
+  fetched <- fetch_public(
+    url,
+    headers = list(list(Accept = "text/html,application/xhtml+xml")),
+    max_bytes = 5 * 1024^2
+  )[[1L]]
+  if (inherits(fetched, "error")) {
+    stop(fetched)
+  }
+  content_type <- httr2::resp_header(fetched$response, "content-type") %||% ""
+  if (!grepl("html", content_type, ignore.case = TRUE)) {
     cli::cli_abort(
-      "Local Defuddle returned an empty document.",
+      "The story's address leads to a file, not a web page.",
       class = "rill_document_invalid"
     )
   }
-  markdown
+  list(
+    html = response_markup(fetched$response),
+    url = httr2::resp_url(fetched$response)
+  )
 }
 
-run_defuddle_cli <- function(command, args, timeout) {
-  if (identical(command, "bundled")) {
-    invocation <- bundled_defuddle_invocation()
-    command <- invocation$command
-    args <- c(invocation$args, args)
-  }
-  resolved <- unname(Sys.which(command))
-  if (!nzchar(resolved)) {
-    cli::cli_abort(
-      c(
-        "The local Defuddle executable {.file {command}} was not found.",
-        "i" = "Install it with {.code npm install -g defuddle}, or set {.envvar DEFUDDLE_COMMAND}."
-      ),
-      class = "rill_defuddle_cli_missing"
-    )
-  }
-
-  stderr_file <- tempfile("rill-defuddle-stderr-")
-  on.exit(unlink(stderr_file), add = TRUE)
-  stdout <- suppressWarnings(system2(
-    resolved,
-    args = vapply(args, shQuote, character(1)),
-    stdout = TRUE,
-    stderr = stderr_file,
-    timeout = timeout
-  ))
-  stderr <- if (file.exists(stderr_file)) {
-    paste(readLines(stderr_file, warn = FALSE), collapse = "\n")
-  } else {
-    ""
-  }
-
-  list(
-    status = as.integer(attr(stdout, "status") %||% 0L),
-    stdout = paste(stdout, collapse = "\n"),
-    stderr = stderr
+run_bundled_defuddle <- function(args, timeout) {
+  invocation <- bundled_defuddle_invocation()
+  processx::run(
+    invocation$command,
+    c(invocation$args, args),
+    timeout = timeout,
+    error_on_status = FALSE,
+    encoding = "UTF-8"
   )
 }
 
@@ -344,16 +308,13 @@ document_from_defuddle <- function(entry, config) {
   backend <- normalize_defuddle_backend(config$defuddle_backend %||% "hosted")
   captured_at <- utc_now()
 
-  new_rill_document(
+  document <- new_rill_document(
     entry_id = entry$entry_id,
     source_url = entry$url,
     canonical_url = entry$canonical_url %||% NA_character_,
     acquisition_method = "web_extraction",
     producer = paste0("defuddle-", backend),
-    producer_version = if (
-      identical(backend, "local") &&
-        identical(config$defuddle_command, "bundled")
-    ) {
+    producer_version = if (identical(backend, "local")) {
       bundled_defuddle_version()
     } else {
       first_metadata_value(metadata$defuddle_version, metadata$version)
@@ -377,6 +338,37 @@ document_from_defuddle <- function(entry, config) {
       extractor_metadata = metadata
     )
   )
+  check_extraction_is_complete(document, entry)
+  document
+}
+
+# A page can answer with a bot check, a cookie notice, or only the opening of
+# the story. What the feed supplied then serves the Reader better.
+check_extraction_is_complete <- function(document, entry) {
+  notice <- document$word_count < 150L &&
+    grepl(
+      paste0(
+        "just a moment|checking your browser|verify(ing)? (that )?you are|",
+        "enable javascript|enable cookies|accept (all )?cookies|",
+        "(are|you're) not a robot|access denied|unusual traffic"
+      ),
+      document$markdown,
+      ignore.case = TRUE
+    )
+  feed_words <- if (is.na(entry$feed_content %||% entry$summary %||% NA)) {
+    0L
+  } else {
+    tryCatch(
+      document_fallback(entry)$word_count,
+      rill_document_invalid = \(error) 0L
+    )
+  }
+  if (notice || document$word_count < feed_words / 2) {
+    cli::cli_abort(
+      "The page held less of the story than the feed did.",
+      class = "rill_extraction_incomplete"
+    )
+  }
 }
 
 document_fallback <- function(entry, reason = "feed-content") {
@@ -565,12 +557,8 @@ prepare_today_documents <- function(
 
 preparation_failure <- function(error, stage, config, emit = TRUE) {
   classes <- character()
-  local_http_status <- NA_integer_
   for (depth in seq_len(20L)) {
     classes <- c(classes, class(error))
-    if (inherits(error, "rill_defuddle_http_failed")) {
-      local_http_status <- error$http_status
-    }
     error <- error$parent
     if (!inherits(error, "condition")) {
       break
@@ -580,13 +568,13 @@ preparation_failure <- function(error, stage, config, emit = TRUE) {
   http_status <- if (length(http_class)) {
     as.integer(sub("httr2_http_", "", http_class[[1]]))
   } else {
-    local_http_status
+    NA_integer_
   }
   known_classes <- c(
-    "rill_defuddle_http_failed",
     "rill_defuddle_cli_missing",
     "rill_defuddle_cli_failed",
     "rill_document_invalid",
+    "rill_extraction_incomplete",
     "curl_error_operation_timedout",
     "httr2_failure",
     "simpleError",
@@ -612,6 +600,7 @@ preparation_failure <- function(error, stage, config, emit = TRUE) {
       rill_defuddle_cli_missing = "extractor_missing",
       rill_defuddle_cli_failed = "extractor_failed",
       rill_document_invalid = "invalid_document",
+      rill_extraction_incomplete = "feed_copy_kept",
       curl_error_operation_timedout = "request_timeout",
       httr2_failure = "request_failed",
       "extraction_failed"
@@ -626,9 +615,13 @@ preparation_failure <- function(error, stage, config, emit = TRUE) {
       http_status,
       "."
     ),
-    extractor_missing = "The local extraction tool is not installed on this host.",
+    extractor_missing = "Local extraction needs Node.js or Deno on this host.",
     extractor_failed = "The local extraction tool couldn't prepare this story.",
     invalid_document = "The extracted content couldn't be used as a reading copy.",
+    feed_copy_kept = paste(
+      "The article page offered less than the feed did, so Rill kept the feed's",
+      "copy."
+    ),
     request_timeout = "The extraction request timed out.",
     request_failed = "The extraction service couldn't be reached.",
     extraction_failed = "The reading copy couldn't be extracted."

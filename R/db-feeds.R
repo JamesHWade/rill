@@ -361,7 +361,11 @@ store_find_feed_by_url <- function(store, feed_url) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
-      "SELECT * FROM feeds WHERE feed_url = $1",
+      paste(
+        "SELECT f.* FROM feeds f WHERE f.feed_url = $1 OR f.feed_id IN (",
+        "SELECT feed_id FROM feed_url_aliases WHERE url = $1)",
+        "ORDER BY f.feed_url <> $1 LIMIT 1"
+      ),
       params = list(feed_url)
     )
     if (!nrow(rows)) {
@@ -370,6 +374,13 @@ store_find_feed_by_url <- function(store, feed_url) {
     return(as.list(rows[1L, , drop = FALSE]))
   }
   index <- match(feed_url, store$memory$feeds$feed_url)
+  if (is.na(index)) {
+    aliases <- store$memory$feed_url_aliases
+    index <- match(
+      aliases$feed_id[match(feed_url, aliases$url)],
+      store$memory$feeds$feed_id
+    )
+  }
   if (is.na(index)) {
     return(NULL)
   }
@@ -384,12 +395,13 @@ store_upsert_feed <- function(store, feed) {
         "INSERT INTO feeds",
         "(feed_id, feed_url, site_url, title, folder, source_kind, etag,",
         "last_modified, poll_status, last_polled_at)",
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())",
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         "ON CONFLICT (feed_id) DO UPDATE SET",
         "feed_url = EXCLUDED.feed_url, site_url = EXCLUDED.site_url,",
         "title = EXCLUDED.title, source_kind = EXCLUDED.source_kind,",
         "etag = EXCLUDED.etag, last_modified = EXCLUDED.last_modified,",
-        "poll_status = EXCLUDED.poll_status, last_polled_at = now()"
+        "poll_status = EXCLUDED.poll_status, last_polled_at =",
+        "COALESCE(EXCLUDED.last_polled_at, feeds.last_polled_at)"
       ),
       params = list(
         feed$feed_id,
@@ -400,16 +412,14 @@ store_upsert_feed <- function(store, feed) {
         feed$source_kind %||% "subscription",
         feed$etag,
         feed$last_modified,
-        feed$poll_status %||% "ok"
+        feed$poll_status %||% "ok",
+        feed$last_polled_at %||% NA_character_
       )
     )
     return(invisible(feed$feed_id))
   }
 
-  index <- which(
-    store$memory$feeds$feed_id == feed$feed_id |
-      store$memory$feeds$feed_url == feed$feed_url
-  )
+  index <- match(feed$feed_id, store$memory$feeds$feed_id)
   row <- data.frame(
     feed_id = feed$feed_id,
     feed_url = feed$feed_url,
@@ -420,14 +430,18 @@ store_upsert_feed <- function(store, feed) {
     etag = feed$etag,
     last_modified = feed$last_modified,
     poll_status = feed$poll_status %||% "ok",
-    last_polled_at = utc_now(),
+    last_polled_at = feed$last_polled_at %||% NA_character_,
     created_at = utc_now(),
     stringsAsFactors = FALSE
   )
-  if (length(index)) {
-    row$created_at <- store$memory$feeds$created_at[[index[[1]]]]
-    row$folder <- store$memory$feeds$folder[[index[[1]]]]
-    store$memory$feeds[index[[1]], ] <- row
+  if (!is.na(index)) {
+    current <- store$memory$feeds[index, , drop = FALSE]
+    row$created_at <- current$created_at
+    row$folder <- current$folder
+    if (is.na(row$last_polled_at)) {
+      row$last_polled_at <- current$last_polled_at
+    }
+    store$memory$feeds[index, ] <- row
   } else {
     store$memory$feeds <- rbind(store$memory$feeds, row)
   }

@@ -1,63 +1,11 @@
-queue_preview_public_ipv4 <- function(address) {
-  if (!is.character(address) || length(address) != 1L || is.na(address)) {
-    return(FALSE)
-  }
-  if (!grepl("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$", address)) {
-    return(FALSE)
-  }
-  parts <- suppressWarnings(as.integer(strsplit(address, ".", fixed = TRUE)[[
-    1L
-  ]]))
-  if (
-    anyNA(parts) ||
-      any(parts > 255L) ||
-      !identical(paste(parts, collapse = "."), address)
-  ) {
-    return(FALSE)
-  }
-  first <- parts[[1L]]
-  second <- parts[[2L]]
-  !(first %in%
-    c(0L, 10L, 127L) ||
-    first >= 224L ||
-    (first == 100L && second >= 64L && second <= 127L) ||
-    (first == 169L && second == 254L) ||
-    (first == 172L && second >= 16L && second <= 31L) ||
-    (first == 192L &&
-      (second == 168L ||
-        (second == 0L && parts[[3L]] %in% c(0L, 2L)))) ||
-    (first == 198L &&
-      (second %in% c(18L, 19L) || (second == 51L && parts[[3L]] == 100L))) ||
-    (first == 203L && second == 0L && parts[[3L]] == 113L))
-}
-
-queue_preview_resolve <- function(host) {
-  curl::nslookup(host, ipv4_only = TRUE, multiple = TRUE)
-}
-
 queue_preview_destination <- function(url) {
-  url <- entry_preview_url(url)
-  if (is.na(url)) {
-    return(NULL)
+  destination <- tryCatch(
+    public_destination(entry_preview_url(url)),
+    error = \(error) NULL
+  )
+  if (!is.null(destination) && destination$port %in% c("80", "443")) {
+    destination
   }
-  parsed <- httr2::url_parse(url)
-  host <- tolower(parsed$hostname)
-  port <- parsed$port %||%
-    if (identical(parsed$scheme, "https")) "443" else "80"
-  if (
-    !as.character(port) %in% c("80", "443") ||
-      !grepl("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", host)
-  ) {
-    return(NULL)
-  }
-  addresses <- queue_preview_resolve(host)
-  if (
-    !length(addresses) ||
-      !all(vapply(addresses, queue_preview_public_ipv4, logical(1)))
-  ) {
-    return(NULL)
-  }
-  list(url = url, resolve = paste(host, port, addresses[[1L]], sep = ":"))
 }
 
 queue_preview_stream <- function(url, callback, handle) {
@@ -67,11 +15,7 @@ queue_preview_stream <- function(url, callback, handle) {
 queue_preview_download <- function(destination) {
   body <- raw()
   handle <- curl::new_handle(
-    resolve = destination$resolve,
-    ipresolve = 1L,
-    proxy = "",
-    noproxy = "*",
-    followlocation = FALSE,
+    .list = pinned_connection_options(destination),
     timeout = 4,
     connecttimeout = 2,
     maxfilesize = 4 * 1024^2,

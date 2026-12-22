@@ -23,7 +23,6 @@ jobs:
       RILL_ACTOR_ID: ${{ vars.RILL_ACTOR_ID }}
       RILL_ENV: production
       DEFUDDLE_BACKEND: local
-      DEFUDDLE_COMMAND: bundled
       RILL_POLL_INTERVAL_MINUTES: ${{ vars.RILL_POLL_INTERVAL_MINUTES || '60' }}
       RILL_POLL_FAILURE_THRESHOLD: ${{ vars.RILL_POLL_FAILURE_THRESHOLD || '5' }}
     steps:

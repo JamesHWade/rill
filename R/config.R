@@ -217,13 +217,6 @@ rill_config <- function() {
   }
 
   database_url <- trimws(Sys.getenv("DATABASE_URL", unset = ""))
-  defuddle_command <- trimws(Sys.getenv(
-    "DEFUDDLE_COMMAND",
-    unset = "defuddle"
-  ))
-  if (!nzchar(defuddle_command)) {
-    defuddle_command <- "defuddle"
-  }
   agent_model <- trimws(Sys.getenv("RILL_AGENT_MODEL", unset = "openai"))
   if (!nzchar(agent_model)) {
     agent_model <- "openai"
@@ -364,7 +357,6 @@ rill_config <- function() {
       "DEFUDDLE_BACKEND",
       unset = "hosted"
     )),
-    defuddle_command = defuddle_command,
     agent_model = agent_model,
     agent_base_url = agent_base_url,
     agent_policy_url = agent_policy_url,

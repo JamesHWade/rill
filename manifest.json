@@ -2746,10 +2746,10 @@
       "checksum": "bbb5a93946b2882726d83c178c818212"
     },
     "R/queue-preview.R": {
-      "checksum": "b88820d576e88ba1f164a08246588a37"
+      "checksum": "5f4c81960cedbc993c162dd25de049ad"
     },
     "R/entry-preview.R": {
-      "checksum": "7b59ff21b6590637368d34f849fe4ad8"
+      "checksum": "c14a8612cac22202bc6fb59ab25f41de"
     },
     "R/queue-actions.R": {
       "checksum": "c61ef6ca3db518fb115af70b62f78f84"
@@ -2761,10 +2761,10 @@
       "checksum": "3f80dc51d967299855400561a88ebbd6"
     },
     "inst/defuddle/defuddle.cjs": {
-      "checksum": "0a947373a43e3d7ed875aac55695f795"
+      "checksum": "c88ad63a7440735315bd2fecaccee674"
     },
     "inst/defuddle/LICENSES.txt": {
-      "checksum": "22c5864f46effa673b70cf8af3094b96"
+      "checksum": "33d8d38e3dc5f50cf77b8a930945c9b3"
     },
     "inst/defuddle/version.txt": {
       "checksum": "b38630ea116d02ff1c8e90bd7437eb56"
@@ -2860,34 +2860,34 @@
       "checksum": "0e3d8d2ca4b3108fe9cc730f8d53796e"
     },
     "R/article-preparation.R": {
-      "checksum": "8d40a5c5ae66cf3813223f9c3ba86610"
+      "checksum": "01cf6a51093a90ccfe29b290590ba6da"
     },
     "R/capture.R": {
       "checksum": "abcb82a29dd76278aefe85555c4f369a"
     },
     "R/config.R": {
-      "checksum": "e6af9935a176a2750d29f9372071f22e"
+      "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
     },
     "R/db.R": {
-      "checksum": "1e4c517fca8371e50fbc80429f17db71"
+      "checksum": "a3f8053ae8c3f50fccea9cee4654694c"
     },
     "R/defuddle.R": {
-      "checksum": "79813ffe0affd6c719a31c8bdd6af594"
+      "checksum": "09728baf0c744b56c147ee23452b364e"
     },
     "R/documents.R": {
       "checksum": "5dcf49da675db48e2493adc1bad1f409"
     },
     "R/feed-refresh.R": {
-      "checksum": "81e1e386920c06463f3b2a07d3e97828"
+      "checksum": "587d3fc70a9e2ad50b15b68fbd016e16"
     },
     "R/feeds.R": {
-      "checksum": "c50d25e80ba30bea36bb3824caf6ef9c"
+      "checksum": "11180e428ca39e5abac59f4769e9fd38"
     },
     "R/identity.R": {
       "checksum": "3cb6ff9a438e518f076858e058daf854"
     },
     "R/opml.R": {
-      "checksum": "2673ec178d6be92fa608f505aa42648e"
+      "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
       "checksum": "2058d9bca64be2d846cae572028a489b"
@@ -2905,7 +2905,7 @@
       "checksum": "7a36d6f3fc0d869ea8819bf7caf6489f"
     },
     "R/polling.R": {
-      "checksum": "599132a6452d7746598ad8c31b546e8a"
+      "checksum": "66017af9405c9d69832992d94863093c"
     },
     "R/reader-admissions.R": {
       "checksum": "24039291b14560bee2ba1cd1f1f9fa50"
@@ -2962,10 +2962,10 @@
       "checksum": "06c36dbcccf8b4d1925567d620447130"
     },
     "R/db-entries.R": {
-      "checksum": "029cf794102a971ba95013ae792390c9"
+      "checksum": "7cd936977e51d16f9dfc20427bbd192b"
     },
     "R/db-feeds.R": {
-      "checksum": "74745e6e2e6d3e37f5a75dc3f91e3788"
+      "checksum": "fd27e5d3dd0878530c2708da3accd7d7"
     },
     "R/db-migrations.R": {
       "checksum": "96c433d483006a1542934e81bf0f7174"
@@ -2980,7 +2980,7 @@
       "checksum": "cc1dfea3adb254eb87df4d198030e41b"
     },
     "R/server-library.R": {
-      "checksum": "f20c2f663e8462e4400f487b49fe9a33"
+      "checksum": "2b8b29de15537d51698a2305ec66bd38"
     },
     "R/server-orientation.R": {
       "checksum": "026405d53d9a36ab33e9d48350e0717f"
@@ -2989,7 +2989,7 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "9d6c598e5a7da1dc2ffe33dcd87a670b"
+      "checksum": "23b0fdba4ff08efe769a073f8ecdec60"
     },
     "R/ui-orientation.R": {
       "checksum": "b7b60bc4c77f19d9ea95b5de664c4043"
@@ -3008,6 +3008,15 @@
     },
     "R/identity-readers.R": {
       "checksum": "a7a99c8c8e1559df2c9a21d920deb620"
+    },
+    "R/db-feed-aliases.R": {
+      "checksum": "39f3e76a75e79835260ce0700f013965"
+    },
+    "R/public-http.R": {
+      "checksum": "2aebd54c040cb490b9e92e74417732d9"
+    },
+    "inst/sql/017_feed_url_aliases.sql": {
+      "checksum": "afdac41a7a22f9f97ed9408ba8f9dc3b"
     }
   },
   "users": null

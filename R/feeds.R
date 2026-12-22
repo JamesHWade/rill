@@ -1,57 +1,5 @@
-validate_public_http_url <- function(url) {
-  if (!is.character(url) || length(url) != 1L || is.na(url)) {
-    cli::cli_abort(
-      "{.arg url} must be a single string.",
-      class = "rill_url_invalid"
-    )
-  }
-
-  parsed <- tryCatch(
-    httr2::url_parse(trimws(url)),
-    error = function(error) NULL
-  )
-  if (is.null(parsed)) {
-    cli::cli_abort(
-      "{.arg url} must be a complete {.code http://} or {.code https://} URL.",
-      class = "rill_url_invalid"
-    )
-  }
-  host <- tolower(parsed$hostname %||% "")
-  scheme <- tolower(parsed$scheme %||% "")
-
-  if (!scheme %in% c("http", "https") || !nzchar(host)) {
-    cli::cli_abort(
-      "{.arg url} must be a complete {.code http://} or {.code https://} URL.",
-      class = "rill_url_invalid"
-    )
-  }
-
-  # curl resolves every `*.localhost` name to loopback and accepts numeric
-  # hosts such as `2130706433` or `0x7f.1`, so numeric hosts must be canonical
-  # public IPv4 addresses. IPv6 literals are refused outright.
-  numeric_host <- grepl(
-    "^(0x[0-9a-f]*|[0-9]+)([.](0x[0-9a-f]*|[0-9]+)){0,3}[.]?$",
-    host
-  )
-  blocked <- host %in%
-    c("localhost", "localhost.localdomain") ||
-    grepl("(^|\\.)(local|localhost)\\.?$", host) ||
-    grepl(":|^\\[", host) ||
-    (numeric_host && !queue_preview_public_ipv4(host))
-
-  if (blocked) {
-    cli::cli_abort(
-      "{.arg url} must not refer to a private or local network.",
-      class = "rill_url_invalid"
-    )
-  }
-  httr2::url_build(parsed)
-}
-
 # Many feeds declare their encoding only in the XML prolog, which httr2 ignores.
-feed_body_string <- function(response) {
-  body <- httr2::resp_body_raw(response)
-  content_type <- httr2::resp_header(response, "content-type") %||% ""
+decode_markup <- function(body, content_type = "") {
   charset <- regmatches(
     content_type,
     regexec("charset=\"?([^;\"[:space:]]+)", content_type, ignore.case = TRUE)
@@ -64,12 +12,17 @@ feed_body_string <- function(response) {
   ) {
     "UTF-16"
   } else {
-    prolog <- rawToChar(utils::head(body[body != as.raw(0L)], 200L))
+    opening <- rawToChar(utils::head(body[body != as.raw(0L)], 1024L))
     declared <- regmatches(
-      prolog,
+      opening,
       regexec(
-        "^[^<]*<[?]xml[^>]*encoding=[\"']([A-Za-z0-9._-]+)",
-        prolog,
+        paste0(
+          "(?:^[^<]*<[?]xml[^>]*encoding=|<meta[^>]*charset=)",
+          "[\"']?([A-Za-z0-9._-]+)"
+        ),
+        opening,
+        ignore.case = TRUE,
+        perl = TRUE,
         useBytes = TRUE
       )
     )[[1L]]
@@ -77,71 +30,31 @@ feed_body_string <- function(response) {
   }
   # iconv() reads the raw bytes directly; readBin() would stop at the first
   # NUL byte, which UTF-16 text contains in nearly every character.
-  decode <- function(from) {
+  decode <- function(from, sub = NA) {
     tryCatch(
-      iconv(list(body), from = from, to = "UTF-8"),
+      iconv(list(body), from = from, to = "UTF-8", sub = sub),
       error = \(error) NA_character_
     )
   }
   text <- decode(encoding)
-  if (is.na(text) && !length(charset)) {
-    text <- decode("windows-1252")
-  }
   if (is.na(text)) {
-    cli::cli_abort(
-      "The feed is not valid {encoding} text.",
-      class = "rill_feed_encoding_invalid"
-    )
+    text <- decode("UTF-8", sub = "\ufffd")
+    damaged <- gregexpr("\ufffd", text, fixed = TRUE)[[1L]]
+    # A few damaged bytes are worth marking; when most of the accented text is
+    # damaged, the document is really Windows-1252.
+    if (sum(damaged > 0L) > sum(body > as.raw(0x7F)) / 2) {
+      latin <- decode("windows-1252")
+      text <- if (is.na(latin)) text else latin
+    }
   }
-  text
+  sub("^\ufeff", "", text)
 }
 
-# Retry only when the server asks for a short wait: httr2 otherwise sleeps for
-# the full `Retry-After`, which would stall the app or hold the polling lock.
-feed_retry_is_transient <- function(response) {
-  status <- httr2::resp_status(response)
-  after <- httr2::resp_retry_after(response)
-  status %in% c(429L, 503L) && (is.na(after) || after <= 10)
-}
-
-feed_request <- function(
-  url,
-  etag = NULL,
-  last_modified = NULL,
-  max_redirects = 5L
-) {
-  # Follow redirects one hop at a time so that every destination is checked
-  # before Rill requests it.
-  for (hop in 0:max_redirects) {
-    request <- httr2::request(validate_public_http_url(url)) |>
-      httr2::req_user_agent(rill_user_agent()) |>
-      httr2::req_timeout(20) |>
-      httr2::req_options(followlocation = FALSE) |>
-      httr2::req_retry(max_tries = 2, is_transient = feed_retry_is_transient)
-
-    if (!is.null(etag) && !is.na(etag) && nzchar(etag)) {
-      request <- httr2::req_headers(request, `If-None-Match` = etag)
-    }
-    if (
-      !is.null(last_modified) && !is.na(last_modified) && nzchar(last_modified)
-    ) {
-      request <- httr2::req_headers(
-        request,
-        `If-Modified-Since` = last_modified
-      )
-    }
-
-    response <- httr2::req_perform(request)
-    location <- httr2::resp_header(response, "location")
-    if (
-      !httr2::resp_status(response) %in% c(301L, 302L, 303L, 307L, 308L) ||
-        is.null(location)
-    ) {
-      return(response)
-    }
-    url <- xml2::url_absolute(location, httr2::resp_url(response))
-  }
-  cli::cli_abort("The feed redirected more than {max_redirects} times.")
+response_markup <- function(response) {
+  decode_markup(
+    httr2::resp_body_raw(response),
+    httr2::resp_header(response, "content-type") %||% ""
+  )
 }
 
 looks_like_feed <- function(response, body) {
@@ -177,54 +90,58 @@ read_markup <- function(text, as_html = FALSE) {
   }
 }
 
-read_feed_xml <- function(xml) {
+# Published XML is often slightly broken, and one stray character shouldn't cost
+# the reader the whole document. Strict parsing goes first, so well-formed
+# documents are never altered.
+read_lenient_xml <- function(text) {
   tryCatch(
-    if (is.character(xml)) read_markup(xml) else xml2::read_xml(xml),
+    read_markup(text),
     error = function(error) {
-      can_repair <- is.character(xml) &&
-        length(xml) == 1L &&
-        !is.na(xml) &&
-        grepl("]]>", xml, fixed = TRUE)
-      if (!can_repair) {
-        stop(error)
-      }
-
-      repaired_xml <- escape_text_terminators(xml)
       tryCatch(
-        read_markup(repaired_xml),
-        error = function(repair_error) stop(error)
+        read_markup(repair_xml(text)),
+        error = \(repair_error) stop(error)
       )
     }
   )
 }
 
-escape_text_terminators <- function(xml) {
-  cdata <- gregexpr("(?s)<!\\[CDATA\\[.*?\\]\\]>", xml, perl = TRUE)[[1L]]
-  if (cdata[[1L]] == -1L) {
-    return(gsub("]]>", "]]&gt;", xml, fixed = TRUE))
-  }
-
-  lengths <- attr(cdata, "match.length")
-  parts <- character(length(cdata) * 2L + 1L)
-  cursor <- 1L
-  for (i in seq_along(cdata)) {
-    end <- cdata[[i]] + lengths[[i]] - 1L
-    parts[[2L * i - 1L]] <- gsub(
-      "]]>",
-      "]]&gt;",
-      substr(xml, cursor, cdata[[i]] - 1L),
-      fixed = TRUE
-    )
-    parts[[2L * i]] <- substr(xml, cdata[[i]], end)
-    cursor <- end + 1L
-  }
-  parts[[length(parts)]] <- gsub(
-    "]]>",
-    "]]&gt;",
-    substr(xml, cursor, nchar(xml)),
-    fixed = TRUE
+repair_xml <- function(xml) {
+  xml <- gsub("[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F]", "", xml, perl = TRUE)
+  xml <- sub("^[^<]+", "", xml)
+  # Sites sometimes append scripts or error messages to the document.
+  xml <- sub(
+    "(?s)^(.*</(?:rss|feed|opml|[A-Za-z]+:RDF)\\s*>).*$",
+    "\\1",
+    xml,
+    perl = TRUE
   )
-  paste0(parts, collapse = "")
+  # CDATA sections hold text as published, so only what surrounds them changes.
+  pieces <- strsplit(xml, "<![CDATA[", fixed = TRUE)[[1L]]
+  end <- regexpr("]]>", pieces, fixed = TRUE)
+  end[c(1L, which(end < 0L))] <- -2L
+  cdata <- substr(pieces, 1L, end + 2L)
+  markup <- gsub("]]>", "]]&gt;", substring(pieces, end + 3L), fixed = TRUE)
+  names <- unique(unlist(regmatches(
+    markup,
+    gregexpr("&[A-Za-z][A-Za-z0-9]*;", markup)
+  )))
+  for (name in setdiff(names, c("&amp;", "&lt;", "&gt;", "&quot;", "&apos;"))) {
+    character <- xml2::xml_text(read_markup(
+      paste0("<p>", name, "</p>"),
+      as_html = TRUE
+    ))
+    if (!identical(character, name)) {
+      markup <- gsub(name, character, markup, fixed = TRUE)
+    }
+  }
+  markup <- gsub(
+    "&(?!(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9A-Fa-f]+);)",
+    "&amp;",
+    markup,
+    perl = TRUE
+  )
+  opening <- ifelse(nzchar(cdata), "<![CDATA[", "")
+  paste0(opening, cdata, markup, collapse = "")
 }
 
 discover_feed_url <- function(page_url, html) {
@@ -247,8 +164,10 @@ discover_feed_url <- function(page_url, html) {
   ))
 }
 
+# These lookups name no namespaces, which saves xml2 from listing the whole
+# document's every time.
 xml_first_text <- function(node, xpath) {
-  match <- xml2::xml_find_first(node, xpath)
+  match <- xml2::xml_find_first(node, xpath, ns = character())
   if (inherits(match, "xml_missing")) {
     return(NA_character_)
   }
@@ -269,7 +188,7 @@ xml_first_text_of <- function(node, xpaths) {
 }
 
 xml_first_attr <- function(node, xpath, attribute) {
-  match <- xml2::xml_find_first(node, xpath)
+  match <- xml2::xml_find_first(node, xpath, ns = character())
   if (inherits(match, "xml_missing")) {
     return(NA_character_)
   }
@@ -391,13 +310,28 @@ rss_link_xpath <- paste0(
   "namespace-uri()!='http://www.w3.org/2005/Atom'][1]"
 )
 
-parse_feed_document <- function(
-  xml,
-  feed_url,
-  headers = list(),
-  folder = "Unsorted"
-) {
-  document <- read_feed_xml(xml)
+# An archive feed can list everything a site ever published. Later polls only
+# need its newest items, which most feeds list first.
+feed_max_items <- 500L
+
+newest_feed_items <- function(items, date_xpaths) {
+  if (length(items) <= feed_max_items) {
+    return(items)
+  }
+  ends <- vapply(
+    c(1L, length(items)),
+    \(index) parse_feed_date(xml_first_text_of(items[[index]], date_xpaths)),
+    character(1)
+  )
+  if (!anyNA(ends) && ends[[1L]] < ends[[2L]]) {
+    utils::tail(items, feed_max_items)
+  } else {
+    utils::head(items, feed_max_items)
+  }
+}
+
+parse_feed_document <- function(xml, feed_url, headers = list()) {
+  document <- read_lenient_xml(xml)
   is_atom <- identical(xml2::xml_name(document), "feed")
   channel <- xml2::xml_find_first(
     document,
@@ -423,6 +357,14 @@ parse_feed_document <- function(
       )
     )
   }
+
+  date_xpaths <- c(
+    "./*[local-name()='pubDate'][1]",
+    "./*[local-name()='published'][1]",
+    "./*[local-name()='updated'][1]",
+    "./*[local-name()='date'][1]"
+  )
+  items <- newest_feed_items(items, date_xpaths)
 
   feed_title <- if (is_atom) {
     xml_first_text(
@@ -481,15 +423,7 @@ parse_feed_document <- function(
         "./@*[local-name()='about' and namespace-uri()='http://www.w3.org/1999/02/22-rdf-syntax-ns#']"
       )
     }
-    published_raw <- xml_first_text_of(
-      item,
-      c(
-        "./*[local-name()='pubDate'][1]",
-        "./*[local-name()='published'][1]",
-        "./*[local-name()='updated'][1]",
-        "./*[local-name()='date'][1]"
-      )
-    )
+    published_raw <- xml_first_text_of(item, date_xpaths)
     author <- xml_first_text_of(
       item,
       c(
@@ -555,110 +489,90 @@ parse_feed_document <- function(
     feed_url = feed_url,
     site_url = site_url,
     title = if (is.na(feed_title)) feed_url else feed_title,
-    folder = folder,
     etag = headers$etag %||% NA_character_,
     last_modified = headers$last_modified %||% NA_character_,
-    poll_status = "ok"
+    poll_status = "ok",
+    last_polled_at = utc_now()
   )
 
   list(feed = feed, entries = entries)
 }
 
-fetch_feed <- function(
-  url,
-  etag = NULL,
-  last_modified = NULL,
-  folder = "Unsorted"
-) {
-  telemetry_local_span("feed.fetch")
-  response <- feed_request(url, etag = etag, last_modified = last_modified)
-  status <- httr2::resp_status(response)
-  if (identical(status, 304L)) {
-    return(list(not_modified = TRUE))
+fetch_feed <- function(url) {
+  result <- fetch_feeds(data.frame(
+    feed_url = url,
+    etag = NA_character_,
+    last_modified = NA_character_
+  ))[[1L]]
+  if (inherits(result, "error")) {
+    stop(result)
   }
+  result
+}
 
-  body <- feed_body_string(response)
-  final_url <- httr2::resp_url(response)
-  if (!looks_like_feed(response, body)) {
-    discovered_url <- discover_feed_url(final_url, body)
-    response <- feed_request(discovered_url)
-    body <- feed_body_string(response)
-    final_url <- httr2::resp_url(response)
-    if (!looks_like_feed(response, body)) {
+# Returns one result per Feed: what it published, or the condition that stopped
+# it, so one broken Feed never affects the others.
+fetch_feeds <- function(feeds) {
+  telemetry_local_span("feed.fetch")
+  headers <- lapply(seq_len(nrow(feeds)), function(index) {
+    validators <- list(
+      `If-None-Match` = feeds$etag[[index]],
+      `If-Modified-Since` = feeds$last_modified[[index]]
+    )
+    Filter(store_scalar_string, validators)
+  })
+  lapply(fetch_public(feeds$feed_url, headers), function(fetched) {
+    if (inherits(fetched, "error")) {
+      return(fetched)
+    }
+    tryCatch(read_fetched_feed(fetched), error = identity)
+  })
+}
+
+read_fetched_feed <- function(fetched) {
+  if (identical(httr2::resp_status(fetched$response), 304L)) {
+    return(list(
+      feed = list(feed_url = fetched$url),
+      not_modified = TRUE,
+      moved_from = fetched$moved_from
+    ))
+  }
+  body <- response_markup(fetched$response)
+  discovered <- !looks_like_feed(fetched$response, body)
+  if (discovered) {
+    fetched <- fetch_public(discover_feed_url(
+      httr2::resp_url(fetched$response),
+      body
+    ))[[1L]]
+    if (inherits(fetched, "error")) {
+      stop(fetched)
+    }
+    body <- response_markup(fetched$response)
+    if (!looks_like_feed(fetched$response, body)) {
       cli::cli_abort("The discovered URL did not return RSS or Atom XML.")
     }
   }
 
   parsed <- parse_feed_document(
     body,
-    feed_url = final_url,
+    feed_url = fetched$url,
     headers = list(
-      etag = httr2::resp_header(response, "etag") %||% NA_character_,
-      last_modified = httr2::resp_header(response, "last-modified") %||%
-        NA_character_
-    ),
-    folder = folder
+      etag = httr2::resp_header(fetched$response, "etag"),
+      last_modified = httr2::resp_header(fetched$response, "last-modified")
+    )
   )
-  parsed$not_modified <- FALSE
-  parsed
+  c(
+    parsed,
+    list(
+      not_modified = FALSE,
+      moved_from = fetched$moved_from,
+      discovered = discovered
+    )
+  )
 }
 
 ingest_feed_url <- function(store, reader_id, url, folder = NULL) {
-  result <- fetch_feed(url, folder = folder %||% "Unsorted")
-  store_upsert_feed(store, result$feed)
-  store_subscribe_feed(
-    store,
-    reader_id,
-    result$feed$feed_id,
-    folder = folder
-  )
-  added <- store_upsert_entries(store, result$entries)
-  list(feed = result$feed, added = added, not_modified = FALSE)
-}
-
-refresh_feed <- function(store, feed) {
-  result <- fetch_feed(
-    feed$feed_url,
-    etag = feed$etag %||% NULL,
-    last_modified = feed$last_modified %||% NULL,
-    folder = feed$folder %||% "Unsorted"
-  )
-  if (isTRUE(result$not_modified)) {
-    return(list(feed_id = feed$feed_id, added = 0L, not_modified = TRUE))
-  }
-
-  result$feed$feed_id <- feed$feed_id
-  result$entries$feed_id <- rep(feed$feed_id, nrow(result$entries))
-  result$entries$entry_id <- vapply(
-    seq_len(nrow(result$entries)),
-    function(index) {
-      rill_id("entry", feed$feed_id, result$entries$external_id[[index]])
-    },
-    character(1)
-  )
-  store_upsert_feed(store, result$feed)
-  added <- store_upsert_entries(store, result$entries)
-  list(
-    feed_id = feed$feed_id,
-    added = added,
-    not_modified = FALSE
-  )
-}
-
-refresh_all_feeds <- function(store) {
-  feeds <- store_list_active_feeds(store)
-  results <- lapply(seq_len(nrow(feeds)), function(index) {
-    feed <- as.list(feeds[index, , drop = FALSE])
-    tryCatch(
-      refresh_feed(store, feed),
-      error = function(error) {
-        list(
-          feed_id = feed$feed_id,
-          added = 0L,
-          error = conditionMessage(error)
-        )
-      }
-    )
-  })
-  results
+  saved <- store_save_fetched_feed(store, fetch_feed(url))
+  store_subscribe_feed(store, reader_id, saved$feed_id, folder = folder)
+  saved
 }

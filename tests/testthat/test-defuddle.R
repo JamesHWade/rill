@@ -44,6 +44,7 @@ testthat::test_that("Defuddle metadata uses one publication timestamp", {
   )
   entry <- as.list(sample_rill_data()$entries[1, , drop = FALSE])
   entry$feed_title <- "Example feed"
+  entry$feed_content <- "Teaser."
 
   document <- document_from_defuddle(
     entry,
@@ -70,6 +71,7 @@ testthat::test_that("extracted publication dates are absolute and storage-safe",
   dates <- c("2026-09-07 11:16:21 +0000 UTC", "Updated this week")
   entry <- as.list(sample_rill_data()$entries[1, , drop = FALSE])
   entry$published_at <- "2026-09-01T12:30:00Z"
+  entry$feed_content <- "Teaser."
   for (date in dates) {
     testthat::local_mocked_bindings(
       fetch_defuddled_markdown = function(...) {
@@ -498,54 +500,98 @@ testthat::test_that("preparation does not replace a newer browser capture select
   )
 })
 
-testthat::test_that("local Defuddle uses the CLI markdown contract", {
-  call <- NULL
-  runner <- function(command, args, timeout) {
-    call <<- list(command = command, args = args, timeout = timeout)
-    list(
-      status = 0L,
-      stdout = "---\ntitle: Local copy\n---\n\nReadable text.",
-      stderr = ""
+testthat::test_that("local Defuddle reads the page Rill fetched", {
+  local_web(function(req) {
+    switch(
+      req$url,
+      "https://example.com/one?from=rill&format=full" = redirect(
+        req,
+        "https://www.example.com/one",
+        302L
+      ),
+      "https://www.example.com/one" = httr2::response(
+        200L,
+        req$url,
+        headers = list(`Content-Type` = "text/html"),
+        body = iconv(
+          "<meta charset='iso-8859-1'><p>Caf\u00e9</p>",
+          from = "UTF-8",
+          to = "latin1",
+          toRaw = TRUE
+        )[[1L]]
+      )
     )
+  })
+  call <- NULL
+  runner <- function(args, timeout) {
+    call <<- list(
+      html = readLines(args[[1L]], encoding = "UTF-8"),
+      url = args[[2L]],
+      timeout = timeout
+    )
+    list(status = 0L, stdout = "---\ntitle: Local copy\n---\n\nText.")
   }
-  config <- list(defuddle_command = "/opt/defuddle")
 
   markdown <- fetch_defuddled_markdown_local(
-    "https://example.com/articles/one?from=rill&format=full",
-    config,
+    "https://example.com/one?from=rill&format=full",
     runner = runner
   )
 
-  testthat::expect_identical(call$command, "/opt/defuddle")
-  testthat::expect_identical(
-    call$args,
-    c(
-      "parse",
-      "https://example.com/articles/one?from=rill&format=full",
-      "--md",
-      "--frontmatter",
-      "--user-agent",
-      rill_user_agent()
-    )
-  )
+  testthat::expect_match(call$html, "<p>Caf\u00e9</p>", fixed = TRUE)
+  testthat::expect_identical(call$url, "https://www.example.com/one")
   testthat::expect_identical(call$timeout, 30)
   testthat::expect_match(markdown, "title: Local copy", fixed = TRUE)
 })
 
+testthat::test_that("local extraction refuses pages it cannot check or read", {
+  requested <- character()
+  local_web(
+    function(req) {
+      requested <<- c(requested, req$url)
+      httr2::response(
+        200L,
+        req$url,
+        headers = list(`Content-Type` = "application/pdf"),
+        body = charToRaw("%PDF")
+      )
+    },
+    addresses = \(host) {
+      if (host == "intranet.example") "10.0.0.5" else "1.1.1.1"
+    }
+  )
+  runner <- function(...) stop("The extractor should not run")
+
+  testthat::expect_error(
+    fetch_defuddled_markdown_local(
+      "https://intranet.example/wiki",
+      runner = runner
+    ),
+    class = "rill_url_invalid"
+  )
+  testthat::expect_identical(requested, character())
+  testthat::expect_error(
+    fetch_defuddled_markdown_local(
+      "https://example.com/paper",
+      runner = runner
+    ),
+    class = "rill_document_invalid"
+  )
+})
+
 testthat::test_that("local HTTP failures retain their status without exposing source details", {
+  status <- NULL
+  local_web(function(req) {
+    # A long wait stops httr2 from retrying.
+    httr2::response(
+      status,
+      req$url,
+      headers = list(`Retry-After` = "86400"),
+      body = charToRaw("Source failure")
+    )
+  })
   for (status in c(403L, 404L, 429L, 503L)) {
     error <- tryCatch(
-      fetch_defuddled_markdown_local(
-        "https://example.org/article",
-        list(defuddle_command = "bundled"),
-        runner = function(...) {
-          list(
-            status = 1L,
-            stdout = "",
-            stderr = paste("Error: Failed to fetch:", status, "Source failure")
-          )
-        }
-      ),
+      fetch_defuddled_markdown_local("https://example.org/article"),
       error = identity
     )
     failure <- preparation_failure(
@@ -556,7 +602,6 @@ testthat::test_that("local HTTP failures retain their status without exposing so
     )
     testthat::expect_identical(failure$http_status, status)
     testthat::expect_identical(failure$code, "http_failed")
-    testthat::expect_identical(failure$error_type, "rill_defuddle_http_failed")
     testthat::expect_identical(
       grepl("example.org|Source failure", jsonlite::toJSON(failure)),
       FALSE
@@ -564,27 +609,22 @@ testthat::test_that("local HTTP failures retain their status without exposing so
   }
 })
 
-testthat::test_that("local Defuddle reports CLI failures", {
-  runner <- function(command, args, timeout) {
-    list(status = 1L, stdout = "", stderr = "Unable to fetch the page")
-  }
+testthat::test_that("local Defuddle reports extractor failures", {
+  local_web(function(req) {
+    httr2::response(
+      200L,
+      req$url,
+      headers = list(`Content-Type` = "text/html"),
+      body = charToRaw("<p></p>")
+    )
+  })
 
   testthat::expect_snapshot(
     fetch_defuddled_markdown_local(
       "https://example.com/article",
-      list(defuddle_command = "defuddle"),
-      runner = runner
-    ),
-    error = TRUE
-  )
-})
-
-testthat::test_that("local Defuddle requires an installed executable", {
-  testthat::expect_snapshot(
-    run_defuddle_cli(
-      "rill-defuddle-command-that-does-not-exist",
-      character(),
-      timeout = 1
+      runner = \(args, timeout) {
+        list(status = 1L, stderr = "Can't read the page")
+      }
     ),
     error = TRUE
   )
@@ -640,7 +680,7 @@ testthat::test_that("an unsupported runtime does not hide a supported alternativ
   )
 })
 
-testthat::test_that("the shipped CLI extracts a structured article on Node and Deno", {
+testthat::test_that("the shipped extractor reads a structured article on Node and Deno", {
   available <- Sys.which(c("node", "deno"))
   testthat::skip_if_not(any(nzchar(available)), "Node or Deno is required")
   path <- withr::local_tempfile(fileext = ".html")
@@ -653,7 +693,7 @@ testthat::test_that("the shipped CLI extracts a structured article on Node and D
       "to put books. This first paragraph explains the design decisions.</p>",
       "<h2>Materials</h2><p>The second paragraph explains how to choose ",
       "materials that will last, and links to ",
-      "<a href='https://example.com/materials'>the materials guide</a>.</p>",
+      "<a href='../materials'>the materials guide</a>.</p>",
       "<ul><li>Wooden shelves</li><li>Adjustable lighting</li></ul>",
       "<img src='https://example.com/room.jpg' alt='Reading room'>",
       "</article></body></html>"
@@ -664,10 +704,9 @@ testthat::test_that("the shipped CLI extracts a structured article on Node and D
     runtimes <- c(node = "", deno = "")
     runtimes[[runtime]] <- available[[runtime]]
     invocation <- bundled_defuddle_invocation(runtimes)
-    result <- run_defuddle_cli(
-      invocation$command,
-      c(invocation$args, "parse", path, "--md", "--frontmatter"),
-      timeout = 30
+    result <- testthat::with_mocked_bindings(
+      run_bundled_defuddle(c(path, "https://example.com/room/"), timeout = 30),
+      bundled_defuddle_invocation = \() invocation
     )
     testthat::expect_identical(result$status, 0L, info = result$stderr)
     parsed <- parse_markdown_frontmatter(result$stdout)
@@ -703,11 +742,41 @@ testthat::test_that("bundled extraction records the shipped producer version", {
   )
   document <- document_from_defuddle(
     entry,
-    list(defuddle_backend = "local", defuddle_command = "bundled")
+    list(defuddle_backend = "local")
   )
   testthat::expect_identical(document$producer, "defuddle-local")
   testthat::expect_identical(document$producer_version, "0.19.3")
   testthat::expect_identical(document$acquisition_method, "web_extraction")
+})
+
+testthat::test_that("a page that holds less than the feed does not replace its copy", {
+  store <- preparation_test_store()
+  entry <- as.list(store$memory$entries[1, , drop = FALSE])
+  extracted <- NULL
+  testthat::local_mocked_bindings(
+    fetch_defuddled_markdown = \(...) extracted
+  )
+  refused <- function(feed_content, page) {
+    extracted <<- page
+    entry$feed_content <- feed_content
+    result <- extract_preparation(entry, list(defuddle_backend = "local"))
+    result$failure$code %||% "prepared"
+  }
+  words <- \(count) paste(rep("word", count), collapse = " ")
+
+  testthat::expect_identical(refused(words(400), words(90)), "feed_copy_kept")
+  testthat::expect_identical(refused(words(400), words(300)), "prepared")
+  testthat::expect_identical(refused(words(20), words(300)), "prepared")
+  entry$summary <- NA_character_
+  testthat::expect_identical(refused(NA_character_, "Short."), "prepared")
+  testthat::expect_identical(
+    refused("Teaser.", "Just a moment... Enable JavaScript and cookies."),
+    "feed_copy_kept"
+  )
+  testthat::expect_identical(
+    refused("Teaser.", paste("Enable cookies at home.", words(300))),
+    "prepared"
+  )
 })
 
 testthat::test_that("today preparation extracts only uncached articles", {

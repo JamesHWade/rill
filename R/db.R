@@ -80,6 +80,10 @@ rill_store <- function(config) {
     sample <- sample_rill_data()
     memory <- new.env(parent = emptyenv())
     memory$feeds <- sample$feeds
+    memory$feed_url_aliases <- data.frame(
+      url = character(),
+      feed_id = character()
+    )
     memory$entries <- sample$entries
     memory$documents <- sample$documents
     memory$article_preparations <- list()
@@ -302,6 +306,23 @@ rill_store <- function(config) {
   store_expire_reader_admissions(store)
   initialized <- TRUE
   store
+}
+
+# Runs `code` with a store whose changes are kept together or not at all.
+store_transaction <- function(store, code) {
+  if (identical(store$mode, "postgres")) {
+    return(pool::poolWithTransaction(store$pool, function(connection) {
+      code(structure(
+        list(mode = "postgres", pool = connection),
+        class = "rill_store"
+      ))
+    }))
+  }
+  before <- as.list(store$memory)
+  tryCatch(code(store), error = function(error) {
+    list2env(before, store$memory)
+    stop(error)
+  })
 }
 
 rill_store_close <- function(store) {

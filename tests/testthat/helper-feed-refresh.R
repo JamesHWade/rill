@@ -22,7 +22,7 @@ local_feed_refresh_worker <- function(
           } else {
             loadNamespace("rill", lib.loc = dirname(package_path))
           }
-          refresh <- function(store, feed) {
+          fetch <- function(feeds) {
             deadline <- Sys.time() + 30
             while (!is.null(gate) && !file.exists(gate)) {
               if (Sys.time() > deadline) {
@@ -31,28 +31,20 @@ local_feed_refresh_worker <- function(
               Sys.sleep(0.01)
             }
             Sys.sleep(delay)
-            parsed <- get("parse_feed_document", asNamespace("rill"))(
-              '<rss version="2.0"><channel><title>Updated source</title><link>https://example.com</link><item><guid>background-entry</guid><title>A new entry</title><link>https://example.com/new</link></item></channel></rss>',
-              feed$feed_url
+            lapply(
+              feeds$feed_url,
+              \(url) {
+                get("parse_feed_document", asNamespace("rill"))(
+                  '<rss version="2.0"><channel><title>Updated source</title><link>https://example.com</link><item><guid>background-entry</guid><title>A new entry</title><link>https://example.com/new</link></item></channel></rss>',
+                  url
+                )
+              }
             )
-            parsed$feed$feed_id <- feed$feed_id
-            parsed$entries$feed_id <- feed$feed_id
-            parsed$entries$entry_id <- get("rill_id", asNamespace("rill"))(
-              "entry",
-              feed$feed_id,
-              "background-entry"
-            )
-            get("store_upsert_feed", asNamespace("rill"))(store, parsed$feed)
-            added <- get("store_upsert_entries", asNamespace("rill"))(
-              store,
-              parsed$entries
-            )
-            list(added = added, not_modified = FALSE)
           }
           get("run_background_feed_refresh", asNamespace("rill"))(
             request,
             directory,
-            refresh
+            fetch
           )
         },
         args = list(request, directory, package_path, development, delay, gate),

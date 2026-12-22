@@ -5536,7 +5536,7 @@ testthat::test_that("uploading OPML reports the result and records an event", {
   })
 })
 
-testthat::test_that("OPML import registers feeds before any refresh", {
+testthat::test_that("OPML import fetches the new feeds in the background", {
   local_three_feed_demo()
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()
@@ -5557,26 +5557,34 @@ testthat::test_that("OPML import registers feeds before any refresh", {
     datapath = file,
     stringsAsFactors = FALSE
   )
-  refresh_calls <- 0L
+  refreshed <- character()
   testthat::local_mocked_bindings(
-    refresh_feed = function(...) {
-      refresh_calls <<- refresh_calls + 1L
-      cli::cli_abort("Refresh ran inline.")
+    start_feed_refresh = function(config, store, reader_id, feed_ids, ...) {
+      refreshed <<- c(refreshed, feed_ids)
+      list()
     },
-    .package = "rill"
+    poll_feed_refresh = \(job) list(status = "running")
   )
 
-  shiny::testServer(rill_server(config, store), {
+  later::with_temp_loop(shiny::testServer(rill_server(config, store), {
     session$setInputs(import_opml = NULL)
     session$flushReact()
     session$setInputs(import_opml = upload)
     session$flushReact()
 
-    testthat::expect_identical(refresh_calls, 0L)
+    testthat::expect_identical(
+      refreshed,
+      store_find_feed_by_url(store, "https://example.com/feed.xml")$feed_id
+    )
     testthat::expect_identical(status_kind(), "success")
-    testthat::expect_match(status_text(), "Refresh feeds to fetch stories")
+    testthat::expect_match(status_text(), "Fetching their stories now")
     testthat::expect_equal(nrow(store_list_feeds(store, config$actor_id)), 4L)
-  })
+
+    # A repeated import has nothing new to fetch.
+    session$setInputs(import_opml = NULL)
+    session$setInputs(import_opml = upload)
+    testthat::expect_length(refreshed, 1L)
+  }))
 })
 
 testthat::test_that("disabled Orientation hides recovery until it can run", {

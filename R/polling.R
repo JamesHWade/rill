@@ -5,16 +5,21 @@
 #' Schedule it with `Rscript scripts/poll.R`. It needs `DATABASE_URL`.
 #'
 #' Only one poll runs at a time: a call made while another is running returns
-#' without polling. Each feed's outcome is saved in the database. Feeds that
-#' keep failing are retried less often, from hourly up to daily; a manual
-#' refresh in the app still checks them straight away. After polling, Rill
-#' prepares up to 100 missing article copies from the past seven days, for at
-#' most ten minutes, even when feeds failed.
+#' without polling. Rill checks several feeds at once, but asks any one site for
+#' at most four at a time. Each feed's outcome is saved in the database for 30
+#' days. Feeds that keep failing are retried less often, from hourly up to
+#' daily; a manual refresh in the app still checks them straight away. A feed
+#' whose site says it is gone for good (HTTP 410) isn't checked again unless
+#' you refresh that feed yourself. After polling, Rill prepares up to 100
+#' missing article copies from the past seven days, for at most ten minutes,
+#' even when feeds failed.
 #'
 #' Two environment variables control polling:
 #'
 #' * `RILL_POLL_INTERVAL_MINUTES` (default 60): minutes before a feed is
-#'   checked again.
+#'   checked again. Schedule polls at least this often. A feed that is due
+#'   within the next few minutes is checked early, so an hourly schedule checks
+#'   every feed hourly.
 #' * `RILL_POLL_FAILURE_THRESHOLD` (default 5): the number of failed feeds
 #'   that makes the run signal an error.
 #'
@@ -112,14 +117,14 @@ run_due_feed_polling <- function(
   store,
   interval_minutes,
   failure_threshold,
-  refresh = refresh_feed,
+  fetch = fetch_feeds,
   now = utc_now()
 ) {
   run_feed_polling(
     store,
     select_feeds = \() store_list_due_feeds(store, now, interval_minutes),
     failure_threshold = failure_threshold,
-    refresh = refresh,
+    fetch = fetch,
     now = now
   )
 }
@@ -131,8 +136,10 @@ select_reader_feeds <- function(
   failed_only = FALSE
 ) {
   feeds <- store_list_feeds(store, reader_id, source_kind = "subscription")
-  if (!is.null(feed_ids)) {
-    feeds <- feeds[feeds$feed_id %in% feed_ids, , drop = FALSE]
+  feeds <- if (is.null(feed_ids)) {
+    feeds[!feeds$poll_status %in% "gone", , drop = FALSE]
+  } else {
+    feeds[feeds$feed_id %in% feed_ids, , drop = FALSE]
   }
   if (failed_only) {
     feeds <- feeds[feeds$poll_status %in% "failed", , drop = FALSE]
@@ -146,7 +153,7 @@ refresh_reader_feeds <- function(
   feed_ids = NULL,
   failed_only = FALSE,
   progress = function(index, total, title) NULL,
-  refresh = refresh_feed
+  fetch = fetch_feeds
 ) {
   run_feed_polling(
     store,
@@ -154,7 +161,7 @@ refresh_reader_feeds <- function(
       select_reader_feeds(store, reader_id, feed_ids, failed_only)
     },
     failure_threshold = 1L,
-    refresh = refresh,
+    fetch = fetch,
     progress = progress
   )
 }
@@ -163,7 +170,7 @@ run_feed_polling <- function(
   store,
   select_feeds,
   failure_threshold,
-  refresh,
+  fetch,
   now = utc_now(),
   progress = function(index, total, title) NULL
 ) {
@@ -188,15 +195,21 @@ run_feed_polling <- function(
 
     outcomes <- list()
     tryCatch(
-      for (index in seq_len(nrow(feeds))) {
-        progress(index - 1L, nrow(feeds), feeds$title[[index]])
-        outcomes[[index]] <- poll_one_feed(
-          store,
-          run_id,
-          as.list(feeds[index, , drop = FALSE]),
-          refresh
-        )
-        progress(index, nrow(feeds), feeds$title[[index]])
+      for (batch in feed_poll_batches(feeds$feed_url)) {
+        progress(length(outcomes), nrow(feeds), feeds$title[[batch[[1L]]]])
+        started_at <- utc_now()
+        fetched <- fetch(feeds[batch, , drop = FALSE])
+        for (position in seq_along(batch)) {
+          index <- batch[[position]]
+          outcomes[[length(outcomes) + 1L]] <- save_polled_feed(
+            store,
+            run_id,
+            as.list(feeds[index, , drop = FALSE]),
+            fetched[[position]],
+            started_at
+          )
+          progress(length(outcomes), nrow(feeds), feeds$title[[index]])
+        }
       },
       error = function(error) {
         failed <- vapply(
@@ -241,6 +254,7 @@ run_feed_polling <- function(
       succeeded_count,
       failed_count
     )
+    store_prune_feed_poll_runs(store, now)
     telemetry_log(
       if (identical(status, "failed")) "error" else "info",
       "feed_poll.completed",
@@ -326,44 +340,51 @@ store_recover_feed_poll_runs <- function(store, recovered_at) {
   length(running)
 }
 
-poll_one_feed <- function(store, run_id, feed, refresh) {
-  started_at <- utc_now()
-  outcome <- tryCatch(
-    {
-      result <- refresh(store, feed)
+# Feeds are fetched in batches that ask any one host for at most four at once.
+feed_poll_batches <- function(feed_urls, size = 20L, per_host = 4L) {
+  hosts <- tolower(sub("^[^:]*://([^/?#]*).*$", "\\1", feed_urls))
+  place <- stats::ave(seq_along(hosts), hosts, FUN = seq_along)
+  rounds <- split(seq_along(hosts), (place - 1L) %/% per_host)
+  batches <- lapply(rounds, \(round) {
+    split(round, (seq_along(round) - 1L) %/% size)
+  })
+  unlist(batches, recursive = FALSE, use.names = FALSE)
+}
+
+save_polled_feed <- function(store, run_id, feed, fetched, started_at) {
+  saved <- if (inherits(fetched, "error")) {
+    fetched
+  } else {
+    tryCatch(store_save_fetched_feed(store, fetched, feed), error = identity)
+  }
+  outcome <- if (inherits(saved, "error")) {
+    telemetry_log(
+      "warn",
+      "feed_poll.feed_failed",
       list(
-        run_id = run_id,
-        feed_id = feed$feed_id,
-        status = if (isTRUE(result$not_modified)) {
-          "not_modified"
-        } else {
-          "updated"
-        },
-        added_count = as.integer(result$added %||% 0L),
-        error_class = NA_character_,
-        error_message = NA_character_
+        "poll.run_id" = run_id,
+        "feed.id" = feed$feed_id,
+        "error.type" = class(saved)[[1L]]
       )
-    },
-    error = function(error) {
-      telemetry_log(
-        "warn",
-        "feed_poll.feed_failed",
-        list(
-          "poll.run_id" = run_id,
-          "feed.id" = feed$feed_id,
-          "error.type" = class(error)[[1L]]
-        )
-      )
-      list(
-        run_id = run_id,
-        feed_id = feed$feed_id,
-        status = "failed",
-        added_count = 0L,
-        error_class = class(error)[[1L]],
-        error_message = conditionMessage(error)
-      )
-    }
-  )
+    )
+    list(
+      run_id = run_id,
+      feed_id = feed$feed_id,
+      status = "failed",
+      added_count = 0L,
+      error_class = class(saved)[[1L]],
+      error_message = conditionMessage(saved)
+    )
+  } else {
+    list(
+      run_id = run_id,
+      feed_id = feed$feed_id,
+      status = if (saved$not_modified) "not_modified" else "updated",
+      added_count = as.integer(saved$added),
+      error_class = NA_character_,
+      error_message = NA_character_
+    )
+  }
   store_record_feed_poll_outcome(
     store,
     outcome,
@@ -416,6 +437,9 @@ store_with_feed_poll_lock <- function(store, code) {
 }
 
 store_list_due_feeds <- function(store, now, interval_minutes) {
+  # Feeds are stamped when their check ends and schedulers start a little early
+  # or late. Without this allowance an hourly schedule skips every other hour.
+  early_minutes <- min(10, interval_minutes / 4)
   if (identical(store$mode, "postgres")) {
     feeds <- DBI::dbGetQuery(
       store$pool,
@@ -427,7 +451,8 @@ store_list_due_feeds <- function(store, now, interval_minutes) {
         "FROM (SELECT status, completed_at, run_id FROM feed_poll_outcomes",
         "WHERE feed_id = f.feed_id ORDER BY completed_at DESC, run_id DESC LIMIT 6) recent) ordered",
         ") retry ON f.poll_status = 'failed'",
-        "WHERE f.source_kind = 'subscription' AND EXISTS (",
+        "WHERE f.source_kind = 'subscription' AND f.poll_status <> 'gone'",
+        "AND EXISTS (",
         "SELECT 1 FROM subscriptions s",
         "JOIN readers r ON r.reader_id = s.reader_id AND r.status = 'active'",
         "WHERE s.feed_id = f.feed_id AND s.status = 'active'",
@@ -435,10 +460,11 @@ store_list_due_feeds <- function(store, now, interval_minutes) {
         "$1::timestamptz - ($2::double precision * interval '1 minute'))",
         "ORDER BY lower(f.title), f.feed_id"
       ),
-      params = list(now, interval_minutes)
+      params = list(now, interval_minutes - early_minutes)
     )
   } else {
     feeds <- store_list_active_feeds(store)
+    feeds <- feeds[!feeds$poll_status %in% "gone", , drop = FALSE]
     outcomes <- store$memory$feed_poll_outcomes
     feeds$retry_failures <- vapply(
       seq_len(nrow(feeds)),
@@ -476,7 +502,7 @@ store_list_due_feeds <- function(store, now, interval_minutes) {
     pmax(interval_minutes, pmin(1440, 60 * 2^(feeds$retry_failures - 1L))),
     interval_minutes
   )
-  due_before <- as.POSIXct(now, tz = "UTC") - delay * 60
+  due_before <- as.POSIXct(now, tz = "UTC") - (delay - early_minutes) * 60
   feeds$retry_failures <- NULL
   feeds[
     is.na(last_polled_at) | last_polled_at <= due_before,
@@ -529,6 +555,8 @@ store_record_feed_poll_outcome <- function(
   started_at,
   completed_at
 ) {
+  gone <- outcome$error_class %in% "httr2_http_410"
+  poll_status <- if (gone) "gone" else outcome$status
   if (identical(store$mode, "postgres")) {
     pool::poolWithTransaction(store$pool, function(connection) {
       DBI::dbExecute(
@@ -539,7 +567,9 @@ store_record_feed_poll_outcome <- function(
             "run_id, feed_id, started_at, completed_at, status, added_count,",
             "error_class, error_message"
           ),
-          ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"
+          ") SELECT $1, feed_id, $3, $4, $5, $6, $7, $8",
+          # The Feed is gone when it was merged into another one.
+          "FROM feeds WHERE feed_id = $2"
         ),
         params = list(
           outcome$run_id,
@@ -558,9 +588,13 @@ store_record_feed_poll_outcome <- function(
           "UPDATE feeds SET poll_status = $2, last_polled_at = $3",
           "WHERE feed_id = $1"
         ),
-        params = list(outcome$feed_id, outcome$status, completed_at)
+        params = list(outcome$feed_id, poll_status, completed_at)
       )
     })
+    return(invisible(outcome))
+  }
+  index <- match(outcome$feed_id, store$memory$feeds$feed_id)
+  if (is.na(index)) {
     return(invisible(outcome))
   }
   store$memory$feed_poll_outcomes <- rbind(
@@ -577,8 +611,7 @@ store_record_feed_poll_outcome <- function(
       stringsAsFactors = FALSE
     )
   )
-  index <- match(outcome$feed_id, store$memory$feeds$feed_id)
-  store$memory$feeds$poll_status[[index]] <- outcome$status
+  store$memory$feeds$poll_status[[index]] <- poll_status
   store$memory$feeds$last_polled_at[[index]] <- completed_at
   invisible(outcome)
 }
@@ -623,4 +656,29 @@ store_finish_feed_poll_run <- function(
   store$memory$feed_poll_runs$error_class[[index]] <- error_class
   store$memory$feed_poll_runs$error_message[[index]] <- error_message
   invisible(run_id)
+}
+
+# Backing off looks at a Feed's latest checks, which are never this old.
+store_prune_feed_poll_runs <- function(store, now, keep_days = 30L) {
+  if (identical(store$mode, "postgres")) {
+    return(invisible(DBI::dbExecute(
+      store$pool,
+      paste(
+        "DELETE FROM feed_poll_runs WHERE started_at <",
+        "$1::timestamptz - ($2::integer * interval '1 day')"
+      ),
+      params = list(now, keep_days)
+    )))
+  }
+  runs <- store$memory$feed_poll_runs
+  oldest <- as.POSIXct(now, tz = "UTC") - keep_days * 86400
+  old <- runs$run_id[as.POSIXct(runs$started_at, tz = "UTC") < oldest]
+  outcomes <- store$memory$feed_poll_outcomes
+  store$memory$feed_poll_runs <- runs[!runs$run_id %in% old, , drop = FALSE]
+  store$memory$feed_poll_outcomes <- outcomes[
+    !outcomes$run_id %in% old,
+    ,
+    drop = FALSE
+  ]
+  invisible(length(old))
 }

@@ -95,7 +95,7 @@ feed_refresh_server <- function(
   }
   refresh_feeds_now <- function(feed_ids = NULL, failed_only = FALSE) {
     if (!is.null(refresh_job)) {
-      return(invisible(NULL))
+      return(invisible(FALSE))
     }
     refresh_job <<- tryCatch(
       start_feed_refresh(config, store, actor_id, feed_ids, failed_only),
@@ -103,11 +103,11 @@ feed_refresh_server <- function(
     )
     if (is.null(refresh_job)) {
       finish_refresh(list(status = "error"))
-      return(invisible(NULL))
+      return(invisible(FALSE))
     }
     refresh_result(list(status = "running"))
     shiny::withReactiveDomain(NULL, later::later(poll_refresh, 0))
-    invisible(NULL)
+    invisible(TRUE)
   }
 
   list(start = refresh_feeds_now, result = refresh_result)
@@ -702,7 +702,6 @@ register_feed_actions <- function(
             store,
             actor_id,
             subscriptions,
-            refresh = FALSE,
             progress = function(index, total, title) {
               shiny::setProgress(
                 value = index / total,
@@ -715,16 +714,18 @@ register_feed_actions <- function(
       status_kind(
         if (result$total == 0L) {
           "warning"
-        } else if (result$failed > 0L || result$refresh_failed > 0L) {
+        } else if (result$failed > 0L) {
           if (result$imported > 0L) "warning" else "error"
         } else {
           "success"
         }
       )
+      refreshing <- length(result$new_feed_ids) > 0L &&
+        feed_refresh$start(result$new_feed_ids)
       import_status <- format_opml_import_status(
         result,
         demo_mode = config$demo_mode,
-        refresh_hint = TRUE
+        refreshing = refreshing
       )
       status_text(import_status)
       shiny::showNotification(
@@ -745,8 +746,6 @@ register_feed_actions <- function(
           imported = result$imported,
           added = result$added,
           updated = result$updated,
-          stories = result$stories,
-          refresh_failed = result$refresh_failed,
           failed = result$failed
         )
       )

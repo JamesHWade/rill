@@ -33,7 +33,8 @@ entry_preview_image <- function(content, base_url, item = NULL) {
         "(local-name()='content' and (@medium='image' or starts-with(@type, 'image/'))))]",
         " | ./*[local-name()='enclosure' and starts-with(@type, 'image/')]",
         " | ./*[local-name()='link' and @rel='enclosure' and starts-with(@type, 'image/')]"
-      )
+      ),
+      ns = character()
     )
     candidates <- as.list(nodes)
   }

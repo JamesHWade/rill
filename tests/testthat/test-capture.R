@@ -55,17 +55,19 @@ testthat::test_that("capture sources are not polled as subscriptions", {
     store$memory$feeds$feed_id[[1L]]
   )
   polled <- character()
-  testthat::local_mocked_bindings(
-    refresh_feed = function(store, feed) {
+
+  result <- run_due_feed_polling(
+    store,
+    interval_minutes = 60L,
+    failure_threshold = 1L,
+    fetch = fetch_each(function(feed) {
       polled <<- c(polled, feed$source_kind)
-      list(feed_id = feed$feed_id, added = 0L, not_modified = TRUE)
-    },
-    .package = "rill"
+      unchanged_feed(feed)
+    }),
+    now = "2099-09-03 12:00:00 UTC"
   )
 
-  results <- refresh_all_feeds(store)
-
-  testthat::expect_length(results, 3L)
+  testthat::expect_identical(result$succeeded_count, 3L)
   testthat::expect_identical(polled, rep("subscription", 3L))
 })
 

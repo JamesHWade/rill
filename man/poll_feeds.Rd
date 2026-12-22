@@ -18,16 +18,21 @@ Schedule it with \verb{Rscript scripts/poll.R}. It needs \code{DATABASE_URL}.
 }
 \details{
 Only one poll runs at a time: a call made while another is running returns
-without polling. Each feed's outcome is saved in the database. Feeds that
-keep failing are retried less often, from hourly up to daily; a manual
-refresh in the app still checks them straight away. After polling, Rill
-prepares up to 100 missing article copies from the past seven days, for at
-most ten minutes, even when feeds failed.
+without polling. Rill checks several feeds at once, but asks any one site for
+at most four at a time. Each feed's outcome is saved in the database for 30
+days. Feeds that keep failing are retried less often, from hourly up to
+daily; a manual refresh in the app still checks them straight away. A feed
+whose site says it is gone for good (HTTP 410) isn't checked again unless
+you refresh that feed yourself. After polling, Rill prepares up to 100
+missing article copies from the past seven days, for at most ten minutes,
+even when feeds failed.
 
 Two environment variables control polling:
 \itemize{
 \item \code{RILL_POLL_INTERVAL_MINUTES} (default 60): minutes before a feed is
-checked again.
+checked again. Schedule polls at least this often. A feed that is due
+within the next few minutes is checked early, so an hourly schedule checks
+every feed hourly.
 \item \code{RILL_POLL_FAILURE_THRESHOLD} (default 5): the number of failed feeds
 that makes the run signal an error.
 }
