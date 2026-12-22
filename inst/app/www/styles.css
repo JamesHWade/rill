@@ -271,6 +271,7 @@ body.bslib-page-fill {
 
 .btn-read-action {
   width: 100%;
+  padding-inline: 14px;
   border-color: var(--line);
   color: var(--ink);
   background: var(--paper);
@@ -1037,6 +1038,7 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
 
 .story-pane > .sidebar-content {
   container: stories / inline-size;
+  position: relative;
   min-height: 0;
   gap: 0 !important;
   padding: 0 !important;
@@ -1583,13 +1585,12 @@ div.story-list.shiny-html-output {
 }
 
 .queue-notice {
-  position: fixed;
-  z-index: 1050;
-  bottom: 20px;
-  left: 20px;
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
   display: flex;
-  width: max-content;
-  max-width: calc(100% - 40px);
   align-items: center;
   gap: 8px;
   padding: 4px 6px 4px 16px;
@@ -1598,6 +1599,10 @@ div.story-list.shiny-html-output {
   background: var(--notice-background);
   box-shadow: var(--shadow);
   font-size: 0.9375rem;
+}
+
+#queue-notice-message {
+  flex: 1;
 }
 
 .queue-notice button {
@@ -2288,10 +2293,6 @@ div.story-list.shiny-html-output {
   color: var(--notice-ink);
   background: var(--notice-background);
   box-shadow: var(--shadow);
-}
-
-.passage-actions[hidden] {
-  display: none;
 }
 
 .passage-actions button {
@@ -3184,6 +3185,10 @@ div.story-list.shiny-html-output {
     overflow-y: auto;
   }
 
+  .queue-notice {
+    bottom: calc(var(--tab-bar) + 12px);
+  }
+
   .feed-scroll {
     overflow: visible;
   }
@@ -3335,15 +3340,6 @@ div.story-list.shiny-html-output {
     --shiny-chat-input-padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
 
-  .queue-notice {
-    right: 12px;
-    bottom: calc(var(--tab-bar, 3.5rem) + 12px);
-    left: 12px;
-    width: auto;
-    max-width: none;
-    justify-content: space-between;
-  }
-
   .rill-system-status {
     right: 10px;
     bottom: calc(3.5rem + 12px + env(safe-area-inset-bottom));
@@ -3444,6 +3440,12 @@ div.story-list.shiny-html-output {
 
   div.story-list.shiny-html-output {
     overflow: visible;
+  }
+
+  .queue-notice {
+    position: sticky;
+    bottom: 12px;
+    margin-inline: 12px;
   }
 }
 

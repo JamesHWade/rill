@@ -86,6 +86,8 @@
 
 * Ask Rill shows the passages behind an answer. A number in the answer opens the exact words from the story, which Rill has looked up in its copy, and **Show in story** takes you to them. An answer without a passage says so (#122).
 
+* **Mark all as read** has Undo. It brings back exactly the stories it changed, except any you have read since, and stays until you dismiss it or act on another story. The menu also says how many stories each choice will mark (#135).
+
 * Select part of a story to have Ask Rill explain it or to ask your own question about it. The panel also suggests a few questions to start with, and copies an answer with one button (#142).
 
 * An interpretation in Reader Memory accepts a passage copied from the page. Links, bold text, and line breaks in the passage used to make Rill reject it (#122).

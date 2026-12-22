@@ -2104,6 +2104,51 @@ testthat::test_that("bulk read actions use non-engagement reasons", {
   })
 })
 
+testthat::test_that("undoing a bulk action restores only the stories it changed", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  read_before <- store$memory$entries$entry_id[[1L]]
+  store_mark_opened(store, config$actor_id, read_before)
+  choices <- function(output) {
+    html <- xml2::read_html(output$read_action_choices$html)
+    xml2::xml_text(xml2::xml_find_all(html, ".//button"), trim = TRUE)
+  }
+
+  shiny::testServer(rill_server(config, store), {
+    sent <- list()
+    session$sendCustomMessage <- function(type, message) {
+      if (type == "rill-queue-action-result") sent <<- c(sent, list(message))
+    }
+    session$setInputs(mark_all_read = NULL)
+    testthat::expect_identical(
+      choices(output)[[1L]],
+      "Mark 5 stories as read"
+    )
+
+    session$setInputs(mark_all_read = 1L)
+    testthat::expect_identical(sent[[1L]]$message, "Marked 5 stories as read")
+    testthat::expect_identical(choices(output), character())
+
+    # A story opened after the action stays read.
+    opened <- setdiff(store$memory$entries$entry_id, read_before)[[1L]]
+    store_mark_opened(store, config$actor_id, opened)
+    session$setInputs(queue_undo = list(id = sent[[1L]]$undo, nonce = 1))
+    testthat::expect_identical(sent[[2L]]$message, "Marked 4 stories as unread")
+    testthat::expect_disjoint(
+      queue_entries()$entry_id,
+      c(read_before, opened)
+    )
+    testthat::expect_identical(nrow(queue_entries()), 4L)
+
+    session$setInputs(queue_undo = list(id = sent[[1L]]$undo, nonce = 2))
+    testthat::expect_identical(
+      sent[[3L]]$message,
+      "This action can no longer be undone."
+    )
+  })
+})
+
 testthat::test_that("changing views clears the current reader and retained queue", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

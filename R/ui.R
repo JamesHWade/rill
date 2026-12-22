@@ -44,7 +44,6 @@ rill_ui <- function(config) {
     ),
     rill_skip_links_ui(),
     rill_system_status_ui(),
-    queue_notice_ui(),
     shortcut_help_ui(),
     bslib::as_fill_carrier(
       shiny::tags$main(

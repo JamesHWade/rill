@@ -142,6 +142,31 @@ reader_queue_server <- function(
       once = TRUE
     )
   }
+  # `undo` takes back a change and returns a message with whether it did.
+  keep_receipt <- function(id, undo, entry_id = NULL) {
+    receipts[[id]] <<- list(undo = undo, entry_id = entry_id)
+    receipts <<- utils::tail(receipts, 20L)
+  }
+  undo_mark_read <- function(receipt) {
+    undone <- store_queue_undo_read(store, reader_id, receipt)
+    if (undone) {
+      record_event(
+        "read_state_changed",
+        receipt$entry_id,
+        surface = "story_list",
+        payload = list(read = FALSE, reason = "undo_queue")
+      )
+    }
+    refresh(receipt$entry_id)
+    list(
+      ok = undone,
+      message = if (undone) {
+        "Marked unread"
+      } else {
+        "This story changed since that action. Its current state was kept."
+      }
+    )
+  }
   shiny::observeEvent(input$queue_action_visible, {
     report <- input$queue_action_visible
     if (!is.list(report) || !store_scalar_string(report$id)) {
@@ -194,8 +219,11 @@ reader_queue_server <- function(
                   request$entry_id
                 )
                 if (!is.null(receipt)) {
-                  receipts[[request$id]] <<- receipt
-                  receipts <<- utils::tail(receipts, 20L)
+                  keep_receipt(
+                    request$id,
+                    \() undo_mark_read(receipt),
+                    entry_id = receipt$entry_id
+                  )
                 }
                 !is.null(receipt)
               },
@@ -286,7 +314,7 @@ reader_queue_server <- function(
       undone <- tryCatch(
         telemetry_span(
           "queue.action.persist",
-          store_queue_undo_read(store, reader_id, receipt)
+          receipt$undo()
         ),
         error = \(error) NULL
       )
@@ -308,31 +336,40 @@ reader_queue_server <- function(
       if (!is.null(completed[[request$id]])) {
         completed[[request$id]]$undo <<- NULL
       }
-      if (undone) {
-        record_event(
-          "read_state_changed",
-          receipt$entry_id,
-          surface = "story_list",
-          payload = list(read = FALSE, reason = "undo_queue")
-        )
-      }
-      refresh(receipt$entry_id)
       reply(
-        list(
-          id = request$id,
-          entry_id = receipt$entry_id,
-          action = "undo",
-          ok = undone,
-          message = if (undone) {
-            "Marked unread"
-          } else {
-            "This story changed since that action. Its current state was kept."
-          }
+        c(
+          list(
+            id = request$id,
+            entry_id = receipt$entry_id,
+            action = "undo"
+          ),
+          undone
         ),
         timing
       )
     },
     ignoreInit = TRUE
   )
-  invisible(NULL)
+
+  list(
+    # Tells the Reader about a change that covers many stories. The message
+    # stays until they dismiss it or act on another story, so there's time to
+    # notice a mistake.
+    announce = function(message, undo = NULL) {
+      id <- rill_id("queue-change", session$token, stats::runif(1))
+      if (!is.null(undo)) {
+        keep_receipt(id, undo)
+      }
+      session$sendCustomMessage(
+        "rill-queue-action-result",
+        list(
+          id = id,
+          ok = TRUE,
+          undo = if (!is.null(undo)) id,
+          stays = !is.null(undo),
+          message = message
+        )
+      )
+    }
+  )
 }
