@@ -45,15 +45,7 @@ orientation_server <- function(
   })
 
   focus_orientation_destination <- function() {
-    session$onFlushed(
-      \() {
-        session$sendCustomMessage(
-          "rill-focus-orientation-destination",
-          list()
-        )
-      },
-      once = TRUE
-    )
+    focus_destination_settings(session, "orientation")
   }
 
   cancel_active_orientation <- function() {

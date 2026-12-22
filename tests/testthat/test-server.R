@@ -953,6 +953,7 @@ testthat::test_that("a question and an Orientation check don't wait for each oth
   config$agent_policy_url <- "https://provider.example/privacy"
   store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
   confirm_test_orientation_destination(store, config)
+  allow_test_questions(store, config)
   forget_test_orientation(store, config$actor_id)
   agent <- orientation_test_working_agent()
   testthat::local_mocked_bindings(rill_orientation_agent = \(...) agent)
@@ -992,6 +993,7 @@ testthat::test_that("leaving a story doesn't disturb its answer", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   store <- rill_store(config)
+  allow_test_questions(store, config)
   fakes <- local_fake_reader_agents()
   chat <- local_reader_chat()
 

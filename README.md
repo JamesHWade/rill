@@ -72,12 +72,16 @@ conversion.
 
 To ask questions about stories, set `RILL_AGENT_MODEL` to any model that
 [`ellmer::chat()`](https://ellmer.tidyverse.org/reference/chat.html) accepts,
-along with that provider's API key:
+along with that provider's API key and a link to its data policy:
 
 ```text
 RILL_AGENT_MODEL=openai
 OPENAI_API_KEY=your-key
+RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/
 ```
+
+Rill shows you the link and asks before it sends the first question. A model
+that runs on the same machine, through Ollama, needs neither a key nor a link.
 
 The [configuration article](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/configuration.Rmd)
 lists every setting.

@@ -4,6 +4,7 @@ Sys.setenv(RILL_IDENTITY_MODE = "local")
 pkgload::load_all(helpers = FALSE)
 config <- rill_config()
 stopifnot(config$demo_mode)
+config$agent_policy_url <- "https://example.com/data-policy"
 # A stand-in answers questions, so no story or question leaves this machine. It
 # quotes the story's first long sentence.
 assignInNamespace(
@@ -113,6 +114,9 @@ app <- shiny::shinyApp(
       return(invisible(NULL))
     }
     store <- rill_store(config)
+    if (!identical(query$questions, "ask")) {
+      set_questions_enabled(store, config$actor_id, TRUE, config)
+    }
     if (identical(query$orientation, "themes-only")) {
       orientation <- store_get_orientation(store, config$actor_id)
       orientation$cards <- list()

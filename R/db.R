@@ -177,7 +177,7 @@ rill_store <- function(config) {
     memory$agent_runs <- list()
     memory$reader_feedback <- list()
     memory$orientations <- list()
-    memory$orientation_destination_settings <- list()
+    memory$data_destination_settings <- list()
     created_at <- utc_now()
     memory$readers <- data.frame(
       reader_id = legacy_reader_id,

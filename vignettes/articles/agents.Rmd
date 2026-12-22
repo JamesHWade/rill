@@ -13,6 +13,24 @@ Both use the model named by `RILL_AGENT_MODEL`, through
 what Rill hands it. It cannot browse the web, read or write files, run shell
 commands, or run R code.
 
+## Before anything is sent
+
+Rill sends nothing to a provider until the Reader agrees. The first time you ask
+a question, Rill names the provider and its endpoint, says what it sends, and
+links to the policy in `RILL_AGENT_POLICY_URL`. Your question waits in the
+question box while you decide. Without a policy link, Rill keeps the question
+and says which setting is missing.
+
+Your choice holds for that exact endpoint and policy. If either changes, Rill
+asks again; a newer model at the same endpoint doesn't count as a change.
+**Turn off questions** in **Settings** withdraws it and stops an answer in
+progress. Orientation is a separate choice, described below, because it sends
+stories without you asking.
+
+An Ollama server on the same machine counts as part of your installation, so
+Rill doesn't ask about it. Any other endpoint is external. If Rill can't
+determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
+
 ## Ask Rill
 
 Open a story and choose **Ask Rill**. The panel beside the story sends your
@@ -89,9 +107,7 @@ doesn't contact the provider.
 When it updates, Orientation sends the stored text of up to 36 of the newest
 unread stories. That reveals which of those stories are unread. It does not
 send the rest of your Library, your reading history, Reader Memory, or
-credentials. An Ollama server on the same machine counts as part of your
-installation; any other endpoint is external. If Rill can't determine the
-endpoint for a provider, set `RILL_AGENT_BASE_URL`.
+credentials.
 
 Rill checks every quoted passage against the text it supplied and returns
 mismatches to the agent to correct. An update gets 6 model requests, 8 tool

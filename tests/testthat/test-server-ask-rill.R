@@ -502,3 +502,115 @@ testthat::test_that("the Reader can ask about a passage they selected", {
     )
   })
 })
+
+testthat::test_that("the first question waits for the Reader to agree", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  documents <- unname(store$memory$documents[1:2])
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+  dialogs <- 0L
+  confirmation_ui <- question_destination_confirmation_ui
+  testthat::local_mocked_bindings(
+    question_destination_confirmation_ui = function(...) {
+      dialogs <<- dialogs + 1L
+      confirmation_ui(...)
+    }
+  )
+
+  shiny::testServer(ask_rill_test_app(store, config, allowed = FALSE), {
+    open(documents[[1L]])
+    ask("Who wrote it?")
+    testthat::expect_identical(dialogs, 1L)
+    testthat::expect_identical(chat$returned, "Who wrote it?")
+    testthat::expect_length(chat$messages, 0L)
+
+    # The Reader chose "Not now" and changed the question.
+    ask("What changed?")
+    testthat::expect_identical(dialogs, 2L)
+    testthat::expect_length(fakes$agents, 0L)
+
+    session$setInputs(questions_confirm = 1)
+    testthat::expect_identical(chat$returned, "")
+    testthat::expect_identical(
+      chat$messages,
+      c("user: What changed?", "assistant: ")
+    )
+    testthat::expect_identical(panel$run()$status, "running")
+    session$setInputs(questions_confirm = 2)
+    testthat::expect_length(fakes$agents, 1L)
+
+    fakes$latest()$say("Everything.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    ask("Who wrote it?")
+    testthat::expect_identical(dialogs, 2L)
+    testthat::expect_length(fakes$agents, 2L)
+  })
+})
+
+testthat::test_that("turning questions off stops the answer in progress", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    session$setInputs(questions_disable = 1)
+    testthat::expect_identical(fakes$latest()$interrupts, "reader_cancelled")
+    fakes$latest()$end("reader_cancelled")
+    wait_until(\() agent_run_ended(panel$run()), session)
+    stopped <- panel$run()
+
+    # A retry asks again too, and stays a retry.
+    session$setInputs(retry_agent_run = 1)
+    testthat::expect_length(fakes$agents, 1L)
+    session$setInputs(questions_confirm = 1)
+    testthat::expect_length(fakes$agents, 2L)
+    testthat::expect_identical(
+      panel$run()$retry_of_run_id,
+      stopped$run_id
+    )
+  })
+})
+
+testthat::test_that("a choice made in another session counts at once", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    set_questions_enabled(store, config$actor_id, FALSE, config)
+    ask("What changed?")
+    testthat::expect_length(fakes$agents, 0L)
+    testthat::expect_identical(chat$returned, "What changed?")
+  })
+})
+
+testthat::test_that("a question stays in the box when Rill can't be set up to send it", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  config$agent_policy_url <- ""
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+  notes <- character()
+  testthat::local_mocked_bindings(
+    show_ask_rill_note = \(text) notes <<- c(notes, text)
+  )
+
+  shiny::testServer(ask_rill_test_app(store, config, allowed = FALSE), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    testthat::expect_length(fakes$agents, 0L)
+    testthat::expect_identical(chat$returned, "What changed?")
+    testthat::expect_match(notes, "Set RILL_AGENT_POLICY_URL", fixed = TRUE)
+  })
+})

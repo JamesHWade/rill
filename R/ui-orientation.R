@@ -25,82 +25,38 @@ orientation_destination_settings_ui <- function(state) {
     )
   }
 
-  shiny::tags$details(
-    class = "orientation-destination-settings",
-    shiny::tags$summary(
-      shiny::tags$span(
-        class = "orientation-destination-name",
-        destination$name
-      ),
-      shiny::tags$span(" \u00b7 "),
-      shiny::tags$span(
-        class = "orientation-destination-status",
-        role = "status",
-        `aria-live` = "polite",
-        status
+  data_destination_settings_ui(
+    "orientation",
+    destination,
+    status = status,
+    explanation = if (isTRUE(state$demo_mode)) {
+      "The demo shows a fixed sample. No story text is sent to a model."
+    } else if (!isTRUE(state$available)) {
+      paste(
+        "This installation hasn't turned on Orientation.",
+        "Reading and Ask Rill still work."
       )
-    ),
-    shiny::tags$div(
-      class = "orientation-destination-body",
-      shiny::tags$p(
-        if (isTRUE(state$demo_mode)) {
-          "The demo shows a fixed sample. No story text is sent to a model."
-        } else if (!isTRUE(state$available)) {
-          paste(
-            "This installation hasn't turned on Orientation.",
-            "Reading and Ask Rill still work."
-          )
-        } else if (isTRUE(state$needs_endpoint_configuration)) {
-          paste(
-            "Set RILL_AGENT_BASE_URL to the model's endpoint before turning",
-            "on Orientation."
-          )
-        } else if (isTRUE(state$needs_configuration)) {
-          paste(
-            "Set RILL_AGENT_POLICY_URL to the provider's data policy before",
-            "turning on Orientation."
-          )
-        } else {
-          locality
-        }
-      ),
-      if (!is.na(destination$endpoint)) {
-        shiny::tags$p(
-          class = "orientation-destination-endpoint",
-          "Endpoint ",
-          shiny::tags$code(destination$endpoint)
-        )
-      },
-      if (
-        identical(destination$kind, "external") &&
-          !isTRUE(state$demo_mode)
-      ) {
-        shiny::tags$p(
-          class = "orientation-destination-caveat",
-          paste(
-            "Your agreement with the provider decides whether it keeps or",
-            "trains on that text."
-          )
-        )
-      },
-      if (!is.na(destination$policy_url)) {
-        shiny::tags$a(
-          href = destination$policy_url,
-          target = "_blank",
-          rel = "noopener noreferrer",
-          `aria-label` = paste0(
-            "Read ",
-            destination$name,
-            "'s data policy (opens in a new tab)"
-          ),
-          "Read the provider's data policy"
-        )
-      },
-      if (!isTRUE(state$available) || isTRUE(state$demo_mode)) {
-        NULL
-      } else if (isTRUE(state$needs_configuration)) {
-        NULL
-      } else if (isTRUE(state$enabled)) {
+    } else if (isTRUE(state$needs_endpoint_configuration)) {
+      paste(
+        "Set RILL_AGENT_BASE_URL to the model's endpoint before turning",
+        "on Orientation."
+      )
+    } else if (isTRUE(state$needs_configuration)) {
+      paste(
+        "Set RILL_AGENT_POLICY_URL to the provider's data policy before",
+        "turning on Orientation."
+      )
+    } else {
+      locality
+    },
+    caveat = identical(destination$kind, "external") &&
+      !isTRUE(state$demo_mode),
+    action = if (
+      isTRUE(state$available) &&
+        !isTRUE(state$demo_mode) &&
+        !isTRUE(state$needs_configuration)
+    ) {
+      if (isTRUE(state$enabled)) {
         shiny::actionButton(
           "orientation_disable",
           "Turn off Orientation",
@@ -113,7 +69,7 @@ orientation_destination_settings_ui <- function(state) {
           class = "btn-sm btn-outline-secondary"
         )
       }
-    )
+    }
   )
 }
 
@@ -150,15 +106,8 @@ orientation_destination_confirmation_ui <- function(state) {
       )
     ),
     shiny::tags$p(
-      shiny::tags$a(
-        href = destination$policy_url,
-        target = "_blank",
-        rel = "noopener noreferrer",
-        `aria-label` = paste0(
-          "Read ",
-          destination$name,
-          "'s data policy (opens in a new tab)"
-        ),
+      data_policy_link_ui(
+        destination,
         "Read the provider's data policy (opens in a new tab)"
       )
     ),
@@ -183,7 +132,7 @@ orientation_destination_confirmation_ui <- function(state) {
   htmltools::tagQuery(modal)$addAttrs(
     role = "dialog",
     `aria-labelledby` = title_id,
-    `data-rill-orientation-confirmation` = ""
+    `data-rill-destination-confirmation` = "orientation"
   )$allTags()
 }
 

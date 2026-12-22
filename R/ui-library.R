@@ -224,6 +224,10 @@ settings_menu_ui <- function(config) {
       appearance_control_ui()
     ),
     shiny::tags$section(
+      shiny::tags$h3("Ask Rill"),
+      shiny::uiOutput("question_destination_settings")
+    ),
+    shiny::tags$section(
       shiny::tags$h3("Orientation"),
       shiny::uiOutput("orientation_destination_settings")
     ),

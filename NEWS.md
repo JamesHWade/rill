@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Rill asks before it sends your first question to a model provider. It names the provider and endpoint, says what it sends, links to the provider's data policy, and keeps your question while you decide. It asks again if the endpoint or policy changes, and Settings can turn questions off. External providers now need `RILL_AGENT_POLICY_URL` for questions as well as for Orientation (#123).
+
 * Search your Library from above the queue, or press /. It finds words in titles, authors, and whole articles, marks them in the results, and keeps to the view and feed you're in, with one click to look everywhere. Quotes find an exact phrase and a minus sign leaves a word out (#133).
 
 * Each story has an address. The browser's Back button leaves a story instead of leaving Rill, a reload returns to the story you were reading, and you can bookmark one (#136).

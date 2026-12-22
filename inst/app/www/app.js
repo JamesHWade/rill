@@ -80,7 +80,7 @@
   let queueBrowseRegistered = false;
   let orientationActionMessagesRegistered = false;
   let chatSubmissionIndex = 0;
-  let orientationModalWasOpen = false;
+  let destinationModalWasOpen = null;
   let compactSurface = null;
   let compactReturnSurface = "queue";
   let pendingCompactQueue = false;
@@ -299,7 +299,7 @@
     events.on("hidden.bs.modal.rillModalFocus", function (event) {
       const saved = modalReturnFocus.get(event.target);
       modalReturnFocus.delete(event.target);
-      if (!saved || event.target.hasAttribute("data-rill-orientation-confirmation")) return;
+      if (!saved || event.target.hasAttribute("data-rill-destination-confirmation")) return;
       window.requestAnimationFrame(function () {
         const trigger = saved.element.isConnected ? saved.element :
           saved.id && document.getElementById(saved.id);
@@ -627,10 +627,10 @@
     });
   }
 
-  function focusOrientationDestinationSettings() {
+  function focusDestinationSettings(purpose) {
     window.requestAnimationFrame(function () {
       const summary = document.querySelector(
-        ".orientation-destination-settings summary"
+        `.data-destination-settings[data-purpose="${purpose}"] summary`
       );
       const target = summary?.getClientRects().length
         ? summary
@@ -639,26 +639,32 @@
     });
   }
 
-  function restoreOrientationModalFocus(event) {
-    if (
-      event.target.matches(
-        "#shiny-modal[data-rill-orientation-confirmation]"
-      )
-    ) {
-      orientationModalWasOpen = false;
-      focusOrientationDestinationSettings();
+  // A confirmation opened from Settings returns there, however it closes.
+  function destinationModalPurpose() {
+    return document
+      .querySelector("#shiny-modal[data-rill-destination-confirmation]")
+      ?.getAttribute("data-rill-destination-confirmation");
+  }
+
+  function leaveDestinationModal() {
+    const purpose = destinationModalWasOpen;
+    destinationModalWasOpen = null;
+    focusDestinationSettings(purpose);
+  }
+
+  function restoreDestinationModalFocus(event) {
+    if (event.target.matches("#shiny-modal[data-rill-destination-confirmation]")) {
+      destinationModalWasOpen = destinationModalPurpose();
+      leaveDestinationModal();
     }
   }
 
-  function syncOrientationModalFocus() {
-    const modal = document.querySelector(
-      "#shiny-modal[data-rill-orientation-confirmation]"
-    );
-    if (modal) {
-      orientationModalWasOpen = true;
-    } else if (orientationModalWasOpen) {
-      orientationModalWasOpen = false;
-      focusOrientationDestinationSettings();
+  function syncDestinationModalFocus() {
+    const purpose = destinationModalPurpose();
+    if (purpose) {
+      destinationModalWasOpen = purpose;
+    } else if (destinationModalWasOpen) {
+      leaveDestinationModal();
     }
   }
 
@@ -1008,7 +1014,7 @@
           nextSurface !== activeEntrySurface)
     );
     localizeOrientationTimes();
-    syncOrientationModalFocus();
+    syncDestinationModalFocus();
     if (shell) {
       shell.classList.toggle("has-reader", hasReader);
       shell.classList.toggle("has-orientation", hasOrientation);
@@ -1852,9 +1858,9 @@
       }
     );
     window.Shiny.addCustomMessageHandler(
-      "rill-focus-orientation-destination",
-      function (_message) {
-        focusOrientationDestinationSettings();
+      "rill-focus-data-destination",
+      function (message) {
+        focusDestinationSettings(message.purpose);
       }
     );
     orientationActionMessagesRegistered = true;
@@ -2394,8 +2400,8 @@
     });
     window.setInterval(heartbeat, 15000);
   });
-  document.addEventListener("hide.bs.modal", restoreOrientationModalFocus);
-  document.addEventListener("hidden.bs.modal", restoreOrientationModalFocus);
+  document.addEventListener("hide.bs.modal", restoreDestinationModalFocus);
+  document.addEventListener("hidden.bs.modal", restoreDestinationModalFocus);
   document.addEventListener("shiny:connected", function () {
     registerDynamicIntegrations();
     registerInputValidity();

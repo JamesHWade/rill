@@ -65,6 +65,43 @@ expect_orientation_destination_contract <- function(store, reader_id) {
   testthat::expect_identical(other$confirmed, FALSE)
 }
 
+expect_question_destination_contract <- function(store, reader_id) {
+  config <- orientation_destination_test_config()
+  status <- function(reader = reader_id, ...) {
+    question_destination_state(
+      store,
+      reader,
+      orientation_destination_test_config(...)
+    )$status
+  }
+  confirm_orientation_destination(store, reader_id, config)
+  testthat::expect_identical(status(), "unconfirmed")
+
+  set_orientation_enabled(store, reader_id, enabled = FALSE, config = config)
+  allowed <- set_questions_enabled(store, reader_id, TRUE, config)
+  testthat::expect_identical(allowed$status, "allowed")
+  testthat::expect_identical(status(model = "openai/gpt-newer"), "allowed")
+  testthat::expect_identical(status(model = "anthropic"), "unconfirmed")
+  testthat::expect_identical(
+    status(base_url = "https://models.example/v1"),
+    "unconfirmed"
+  )
+  testthat::expect_identical(
+    status(policy_url = "https://provider.example/new"),
+    "unconfirmed"
+  )
+  testthat::expect_identical(status("other-reader"), "unconfirmed")
+  testthat::expect_identical(
+    orientation_destination_state(store, reader_id, config)$enabled,
+    FALSE
+  )
+
+  set_questions_enabled(store, reader_id, FALSE, config)
+  testthat::expect_identical(status(), "off")
+  testthat::expect_identical(status(model = "anthropic"), "off")
+  testthat::expect_identical(status(model = "ollama"), "off")
+}
+
 testthat::test_that("memory persists Orientation destination consent", {
   store <- local_orientation_backend_store("memory", "reader-destination")
 
@@ -189,5 +226,53 @@ testthat::test_that("external Orientation requires inspectable provider terms", 
   testthat::expect_error(
     confirm_orientation_destination(store, "reader-policy", config),
     class = "rill_orientation_policy_required"
+  )
+})
+
+testthat::test_that("memory keeps consent for questions apart", {
+  store <- local_orientation_backend_store("memory", "reader-questions")
+
+  expect_question_destination_contract(store, "reader-questions")
+})
+
+testthat::test_that("PostgreSQL keeps consent for questions apart", {
+  store <- local_orientation_backend_store("postgres", "reader-questions")
+
+  expect_question_destination_contract(store, "reader-questions")
+})
+
+testthat::test_that("questions need no consent for a model on this machine", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  state <- function(...) {
+    question_destination_state(
+      store,
+      "reader-1",
+      orientation_destination_test_config(...)
+    )
+  }
+
+  testthat::expect_identical(state("ollama", policy_url = "")$status, "allowed")
+  testthat::expect_identical(
+    state("ollama", base_url = "http://models.example")$status,
+    "unconfirmed"
+  )
+})
+
+testthat::test_that("questions wait for an endpoint and a policy", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  no_policy <- orientation_destination_test_config(policy_url = "")
+  no_endpoint <- orientation_destination_test_config("aws_bedrock/claude")
+
+  testthat::expect_identical(
+    question_destination_state(store, "reader-1", no_policy)$missing,
+    "RILL_AGENT_POLICY_URL"
+  )
+  testthat::expect_identical(
+    question_destination_state(store, "reader-1", no_endpoint)$missing,
+    "RILL_AGENT_BASE_URL"
+  )
+  testthat::expect_error(
+    set_questions_enabled(store, "reader-1", TRUE, no_policy),
+    class = "rill_question_destination_unconfigured"
   )
 })

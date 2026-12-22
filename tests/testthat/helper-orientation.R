@@ -99,7 +99,7 @@ expect_orientation_policy_consent_contract <- function(store, reader_id) {
     reader_id,
     revised_config
   )
-  record <- orientation_destination_record(store, reader_id)
+  record <- data_destination_record(store, reader_id, "orientation")
   testthat::expect_identical(reconfirmed$enabled, TRUE)
   testthat::expect_identical(
     record$policy_url,
@@ -108,7 +108,7 @@ expect_orientation_policy_consent_contract <- function(store, reader_id) {
 
   record$policy_url <- "https://reader:secret@provider.example/privacy"
   testthat::expect_error(
-    store_save_orientation_destination(store, record),
+    store_save_data_destination(store, record),
     class = "rill_agent_url_invalid"
   )
 }
