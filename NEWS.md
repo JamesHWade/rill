@@ -1,5 +1,19 @@
 # rill 0.0.0.9000
 
+* Rill has a new reading layout. One toolbar above the article holds every story action, the Library lists Orientation and all of its views in one place, and Settings has its own menu. The queue groups stories by day, shows each story's source in color, and puts the title first (#134, #96).
+
+* Ask Rill opens beside the article instead of over it. When the window is too narrow for both, the Library and then the queue step aside, and they come back when you close Ask Rill. The article keeps your place throughout (#134, #95).
+
+* Between phone and desktop widths, the Library opens over the queue and closes after you choose something, so the article keeps its room. Phones have a tab bar for Orientation, Stories, Saved, and Library (#134, #101).
+
+* One button on the article and one on Ask Rill give that pane the whole window and then restore the layout you had (#98).
+
+* Each pane is a named landmark with its own skip link, and keyboard focus follows when a pane opens, closes, or moves aside (#102).
+
+* The end of each article offers the next story in the queue (#134).
+
+* Rill's stylesheet and scripts can stay in the browser's cache between visits and are fetched again when they change, and "Opening your Library" appears only when loading takes more than a moment (#137).
+
 * Articles show only markup that Rill knows is safe, so a feed can't add its own buttons or components to the page. Links in articles open in a new tab, images load as you reach them without telling the image's site which page you were on, and one-pixel tracking images are removed (#129).
 
 * Articles that feeds publish as HTML appear as written. Indented paragraphs no longer turn into code blocks, asterisks stay in place, code samples keep their blank lines, and task lists show which items are done (#129).

@@ -65,36 +65,50 @@ try {
       holdDestinations = false;
     }
     async function audit() {
+      // Panes fade and slide for a moment after a resize or a button.
+      await page.waitForFunction(() => !document.querySelector('.bslib-sidebar-layout.transitioning')
+        && document.getAnimations().every(animation => animation.playState !== 'running'
+          || !Number.isFinite(animation.effect.getComputedTiming().endTime)));
       await page.addScriptTag({path: new URL('./node_modules/axe-core/axe.min.js', import.meta.url).pathname});
       const result = await page.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa']}));
       assert.deepEqual(result.violations.map(v => ({id: v.id, impact: v.impact})), []);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    }
+    // Orientation has one place: the Library, or the tab bar on a phone.
+    const orientationLink = width < 768
+      ? page.locator('[data-rill-nav="orientation"]')
+      : page.locator('.library-views').getByRole('button', {name: 'Orientation', exact: true});
+    async function leaveArticle() {
+      if (width < 768) await page.locator('.queue-return').click();
+    }
+    // Beside the queue, Orientation doesn't need a button that opens it.
+    async function openQueue() {
+      if (width < 768) await page.locator('.orientation-browse').click();
+      await page.locator('.story-pane').waitFor();
+      await page.waitForTimeout(300);
     }
     await page.goto(`${url}?feedback=fixture&resume=1`);
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
     assert.equal(await page.locator('#reader-document').count(), 0,
       'A fresh visit does not reopen the article from an old completed answer');
     await page.locator('#rill-orientation').waitFor();
-    await page.locator('.orientation-browse').click();
-    const queueOrientation = page.locator('.story-pane').getByRole('button', {name: 'Open Orientation', exact: true});
-    await queueOrientation.waitFor();
-    assert.equal((await queueOrientation.innerText()).trim(), 'Orientation');
-    assert.ok((await queueOrientation.boundingBox()).height >= 44);
+    await openQueue();
+    await orientationLink.waitFor();
+    if (width < 768) assert.ok((await orientationLink.boundingBox()).height >= 44);
     await audit();
     await page.screenshot({path: new URL(`${width}-queue.png`, output).pathname});
-    await queueOrientation.click();
+    await orientationLink.click();
     await page.locator('#rill-orientation').waitFor();
-    await page.locator('.orientation-browse').click();
+    await openQueue();
     await page.locator('.story-card').first().click();
     await page.locator('#reader-document').waitFor();
-    const articleOrientation = page.locator('.article-header').getByRole('button', {name: 'Open Orientation', exact: true});
-    await articleOrientation.waitFor();
     await audit();
     await page.screenshot({path: new URL(`${width}-article.png`, output).pathname});
-    await articleOrientation.click();
+    await leaveArticle();
+    await orientationLink.click();
     await page.locator('#rill-orientation').waitFor();
     assert.equal(await page.locator('#reader-document').count(), 0);
-    await page.locator('.orientation-browse').click();
+    await openQueue();
     await page.locator('.story-card').first().click();
     await page.locator('#reader-document').waitFor();
     await page.evaluate(() => {
@@ -106,33 +120,35 @@ try {
         } else return original.call(this, name, ...args);
       };
     });
-    await page.locator('.article-header').getByRole('button', {name: 'Open Orientation', exact: true}).click();
-    if (width < 768) await page.locator('.article-header .mobile-back').click();
+    await leaveArticle();
+    await orientationLink.click();
+    if (width < 768) await page.evaluate(() => window.rillOpenQueue());
     else await page.getByRole('radio', {name: 'All stories', exact: true}).check();
     await page.evaluate(() => window.releaseOrientation());
     await page.locator('#reader-document').waitFor({state: 'detached'});
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.locator('.story-pane').isVisible(), true, 'Returning to the queue wins over a late Orientation response');
-    assert.equal(await page.locator('.reader-pane').isVisible(), false);
-    if (width < 768) await page.locator('.compact-library-trigger').click();
+    assert.equal(await page.locator('.reader-pane').isVisible(), width >= 768);
+    if (width < 768) await page.locator('[data-rill-nav="library"]').click();
     await page.getByRole('button', {name: 'Reopen last answer', exact: true}).click();
     await page.locator('#reader-document').waitFor();
     await page.getByRole('button', {name: 'Close Ask Rill', exact: true}).waitFor();
     await page.locator('.reader-agent-sidebar').getByRole('heading', {name: 'Source boundary', exact: true}).waitFor();
     await page.getByRole('button', {name: 'Close Ask Rill', exact: true}).click();
-    await page.locator('.article-header').getByRole('button', {name: 'Open Orientation', exact: true}).click();
+    await leaveArticle();
+    await orientationLink.click();
     await page.locator('#rill-orientation').waitFor();
     await page.reload();
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
     assert.equal(await page.locator('#reader-document').count(), 0, 'Reload keeps the old answer opt-in');
-    await page.locator('.orientation-browse').click();
+    await openQueue();
     await page.locator('.story-card').first().click();
     await page.locator('#reader-document').waitFor();
     await page.evaluate(() => window.rillOpenQueue());
-    await repeatedDestination('show_orientation', queueOrientation);
+    await repeatedDestination('show_orientation', orientationLink);
     await page.waitForFunction(() => {
       const orientation = document.getElementById('rill-orientation');
-      return orientation?.getClientRects().length && !document.querySelector('.app-shell').classList.contains('queue-primary');
+      return orientation?.getClientRects().length > 0;
     });
     await page.evaluate(() => window.rillOpenLibrary());
     await repeatedDestination('reopen_last_answer', page.getByRole('button', {name: 'Reopen last answer', exact: true}));
@@ -151,7 +167,7 @@ try {
         `The earlier completed answer opens after a newer ${newer} run`);
     }
     assert.deepEqual(errors, []);
-    results.push({width, noAutomaticArticle: true, queueAndArticleOrientation: true, lastAnswerAvailable: true,
+    results.push({width, noAutomaticArticle: true, orientationLink: true, lastAnswerAvailable: true,
       repeatedDestinationReplies: true, independentAnswerRecovery: true, violations: 0, errors});
     await page.close();
   }

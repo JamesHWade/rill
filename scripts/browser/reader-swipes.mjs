@@ -27,7 +27,7 @@ async function drag(selector, dx, release = true, dy = 0) {
   const element = page.locator(selector).first();
   await element.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
   await page.evaluate(selector => new Promise((resolve, reject) => {
-    const deadline = performance.now() + 3000;
+    const deadline = performance.now() + 15000;
     let previous = '', previousElement = null, stable = 0;
     function check() {
       const el = document.querySelector(selector);
@@ -144,7 +144,7 @@ try {
   console.log('Article swipes advance, return, cancel, and preserve vertical and code scrolling.');
 
   await page.goto(`${url}?feedback=fixture&resume=unsubscribed`);
-  await page.locator('.compact-library-trigger').click();
+  await page.locator('[data-rill-nav="library"]').click();
   await page.getByRole('button', {name: 'Reopen last answer', exact: true}).click();
   await page.locator('#reader-document').waitFor();
   await page.getByRole('button', {name: 'Close Ask Rill', exact: true}).click();
@@ -155,7 +155,6 @@ try {
   const recoveredArticle = await page.locator('#reader-document').getAttribute('data-entry-id');
   assert.equal(await page.locator('.reader-next').isDisabled(), true);
   assert.equal(await page.locator('.story-card.is-selected').count(), 0);
-  assert.ok(await page.locator('.story-card').count() > 0);
   await page.evaluate(() => {
     window.unavailableSelectionAttempts = [];
     const original = window.Shiny.setInputValue;

@@ -52,13 +52,15 @@ results to `artifacts/responsive-comparison/<label>/`. The fixture's delayed
 startup, access decisions, and agent output are synthetic; only the separate
 hosted observations in the report use a real account and model request.
 
-Run `node pane-focus.mjs` to check reversible pane focus, restoration of native
-sidebar widths and open states, Escape, unsent drafts, doubled root text size,
-and 320-pixel reflow. Run `node tool-results.mjs` to check the public shinychat
-Document display, pinned source identity, and exact JSON clipboard content.
-The feedback suite also checks long Markdown, unbroken text, original-answer
-copying, and doubled text size. Text enlargement is distinct from browser zoom;
-the automated checks do not certify a screen reader or browser zoom behavior.
+Run `node pane-focus.mjs` to check the layout: which panes step aside for Ask
+Rill, the reading place through every change, both sides of the 768 and 1100 px
+breakpoints, the Library drawer, skip links, native sidebar widths, Escape,
+unsent drafts, doubled root text size, and 320-pixel reflow. Run `node
+tool-results.mjs` to check the public shinychat Document display, pinned source
+identity, and exact JSON clipboard content. The feedback suite also checks long
+Markdown, unbroken text, original-answer copying, and doubled text size. Text
+enlargement is distinct from browser zoom; the automated checks do not certify
+a screen reader or browser zoom behavior.
 
 Run `RILL_LEGACY_MEDIA_QUERIES=true node pane-focus.mjs` to repeat the pane
 workflow using Rill's legacy MediaQueryList listeners. Third-party component
@@ -73,8 +75,8 @@ through the same session proxy used by the Queue; the generated landscape is tes
 article image. Results are written to `artifacts/article-timeline/`.
 
 `node queue-responsiveness.mjs` exercises the 150-story fixture: initial batching,
-load more, view switches, unchanged DOM rows, read/Undo, the desktop skip link,
-and opening a story from the expanded Queue. It writes browser-observed
+load more, view switches, unchanged DOM rows, read/Undo, the skip link to the
+queue, and opening a story. It writes browser-observed
 click-to-visible timings to `artifacts/queue-responsiveness/verification.json`.
 Run against the local fixture server, never production.
 
@@ -100,7 +102,7 @@ the queue, notice expiry with keyboard focus, and failed or
 disconnected actions. The expiry checks deliberately wait eight seconds.
 
 `node orientation-entry.mjs` checks fresh visits with a completed answer,
-Orientation buttons in the queue and article toolbar, explicit answer recovery,
+Orientation in the Library and in the phone tab bar, explicit answer recovery,
 reloading, and stale replies after repeated destination requests at phone and
 desktop widths. It also checks recovery after newer failed or cancelled questions
 and during active Orientation. Screenshots and accessibility results

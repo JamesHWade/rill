@@ -59,7 +59,7 @@ DATABASE_URL=postgresql://user:password@host.neon.tech/neondb?sslmode=require
 RILL_ACTOR_ID=reader
 ```
 
-Add feeds from **Manage feeds** in the sidebar, or import an OPML file from
+Add feeds from **Manage feeds** in the Library, or import an OPML file from
 another reader. From R, `read_opml()` and `write_opml()` do the same
 conversion.
 

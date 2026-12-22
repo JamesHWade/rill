@@ -1,6 +1,6 @@
 testthat::test_that("system status starts with an accessible recovery contract", {
   status <- htmltools::renderTags(rill_system_status_ui())$html
-  skip <- htmltools::renderTags(rill_skip_link_ui())$html
+  skip <- htmltools::renderTags(rill_skip_links_ui())$html
   reader <- htmltools::renderTags(reader_pane_ui(list(
     agent_model = "openai/gpt-5.6-sol",
     agent_base_url = ""
@@ -16,7 +16,7 @@ testthat::test_that("system status starts with an accessible recovery contract",
     'href="#rill-primary-surface"',
     fixed = TRUE
   )
-  testthat::expect_match(skip, "Skip to primary content", fixed = TRUE)
+  testthat::expect_match(skip, "Skip to reading", fixed = TRUE)
   testthat::expect_match(
     reader,
     'id="rill-primary-surface"',
@@ -99,13 +99,6 @@ testthat::test_that("native Shiny feedback receives durable semantics", {
   testthat::expect_match(javascript, "Dismiss notification", fixed = TRUE)
   testthat::expect_match(javascript, 'role", "progressbar"', fixed = TRUE)
   testthat::expect_match(javascript, "aria-busy", fixed = TRUE)
-  testthat::expect_match(
-    javascript,
-    'popover.setAttribute("role", "dialog")',
-    fixed = TRUE
-  )
-  testthat::expect_match(javascript, '"shown.bs.popover"', fixed = TRUE)
-  testthat::expect_match(javascript, '"hidden.bs.popover"', fixed = TRUE)
   testthat::expect_match(javascript, "rill-input-validity", fixed = TRUE)
   testthat::expect_match(javascript, 'aria-invalid", "true"', fixed = TRUE)
 })
@@ -133,53 +126,79 @@ testthat::test_that("system styles cover reflow and user display preferences", {
   testthat::expect_match(styles, "env(safe-area-inset-bottom)", fixed = TRUE)
 })
 
-testthat::test_that("rating controls keep 44px touch targets on small screens", {
-  styles <- paste(
-    readLines(rill_package_file("app", "www", "styles.css"), warn = FALSE),
-    collapse = "\n"
-  )
-  compact <- regexpr(
-    ".orientation-meta .btn,\n.reader-feedback-actions .btn {\n  min-height: 30px;",
-    styles,
-    fixed = TRUE
-  )
-  touch <- regexpr(
-    paste0(
-      "@media (max-width: 767.98px) {\n  .orientation-meta .btn,\n",
-      "  .reader-feedback-actions .btn {\n    min-height: 44px;"
-    ),
-    styles,
-    fixed = TRUE
+testthat::test_that("styles and scripts share two documented breakpoints", {
+  read_asset <- function(name) {
+    paste(
+      readLines(rill_package_file("app", "www", name), warn = FALSE),
+      collapse = "\n"
+    )
+  }
+  widths <- function(text) {
+    matches <- regmatches(
+      text,
+      gregexpr("\\((min|max)-width: [0-9.]+(px|rem)\\)", text)
+    )[[1L]]
+    sort(unique(matches))
+  }
+  styles <- read_asset("styles.css")
+  media <- regmatches(styles, gregexpr("@media[^{]*", styles))[[1L]]
+  breakpoints <- c(
+    "(max-width: 1099.98px)",
+    "(max-width: 767.98px)",
+    "(min-width: 1100px)",
+    "(min-width: 768px)"
   )
 
-  testthat::expect_gt(compact, 0)
-  testthat::expect_gt(touch, compact)
+  testthat::expect_setequal(widths(read_asset("app.js")), breakpoints)
+  testthat::expect_setequal(
+    widths(paste(media, collapse = " ")),
+    setdiff(breakpoints, "(min-width: 1100px)")
+  )
 })
 
-testthat::test_that("reading typography keeps titles and separators compact", {
-  styles <- paste(
-    readLines(rill_package_file("app", "www", "styles.css"), warn = FALSE),
+testthat::test_that("type never drops below 12px and scales with the Reader's setting", {
+  styles <- readLines(rill_package_file("app", "www", "styles.css"))
+  sizes <- grep("font-size:", styles, value = TRUE)
+  rem <- as.numeric(sub(".*font-size: ([0-9.]+)rem;.*", "\\1", sizes)) |>
+    suppressWarnings()
+
+  testthat::expect_length(grep("font-size: [0-9.]+px", sizes), 0L)
+  # Source marks are decorative initials beside the source's full name.
+  testthat::expect_identical(rem[!is.na(rem) & rem < 0.75], 0.625)
+})
+
+testthat::test_that("every action in the page has a script behind it", {
+  scripts <- paste(
+    unlist(lapply(c("app.js", "queue.js"), function(name) {
+      readLines(rill_package_file("app", "www", name), warn = FALSE)
+    })),
     collapse = "\n"
   )
+  data <- sample_rill_data()
+  entry <- as.list(data$entries[1, , drop = FALSE])
+  entry$library_access <- TRUE
+  entry$read_at <- NA_character_
+  document <- data$documents[[1L]]
+  html <- paste(
+    as.character(rill_ui(rill_config())),
+    as.character(reader_toolbar_ui(entry, document)),
+    as.character(reader_document_ui(document, "entry", "story_list")),
+    as.character(story_card(entry, 1L)),
+    as.character(library_link_ui("Feed", 1L, FALSE, "rillSelectFeed", "id")),
+    collapse = "\n"
+  )
+  called <- unique(sub(
+    "\\($",
+    "",
+    regmatches(html, gregexpr("rill[A-Z][A-Za-z]+\\(", html))[[1L]]
+  ))
 
-  testthat::expect_match(
-    styles,
-    "clamp(34px, 3.5vw, 50px)",
-    fixed = TRUE
+  testthat::expect_gt(length(called), 8L)
+  missing <- Filter(
+    \(name) !grepl(paste0("window.", name, " = "), scripts, fixed = TRUE),
+    called
   )
-  testthat::expect_match(
-    styles,
-    "clamp(1.9375rem, 9vw, 2.5rem)",
-    fixed = TRUE
-  )
-  testthat::expect_match(styles, ":has(+ hr)", fixed = TRUE)
-  testthat::expect_match(styles, ".reader-document hr", fixed = TRUE)
-  testthat::expect_match(
-    styles,
-    "hr + :is(p, blockquote, ul, ol)",
-    fixed = TRUE
-  )
-  testthat::expect_match(styles, "margin: 0.45em 0", fixed = TRUE)
+  testthat::expect_identical(missing, character())
 })
 
 testthat::test_that("core text colors meet WCAG AA contrast", {
@@ -263,7 +282,7 @@ testthat::test_that("re-rendered Library and header keep the Reader's place", {
   )
   testthat::expect_match(
     javascript,
-    'events.on("shiny:value.rillHeaderFocus"',
+    'events.on("shiny:value.rillToolbarFocus"',
     fixed = TRUE
   )
 })
@@ -294,7 +313,7 @@ testthat::test_that("Escape preserves compact Reading before leaving it", {
   )
   testthat::expect_match(
     javascript,
-    'document.addEventListener("keydown", handleAskRillEscape, true)',
+    'window.addEventListener("keydown", handleAskRillEscape, true)',
     fixed = TRUE
   )
   testthat::expect_match(
@@ -381,29 +400,6 @@ testthat::test_that("reading telemetry follows the visible reader surface", {
   testthat::expect_match(
     javascript,
     "resumeReadingTelemetryClock();",
-    fixed = TRUE
-  )
-})
-
-testthat::test_that("the skip link follows the visible compact surface", {
-  javascript <- paste(
-    readLines(rill_package_file("app", "www", "app.js"), warn = FALSE),
-    collapse = "\n"
-  )
-
-  testthat::expect_match(
-    javascript,
-    "function handleSkipLink(event)",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    'target.closest(".rill-skip-link")',
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    javascript,
-    "focusCompactSurface(surface, hasReader)",
     fixed = TRUE
   )
 })

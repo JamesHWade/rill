@@ -124,7 +124,7 @@ try {
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
     if (width < 768) {
       await page.locator('.orientation-browse').click();
-      await page.locator('.compact-library-trigger').click();
+      await page.locator('[data-rill-nav="library"]').click();
     }
     await page.getByRole('button', {name: 'Reopen last answer', exact: true}).click();
     await page.getByRole('button', {name: 'Rate this response', exact: true}).click();

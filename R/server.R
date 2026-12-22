@@ -2163,7 +2163,7 @@ rill_server <- function(
         paste(count, if (count == 1L) "story" else "stories")
       }
       shiny::tags$span(
-        class = "count-pill",
+        class = "story-count",
         title = label,
         `aria-label` = label,
         if (queue_has_more()) paste0(count, "+") else count
@@ -2209,10 +2209,6 @@ rill_server <- function(
 
     output$read_actions <- shiny::renderUI({
       read_actions_ui(selected_feed_title())
-    })
-
-    output$queue_filters <- shiny::renderUI({
-      queue_filters_ui(input$view %||% "unread")
     })
 
     queue_batch <- queue_batch_server(
@@ -2280,7 +2276,12 @@ rill_server <- function(
             selected_feed_title()
           )
         },
-        rendered$cards,
+        interleave_day_headings(
+          rendered$cards,
+          if ((input$story_sort %||% "newest") %in% c("newest", "oldest")) {
+            queue_day_headings(rows, calendar_window()$timezone)
+          }
+        ),
         if (nrow(rows) < total || queue_has_more()) {
           shiny::tags$button(
             id = "queue_more",
@@ -2298,6 +2299,12 @@ rill_server <- function(
           )
         }
       )
+    })
+
+    output$reader_toolbar <- shiny::renderUI({
+      if (!is.null(selected_id())) {
+        reader_toolbar_ui(selected_entry(), selected_document())
+      }
     })
 
     output$reader_header <- shiny::renderUI({
@@ -2908,7 +2915,7 @@ rill_server <- function(
       }
       shiny::tags$button(
         type = "button",
-        class = "btn-manage-feeds recent-answer-control",
+        class = "feed-link recent-answer-control",
         onclick = "rillReopenLastAnswer()",
         bsicons::bs_icon("chat-left-text"),
         "Reopen last answer"

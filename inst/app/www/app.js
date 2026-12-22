@@ -8,7 +8,6 @@
   );
   const wideReaderMode = window.matchMedia("(min-width: 1100px)");
   const desktopReaderMode = window.matchMedia("(min-width: 768px)");
-  const overlaidAgentMode = window.matchMedia("(max-width: 1499.98px)");
 
   function storedThemeMode() {
     try {
@@ -85,7 +84,9 @@
   let readerDestinationSequence = 0;
   let agentReturnFocus = null;
   let agentSidebarExpanded = false;
-  let agentSidebarObserver = null;
+  let paneObserver = null;
+  let panesFoldedForAsk = [];
+  let readingPlace = null;
   let agentFocusPending = false;
   const dialogOwnedEscapeEvents = new WeakSet();
   let connectionState = "starting";
@@ -94,7 +95,6 @@
   let systemStatusTimer = null;
   let systemEventsRegistered = false;
   let inputValidityRegistered = false;
-  let readingStatusTrigger = null;
   let pendingArticleTiming = null;
 
   function reportArticleTextReady() {
@@ -201,6 +201,16 @@
     }
   }
 
+  // Stories are what the Reader came for, so other panes can keep loading
+  // without a notice over the page.
+  function announceLibraryReady() {
+    if (initialLoadComplete || connectionState !== "connected") return;
+    initialLoadComplete = true;
+    setSystemStatus("ready", "Library ready", "Rill is ready for reading.", {
+      hideAfter: 2400
+    });
+  }
+
   function handleShinyDisconnected() {
     connectionState = navigator.onLine ? "disconnected" : "offline";
     setAppBusy(true);
@@ -264,18 +274,6 @@
         );
       }
     );
-
-    matchingNodes(root, ".popover").forEach(function (popover) {
-      if (!popover.querySelector(".btn-read-action")) return;
-      const title = popover.querySelector(".popover-header");
-      if (title) {
-        title.id = title.id || `${popover.id}-title`;
-        popover.setAttribute("aria-labelledby", title.id);
-      } else {
-        popover.setAttribute("aria-label", "Reading status");
-      }
-      popover.setAttribute("role", "dialog");
-    });
   }
 
   function registerSystemEvents() {
@@ -304,13 +302,12 @@
         }
       });
     });
-    // The reader header re-renders after Star, Save, and Mark unread. Return
-    // keyboard focus to the same control when it still exists.
-    events.on("shiny:value.rillHeaderFocus", function (event) {
-      if (event.name !== "reader_header") return;
+    // The toolbar re-renders after Star, Save, and Mark unread. Return keyboard
+    // focus to the same control when it still exists.
+    events.on("shiny:value.rillToolbarFocus", function (event) {
+      if (event.name !== "reader_toolbar") return;
       const active = document.activeElement;
-      const header = document.getElementById("reader_header");
-      if (!active || !active.id || !header || !header.contains(active)) return;
+      if (!active?.id || !active.closest("#reader_toolbar")) return;
       const id = active.id;
       window.requestAnimationFrame(function () {
         const control = document.getElementById(id);
@@ -326,15 +323,10 @@
       if (connectionState !== "connected") return;
       if (!document.getElementById("list_title")?.textContent.trim()) return;
       setAppBusy(false);
-      if (!initialLoadComplete) {
-        initialLoadComplete = true;
-        setSystemStatus(
-          "ready",
-          "Library ready",
-          "Rill is ready for reading.",
-          { hideAfter: 800 }
-        );
-      }
+      announceLibraryReady();
+    });
+    events.on("shiny:value.rillLibraryReady", function (event) {
+      if (event.name === "story_list") announceLibraryReady();
     });
     events.on("shiny:recalculating.rillSystemStatus", function (event) {
       if (event.target instanceof Element) {
@@ -413,7 +405,7 @@
     registerQueueBrowse();
     registerOrientationActionMessages();
     registerChatSubmissionIds();
-    registerAgentSidebarControls();
+    registerPaneControls();
   }
 
   window.rillRecoverConnection = function () {
@@ -529,10 +521,12 @@
     }, 150);
   }
 
-  function focusReader() {
+  function focusReader({ onlyIfLost = false } = {}) {
     window.requestAnimationFrame(function () {
+      // A closing dialog may have returned focus to its button meanwhile.
+      if (onlyIfLost && !focusWasLost()) return;
       const heading = document.querySelector(".article-header h1");
-      const close = document.querySelector(".article-header .mobile-back");
+      const close = document.querySelector(".queue-return");
       const target = desktopReaderMode.matches
         ? heading || close
         : close || heading;
@@ -624,7 +618,10 @@
       const summary = document.querySelector(
         ".orientation-destination-settings summary"
       );
-      if (summary) summary.focus({ preventScroll: true });
+      const target = summary?.getClientRects().length
+        ? summary
+        : document.querySelector(".settings-trigger");
+      target?.focus({ preventScroll: true });
     });
   }
 
@@ -714,24 +711,31 @@
   }
 
   function syncCompactSurfaceControls(shell, hasReader) {
-    const libraryTrigger = document.querySelector(".compact-library-trigger");
-    if (libraryTrigger) {
-      libraryTrigger.setAttribute(
-        "aria-expanded",
-        String(shell.dataset.compactSurface === "library")
-      );
-    }
-
-    document.querySelectorAll(".compact-reader-return").forEach(
-      function (button) {
-        button.hidden = !hasReader;
+    const surface = shell.dataset.compactSurface;
+    const view = document.querySelector('input[name="view"]:checked')?.value;
+    const current =
+      surface === "queue"
+        ? view === "saved"
+          ? "saved"
+          : "queue"
+        : surface === "library"
+          ? "library"
+          : "orientation";
+    document.querySelectorAll("[data-rill-nav]").forEach(function (button) {
+      if (button.dataset.rillNav === current) {
+        button.setAttribute("aria-current", "page");
+      } else {
+        button.removeAttribute("aria-current");
       }
-    );
+    });
+    document.querySelectorAll(".reader-return").forEach(function (button) {
+      button.hidden = !hasReader;
+    });
   }
 
   function focusLibrary() {
     window.requestAnimationFrame(function () {
-      const heading = document.querySelector(".compact-library-header h1");
+      const heading = document.querySelector(".library-heading");
       if (!heading) return;
       heading.setAttribute("tabindex", "-1");
       heading.focus({ preventScroll: true });
@@ -753,33 +757,35 @@
   }
 
   function handleSkipLink(event) {
-    const target = event.target;
-    if (
-      !(target instanceof Element) ||
-      !target.closest(".rill-skip-link")
-    ) {
-      return;
-    }
-
-    const shell = document.querySelector(".app-shell");
-    if (!shell) return;
+    const link =
+      event.target instanceof Element && event.target.closest("[data-rill-skip]");
+    if (!link) return;
     event.preventDefault();
-    if (!compactReaderMode.matches) {
-      if (shell.matches(".queue-primary:not(.has-reader):not(.queue-opening)")) {
-        focusStory(null, { reveal: true });
-      } else {
-        document.getElementById("rill-primary-surface")?.focus();
-      }
+    const destination = {
+      navigation_sidebar: "library",
+      story_sidebar: "queue"
+    }[link.dataset.rillSkip] || "reader";
+    if (compactReaderMode.matches) {
+      showCompactSurface(destination, { remember: true });
       return;
     }
-    const hasReader = Boolean(document.getElementById("reader-document"));
-    const hasOrientation = Boolean(document.getElementById("rill-orientation"));
-    const surface = normalizedCompactSurface(
-      compactSurface || shell.dataset.compactSurface,
-      hasReader,
-      hasOrientation
-    );
-    focusCompactSurface(surface, hasReader);
+    if (destination !== "reader") {
+      if (savedPaneLayout) focusPane("restore");
+      setSidebarExpanded(
+        destination === "library" ? "navigation_sidebar" : "story_sidebar",
+        true
+      );
+      whenPaneSettles("navigation_sidebar", function () {
+        if (destination === "library") focusLibrary();
+        else focusStory(activeEntryId, { reveal: true });
+      });
+    } else if (activeEntryId) {
+      focusReader();
+    } else if (document.getElementById("rill-orientation")) {
+      focusOrientation();
+    } else {
+      document.getElementById("rill-primary-surface")?.focus();
+    }
   }
 
   function showCompactSurface(surface, options = {}) {
@@ -866,7 +872,7 @@
     if (
       !(active instanceof Element) ||
       !active.closest(
-        ".compact-library-header, .compact-app-bar, .mobile-back"
+        ".compact-navigation, .reader-return, .queue-return"
       )
     ) {
       return;
@@ -972,7 +978,6 @@
     syncOrientationModalFocus();
     if (shell) {
       shell.classList.toggle("has-reader", hasReader);
-      if (hasReader) shell.classList.remove("queue-opening");
       shell.classList.toggle("has-orientation", hasOrientation);
       if (!hasOrientation && !hasReader) {
         shell.classList.remove("orientation-queue-visible");
@@ -1049,13 +1054,14 @@
     ) {
       const readerSurfaceVisible =
         !compactReaderMode.matches || compactSurface === "reader";
-      if (
-        readerSurfaceVisible &&
-        (pendingReaderFocus ||
-          (nextSurface === "orientation" && focusWasLost()))
-      ) {
-        pendingReaderFocus = true;
+      if (readerSurfaceVisible && pendingReaderFocus) {
         focusReader();
+      } else if (
+        readerSurfaceVisible &&
+        nextSurface === "orientation" &&
+        focusWasLost()
+      ) {
+        focusReader({ onlyIfLost: true });
       }
       return;
     }
@@ -1075,6 +1081,7 @@
         : now;
     lastHeartbeatAt = now;
     milestones = new Set();
+    readingPlace = null;
     const scrollPane = document.querySelector(".reader-scroll");
     if (scrollPane) scrollPane.scrollTop = 0;
     send("article_impression", { scroll_percent: 0, dwell_seconds: 0 });
@@ -1112,7 +1119,6 @@
     if (!window.Shiny) return;
     pendingReaderDestination = null;
     const shell = document.getElementById("rill-app");
-    shell?.classList.add("queue-opening");
     pendingArticleTiming = shell && shell.dataset.operationalTelemetry === "true" &&
       window.crypto && typeof window.crypto.randomUUID === "function"
       ? { id: window.crypto.randomUUID().replaceAll("-", ""), started: performance.now() }
@@ -1238,7 +1244,6 @@
   function revealOrientation() {
     const shell = document.querySelector(".app-shell");
     pendingCompactQueue = false;
-    shell?.classList.remove("queue-primary");
     if (shell) shell.classList.remove("orientation-queue-visible");
     if (compactReaderMode.matches) compactSurface = "reader";
     syncReader();
@@ -1284,69 +1289,49 @@
     pendingReaderDestination = null;
     window.rillCancelQueueNavigation?.();
     const shell = document.querySelector(".app-shell");
-    shell?.classList.add("queue-primary");
-    shell?.classList.remove("queue-opening");
     if (shell && document.getElementById("rill-orientation")) {
       shell.classList.add("orientation-queue-visible");
     }
-    showCompactSurface("queue", { remember: true });
+    if (compactReaderMode.matches) {
+      showCompactSurface("queue", { remember: true });
+    } else {
+      closeLibraryDrawer();
+      showQueuePane();
+    }
   };
 
   window.rillReturnToReading = function () {
     pendingReaderDestination = null;
     const shell = document.querySelector(".app-shell");
-    shell?.classList.remove("queue-primary");
     if (shell) shell.classList.remove("orientation-queue-visible");
     showCompactSurface("reader");
   };
 
-  window.rillSelectFeed = function (id) {
+  // Library choices all change the queue, so each one brings the queue forward.
+  function selectInLibrary(input, id) {
     if (!window.Shiny) return;
     pendingReaderDestination = null;
-    const shell = document.querySelector(".app-shell");
-    if (compactReaderMode.matches) pendingCompactQueue = true;
-    if (shell && document.getElementById("rill-orientation")) {
-      shell.classList.add("orientation-queue-visible");
-    }
-    showCompactSurface("queue", { focus: false });
+    showQueueForLibrary();
     window.Shiny.setInputValue(
-      "select_feed",
+      input,
       { id, nonce: Math.random() },
       { priority: "event" }
     );
-  };
+  }
 
-  window.rillSelectFolder = function (id) {
-    if (!window.Shiny) return;
-    pendingReaderDestination = null;
+  function showQueueForLibrary() {
     const shell = document.querySelector(".app-shell");
     if (compactReaderMode.matches) pendingCompactQueue = true;
     if (shell && document.getElementById("rill-orientation")) {
       shell.classList.add("orientation-queue-visible");
     }
     showCompactSurface("queue", { focus: false });
-    window.Shiny.setInputValue(
-      "select_folder",
-      { id, nonce: Math.random() },
-      { priority: "event" }
-    );
-  };
+    closeLibraryDrawer();
+  }
 
-  window.rillSelectGroup = function (id) {
-    if (!window.Shiny) return;
-    pendingReaderDestination = null;
-    const shell = document.querySelector(".app-shell");
-    if (compactReaderMode.matches) pendingCompactQueue = true;
-    if (shell && document.getElementById("rill-orientation")) {
-      shell.classList.add("orientation-queue-visible");
-    }
-    showCompactSurface("queue", { focus: false });
-    window.Shiny.setInputValue(
-      "select_group",
-      { id, nonce: Math.random() },
-      { priority: "event" }
-    );
-  };
+  window.rillSelectFeed = id => selectInLibrary("select_feed", id);
+  window.rillSelectFolder = id => selectInLibrary("select_folder", id);
+  window.rillSelectGroup = id => selectInLibrary("select_group", id);
 
   window.rillCloseReader = function () {
     if (!window.Shiny) return;
@@ -1553,6 +1538,12 @@
       return;
     }
 
+    if (event.target.closest?.(".rill-menu")?.querySelector(".show")) return;
+    if (closeLibraryDrawer()) {
+      document.querySelector(".library-toggle")?.focus({ preventScroll: true });
+      event.preventDefault();
+      return;
+    }
     if (savedPaneLayout) {
       focusPane("restore");
       event.preventDefault();
@@ -1633,12 +1624,42 @@
     if (handled) event.preventDefault();
   }
 
+  // Opening or closing a pane rewraps the article. Remember which passage is at
+  // the top, and how far into it, so the Reader never loses their line.
+  function rememberReadingPlace(scrollPane) {
+    const top = scrollPane.getBoundingClientRect().top;
+    const passage = Array.from(document.querySelectorAll(
+      "#reader-document :is(p, li, h2, h3, h4, pre, figure, table, blockquote)"
+    )).find(node => node.getBoundingClientRect().bottom > top);
+    const bounds = passage?.getBoundingClientRect();
+    readingPlace = scrollPane.scrollTop > 0 && bounds && bounds.top < top + 80
+      ? { passage, fraction: (top - bounds.top) / Math.max(1, bounds.height) }
+      : null;
+  }
+
+  function restoreReadingPlace(scrollPane) {
+    if (!readingPlace?.passage.isConnected) return;
+    const bounds = readingPlace.passage.getBoundingClientRect();
+    scrollPane.scrollTop += bounds.top +
+      readingPlace.fraction * bounds.height -
+      scrollPane.getBoundingClientRect().top;
+  }
+
   function watchScroll() {
     const scrollPane = document.querySelector(".reader-scroll");
     if (!scrollPane) return;
+    let settled = null;
+    let width = scrollPane.clientWidth;
+    new ResizeObserver(function () {
+      if (scrollPane.clientWidth === width) return;
+      width = scrollPane.clientWidth;
+      restoreReadingPlace(scrollPane);
+    }).observe(scrollPane);
     scrollPane.addEventListener(
       "scroll",
       function () {
+        window.clearTimeout(settled);
+        settled = window.setTimeout(() => rememberReadingPlace(scrollPane), 120);
         if (!readingTelemetryActive()) return;
         const available = scrollPane.scrollHeight - scrollPane.clientHeight;
         if (available <= 0) return;
@@ -1729,7 +1750,7 @@
           revealOrientation();
         } else {
           const shell = document.querySelector(".app-shell");
-          shell?.classList.remove("queue-primary", "orientation-queue-visible");
+          shell?.classList.remove("orientation-queue-visible");
           showCompactSurface("reader");
           syncReader();
           window.rillOpenAskRill(document.querySelector(".reader-agent-trigger"));
@@ -1787,87 +1808,172 @@
     chatSubmissionRegistered = true;
   }
 
-  function registerAppearanceControl() {
-    const controls = document.querySelectorAll(
-      'input[name="rill_theme_mode"]'
-    );
-    controls.forEach(function (control) {
-      control.addEventListener("change", function () {
-        if (control.checked) {
-          applyThemeMode(control.value, { notify: true });
-        }
-      });
-    });
-    syncThemeControl(document.documentElement.dataset.rillThemeMode || "system");
+  function paneLayout(id) {
+    return document.getElementById(id)?.parentElement;
   }
 
+  function paneExpanded(id) {
+    const layout = paneLayout(id);
+    return Boolean(layout) && !layout.classList.contains("sidebar-collapsed");
+  }
+
+  // A collapsed pane isn't rendered, and some browsers forget how far its lists
+  // were scrolled.
+  const paneScroll = new Map();
+
   function setSidebarExpanded(id, expanded) {
-    const sidebar = document.getElementById(id);
-    const layout = sidebar && sidebar.parentElement;
+    const layout = paneLayout(id);
     const toggle = layout && layout.querySelector(":scope > .collapse-toggle");
-    if (!layout || !toggle) return;
-    const collapsed = layout.classList.contains("sidebar-collapsed");
-    if (collapsed === expanded) toggle.click();
+    if (!toggle || paneExpanded(id) === expanded) return;
+    if (!expanded) {
+      paneScroll.set(id, Array.from(document.querySelectorAll(
+        `#${id} :is(.story-list, .feed-scroll, .shiny-chat-messages)`
+      )).map(element => ({ element, top: element.scrollTop })));
+    }
+    toggle.click();
+    syncPaneControls();
+    whenPaneSettles(id, function () {
+      if (!paneExpanded(id)) return;
+      (paneScroll.get(id) || []).forEach(function ({ element, top }) {
+        if (element.isConnected && element.scrollTop === 0) element.scrollTop = top;
+      });
+      paneScroll.delete(id);
+    });
+  }
+
+  // bslib finishes a change when its toggle's animation ends. Finish it here
+  // when the browser skipped the animation, as with reduced motion.
+  function whenPaneSettles(id, then) {
+    const layout = paneLayout(id);
+    const deadline = performance.now() + 400;
+    (function check() {
+      if (layout.classList.contains("transitioning")) {
+        if (performance.now() < deadline) {
+          window.requestAnimationFrame(check);
+          return;
+        }
+        layout.querySelector(":scope > .collapse-toggle .collapse-icon")
+          ?.dispatchEvent(new Event("transitionend"));
+      }
+      then();
+    })();
   }
 
   let savedPaneLayout = null;
-  const focusSidebarIds = ["navigation_sidebar", "story_sidebar", "reader_agent_sidebar"];
+  const paneIds = ["navigation_sidebar", "story_sidebar", "reader_agent_sidebar"];
 
   function focusPane(mode, trigger) {
+    const app = document.getElementById("rill-app");
     if (mode === "restore") {
       if (!savedPaneLayout) return;
-      document.getElementById("rill-app").removeAttribute("data-pane-focus");
-      savedPaneLayout.states.forEach(({ id, expanded }) => setSidebarExpanded(id, expanded));
       const previous = savedPaneLayout;
       savedPaneLayout = null;
-      window.requestAnimationFrame(async function() {
-        await Promise.all(document.getAnimations()
-          .filter(animation => Number.isFinite(animation.effect.getComputedTiming().iterations))
-          .map(animation => animation.finished.catch(() => {})));
-        if (savedPaneLayout) return;
-        previous.scroll.forEach(({ element, top, left }) => {
-          if (document.contains(element)) element.scrollTo(left, top);
-        });
-        if (previous.trigger && document.contains(previous.trigger)) {
+      delete app.dataset.paneFocus;
+      previous.states.forEach(({ id, expanded }) => setSidebarExpanded(id, expanded));
+      window.requestAnimationFrame(function () {
+        if (document.contains(previous.trigger)) {
           previous.trigger.focus({ preventScroll: true });
         }
       });
     } else {
-      if (!savedPaneLayout) {
-        savedPaneLayout = {
-          trigger,
-          scroll: Array.from(document.querySelectorAll(
-            ".reader-scroll, .story-list, .feed-list, .shiny-chat-messages, .bslib-sidebar-layout > .sidebar"
-          )).map(element => ({ element, top: element.scrollTop, left: element.scrollLeft })),
-          states: focusSidebarIds.map(id => ({
-            id,
-            expanded: !document.getElementById(id).parentElement.classList.contains("sidebar-collapsed")
-          }))
-        };
-      }
-      document.getElementById("rill-app").dataset.paneFocus = mode;
+      savedPaneLayout ||= {
+        trigger,
+        states: paneIds.map(id => ({ id, expanded: paneExpanded(id) }))
+      };
+      app.dataset.paneFocus = mode;
       setSidebarExpanded("navigation_sidebar", false);
       setSidebarExpanded("story_sidebar", false);
       setSidebarExpanded("reader_agent_sidebar", mode === "ask");
-      if (mode === "ask") focusAgentSidebar();
-      else focusReader();
     }
-    document.querySelectorAll('[data-rill-pane-focus="restore"]').forEach(button => {
-      button.disabled = !savedPaneLayout;
+    syncPaneControls();
+  }
+
+  function syncPaneControls() {
+    const app = document.getElementById("rill-app");
+    if (!app) return;
+    app.classList.toggle("library-hidden", !paneExpanded("navigation_sidebar"));
+    app.classList.toggle("queue-hidden", !paneExpanded("story_sidebar"));
+    document.querySelectorAll("[data-rill-pane-focus]").forEach(function (button) {
+      const active = button.dataset.rillPaneFocus === app.dataset.paneFocus;
+      const label = active ? "Restore layout" : button.dataset.label;
+      button.setAttribute("aria-pressed", String(active));
+      button.setAttribute("aria-label", label);
+      button.title = label;
     });
-    document.querySelectorAll('[data-rill-pane-focus="reading"], [data-rill-pane-focus="ask"]').forEach(button => {
-      button.setAttribute("aria-pressed", String(button.dataset.rillPaneFocus === document.getElementById("rill-app").dataset.paneFocus));
-    });
-    syncAskRillControls();
-    window.setTimeout(function() {
-      focusSidebarIds.forEach(ensureSidebarSettled);
-    }, 400);
   }
 
   document.addEventListener("click", function(event) {
     const button = event.target.closest("button[data-rill-pane-focus]");
-    if (button) focusPane(button.dataset.rillPaneFocus, button);
+    if (!button) return;
+    const active = button.dataset.rillPaneFocus ===
+      document.getElementById("rill-app").dataset.paneFocus;
+    focusPane(active ? "restore" : button.dataset.rillPaneFocus, button);
   });
+
+  window.rillToggleLibrary = function () {
+    const expanded = !paneExpanded("navigation_sidebar");
+    panesFoldedForAsk = panesFoldedForAsk.filter(id => id !== "navigation_sidebar");
+    setSidebarExpanded("navigation_sidebar", expanded);
+    whenPaneSettles("navigation_sidebar", function () {
+      document.querySelector(expanded ? ".library-hide" : ".library-toggle")
+        ?.focus({ preventScroll: true });
+    });
+  };
+
+  // Between the breakpoints the Library slides over the queue, and leaves as
+  // soon as the Reader chooses something.
+  function closeLibraryDrawer() {
+    if (!mediumReaderMode.matches || !paneExpanded("navigation_sidebar")) return false;
+    setSidebarExpanded("navigation_sidebar", false);
+    return true;
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.isTrusted && !event.target.closest?.(
+      ".nav-sidebar, .library-toggle, .modal, .dropdown-menu, .rill-skip-links"
+    )) closeLibraryDrawer();
+  });
+
+  function showQueuePane() {
+    if (savedPaneLayout) {
+      focusPane("restore");
+      if (paneExpanded("story_sidebar")) return;
+    }
+    // On a narrower screen the queue and Ask Rill can't both sit beside a story.
+    if (paneExpanded("reader_agent_sidebar") && !wideReaderMode.matches) {
+      window.rillCloseAskRill();
+    }
+    panesFoldedForAsk = panesFoldedForAsk.filter(id => id !== "story_sidebar");
+    setSidebarExpanded("story_sidebar", true);
+  }
+
+  // Ask Rill sits beside the story and never covers it. When there isn't room
+  // for both, the Library and then the queue step aside until it closes.
+  const comfortableArticleWidth = 560;
+
+  function foldPanesForAsk() {
+    if (!desktopReaderMode.matches) return;
+    const { sidebar, layout } = readerAgentElements();
+    const wanted = Number.parseFloat(
+      getComputedStyle(layout).getPropertyValue("--_sidebar-width")
+    ) || sidebar.offsetWidth;
+    let room = layout.getBoundingClientRect().width - wanted;
+    const candidates = wideReaderMode.matches
+      ? ["navigation_sidebar", "story_sidebar"]
+      : ["story_sidebar"];
+    candidates.forEach(function (id) {
+      if (room >= comfortableArticleWidth || !paneExpanded(id)) return;
+      room += document.getElementById(id).getBoundingClientRect().width;
+      setSidebarExpanded(id, false);
+      panesFoldedForAsk.push(id);
+    });
+  }
+
+  function unfoldPanesForAsk() {
+    panesFoldedForAsk.forEach(id => setSidebarExpanded(id, true));
+    panesFoldedForAsk = [];
+  }
+
   document.addEventListener("click", async function(event) {
     const button = event.target.closest("button[data-rill-copy-text]");
     if (!button) return;
@@ -1911,7 +2017,7 @@
     const target =
       agentReturnFocus && document.contains(agentReturnFocus)
         ? agentReturnFocus
-        : document.querySelector(".article-header h1");
+        : document.querySelector(".reader-agent-trigger, .article-header h1");
     agentReturnFocus = null;
     if (!target) return;
     if (!target.matches("button, a, input, select, textarea, summary")) {
@@ -1924,7 +2030,7 @@
         active &&
         active !== document.body &&
         active !== document.documentElement &&
-        !active.matches(".article-header h1, .collapse-toggle") &&
+        !active.matches(".article-header h1") &&
         !active.closest(".reader-agent-sidebar")
       ) {
         return;
@@ -1937,53 +2043,37 @@
     }, 200);
   }
 
-  function ensureAskRillSettled() {
-    ensureSidebarSettled("reader_agent_sidebar");
-  }
-
-  function ensureSidebarSettled(id) {
-    const sidebar = document.getElementById(id);
-    const layout = sidebar && sidebar.parentElement;
-    const toggle = layout && layout.querySelector(":scope > .collapse-toggle");
-    if (!layout || !toggle || !layout.classList.contains("transitioning")) {
-      return;
-    }
-    const icon = toggle.querySelector(".collapse-icon");
-    if (icon) icon.dispatchEvent(new Event("transitionend"));
-  }
-
   function syncAskRillControls() {
-    const { layout, main, toggle } = readerAgentElements();
-    if (!layout || !toggle) {
+    const { layout, main } = readerAgentElements();
+    if (!layout) {
       askRillReadingTelemetryPaused = false;
       syncReadingTelemetryPaused();
       return;
     }
-    const hasReader = Boolean(document.getElementById("reader-document"));
     const expanded =
-      hasReader && !layout.classList.contains("sidebar-collapsed");
-    document.querySelectorAll('[data-rill-pane-focus="ask"]').forEach(button => {
-      button.disabled = !hasReader;
-    });
-    const label = expanded ? "Close Ask Rill" : "Open Ask Rill";
-    toggle.setAttribute("aria-label", label);
-    toggle.setAttribute("title", label);
+      Boolean(document.getElementById("reader-document")) &&
+      !layout.classList.contains("sidebar-collapsed");
     document.querySelectorAll(".reader-agent-trigger").forEach(
       function (trigger) {
         trigger.setAttribute("aria-expanded", String(expanded));
       }
     );
-    const coversMain = expanded && (overlaidAgentMode.matches || document.getElementById("rill-app").dataset.paneFocus === "ask");
-    const mainHadFocus = Boolean(
-      coversMain &&
-        main &&
-        (main === document.activeElement || main.contains(document.activeElement))
-    );
+    const coversMain = expanded &&
+      (compactReaderMode.matches ||
+        document.getElementById("rill-app").dataset.paneFocus === "ask");
+    if (
+      coversMain && main &&
+      (main === document.activeElement || main.contains(document.activeElement))
+    ) {
+      agentFocusPending = true;
+    }
     setSurfaceCovered(main, coversMain);
     askRillReadingTelemetryPaused = coversMain;
     syncReadingTelemetryPaused();
-    if (mainHadFocus) agentFocusPending = true;
-    if (agentSidebarExpanded && !expanded) restoreAgentFocus();
+    if (agentSidebarExpanded && !expanded) {
+      restoreAgentFocus();
+      if (!savedPaneLayout) unfoldPanesForAsk();
+    }
     if (
       expanded &&
       agentFocusPending &&
@@ -1996,62 +2086,58 @@
     agentSidebarExpanded = expanded;
   }
 
-  function rememberAgentToggleFocus(event) {
-    const { layout, toggle } = readerAgentElements();
-    if (!layout || !toggle || !toggle.contains(event.target)) return;
-    if (layout.classList.contains("sidebar-collapsed")) {
-      agentReturnFocus = document.activeElement;
-    }
-    window.setTimeout(ensureAskRillSettled, 400);
-  }
-
-  function registerAgentSidebarControls() {
-    const { layout } = readerAgentElements();
-    if (!layout) return;
-    if (agentSidebarObserver) agentSidebarObserver.disconnect();
-    agentSidebarObserver = new MutationObserver(syncAskRillControls);
-    agentSidebarObserver.observe(layout, {
-      attributes: true,
-      attributeFilter: ["class"]
+  function registerPaneControls() {
+    const layouts = paneIds.map(paneLayout).filter(Boolean);
+    if (layouts.length !== paneIds.length) return;
+    paneObserver?.disconnect();
+    paneObserver = new MutationObserver(function () {
+      syncAskRillControls();
+      syncPaneControls();
+    });
+    layouts.forEach(function (layout) {
+      paneObserver.observe(layout, {
+        attributes: true,
+        attributeFilter: ["class"]
+      });
     });
     syncAskRillControls();
+    syncPaneControls();
   }
 
   window.rillOpenAskRill = function (trigger) {
-    if (savedPaneLayout) {
-      focusPane("ask", trigger);
+    if (paneExpanded("reader_agent_sidebar")) {
+      focusAgentSidebar();
       return;
     }
     agentReturnFocus = trigger || document.activeElement;
     agentFocusPending = true;
+    if (!savedPaneLayout) foldPanesForAsk();
     setSidebarExpanded("reader_agent_sidebar", true);
-    window.setTimeout(syncAskRillControls, 0);
-    window.setTimeout(ensureAskRillSettled, 400);
+  };
+
+  window.rillCloseAskRill = function () {
+    if (document.getElementById("rill-app").dataset.paneFocus === "ask") {
+      focusPane("restore");
+    }
+    setSidebarExpanded("reader_agent_sidebar", false);
+  };
+
+  window.rillToggleAskRill = function (trigger) {
+    if (paneExpanded("reader_agent_sidebar")) window.rillCloseAskRill();
+    else window.rillOpenAskRill(trigger);
   };
 
   function syncResponsiveSidebarState() {
-    if (savedPaneLayout) return;
-    if (mediumReaderMode.matches) {
-      setSidebarExpanded("navigation_sidebar", false);
-      setSidebarExpanded("story_sidebar", true);
-      setSidebarExpanded("reader_agent_sidebar", false);
-      return;
-    }
-    if (!wideReaderMode.matches) return;
-
-    ["navigation_sidebar", "story_sidebar"].forEach(function (id) {
-      setSidebarExpanded(id, true);
-    });
+    if (savedPaneLayout || !desktopReaderMode.matches) return;
+    panesFoldedForAsk = [];
+    setSidebarExpanded("navigation_sidebar", wideReaderMode.matches);
+    setSidebarExpanded("story_sidebar", true);
+    if (paneExpanded("reader_agent_sidebar")) foldPanesForAsk();
   }
 
   function handleResponsiveLayoutChange() {
     if (!desktopReaderMode.matches && savedPaneLayout) focusPane("restore");
     window.setTimeout(syncResponsiveSidebarState, 0);
-    syncReader();
-    syncAskRillControls();
-  }
-
-  function handleAgentLayoutChange() {
     syncReader();
     syncAskRillControls();
   }
@@ -2086,6 +2172,15 @@
     if (previous) previous.disabled = index <= 0;
     if (next) next.disabled = index < 0 ||
       (index >= cards.length - 1 && !document.querySelector("#queue_more"));
+    const upcoming = index < 0 ? null : cards[index + 1];
+    document.querySelectorAll(".next-story").forEach(function (button) {
+      const more = !next || next.disabled ? null : upcoming
+        ? upcoming.querySelector("h3")?.textContent
+        : "More stories in this queue";
+      const title = button.querySelector(".next-story-title");
+      if (button.hidden === Boolean(more)) button.hidden = !more;
+      if (more && title.textContent !== more) title.textContent = more;
+    });
     document.querySelectorAll(".bslib-sidebar-layout > .sidebar").forEach(function (sidebar) {
       if (observedSidebars.has(sidebar)) return;
       observedSidebars.add(sidebar);
@@ -2111,22 +2206,15 @@
     syncAskRillControls();
   }
 
-  function closeCompactLibraryAfterViewChange(event) {
-    if (
-      compactReaderMode.matches &&
-      event.target.matches('input[name="view"]')
-    ) {
-      const shell = document.querySelector(".app-shell");
-      pendingCompactQueue = true;
-      if (shell && document.getElementById("rill-orientation")) {
-        shell.classList.add("orientation-queue-visible");
-      }
-      showCompactSurface("queue", { focus: false });
+  function handleLibraryChange(event) {
+    if (event.target.matches('input[name="view"]')) showQueueForLibrary();
+    if (event.target.matches('input[name="rill_theme_mode"]')) {
+      applyThemeMode(event.target.value, { notify: true });
     }
   }
 
   function initializeResponsiveSidebarState() {
-    if (!mediumReaderMode.matches && !wideReaderMode.matches) return;
+    if (!desktopReaderMode.matches) return;
 
     window.requestAnimationFrame(function () {
       syncResponsiveSidebarState();
@@ -2173,7 +2261,6 @@
   listenForMediaQueryChange(desktopReaderMode, handleResponsiveLayoutChange);
   listenForMediaQueryChange(mediumReaderMode, handleResponsiveLayoutChange);
   listenForMediaQueryChange(wideReaderMode, handleResponsiveLayoutChange);
-  listenForMediaQueryChange(overlaidAgentMode, handleAgentLayoutChange);
 
   window.addEventListener("storage", function (event) {
     if (event.key === themeStorageKey) {
@@ -2182,7 +2269,7 @@
   });
 
   document.addEventListener("DOMContentLoaded", function () {
-    registerAppearanceControl();
+    syncThemeControl(document.documentElement.dataset.rillThemeMode || "system");
     initializeResponsiveSidebarState();
     watchSidebarInitialization();
     window.setTimeout(syncReader, 200);
@@ -2218,38 +2305,6 @@
   });
   document.addEventListener("hide.bs.modal", restoreOrientationModalFocus);
   document.addEventListener("hidden.bs.modal", restoreOrientationModalFocus);
-  document.addEventListener("shown.bs.popover", function (event) {
-    const trigger = event.target;
-    if (!(trigger instanceof Element)) return;
-    if (!trigger.matches(".read-actions-trigger")) return;
-    const popoverId = trigger.getAttribute("aria-describedby");
-    if (!popoverId) return;
-    trigger.setAttribute("aria-expanded", "true");
-    trigger.setAttribute("aria-controls", popoverId);
-    const popover = document.getElementById(popoverId);
-    if (popover) {
-      enhanceNativeFeedback(popover);
-      readingStatusTrigger = trigger;
-      window.requestAnimationFrame(function () {
-        const action = popover.querySelector(".btn-read-action");
-        if (action) action.focus({ preventScroll: true });
-      });
-    }
-  });
-  document.addEventListener("hidden.bs.popover", function (event) {
-    const trigger = event.target;
-    if (!(trigger instanceof Element)) return;
-    if (!trigger.matches(".read-actions-trigger")) return;
-    trigger.setAttribute("aria-expanded", "false");
-    trigger.removeAttribute("aria-controls");
-    if (readingStatusTrigger === trigger) {
-      readingStatusTrigger = null;
-      window.requestAnimationFrame(function () {
-        trigger.focus({ preventScroll: true });
-      });
-    }
-  });
-
   document.addEventListener("shiny:connected", function () {
     registerDynamicIntegrations();
     registerInputValidity();
@@ -2272,7 +2327,9 @@
     syncReaderTimezone();
   });
 
-  document.addEventListener("keydown", handleAskRillEscape, true);
+  // Bootstrap claims Escape on every menu button at the document, even while
+  // the menu is closed. Rill has to see the key first.
+  window.addEventListener("keydown", handleAskRillEscape, true);
   document.addEventListener("keydown", handleShortcut);
   document.addEventListener("click", handleSkipLink);
   // `toggle` doesn't bubble. The server reads the open Groups when it
@@ -2284,7 +2341,7 @@
     );
     window.Shiny?.setInputValue?.("open_feed_groups", open);
   }, true);
-  document.addEventListener("change", closeCompactLibraryAfterViewChange);
+  document.addEventListener("change", handleLibraryChange);
   document.addEventListener("input", function (event) {
     if (
       event.target instanceof Element &&
@@ -2293,13 +2350,6 @@
       setInputValidity({ id: event.target.id, invalid: false });
     }
   });
-  document.addEventListener("pointerdown", rememberAgentToggleFocus, true);
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Enter" || event.key === " ") {
-      rememberAgentToggleFocus(event);
-    }
-  }, true);
-
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") syncReaderTimezone();
     if (

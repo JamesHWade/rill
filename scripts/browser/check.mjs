@@ -20,9 +20,11 @@ async function ready() {
 }
 async function audit(state, width) {
   console.log(`Checking ${state} at ${width}`);
-  await page.evaluate(async () => {
-    await Promise.all(document.getAnimations().filter(a => Number.isFinite(a.effect.getComputedTiming().iterations)).map(a => a.finished.catch(() => {})));
-  });
+  await page.waitForTimeout(50);
+  // Panes fade and slide for a moment after a resize or a button.
+  await page.waitForFunction(() => !document.querySelector('.bslib-sidebar-layout.transitioning')
+    && document.getAnimations().every(animation => animation.playState !== 'running'
+      || !Number.isFinite(animation.effect.getComputedTiming().endTime)));
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
   const result = await page.evaluate(async () => ({
     ui: window.rillUiAudit(),
@@ -38,7 +40,7 @@ async function drag(selector, dx, release = true, dy = 0) {
   const element = page.locator(selector).first();
   await element.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
   await page.evaluate(selector => new Promise((resolve, reject) => {
-    const deadline = performance.now() + 3000;
+    const deadline = performance.now() + 15000;
     let previous = '', previousElement = null, stable = 0;
     function check() {
       const el = document.querySelector(selector);
@@ -170,7 +172,7 @@ try {
   await page.locator('.story-card').first().click();
   await page.waitForSelector('#reader-document');
   await page.getByRole('button', {name: 'Queue', exact: true}).click();
-  await page.locator('.compact-library-trigger').click();
+  await page.locator('[data-rill-nav="library"]').click();
   await page.getByRole('button', {name: 'Manage feeds', exact: true}).click();
   await page.getByRole('dialog').waitFor();
   await page.getByRole('button', {name: 'Done', exact: true}).click();

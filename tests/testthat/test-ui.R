@@ -1,20 +1,15 @@
-testthat::test_that("Orientation has a labeled entry point in the queue and article toolbar", {
-  sample <- sample_rill_data()
-  entry <- as.list(sample$entries[1L, ])
-  document <- sample$documents[[1L]]
-  queue <- htmltools::renderTags(story_sidebar_ui())$html
-  article <- htmltools::renderTags(reader_article_header_ui(
-    entry,
-    document
-  ))$html
-  for (html in c(queue, article)) {
-    testthat::expect_match(html, 'aria-label="Open Orientation"', fixed = TRUE)
+testthat::test_that("Orientation is one step away at every width", {
+  library <- htmltools::renderTags(
+    navigation_sidebar_ui(list(app_name = "Rill", demo_mode = FALSE))
+  )$html
+  tabs <- htmltools::renderTags(compact_navigation_ui())$html
+  for (html in c(library, tabs)) {
     testthat::expect_match(
       html,
       'onclick="rillShowOrientation()"',
       fixed = TRUE
     )
-    testthat::expect_match(html, "Orientation\\s*</button>")
+    testthat::expect_match(html, "<span>Orientation</span>", fixed = TRUE)
   }
 })
 
@@ -61,17 +56,60 @@ testthat::test_that("selected story cards expose their current state", {
   testthat::expect_match(html, "Welcome to Rill", fixed = TRUE)
 })
 
-testthat::test_that("selected read stories explain why they remain in the queue", {
+testthat::test_that("story cards say whether a story is read", {
   entry <- as.list(sample_rill_data()$entries[1, , drop = FALSE])
   entry$feed_title <- "The R Blog"
+  entry$read_at <- NA_character_
+  unread <- htmltools::renderTags(story_card(entry, index = 1L))$html
   entry$read_at <- "2026-08-30 12:00:00 UTC"
-  entry$starred <- FALSE
+  read <- htmltools::renderTags(story_card(entry, index = 1L))$html
 
-  card <- story_card(entry, index = 1L, selected = TRUE)
-  html <- htmltools::renderTags(card)$html
+  testthat::expect_match(unread, 'aria-label="Unread"', fixed = TRUE)
+  testthat::expect_match(read, ">Read<", fixed = TRUE)
+  testthat::expect_no_match(read, 'aria-label="Unread"', fixed = TRUE)
+})
 
-  testthat::expect_match(html, "story-state", fixed = TRUE)
-  testthat::expect_match(html, ">Read<", fixed = TRUE)
+testthat::test_that("source marks keep their color and tolerate odd names", {
+  hue <- function(source) {
+    source_mark_ui(source)$attribs$style
+  }
+  testthat::expect_identical(hue("The R Blog"), hue("The R Blog"))
+  testthat::expect_false(identical(hue("The R Blog"), hue("Posit")))
+  testthat::expect_identical(source_initials("\u2026"), "\u2026")
+})
+
+testthat::test_that("day headings name each run of days once", {
+  now <- as.POSIXct("2026-12-21 15:00:00", tz = "UTC")
+  rows <- data.frame(
+    published_at = c(
+      "2026-12-21 09:00:00",
+      "2026-12-21 01:00:00",
+      "2026-12-20 09:00:00",
+      "2026-12-17 09:00:00",
+      "2026-12-04 09:00:00",
+      "2025-12-31 09:00:00",
+      NA
+    ),
+    inserted_at = "2025-12-30 09:00:00"
+  )
+
+  testthat::expect_identical(
+    queue_day_headings(rows, "UTC", now),
+    c(
+      "Today",
+      NA,
+      "Yesterday",
+      "Thursday",
+      "Friday, December 4",
+      "December 31, 2025",
+      "December 30, 2025"
+    )
+  )
+  testthat::expect_identical(
+    queue_day_headings(rows, "America/Los_Angeles", now)[2:3],
+    c("Yesterday", NA)
+  )
+  testthat::expect_length(queue_day_headings(rows[0L, ], "UTC", now), 0L)
 })
 
 testthat::test_that("empty queues suggest the relevant next action", {
@@ -231,7 +269,6 @@ testthat::test_that("populated story output remains a scroll container", {
 testthat::test_that("the reading queue offers story sort dimensions", {
   html <- htmltools::renderTags(story_sidebar_ui())$html
 
-  testthat::expect_match(html, "bslib-toolbar", fixed = TRUE)
   testthat::expect_match(html, 'id="story_sort"', fixed = TRUE)
   testthat::expect_match(
     html,
@@ -260,23 +297,19 @@ testthat::test_that("navigation offers local calendar views", {
   testthat::expect_match(html, 'aria-label="Feeds"', fixed = TRUE)
 })
 
-testthat::test_that("compact navigation exposes Library and Reading returns", {
-  html <- htmltools::renderTags(
-    compact_app_bar_ui(list(app_name = "Rill"))
-  )$html
-  library <- htmltools::renderTags(
-    navigation_sidebar_ui(list(app_name = "Rill", demo_mode = FALSE))
-  )$html
+testthat::test_that("a phone reaches every place from one tab bar", {
+  html <- htmltools::renderTags(compact_navigation_ui())$html
+  queue <- htmltools::renderTags(story_sidebar_ui())$html
 
-  testthat::expect_match(html, "rillOpenLibrary()", fixed = TRUE)
-  testthat::expect_match(
-    html,
-    'aria-controls="navigation_sidebar"',
-    fixed = TRUE
-  )
-  testthat::expect_match(html, "rillReturnToReading()", fixed = TRUE)
-  testthat::expect_match(library, "rillCloseLibrary()", fixed = TRUE)
-  testthat::expect_match(library, ">Library<", fixed = TRUE)
+  for (action in c(
+    "rillShowOrientation()",
+    "rillQueueView(&#39;unread&#39;)",
+    "rillQueueView(&#39;saved&#39;)",
+    "rillOpenLibrary()"
+  )) {
+    testthat::expect_match(html, action, fixed = TRUE)
+  }
+  testthat::expect_match(queue, "rillReturnToReading()", fixed = TRUE)
 })
 
 testthat::test_that("the private gate offers a complete sign-out path", {
@@ -478,11 +511,39 @@ testthat::test_that("reading status actions explain their scope", {
   testthat::expect_match(html, "in every view", fixed = TRUE)
 })
 
-testthat::test_that("the reader offers an explicit unread action", {
-  html <- htmltools::renderTags(mark_unread_button())$html
+testthat::test_that("the toolbar shows each story state and its shortcut", {
+  data <- sample_rill_data()
+  entry <- as.list(data$entries[1, , drop = FALSE])
+  document <- data$documents[[1L]]
+  entry$library_access <- TRUE
+  entry$saved <- TRUE
+  toolbar <- function() {
+    htmltools::renderTags(reader_toolbar_ui(entry, document))$html
+  }
 
-  testthat::expect_match(html, 'id="mark_unread"', fixed = TRUE)
-  testthat::expect_match(html, "Mark unread", fixed = TRUE)
+  html <- toolbar()
+  testthat::expect_no_match(html, 'id="mark_unread"', fixed = TRUE)
+  testthat::expect_match(html, 'title="Star (f)"', fixed = TRUE)
+  testthat::expect_match(html, 'title="Saved (s)"', fixed = TRUE)
+  buttons <- xml2::xml_find_all(
+    xml2::read_html(html),
+    "//button[@aria-pressed]"
+  )
+  testthat::expect_identical(
+    stats::setNames(
+      xml2::xml_attr(buttons, "aria-pressed"),
+      xml2::xml_attr(buttons, "id")
+    )[c("toggle_star", "toggle_save")],
+    c(toggle_star = "false", toggle_save = "true")
+  )
+
+  entry$read_at <- "2026-08-30 12:00:00 UTC"
+  testthat::expect_match(toolbar(), 'id="mark_unread"', fixed = TRUE)
+
+  entry$library_access <- FALSE
+  html <- toolbar()
+  testthat::expect_no_match(html, "mark_unread|toggle_star|toggle_save")
+  testthat::expect_match(html, "Original", fixed = TRUE)
 })
 
 testthat::test_that("the reader includes source-bounded Ask Rill chat", {
@@ -562,6 +623,9 @@ testthat::test_that("Reading keeps source actions and provenance explicit", {
   header_html <- htmltools::renderTags(
     reader_article_header_ui(entry, document)
   )$html
+  toolbar_html <- htmltools::renderTags(
+    reader_toolbar_ui(entry, document)
+  )$html
   document_html <- htmltools::renderTags(
     reader_document_ui(document, entry$entry_id, "story_list")
   )$html
@@ -569,7 +633,6 @@ testthat::test_that("Reading keeps source actions and provenance explicit", {
     reader_agent_context_ui(entry, document)
   )$html
 
-  testthat::expect_match(header_html, "bslib-toolbar", fixed = TRUE)
   testthat::expect_match(header_html, "Demo copy", fixed = TRUE)
   testthat::expect_match(header_html, "Bundled with Rill", fixed = TRUE)
   testthat::expect_no_match(
@@ -577,14 +640,17 @@ testthat::test_that("Reading keeps source actions and provenance explicit", {
     "provenance and limitations below",
     fixed = TRUE
   )
-  testthat::expect_match(header_html, "Ask Rill", fixed = TRUE)
+  testthat::expect_match(toolbar_html, "Ask Rill", fixed = TRUE)
   testthat::expect_match(
-    header_html,
+    toolbar_html,
     'aria-controls="reader_agent_sidebar"',
     fixed = TRUE
   )
-  testthat::expect_match(header_html, "rillOpenAskRill(this)", fixed = TRUE)
-  testthat::expect_match(header_html, "Original", fixed = TRUE)
+  testthat::expect_match(
+    toolbar_html,
+    paste0('href="', htmltools::htmlEscape(document$source_url, TRUE), '"'),
+    fixed = TRUE
+  )
   testthat::expect_match(
     document_html,
     "About this copy",
@@ -599,7 +665,7 @@ testthat::test_that("Reading keeps source actions and provenance explicit", {
   testthat::expect_match(document_html, document$document_id, fixed = TRUE)
   testthat::expect_match(
     context_html,
-    "Answers use this story",
+    "Answers use",
     fixed = TRUE
   )
   testthat::expect_match(context_html, document$title, fixed = TRUE)
@@ -883,14 +949,6 @@ testthat::test_that("the application shell uses accessible Rill otter branding",
     "rill-assets/rill-otter-mark.png"
   )
   testthat::expect_identical(marks[[1L]]$attribs$alt, "")
-  compact_marks <- htmltools::tagQuery(ui)$find(
-    ".compact-brand-mark .brand-logo"
-  )$selectedTags()
-  testthat::expect_length(compact_marks, 1L)
-  testthat::expect_identical(
-    compact_marks[[1L]]$attribs$src,
-    marks[[1L]]$attribs$src
-  )
   favicon <- Filter(
     \(tag) identical(tag$attribs$rel, "icon"),
     htmltools::tagQuery(ui)$find("link")$selectedTags()
@@ -909,6 +967,47 @@ testthat::test_that("the application shell uses accessible Rill otter branding",
     touch_icon[[1L]]$attribs$href,
     "rill-assets/apple-touch-icon.png"
   )
+})
+
+testthat::test_that("each pane is a named landmark with its own skip link", {
+  ui <- htmltools::tagQuery(rill_ui(rill_config()))
+  panes <- c(
+    navigation_sidebar = "Library",
+    story_sidebar = "Stories",
+    reader_agent_sidebar = "Ask Rill"
+  )
+  for (id in names(panes)) {
+    pane <- ui$find(paste0("#", id))$selectedTags()
+    testthat::expect_identical(pane[[1L]]$name, "aside")
+    testthat::expect_identical(pane[[1L]]$attribs[["aria-label"]], panes[[id]])
+  }
+  links <- ui$find(".rill-skip-link")$selectedTags()
+  targets <- unname(vapply(
+    links,
+    \(link) link$attribs[["data-rill-skip"]],
+    character(1)
+  ))
+  testthat::expect_identical(
+    targets,
+    c("rill-primary-surface", "story_sidebar", "navigation_sidebar")
+  )
+  for (target in targets) {
+    testthat::expect_length(
+      ui$find(paste0("#", target))$selectedTags(),
+      1L
+    )
+  }
+})
+
+testthat::test_that("scripts and styles change address with their contents", {
+  html <- htmltools::renderTags(rill_ui(rill_config()))$head
+  for (name in c("styles.css", "app.js", "queue.js")) {
+    testthat::expect_match(html, rill_asset(name), fixed = TRUE)
+    testthat::expect_match(
+      rill_asset(name),
+      paste0("^rill-assets/", name, "\\?v=[0-9a-f]{16}$")
+    )
+  }
 })
 
 testthat::test_that("quiet reading states show a decorative reading otter", {
