@@ -1237,14 +1237,17 @@
 
   function revealOrientationQueue(_message) {
     const shell = document.querySelector(".app-shell");
+    // A Reader who has opened the Library in the meantime stays there.
+    const movedOn = compactReaderMode.matches && compactSurface === "library";
     if (shell) {
       shell.classList.add("orientation-queue-visible");
-      if (compactReaderMode.matches) {
+      if (compactReaderMode.matches && !movedOn) {
         compactSurface = "queue";
         pendingCompactQueue = true;
       }
     }
     syncReader();
+    if (movedOn) return;
     const reveal = compactReaderMode.matches;
     focusStory(null, { reveal });
     window.setTimeout(function () {

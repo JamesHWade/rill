@@ -141,6 +141,14 @@ try {
     await page.reload();
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
     assert.equal(await page.locator('#reader-document').count(), 0, 'Reload keeps the old answer opt-in');
+    if (width < 768) {
+      await page.evaluate(() => { window.rillBrowseQueue(); window.rillOpenLibrary(); });
+      await page.locator('.app-shell.orientation-queue-visible').waitFor();
+      assert.equal(await page.locator('.app-shell').getAttribute('data-compact-surface'), 'library',
+        'The Library stays open when the queue is ready later');
+      await orientationLink.click();
+      await page.locator('#rill-orientation').waitFor();
+    }
     await openQueue();
     await page.locator('.story-card').first().click();
     await page.locator('#reader-document').waitFor();

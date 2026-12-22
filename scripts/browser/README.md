@@ -124,8 +124,8 @@ disconnected actions. The expiry checks deliberately wait eight seconds.
 
 `node orientation-entry.mjs` checks fresh visits with a completed answer,
 Orientation in the Library and in the phone tab bar, explicit answer recovery,
-reloading, and stale replies after repeated destination requests at phone and
-desktop widths. It also checks recovery after newer failed or cancelled questions
+reloading, and late replies after a Reader has moved on, at phone and desktop
+widths. It also checks recovery after newer failed or cancelled questions
 and during active Orientation. Screenshots and accessibility results
 are retained in `artifacts/orientation-entry/`.
 
