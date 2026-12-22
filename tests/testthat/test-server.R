@@ -108,6 +108,7 @@ testthat::test_that("reading actions flush before refreshing library navigation"
 })
 
 testthat::test_that("background acquisition is queued after the reading copy is flushed", {
+  local_article_preparation_pause()
   withr::local_envvar(DATABASE_URL = "", RILL_ACTOR_ID = "reader")
   config <- rill_config()
   store <- preparation_test_store()
@@ -212,6 +213,7 @@ testthat::test_that("calendar captions distinguish UTC browsers from unavailable
 })
 
 testthat::test_that("Prepare uses the same local day as the visible queue", {
+  local_article_preparation_pause()
   withr::local_envvar(DATABASE_URL = "", TZ = "UTC")
   config <- rill_config()
   store <- rill_store(config)
@@ -352,6 +354,7 @@ testthat::test_that("cold and warm opens render while a real worker is still blo
 })
 
 testthat::test_that("successful feed refresh queues recent public article preparation", {
+  local_article_preparation_pause()
   withr::local_envvar(
     DATABASE_URL = "",
     RILL_ACTOR_ID = "reader",
@@ -2707,6 +2710,7 @@ testthat::test_that("calendar views filter the queue and clear the reader", {
 })
 
 testthat::test_that("preparing today queues acquisition and records the request", {
+  local_article_preparation_pause()
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()
   store <- preparation_test_store()
@@ -2896,49 +2900,6 @@ testthat::test_that("client telemetry accepts only known event types", {
 
     testthat::expect_equal(nrow(store$memory$events), 0L)
   })
-})
-
-testthat::test_that("Add feed offers the feeds of a site that has several", {
-  withr::local_envvar(DATABASE_URL = "")
-  config <- rill_config()
-  store <- rill_store(config)
-  offered <- data.frame(
-    title = c("News", "Podcast"),
-    url = c("https://example.com/news.xml", "https://example.com/podcast.xml")
-  )
-  testthat::local_mocked_bindings(find_feed = function(address) {
-    if (!address %in% offered$url) {
-      rlang::abort(
-        "Several feeds.",
-        class = "rill_feed_choice",
-        feeds = offered
-      )
-    }
-    published_feed("1", feed_url = address, title = "Podcast")
-  })
-
-  # Reading an output waits for every timer, including those of earlier tests.
-  later::with_temp_loop(
-    shiny::testServer(rill_server(config, store), {
-      session$setInputs(new_feed_url = "example.com", add_feed = 0L)
-      session$setInputs(add_feed = 1L)
-      testthat::expect_identical(status_kind(), "info")
-      testthat::expect_match(status_text(), "Choose which")
-      testthat::expect_match(
-        output$feed_choices$html,
-        "value=\"https://example.com/podcast.xml\"",
-        fixed = TRUE
-      )
-
-      session$setInputs(add_feed_choice = offered$url[[2L]])
-      testthat::expect_identical(status_kind(), "success")
-      testthat::expect_null(output$feed_choices)
-      testthat::expect_in(
-        offered$url[[2L]],
-        store_list_feeds(store, config$actor_id)$feed_url
-      )
-    })
-  )
 })
 
 testthat::test_that("uploading OPML reports the result and records an event", {

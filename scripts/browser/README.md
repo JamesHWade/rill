@@ -73,6 +73,10 @@ Run `node undo.mjs` to check that marking every story as read says how many it
 changes and can be undone from the keyboard, on a phone and a desktop.
 Screenshots go to `artifacts/undo/`.
 
+Run `node add-feed.mjs` to check that looking for a Feed can be stopped, survives
+closing the dialog, offers a choice, and never holds up another session.
+Screenshots go to `artifacts/add-feed/`.
+
 Run `node questions.mjs` to check that the first question waits for the Reader to
 agree, that it survives **Not now**, and that Settings turns questions off,
 using only the keyboard. `?questions=ask` starts the fixture without that

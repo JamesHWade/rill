@@ -25,7 +25,8 @@ testthat::test_that("JSON feeds become normalized entries", {
   )
   testthat::expect_identical(entries$title, c("Ben & Jo", "1 < 2"))
   testthat::expect_identical(entries$author, c("Ada", "Grace"))
-  testthat::expect_identical(entries$summary, c("First Second", "1 < 2"))
+  testthat::expect_identical(entries$summary, c("First Second", NA))
+  testthat::expect_identical(entries$feed_content[[2L]], "<p>1 &lt; 2</p>")
   testthat::expect_identical(
     entries$published_at,
     c("2024-01-02 02:04:05 UTC", NA)

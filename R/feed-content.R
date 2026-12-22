@@ -68,6 +68,20 @@ opening_words <- function(text) {
   shorten(sub("^(.{20,79}?[.!?]) .*$", "\\1", text, perl = TRUE), 80L)
 }
 
+# What follows the words that `opening_words()` made a title of.
+text_after_opening <- function(text) {
+  if (is.na(text)) {
+    return(NA_character_)
+  }
+  opening <- opening_words(text)
+  shortened <- endsWith(opening, "\u2026") && !startsWith(text, opening)
+  rest <- trimws(substring(text, nchar(opening) + if (shortened) 0L else 1L))
+  if (!nzchar(rest)) {
+    return(NA_character_)
+  }
+  paste0(if (shortened) "\u2026", rest)
+}
+
 has_markup <- function(text) {
   grepl("<[A-Za-z][^<>]*>", text)
 }

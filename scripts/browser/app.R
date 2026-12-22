@@ -45,6 +45,55 @@ assignInNamespace(
   },
   "rill"
 )
+# Feeds are looked for in a real worker that never touches the network: a "slow"
+# site doesn't answer, "example.com" offers two Feeds, and any other has one.
+fixture_feed <- function(address) {
+  item <- paste0(
+    "<item><guid>1</guid><title>A story from the new feed</title>",
+    "<link>https://example.com/new-story</link></item>"
+  )
+  parse_feed_document(
+    paste0(
+      "<rss version=\"2.0\"><channel><title>Fixture feed</title>",
+      item,
+      "</channel></rss>"
+    ),
+    address
+  )
+}
+assignInNamespace(
+  "launch_feed_search",
+  function(address, directory) {
+    found <- if (identical(address, "example.com")) {
+      tryCatch(
+        discover_feed_url(
+          "https://example.com",
+          paste0(
+            "<link type='application/rss+xml' title='News' href='/news.xml'>",
+            "<link type='application/rss+xml' title='Podcast' href='/pod.xml'>"
+          )
+        ),
+        error = \(error) {
+          structure(
+            list(message = "Several feeds.", call = NULL, feeds = error$feeds),
+            class = class(error)
+          )
+        }
+      )
+    } else {
+      c(fixture_feed(address), list(not_modified = FALSE))
+    }
+    callr::r_bg(
+      function(found, seconds) {
+        Sys.sleep(seconds)
+        found
+      },
+      args = list(found, if (grepl("slow", address)) 600 else 1),
+      supervise = TRUE
+    )
+  },
+  "rill"
+)
 shiny::addResourcePath("rill-assets", rill_package_file("app", "www"))
 stress_store <- function(store) {
   feeds <- store$memory$feeds[rep(1L, 116L), ]

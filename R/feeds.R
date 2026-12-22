@@ -569,7 +569,9 @@ feed_entry <- function(item, feed_id, site_url) {
     poster = item$preview$url
   )
   text <- readable_text(content)
-  title <- title_text(item$title) %||% opening_words(text) %||% "Untitled"
+  title <- title_text(item$title)
+  summary <- if (is.na(title)) text_after_opening(text) else text
+  title <- title %||% opening_words(text) %||% "Untitled"
   external_id <- item$external_id %||%
     link %||%
     rill_id("item", title, item$published, text)
@@ -582,7 +584,7 @@ feed_entry <- function(item, feed_id, site_url) {
     canonical_url = NA_character_,
     title = title,
     author = item$author,
-    summary = shorten(text, 360L),
+    summary = shorten(summary, 360L),
     feed_content = content,
     preview_image_url = item$preview$url,
     preview_image_alt = item$preview$alt,
@@ -653,8 +655,8 @@ read_fetched_feed <- function(fetched) {
   )
 }
 
-ingest_feed_url <- function(store, reader_id, url, folder = NULL) {
-  saved <- store_save_fetched_feed(store, find_feed(url))
+add_found_feed <- function(store, reader_id, found, folder = NULL) {
+  saved <- store_save_fetched_feed(store, found)
   store_subscribe_feed(store, reader_id, saved$feed_id, folder = folder)
   saved
 }

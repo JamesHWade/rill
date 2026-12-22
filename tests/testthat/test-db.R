@@ -446,6 +446,27 @@ testthat::test_that("the memory store filters local calendar views", {
   )
 })
 
+testthat::test_that("a Reader's own time zone filters by day without warnings", {
+  store <- rill_store(list(demo_mode = TRUE))
+  store$memory$entries$published_at <- c(
+    "2026-09-04 03:59:59 UTC",
+    "2026-09-04 04:00:00 UTC",
+    rep("2026-08-01 12:00:00 UTC", nrow(store$memory$entries) - 2L)
+  )
+
+  testthat::expect_no_warning(
+    today <- store_list_entries(
+      store,
+      "reader",
+      view = "today",
+      now = as.POSIXct("2026-09-05 02:00:00", tz = "UTC"),
+      timezone = "America/Detroit"
+    )
+  )
+
+  testthat::expect_identical(today$entry_id, "sample-entry-2")
+})
+
 testthat::test_that("PostgreSQL URLs become explicit connection arguments", {
   args <- postgres_connection_args(paste0(
     "postgresql://reader:p%40ss@db.example:5433/rill?",

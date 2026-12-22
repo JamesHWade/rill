@@ -1,5 +1,11 @@
 # rill 0.0.0.9000
 
+* Rill looks for a new feed in the background, so a slow site no longer holds up you or anyone else on the server. You can stop looking or close the dialog, Rill keeps the address you typed until its feed is added, and Enter adds the feed (#159).
+
+* Notices fit a phone's screen and leave its tab bar uncovered (#159).
+
+* A story without a title no longer repeats its opening words in the queue (#159).
+
 * On a phone, the Library stays open when you choose **Browse unread stories** and then open the Library before the queue is ready (#51).
 
 * Rill asks before it sends your first question to a model provider. It names the provider and endpoint, says what it sends, links to the provider's data policy, and keeps your question while you decide. It asks again if the endpoint or policy changes, and Settings can turn questions off. External providers now need `RILL_AGENT_POLICY_URL` for questions as well as for Orientation (#123).

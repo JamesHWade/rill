@@ -114,7 +114,8 @@ store_list_entries <- function(
   }
   if (!is.null(window$since)) {
     entries <- entries[
-      entry_effective_time(entries) >= window$since,
+      # As numbers, since comparing two time zones warns.
+      as.numeric(entry_effective_time(entries)) >= as.numeric(window$since),
       ,
       drop = FALSE
     ]

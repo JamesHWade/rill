@@ -14,6 +14,20 @@ local_article_preparation_worker <- function(.env = parent.frame()) {
   )
 }
 
+# Keeps what is asked for in the queue. Otherwise a slow test finds that work on
+# it has started.
+local_article_preparation_pause <- function(.env = parent.frame()) {
+  factory <- article_preparation_controller
+  testthat::local_mocked_bindings(
+    article_preparation_controller = function(...) {
+      controller <- factory(...)
+      controller$state$scheduled <- TRUE
+      controller
+    },
+    .env = .env
+  )
+}
+
 flush_article_preparation <- function(controller) {
   for (index in seq_len(100L)) {
     if (

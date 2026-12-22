@@ -126,7 +126,8 @@ feed_management_server <- function(
   record_event,
   status_kind,
   status_text,
-  feed_refresh
+  feed_refresh,
+  feed_search
 ) {
   management_feed_id <- shiny::reactive({
     if (is.null(input$managed_feed)) selected_feed() else input$managed_feed
@@ -143,7 +144,8 @@ feed_management_server <- function(
       feed_management_tick(shiny::isolate(feed_management_tick()) + 1L)
       shiny::showModal(feed_manager_ui(
         management_feeds(),
-        management_feed_id()
+        management_feed_id(),
+        address = feed_search$typed()
       ))
     },
     ignoreInit = TRUE
@@ -448,99 +450,6 @@ register_feed_actions <- function(
   feed_management,
   feed_refresh
 ) {
-  feed_choices <- shiny::reactiveVal(NULL)
-  session$output$feed_choices <- shiny::renderUI({
-    feeds <- feed_choices()
-    if (!is.null(feeds)) feed_choices_ui(feeds)
-  })
-
-  add_feed <- function(url) {
-    feed_choices(NULL)
-    result <- tryCatch(
-      shiny::withProgress(
-        message = "Finding and reading the feed",
-        value = 0.5,
-        {
-          ingest_feed_url(store, actor_id, url)
-        }
-      ),
-      error = function(error) error
-    )
-    if (inherits(result, "rill_feed_choice")) {
-      status_kind("info")
-      status_text("Choose which of the site's feeds to add.")
-      feed_choices(result$feeds)
-      return()
-    }
-    if (inherits(result, "error")) {
-      telemetry_log(
-        "warn",
-        "feed.add_failed",
-        list("error.type" = class(result)[[1]])
-      )
-      status_kind("error")
-      status_text(conditionMessage(result))
-      shiny::showNotification(
-        conditionMessage(result),
-        type = "error",
-        duration = 8
-      )
-      return()
-    }
-
-    status_kind("success")
-    status_text(paste(
-      "Added",
-      result$feed$title,
-      "\u00b7",
-      result$added,
-      if (identical(as.integer(result$added), 1L)) "story" else "stories"
-    ))
-    shiny::updateTextInput(session, "new_feed_url", value = "")
-    record_event(
-      "feed_added",
-      surface = "sidebar",
-      payload = list(feed_id = result$feed$feed_id)
-    )
-    bump_refresh(feeds_changed = TRUE)
-  }
-
-  shiny::observeEvent(
-    input$add_feed,
-    {
-      url <- trimws(input$new_feed_url %||% "")
-      if (!nzchar(url)) {
-        status_kind("error")
-        status_text("Enter a feed or website URL.")
-        session$sendCustomMessage(
-          "rill-input-validity",
-          list(
-            id = "new_feed_url",
-            invalid = TRUE,
-            message = "Enter a feed or website URL."
-          )
-        )
-        shiny::showNotification(
-          "Enter a feed or website URL.",
-          type = "warning"
-        )
-        return()
-      }
-      session$sendCustomMessage(
-        "rill-input-validity",
-        list(id = "new_feed_url", invalid = FALSE)
-      )
-      add_feed(url)
-    },
-    ignoreInit = TRUE
-  )
-
-  shiny::observeEvent(
-    input$add_feed_choice,
-    add_feed(input$add_feed_choice),
-    ignoreInit = TRUE
-  )
-
   shiny::observeEvent(
     input$rename_feed,
     {

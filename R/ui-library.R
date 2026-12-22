@@ -313,14 +313,32 @@ feed_manager_choices <- function(feeds) {
   c("Choose a feed" = "", stats::setNames(feeds$feed_id, labels))
 }
 
-feed_manager_ui <- function(feeds, selected = NULL) {
+feed_manager_ui <- function(feeds, selected = NULL, address = "") {
   rill_modal_dialog(
     title = "Manage feeds",
-    feed_tools_ui(feeds, selected),
+    feed_tools_ui(feeds, selected, address),
     id = "feed-manager",
     size = "l",
     easyClose = TRUE,
     footer = shiny::modalButton("Done")
+  )
+}
+
+feed_search_ui <- function(search) {
+  if (identical(search$status, "choosing")) {
+    return(feed_choices_ui(search$feeds))
+  }
+  if (!identical(search$status, "looking")) {
+    return(NULL)
+  }
+  shiny::tags$div(
+    class = "feed-search-progress",
+    shiny::tags$p("Looking for a feed at ", shiny::tags$b(search$address)),
+    shiny::actionButton(
+      "cancel_feed_search",
+      "Stop looking",
+      class = "btn-sm"
+    )
   )
 }
 
@@ -350,7 +368,7 @@ feed_choices_ui <- function(feeds) {
   )
 }
 
-feed_tools_ui <- function(feeds = NULL, selected = NULL) {
+feed_tools_ui <- function(feeds = NULL, selected = NULL, address = "") {
   shiny::tags$div(
     class = "feed-tools",
     bslib::layout_columns(
@@ -367,15 +385,17 @@ feed_tools_ui <- function(feeds = NULL, selected = NULL) {
         shiny::textInput(
           "new_feed_url",
           label = NULL,
+          value = address,
           placeholder = "Website or feed, such as example.com"
         ),
         bslib::input_task_button(
           "add_feed",
           "Add feed",
+          label_busy = "Looking\u2026",
           class = "btn-add-feed"
         ),
         shiny::uiOutput(
-          "feed_choices",
+          "feed_search",
           container = shiny::tags$div,
           `aria-live` = "polite"
         )

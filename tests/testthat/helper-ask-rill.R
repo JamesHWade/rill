@@ -8,6 +8,10 @@ wait_until <- function(condition, session = NULL, timeout = 60) {
       session$flushReact()
     }
     if (condition()) {
+      # A flush ends by running timers, so the page can be a step behind.
+      if (!is.null(session)) {
+        session$flushReact()
+      }
       return(invisible(TRUE))
     }
     if (Sys.time() > deadline) {
