@@ -171,6 +171,8 @@ answer_claim <- function(text) {
   sub("^.*[.!?][\"'\u2019\u201d)]*\\s+(?=\\S)", "", line, perl = TRUE)
 }
 
+# The chat treats an answer as untrusted and drops any button in it, so
+# passage.js puts the one that opens the passage inside <rill-passage>.
 evidence_aside <- function(quote, claim) {
   quote <- evidence_encode(quote)
   paste0(
@@ -179,9 +181,9 @@ evidence_aside <- function(quote, claim) {
     evidence_encode(claim),
     "\"><q>",
     quote,
-    "</q> <button type=\"button\" class=\"evidence-show\" data-quote=\"",
+    "</q> <rill-passage data-quote=\"",
     quote,
-    "\">Show in story</button></shiny-aside>"
+    "\"></rill-passage></shiny-aside>"
   )
 }
 

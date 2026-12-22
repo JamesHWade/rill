@@ -87,6 +87,12 @@ selection, opening a citation from the keyboard, showing it in the story, and
 copying an answer. The fixture app answers with a stand-in, so nothing goes to a
 model provider. Screenshots go to `artifacts/passages/`.
 
+Run `node untrusted.mjs` to check that markup in an answer or any other plain
+chat text stays inert while it streams, once finished, and when its story is
+reopened. It also checks long passages that share a marker, Stop, Escape,
+drafts, and asking again, on a phone and a desktop. Screenshots go to
+`artifacts/untrusted/`.
+
 Run `RILL_LEGACY_MEDIA_QUERIES=true node pane-focus.mjs` to repeat the pane
 workflow using Rill's legacy MediaQueryList listeners. Third-party component
 media queries retain their normal browser APIs.

@@ -554,6 +554,7 @@ testthat::test_that("a card shows its passage as the story does", {
 })
 
 testthat::test_that("ellmer returns a rejected quotation to the model for correction", {
+  withr::local_options(lifecycle_verbosity = "error")
   store <- local_orientation_backend_store("memory", "reader-1")
   candidates <- orientation_candidates(store, "reader-1", limit = 1L)
   state <- rill_orientation_tool_state()
@@ -624,6 +625,16 @@ testthat::test_that("ellmer returns a rejected quotation to the model for correc
     contents
   )
   testthat::expect_length(results, 3L)
+  testthat::expect_identical(
+    results[[1L]]@value,
+    as.character(jsonlite::toJSON(
+      rill_orientation_source_payload(candidates),
+      auto_unbox = TRUE,
+      null = "null",
+      na = "null",
+      digits = NA
+    ))
+  )
   testthat::expect_match(
     conditionMessage(results[[2L]]@error),
     "Orientation Source Evidence was not in the inspected source text.",

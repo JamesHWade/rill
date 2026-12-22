@@ -168,16 +168,29 @@ testthat::test_that("the Connect Cloud manifest uses its supported R runtime", {
     paste0("JamesHWade/deputy@", manifest$packages$deputy$description$RemoteSha)
   )
 
-  testthat::expect_identical(
-    remotes[grepl("^posit-dev/shinychat/pkg-r@", remotes)],
-    paste0(
-      "posit-dev/shinychat/pkg-r@",
-      manifest$packages$shinychat$description$RemoteSha
-    )
+  # Only Deputy and Graft come from GitHub, at the commits DESCRIPTION pins.
+  sources <- vapply(manifest$packages, \(package) package$Source, "")
+  testthat::expect_setequal(
+    names(sources)[sources != "CRAN"],
+    c("deputy", "graft")
   )
-  testthat::expect_identical(
-    manifest$packages$shinychat$Source,
-    "github"
+  for (package in c("ellmer", "shinychat")) {
+    minimum <- sub(
+      paste0("(?s)^.*\\b", package, " \\(>= ([0-9.]+)\\).*$"),
+      "\\1",
+      description[[1L, "Imports"]],
+      perl = TRUE
+    )
+    testthat::expect_gte(
+      package_version(manifest$packages[[package]]$description$Version),
+      package_version(minimum)
+    )
+  }
+
+  # CRAN built shinychat 0.5.1 with S7 1.0. It doesn't load with S7 0.2.
+  testthat::expect_gte(
+    package_version(manifest$packages$S7$description$Version),
+    package_version("1.0.0")
   )
 
   testthat::expect_identical(

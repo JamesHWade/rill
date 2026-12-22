@@ -2329,6 +2329,12 @@ div.story-list.shiny-html-output {
   text-underline-offset: 3px;
 }
 
+/* shinychat fades the passage count until it is too faint to read. */
+.shiny-aside-popover .shiny-aside-popover__nav {
+  color: var(--muted);
+  opacity: 1;
+}
+
 /* Orientation ------------------------------------------------------------- */
 
 .orientation-canvas {

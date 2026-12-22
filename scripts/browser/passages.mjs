@@ -75,7 +75,7 @@ async function passages(width) {
   await audit(page);
 
   // Show in story marks the exact words, where the Reader can see them.
-  const cited = await show.getAttribute('data-quote');
+  const cited = await page.locator('rill-passage').getAttribute('data-quote');
   await show.click();
   await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
   await page.waitForFunction(() => document.activeElement.closest('#reader-document'));

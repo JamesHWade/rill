@@ -199,15 +199,15 @@
       "description": {
         "Package": "S7",
         "Title": "An Object Oriented System Meant to Become a Successor to S3 and\nS4",
-        "Version": "0.2.2",
+        "Version": "1.0.1",
         "Authors@R": "c(\n    person(\"Object-Oriented Programming Working Group\", role = \"cph\"),\n    person(\"Davis\", \"Vaughan\", role = \"aut\"),\n    person(\"Jim\", \"Hester\", role = \"aut\",\n           comment = c(ORCID = \"0000-0002-2739-7082\")),\n    person(\"Tomasz\", \"Kalinowski\", role = \"aut\"),\n    person(\"Will\", \"Landau\", role = \"aut\"),\n    person(\"Michael\", \"Lawrence\", role = \"aut\"),\n    person(\"Martin\", \"Maechler\", role = \"aut\",\n           comment = c(ORCID = \"0000-0002-8685-9910\")),\n    person(\"Luke\", \"Tierney\", role = \"aut\"),\n    person(\"Hadley\", \"Wickham\", , \"hadley@posit.co\", role = c(\"aut\", \"cre\"),\n           comment = c(ORCID = \"0000-0003-4757-117X\"))\n  )",
         "Description": "A new object oriented programming system designed to be a\n    successor to S3 and S4. It includes formal class, generic, and method\n    specification, and a limited form of multiple dispatch. It has been\n    designed and implemented collaboratively by the R Consortium\n    Object-Oriented Programming Working Group, which includes\n    representatives from R-Core, 'Bioconductor', 'Posit'/'tidyverse', and\n    the wider R community.",
         "License": "MIT + file LICENSE",
         "URL": "https://rconsortium.github.io/S7/,\nhttps://github.com/RConsortium/S7",
         "BugReports": "https://github.com/RConsortium/S7/issues",
-        "Depends": "R (>= 3.5.0)",
-        "Imports": "utils",
-        "Suggests": "bench, callr, covr, knitr, methods, rmarkdown, testthat (>=\n3.2.0), tibble",
+        "Depends": "R (>= 4.2.0)",
+        "Imports": "methods, utils",
+        "Suggests": "bench, callr, covr, knitr, lifecycle, rmarkdown, testthat (>=\n3.3.0), tibble, withr",
         "VignetteBuilder": "knitr",
         "Config/build/compilation-database": "true",
         "Config/Needs/website": "sloop",
@@ -215,21 +215,21 @@
         "Config/testthat/parallel": "TRUE",
         "Config/testthat/start-first": "external-generic",
         "Encoding": "UTF-8",
-        "RoxygenNote": "7.3.3",
+        "Config/roxygen2/version": "8.1.1",
         "NeedsCompilation": "yes",
-        "Packaged": "2026-04-20 21:37:20 UTC; hadleywickham",
+        "Packaged": "2026-12-04 19:49:01 UTC; hadleywickham",
         "Author": "Object-Oriented Programming Working Group [cph],\n  Davis Vaughan [aut],\n  Jim Hester [aut] (ORCID: <https://orcid.org/0000-0002-2739-7082>),\n  Tomasz Kalinowski [aut],\n  Will Landau [aut],\n  Michael Lawrence [aut],\n  Martin Maechler [aut] (ORCID: <https://orcid.org/0000-0002-8685-9910>),\n  Luke Tierney [aut],\n  Hadley Wickham [aut, cre] (ORCID:\n    <https://orcid.org/0000-0003-4757-117X>)",
         "Maintainer": "Hadley Wickham <hadley@posit.co>",
         "Repository": "CRAN",
-        "Date/Publication": "2026-04-22 11:00:10 UTC",
-        "Built": "R 4.6.0; aarch64-apple-darwin23; 2026-04-25 09:28:03 UTC; unix",
+        "Date/Publication": "2026-12-04 23:10:13 UTC",
+        "Built": "R 4.6.1; aarch64-apple-darwin23; 2026-12-05 05:26:12 UTC; unix",
         "Archs": "S7.so.dSYM",
         "RemoteType": "standard",
         "RemotePkgRef": "S7",
         "RemoteRef": "S7",
         "RemoteRepos": "https://cloud.r-project.org",
         "RemotePkgPlatform": "aarch64-apple-darwin23",
-        "RemoteSha": "0.2.2"
+        "RemoteSha": "1.0.1"
       }
     },
     "askpass": {
@@ -864,46 +864,42 @@
       }
     },
     "ellmer": {
-      "Source": "github",
-      "Repository": null,
+      "Source": "CRAN",
+      "Repository": "https://cloud.r-project.org",
       "description": {
         "Package": "ellmer",
         "Title": "Chat with Large Language Models",
-        "Version": "0.4.2.9000",
+        "Version": "0.5.2",
         "Authors@R": "c(\n    person(\"Hadley\", \"Wickham\", , \"hadley@posit.co\", role = c(\"aut\", \"cre\"),\n           comment = c(ORCID = \"0000-0003-4757-117X\")),\n    person(\"Joe\", \"Cheng\", role = \"aut\"),\n    person(\"Aaron\", \"Jacobs\", role = \"aut\"),\n    person(\"Garrick\", \"Aden-Buie\", , \"garrick@posit.co\", role = \"aut\",\n           comment = c(ORCID = \"0000-0002-7111-0077\")),\n    person(\"Barret\", \"Schloerke\", , \"barret@posit.co\", role = \"aut\",\n           comment = c(ORCID = \"0000-0001-9986-114X\")),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\"),\n           comment = c(ROR = \"03wc8by49\"))\n  )",
         "Description": "Chat with large language models from a range of providers\n    including 'Claude' <https://claude.ai>, 'OpenAI'\n    <https://chatgpt.com>, and more. Supports streaming, asynchronous\n    calls, tool calling, and structured data extraction.",
         "License": "MIT + file LICENSE",
         "URL": "https://ellmer.tidyverse.org, https://github.com/tidyverse/ellmer",
         "BugReports": "https://github.com/tidyverse/ellmer/issues",
         "Depends": "R (>= 4.1)",
-        "Imports": "cli, coro (>= 1.1.0), glue, httr2 (>= 1.2.3), jsonlite, later\n(>= 1.4.0), lifecycle, processx, promises (>= 1.5.0), R6, rlang\n(>= 1.3.0), S7 (>= 0.2.0), tibble, vctrs",
-        "Suggests": "connectcreds, curl (>= 6.0.1), gargle, gitcreds, jose, knitr,\nmagick, openssl, otel (>= 0.2.0), otelsdk (>= 0.2.0),\npaws.common, png, rmarkdown, shiny, shinychat (>= 0.3.0),\ntestthat (>= 3.0.0), vcr (>= 2.0.0), withr",
+        "Imports": "cli, coro (>= 1.1.0), glue, httr2 (>= 1.2.3), jsonlite, later\n(>= 1.4.0), lifecycle, promises (>= 1.5.0), R6, rlang (>=\n1.3.0), S7 (>= 0.2.0), tibble, vctrs",
+        "Suggests": "connectcreds, curl (>= 6.0.1), gargle, jose, knitr, magick,\nopenssl, otel (>= 0.2.0), otelsdk (>= 0.2.0), paws.common, png,\nrmarkdown, shiny, shinychat (>= 0.3.0), testthat (>= 3.0.0),\nvcr (>= 2.0.0), withr",
         "VignetteBuilder": "knitr",
         "Config/Needs/prices": "cli, dplyr, jsonlite, jsonvalidate, stringr,\ntidyr, usethis",
         "Config/Needs/website": "tidyverse/tidytemplate, rmarkdown",
-        "Config/roxygen2/version": "8.0.0",
+        "Config/roxygen2/version": "8.1.0",
         "Config/testthat/edition": "3",
         "Config/testthat/parallel": "true",
         "Config/testthat/start-first": "chat, provider*",
         "Encoding": "UTF-8",
-        "Roxygen": "list(markdown = TRUE)",
-        "Collate": "'utils-S7.R' 'types.R' 'ellmer-package.R' 'tools-def.R'\n'content.R' 'provider.R' 'as-json.R' 'batch-chat.R'\n'chat-structured.R' 'chat-tools-content.R' 'turns.R'\n'chat-tools.R' 'chat-utils.R' 'utils-coro.R' 'chat.R'\n'content-image.R' 'content-pdf.R' 'content-replay.R' 'httr2.R'\n'import-standalone-defer.R' 'import-standalone-obj-type.R'\n'import-standalone-purrr.R' 'import-standalone-types-check.R'\n'interpolate.R' 'live.R' 'otel.R' 'parallel-chat.R' 'params.R'\n'provider-any.R' 'provider-aws.R'\n'provider-openai-compatible.R' 'provider-azure.R'\n'provider-claude-files.R' 'provider-claude-tools.R'\n'provider-claude.R' 'provider-google.R' 'provider-cloudflare.R'\n'provider-databricks.R' 'provider-deepseek.R'\n'provider-github.R' 'provider-google-tools.R'\n'provider-google-upload.R' 'provider-groq.R'\n'provider-huggingface.R' 'provider-lmstudio.R'\n'provider-mistral.R' 'provider-ollama.R'\n'provider-openai-tools.R' 'provider-openai.R'\n'provider-openai-codex.R' 'provider-openrouter.R'\n'provider-perplexity.R' 'provider-portkey.R' 'provider-posit.R'\n'provider-snowflake.R' 'provider-vllm.R' 'schema.R'\n'stream-controller.R' 'tokens.R' 'tools-built-in.R'\n'tools-def-auto.R' 'utils-auth.R' 'utils-callbacks.R'\n'utils-cat.R' 'utils-merge.R' 'utils-prettytime.R' 'utils.R'\n'zzz.R'",
-        "RemoteType": "github",
-        "RemoteHost": "api.github.com",
-        "RemoteRepo": "ellmer",
-        "RemoteUsername": "tidyverse",
-        "RemotePkgRef": "tidyverse/ellmer@5cb916dbab521f2d0b3871f284a6c67b8045d14c",
-        "RemoteRef": "5cb916dbab521f2d0b3871f284a6c67b8045d14c",
-        "RemoteSha": "5cb916dbab521f2d0b3871f284a6c67b8045d14c",
-        "GithubRepo": "ellmer",
-        "GithubUsername": "tidyverse",
-        "GithubRef": "5cb916dbab521f2d0b3871f284a6c67b8045d14c",
-        "GithubSHA1": "5cb916dbab521f2d0b3871f284a6c67b8045d14c",
+        "Collate": "'utils-S7.R' 'types.R' 'ellmer-package.R' 'tools-def.R'\n'content.R' 'provider.R' 'as-json.R' 'batch-chat.R'\n'chat-structured.R' 'chat-tools-content.R' 'turns.R'\n'chat-tools.R' 'chat-utils.R' 'utils-coro.R' 'chat.R' 'files.R'\n'content-document.R' 'content-image.R' 'content-pdf.R'\n'content-replay.R' 'httr2.R' 'import-standalone-defer.R'\n'import-standalone-obj-type.R' 'import-standalone-purrr.R'\n'import-standalone-types-check.R' 'interpolate.R' 'live.R'\n'model.R' 'otel.R' 'parallel-chat.R' 'params.R' 'prices.R'\n'provider-any.R' 'provider-aws-api.R'\n'provider-openai-compatible.R' 'provider-openai.R'\n'provider-claude.R' 'provider-aws.R' 'provider-azure.R'\n'provider-claude-files.R' 'provider-claude-tools.R'\n'provider-google.R' 'provider-cloudflare.R'\n'provider-databricks.R' 'provider-deepseek.R'\n'provider-github.R' 'tools-built-in.R'\n'provider-google-interactions.R' 'provider-google-tools.R'\n'provider-google-upload.R' 'provider-groq.R'\n'provider-huggingface.R' 'provider-lmstudio.R'\n'provider-mistral.R' 'provider-ollama.R'\n'provider-openai-tools.R' 'provider-openrouter.R'\n'provider-perplexity.R' 'provider-portkey.R' 'provider-posit.R'\n'provider-snowflake.R' 'provider-vllm.R' 'rounds.R' 'schema.R'\n'stream-controller.R' 'tokens.R' 'tool-context.R'\n'tools-def-auto.R' 'utils-auth.R' 'utils-callbacks.R'\n'utils-cat.R' 'utils-merge.R' 'utils-prettytime.R' 'utils.R'\n'zzz.R'",
         "NeedsCompilation": "no",
-        "Packaged": "2026-08-02 00:17:56 UTC; james",
+        "Packaged": "2026-11-09 19:05:12 UTC; nic",
         "Author": "Hadley Wickham [aut, cre] (ORCID:\n    <https://orcid.org/0000-0003-4757-117X>),\n  Joe Cheng [aut],\n  Aaron Jacobs [aut],\n  Garrick Aden-Buie [aut] (ORCID:\n    <https://orcid.org/0000-0002-7111-0077>),\n  Barret Schloerke [aut] (ORCID: <https://orcid.org/0000-0001-9986-114X>),\n  Posit Software, PBC [cph, fnd] (ROR: <https://ror.org/03wc8by49>)",
         "Maintainer": "Hadley Wickham <hadley@posit.co>",
-        "Built": "R 4.6.1; ; 2026-08-02 11:37:05 UTC; unix"
+        "Repository": "CRAN",
+        "Date/Publication": "2026-11-10 08:40:09 UTC",
+        "Built": "R 4.6.1; ; 2026-11-10 14:21:30 UTC; unix",
+        "RemoteType": "standard",
+        "RemotePkgRef": "ellmer",
+        "RemoteRef": "ellmer",
+        "RemoteRepos": "https://cloud.r-project.org",
+        "RemotePkgPlatform": "aarch64-apple-darwin23",
+        "RemoteSha": "0.5.2"
       }
     },
     "fastmap": {
@@ -2232,43 +2228,37 @@
       }
     },
     "shinychat": {
-      "Source": "github",
-      "Repository": null,
+      "Source": "CRAN",
+      "Repository": "https://cloud.r-project.org",
       "description": {
         "Package": "shinychat",
         "Title": "Chat UI Component for 'shiny'",
-        "Version": "0.4.0.9000",
+        "Version": "0.5.1",
         "Authors@R": "c(\n    person(\"Joe\", \"Cheng\", , \"joe@posit.co\", role = \"aut\"),\n    person(\"Carson\", \"Sievert\", , \"carson@posit.co\", role = \"aut\"),\n    person(\"Garrick\", \"Aden-Buie\", , \"garrick@adenbuie.com\", role = c(\"aut\", \"cre\"),\n           comment = c(ORCID = \"0000-0002-7111-0077\")),\n    person(\"Barret\", \"Schloerke\", , \"barret@posit.co\", role = \"aut\",\n           comment = c(ORCID = \"0000-0001-9986-114X\")),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\"),\n           comment = c(ROR = \"03wc8by49\"))\n  )",
         "Description": "Provides a scrolling chat interface with multiline input,\n    suitable for creating chatbot apps based on Large Language Models\n    (LLMs). Designed to work particularly well with the 'ellmer' R package\n    for calling LLMs.",
         "License": "MIT + file LICENSE",
         "URL": "https://posit-dev.github.io/shinychat/r/,\nhttps://github.com/posit-dev/shinychat",
         "BugReports": "https://github.com/posit-dev/shinychat/issues",
-        "Imports": "base64enc, bslib (>= 0.12.0), cli, coro, ellmer (>= 0.4.1),\nfastmap, htmltools, jsonlite, lifecycle, promises (>= 1.3.2),\nR6 (>= 2.5.0), rlang (>= 1.2.0), S7, shiny (>= 1.10.0)",
+        "Imports": "base64enc, bslib (>= 0.12.0), cli, coro, ellmer (>= 0.5.0),\nfastmap, htmltools, jsonlite, lifecycle, promises (>= 1.3.2),\nR6 (>= 2.5.0), rlang (>= 1.2.0), S7, shiny (>= 1.10.0)",
         "Suggests": "chromote, covr, knitr, later, rmarkdown, shinytest2, testthat\n(>= 3.0.0), withr",
         "VignetteBuilder": "knitr, rmarkdown",
         "Config/Needs/website": "tidyverse/tidytemplate, rmarkdown, weathR, gt,\nglue, bsicons, reactable, htmlwidgets",
-        "Config/roxygen2/version": "8.1.0",
+        "Config/roxygen2/version": "8.1.2",
         "Config/testthat/edition": "3",
         "Encoding": "UTF-8",
-        "Roxygen": "list(markdown = TRUE)",
-        "RemoteType": "github",
-        "RemoteHost": "api.github.com",
-        "RemoteRepo": "shinychat",
-        "RemoteUsername": "posit-dev",
-        "RemotePkgRef": "posit-dev/shinychat/pkg-r@dde163ea6b27099304a658f3649dd1fac98208bd",
-        "RemoteRef": "dde163ea6b27099304a658f3649dd1fac98208bd",
-        "RemoteSha": "dde163ea6b27099304a658f3649dd1fac98208bd",
-        "RemoteSubdir": "pkg-r",
-        "GithubRepo": "shinychat",
-        "GithubUsername": "posit-dev",
-        "GithubRef": "dde163ea6b27099304a658f3649dd1fac98208bd",
-        "GithubSHA1": "dde163ea6b27099304a658f3649dd1fac98208bd",
-        "GithubSubdir": "pkg-r",
         "NeedsCompilation": "no",
-        "Packaged": "2026-09-09 00:18:40 UTC; james",
+        "Packaged": "2026-12-11 00:00:59 UTC; garrick",
         "Author": "Joe Cheng [aut],\n  Carson Sievert [aut],\n  Garrick Aden-Buie [aut, cre] (ORCID:\n    <https://orcid.org/0000-0002-7111-0077>),\n  Barret Schloerke [aut] (ORCID: <https://orcid.org/0000-0001-9986-114X>),\n  Posit Software, PBC [cph, fnd] (ROR: <https://ror.org/03wc8by49>)",
         "Maintainer": "Garrick Aden-Buie <garrick@adenbuie.com>",
-        "Built": "R 4.6.1; ; 2026-09-09 00:18:42 UTC; unix"
+        "Repository": "CRAN",
+        "Date/Publication": "2026-12-11 01:00:02 UTC",
+        "Built": "R 4.6.2; ; 2026-12-11 06:43:46 UTC; unix",
+        "RemoteType": "standard",
+        "RemotePkgRef": "shinychat",
+        "RemoteRef": "shinychat",
+        "RemoteRepos": "https://cloud.r-project.org",
+        "RemotePkgPlatform": "aarch64-apple-darwin23",
+        "RemoteSha": "0.5.1"
       }
     },
     "sourcetools": {
@@ -2776,7 +2766,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "62e50b2eddfcf2c08f1a7051b7d0fea3"
+      "checksum": "153e0501555ef34acc2b318d034b062e"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2803,7 +2793,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "f41b4fe7f3d0fecb55d3a38292323797"
+      "checksum": "61fc716112864473ede7c34f8d024642"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3058,13 +3048,13 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "ddb9bb7e2ff4d9d2b41f20690ff43152"
+      "checksum": "98312c1c5cb94cedced9e64feedf38e2"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
     },
     "inst/app/www/passage.js": {
-      "checksum": "e64c403dbe47a19e687164e989288cf8"
+      "checksum": "16479a0c3ce76f84f35a191b6935c600"
     },
     "R/data-destination.R": {
       "checksum": "0ccdf1235f5bdf51eddd02bf71a313d5"

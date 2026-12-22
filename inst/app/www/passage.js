@@ -69,8 +69,21 @@
     block.focus({ preventScroll: true });
   }
 
+  // An answer can only name a passage. This page supplies the button.
+  customElements.define("rill-passage", class extends HTMLElement {
+    connectedCallback() {
+      if (this.firstChild) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "evidence-show";
+      button.textContent = "Show in story";
+      this.append(button);
+    }
+  });
+
   document.addEventListener("click", function (event) {
-    const cited = event.target.closest?.(".evidence-show");
+    // The chat reuses the element for the next passage, so ask it each time.
+    const cited = event.target.closest?.(".evidence-show")?.closest("rill-passage");
     if (cited) {
       window.rillShowArticle();
       whenUncovered(() => showPassage(cited.dataset.quote));
