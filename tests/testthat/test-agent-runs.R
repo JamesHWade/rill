@@ -135,25 +135,31 @@ testthat::test_that("starting work recovers an expired pending Run", {
   )
 })
 
-testthat::test_that("a Reader has at most one active Agent Run", {
+testthat::test_that("a Reader has at most one active Agent Run of each kind", {
   store <- rill_store(list(demo_mode = TRUE))
-  store_start_agent_run(
-    store,
-    reader_id = "reader-1",
-    kind = "orientation",
-    request_key = "orientation-library-42",
-    pinned_inputs = list(document_ids = "document-1")
-  )
-
-  testthat::expect_error(
+  start <- function(kind, request_key) {
     store_start_agent_run(
       store,
       reader_id = "reader-1",
-      kind = "question",
-      request_key = "ask-rill-message-17",
-      pinned_inputs = list(document_ids = "document-2")
-    ),
-    class = "rill_agent_run_conflict"
+      kind = kind,
+      request_key = request_key,
+      pinned_inputs = list(document_ids = "document-1")
+    )
+  }
+  orientation <- start("orientation", "orientation-1")
+  question <- start("question", "question-1")
+
+  testthat::expect_identical(orientation$status, "pending")
+  testthat::expect_identical(question$status, "pending")
+  for (kind in c("orientation", "question")) {
+    testthat::expect_error(
+      start(kind, paste0(kind, "-2")),
+      class = "rill_agent_run_conflict"
+    )
+  }
+  testthat::expect_identical(
+    store_get_active_agent_run(store, "reader-1", "question")$run_id,
+    question$run_id
   )
 })
 
@@ -191,43 +197,32 @@ testthat::test_that("the latest question remains available after interruption", 
     requested_at = requested_at + 2
   )
 
-  latest <- store_get_latest_question_agent_run(store, "reader-1")
+  latest <- store_get_latest_agent_run(store, "reader-1", "question")
 
   testthat::expect_identical(latest$run_id, question$run_id)
   testthat::expect_identical(latest$status, "interrupted")
   testthat::expect_identical(
-    store_get_active_agent_run(store, "reader-1")$run_id,
+    store_get_active_agent_run(store, "reader-1", "orientation")$run_id,
     orientation$run_id
   )
 })
 
-testthat::test_that("only running or recently failed answers reopen their story", {
-  now <- as.POSIXct("2026-09-26 12:00:00", tz = "UTC")
-  run <- function(status, minutes_ago = NA) {
-    list(
-      status = status,
-      terminal_at = if (is.na(minutes_ago)) NULL else now - minutes_ago * 60
-    )
+testthat::test_that("the later of two quick Agent Runs is the latest", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader-1")
+    for (key in c("first", "second")) {
+      run <- store_start_agent_run(
+        store,
+        "reader-1",
+        "orientation",
+        key,
+        list()
+      )
+      store_request_agent_run_cancel(store, "reader-1", run$run_id)
+    }
+    latest <- store_get_latest_agent_run(store, "reader-1", "orientation")
+    testthat::expect_identical(latest$run_id, run$run_id)
   }
-
-  testthat::expect_identical(question_run_reopens(run("running"), now), TRUE)
-  testthat::expect_identical(question_run_reopens(run("failed", 2), now), TRUE)
-  testthat::expect_identical(
-    question_run_reopens(run("interrupted", 9), now),
-    TRUE
-  )
-  testthat::expect_identical(
-    question_run_reopens(run("failed", 30), now),
-    FALSE
-  )
-  testthat::expect_identical(
-    question_run_reopens(run("cancelled", 1), now),
-    FALSE
-  )
-  testthat::expect_identical(
-    question_run_reopens(run("completed", 1), now),
-    FALSE
-  )
 })
 
 testthat::test_that("the latest completed question is scoped to its Reader and status", {
@@ -291,23 +286,66 @@ testthat::test_that("the latest completed question is scoped to its Reader and s
       requested_at = requested_at + 20
     )
     testthat::expect_identical(
-      store_get_latest_question_agent_run(store, "reader-1")$status,
+      store_get_latest_agent_run(store, "reader-1", "question")$status,
       "cancelled"
     )
     testthat::expect_identical(
-      store_get_latest_question_agent_run(
+      store_get_latest_agent_run(
         store,
         "reader-1",
+        "question",
         status = "completed"
       )$run_id,
       completed
     )
     testthat::expect_null(
-      store_get_latest_question_agent_run(
+      store_get_latest_agent_run(
         store,
         "reader-3",
+        "question",
         status = "completed"
       )
+    )
+  }
+})
+
+testthat::test_that("a Document's questions are listed oldest first", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader-1")
+    store_ensure_reader(store, "reader-2")
+    requested_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
+    ask <- function(minute, document_id, reader_id = "reader-1") {
+      run <- store_start_agent_run(
+        store,
+        reader_id,
+        "question",
+        paste("question", minute),
+        pinned_inputs = list(document_id = document_id),
+        requested_at = requested_at + minute * 60
+      )
+      store_request_agent_run_cancel(store, reader_id, run$run_id)
+      run$run_id
+    }
+    first <- ask(1, "document-1")
+    ask(2, "document-2")
+    ask(3, "document-1", reader_id = "reader-2")
+    third <- ask(4, "document-1")
+    fourth <- ask(5, "document-1")
+    listed <- function(...) {
+      runs <- store_list_question_agent_runs(
+        store,
+        "reader-1",
+        "document-1",
+        ...
+      )
+      vapply(runs, `[[`, character(1), "run_id")
+    }
+
+    testthat::expect_identical(listed(), c(first, third, fourth))
+    testthat::expect_identical(listed(limit = 2L), c(third, fourth))
+    testthat::expect_identical(
+      store_list_question_agent_runs(store, "reader-1", "document-3"),
+      list()
     )
   }
 })
@@ -488,46 +526,7 @@ testthat::test_that("a failed pending Agent Run releases the Reader", {
     failed_at = failed_at + 1
   )
   testthat::expect_identical(failed_claim$status, "failed")
-  testthat::expect_null(failed_claim$partial_response)
   testthat::expect_null(failed_claim$lease_expires_at)
-})
-
-testthat::test_that("the lease owner records reconnectable partial output", {
-  store <- rill_store(list(demo_mode = TRUE))
-  run <- store_start_agent_run(
-    store,
-    reader_id = "reader-1",
-    kind = "question",
-    request_key = "ask-rill-message-17",
-    pinned_inputs = list(message_id = "message-17")
-  )
-  run <- store_claim_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = run$run_id,
-    worker_id = "worker-1",
-    lease_expires_at = as.POSIXct("2026-09-02 12:02:00", tz = "UTC")
-  )
-  updated_at <- as.POSIXct("2026-09-02 12:01:30", tz = "UTC")
-  lease_expires_at <- as.POSIXct("2026-09-02 12:02:30", tz = "UTC")
-
-  updated <- store_record_agent_run_partial(
-    store,
-    reader_id = "reader-1",
-    run_id = run$run_id,
-    worker_id = "worker-1",
-    partial_response = "A useful beginning",
-    updated_at = updated_at,
-    lease_expires_at = lease_expires_at
-  )
-
-  testthat::expect_identical(updated$partial_response, "A useful beginning")
-  testthat::expect_identical(updated$updated_at, updated_at)
-  testthat::expect_identical(updated$lease_expires_at, lease_expires_at)
-  testthat::expect_identical(
-    store_get_agent_run(store, "reader-1", run$run_id),
-    updated
-  )
 })
 
 testthat::test_that("cancellation remains pending until a worker confirms it", {
@@ -562,19 +561,16 @@ testthat::test_that("cancellation remains pending until a worker confirms it", {
     cancelling
   )
 
-  rejected <- store_finish_agent_run(
+  cancelled <- store_finish_agent_run(
     store,
     reader_id = "reader-1",
     run_id = run$run_id,
     worker_id = "worker-1",
-    status = "completed",
-    terminal_reason = "complete"
+    status = "cancelled",
+    response_text = "Half an answer"
   )
-  testthat::expect_null(rejected)
-  testthat::expect_identical(
-    store_get_agent_run(store, "reader-1", run$run_id)$status,
-    "cancelling"
-  )
+  testthat::expect_identical(cancelled$status, "cancelled")
+  testthat::expect_null(cancelled$response_text)
 })
 
 testthat::test_that("an unclaimed Agent Run cancels immediately", {
@@ -612,256 +608,7 @@ testthat::test_that("an unclaimed Agent Run cancels immediately", {
   testthat::expect_identical(next_run$status, "pending")
 })
 
-testthat::test_that("a Reader question cooperatively supersedes Orientation", {
-  requested_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
-  prioritized_at <- requested_at + 3
-
-  for (status in c("pending", "running", "cancelling")) {
-    store <- rill_store(list(demo_mode = TRUE))
-    orientation <- store_start_agent_run(
-      store,
-      reader_id = "reader-1",
-      kind = "orientation",
-      request_key = "orientation-library-42",
-      pinned_inputs = list(document_ids = "document-1"),
-      requested_at = requested_at,
-      worker_id = "other-session"
-    )
-    if (!identical(status, "pending")) {
-      orientation <- store_claim_agent_run(
-        store,
-        reader_id = "reader-1",
-        run_id = orientation$run_id,
-        worker_id = "other-session",
-        started_at = requested_at + 1,
-        lease_expires_at = requested_at + 120
-      )
-    }
-    if (identical(status, "cancelling")) {
-      orientation <- store_request_agent_run_cancel(
-        store,
-        reader_id = "reader-1",
-        run_id = orientation$run_id,
-        requested_at = requested_at + 2
-      )
-    }
-
-    interrupted <- store_prioritize_reader_question(
-      store,
-      reader_id = "reader-1",
-      requested_at = prioritized_at
-    )
-
-    expected_status <- if (identical(status, "pending")) {
-      "cancelled"
-    } else {
-      "cancelling"
-    }
-    testthat::expect_identical(interrupted$status, expected_status)
-    testthat::expect_identical(interrupted$worker_id, "other-session")
-    if (identical(status, "pending")) {
-      testthat::expect_identical(
-        interrupted$terminal_reason,
-        "reader_question"
-      )
-      testthat::expect_identical(interrupted$terminal_at, prioritized_at)
-      testthat::expect_null(interrupted$lease_expires_at)
-    } else {
-      testthat::expect_null(interrupted$terminal_reason)
-      testthat::expect_null(interrupted$terminal_at)
-      testthat::expect_identical(
-        interrupted$lease_expires_at,
-        orientation$lease_expires_at
-      )
-      testthat::expect_error(
-        store_start_agent_run(
-          store,
-          reader_id = "reader-1",
-          kind = "question",
-          request_key = "question-before-stop",
-          pinned_inputs = list(message_id = "message-before-stop"),
-          requested_at = prioritized_at
-        ),
-        class = "rill_agent_run_conflict"
-      )
-      interrupted <- store_finish_agent_run(
-        store,
-        reader_id = "reader-1",
-        run_id = orientation$run_id,
-        worker_id = "other-session",
-        status = "cancelled",
-        terminal_reason = "reader_question",
-        finished_at = prioritized_at + 1
-      )
-      testthat::expect_identical(interrupted$status, "cancelled")
-    }
-    question <- store_start_agent_run(
-      store,
-      reader_id = "reader-1",
-      kind = "question",
-      request_key = "ask-rill-message-17",
-      pinned_inputs = list(message_id = "message-17"),
-      requested_at = prioritized_at
-    )
-    testthat::expect_identical(question$status, "pending")
-  }
-
-  question_store <- rill_store(list(demo_mode = TRUE))
-  question <- store_start_agent_run(
-    question_store,
-    reader_id = "reader-1",
-    kind = "question",
-    request_key = "ask-rill-message-17",
-    pinned_inputs = list(message_id = "message-17"),
-    requested_at = requested_at
-  )
-  testthat::expect_null(
-    store_prioritize_reader_question(
-      question_store,
-      reader_id = "reader-1",
-      requested_at = prioritized_at
-    )
-  )
-  testthat::expect_identical(
-    store_get_agent_run(question_store, "reader-1", question$run_id)$status,
-    "pending"
-  )
-})
-
-testthat::test_that("question replay does not preempt unrelated Orientation", {
-  store <- rill_store(list(demo_mode = TRUE))
-  requested_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
-  inputs <- list(document_id = "document-1", question = "What changed?")
-  question <- store_start_agent_run(
-    store,
-    reader_id = "reader-1",
-    kind = "question",
-    request_key = "question-replay",
-    pinned_inputs = inputs,
-    requested_at = requested_at,
-    worker_id = "question-worker"
-  )
-  question <- store_claim_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = question$run_id,
-    worker_id = "question-worker",
-    started_at = requested_at + 1,
-    lease_expires_at = requested_at + 120
-  )
-  question <- store_finish_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = question$run_id,
-    worker_id = "question-worker",
-    status = "completed",
-    finished_at = requested_at + 2
-  )
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = "reader-1",
-    kind = "orientation",
-    request_key = "current-orientation",
-    pinned_inputs = list(document_ids = "document-2"),
-    requested_at = requested_at + 3,
-    worker_id = "orientation-worker"
-  )
-
-  replay <- store_start_prioritized_reader_question(
-    store,
-    reader_id = "reader-1",
-    request_key = "question-replay",
-    pinned_inputs = inputs,
-    requested_at = requested_at + 4,
-    worker_id = "new-question-worker"
-  )
-
-  testthat::expect_identical(replay$run$run_id, question$run_id)
-  testthat::expect_null(replay$preempted)
-  testthat::expect_identical(
-    store_get_agent_run(store, "reader-1", orientation$run_id)$status,
-    "pending"
-  )
-
-  invalid_retry <- store_start_prioritized_reader_question(
-    store,
-    reader_id = "reader-1",
-    request_key = "invalid-orientation-retry",
-    retry_of = orientation,
-    requested_at = requested_at + 5,
-    worker_id = "new-question-worker"
-  )
-  testthat::expect_null(invalid_retry$run)
-  testthat::expect_null(invalid_retry$preempted)
-  testthat::expect_identical(
-    store_get_agent_run(store, "reader-1", orientation$run_id)$status,
-    "pending"
-  )
-})
-
-testthat::test_that("prioritized questions wait for Orientation stop confirmation", {
-  store <- rill_store(list(demo_mode = TRUE))
-  requested_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = "reader-1",
-    kind = "orientation",
-    request_key = "orientation-current-library",
-    pinned_inputs = list(document_ids = "document-1"),
-    requested_at = requested_at,
-    worker_id = "orientation-worker"
-  )
-  orientation <- store_claim_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    started_at = requested_at + 1,
-    lease_expires_at = requested_at + 120
-  )
-  inputs <- list(document_id = "document-1", question = "What changed?")
-
-  waiting <- store_start_prioritized_reader_question(
-    store,
-    reader_id = "reader-1",
-    request_key = "question-after-orientation",
-    pinned_inputs = inputs,
-    requested_at = requested_at + 2,
-    worker_id = "question-worker"
-  )
-
-  testthat::expect_null(waiting$run)
-  testthat::expect_identical(waiting$preempted$status, "cancelling")
-  testthat::expect_null(waiting$preempted$terminal_at)
-  testthat::expect_identical(
-    waiting$preempted$lease_expires_at,
-    orientation$lease_expires_at
-  )
-
-  stopped <- store_finish_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    status = "cancelled",
-    terminal_reason = "reader_question",
-    finished_at = requested_at + 3
-  )
-  testthat::expect_identical(stopped$status, "cancelled")
-
-  started <- store_start_prioritized_reader_question(
-    store,
-    reader_id = "reader-1",
-    request_key = "question-after-orientation",
-    pinned_inputs = inputs,
-    requested_at = requested_at + 2,
-    worker_id = "question-worker"
-  )
-  testthat::expect_identical(started$run$status, "pending")
-  testthat::expect_null(started$preempted)
-})
-
-testthat::test_that("terminal Agent Runs clear partial state and release the Reader", {
+testthat::test_that("a completed Agent Run keeps its answer and releases the Reader", {
   store <- rill_store(list(demo_mode = TRUE))
   run <- store_start_agent_run(
     store,
@@ -877,14 +624,6 @@ testthat::test_that("terminal Agent Runs clear partial state and release the Rea
     worker_id = "worker-1",
     lease_expires_at = as.POSIXct("2026-09-02 12:02:00", tz = "UTC")
   )
-  run <- store_record_agent_run_partial(
-    store,
-    reader_id = "reader-1",
-    run_id = run$run_id,
-    worker_id = "worker-1",
-    partial_response = "A useful beginning",
-    lease_expires_at = as.POSIXct("2026-09-02 12:02:30", tz = "UTC")
-  )
   finished_at <- as.POSIXct("2026-09-02 12:02:00", tz = "UTC")
   usage <- list(requests = 1L, output_tokens = 120L)
 
@@ -897,38 +636,26 @@ testthat::test_that("terminal Agent Runs clear partial state and release the Rea
     usage = usage,
     terminal_reason = "complete",
     deputy_run_id = "deputy-run-17",
+    response_text = "The complete answer",
     finished_at = finished_at
   )
 
   testthat::expect_identical(completed$status, "completed")
   testthat::expect_identical(completed$terminal_at, finished_at)
-  testthat::expect_null(completed$partial_response)
   testthat::expect_identical(
     completed$response_text,
-    "A useful beginning"
+    "The complete answer"
   )
   testthat::expect_null(completed$lease_expires_at)
   testthat::expect_identical(completed$usage, usage)
   testthat::expect_identical(completed$terminal_reason, "complete")
   testthat::expect_identical(completed$deputy_run_id, "deputy-run-17")
 
-  completed <- store_record_agent_run_response(
-    store,
-    reader_id = "reader-1",
-    run_id = run$run_id,
-    worker_id = "worker-1",
-    response_text = "The final complete response"
-  )
-  testthat::expect_identical(
-    completed$response_text,
-    "The final complete response"
-  )
-
   next_run <- store_start_agent_run(
     store,
     reader_id = "reader-1",
-    kind = "orientation",
-    request_key = "orientation-library-43",
+    kind = "question",
+    request_key = "ask-rill-message-18",
     pinned_inputs = list(document_ids = "document-2")
   )
   testthat::expect_identical(next_run$status, "pending")
@@ -951,14 +678,6 @@ testthat::test_that("ordinary lease recovery clears expired active work", {
     run_id = run$run_id,
     worker_id = "worker-1",
     started_at = requested_at + 60,
-    lease_expires_at = as.POSIXct("2026-09-02 12:02:00", tz = "UTC")
-  )
-  run <- store_record_agent_run_partial(
-    store,
-    reader_id = "reader-1",
-    run_id = run$run_id,
-    worker_id = "worker-1",
-    partial_response = "This output will not survive",
     lease_expires_at = as.POSIXct("2026-09-02 12:02:00", tz = "UTC")
   )
   active <- store_start_agent_run(
@@ -1033,11 +752,6 @@ testthat::test_that("ordinary lease recovery clears expired active work", {
   )
   testthat::expect_all_true(vapply(
     interrupted,
-    \(item) is.null(item$partial_response),
-    logical(1)
-  ))
-  testthat::expect_all_true(vapply(
-    interrupted,
     \(item) is.null(item$lease_expires_at),
     logical(1)
   ))
@@ -1058,7 +772,6 @@ testthat::test_that("ordinary lease recovery clears expired active work", {
   )
   recovered <- store_get_agent_run(store, "reader-1", run$run_id)
   testthat::expect_identical(recovered$status, "interrupted")
-  testthat::expect_null(recovered$partial_response)
   replacement <- store_start_agent_run(
     store,
     reader_id = "reader-1",
@@ -1068,53 +781,4 @@ testthat::test_that("ordinary lease recovery clears expired active work", {
     requested_at = recovered_at
   )
   testthat::expect_identical(replacement$status, "pending")
-})
-
-testthat::test_that("Retry creates a linked Run with the same pinned inputs", {
-  store <- rill_store(list(demo_mode = TRUE))
-  pinned_inputs <- list(
-    message_id = "message-17",
-    document_ids = c("document-1", "document-2")
-  )
-  original <- store_start_agent_run(
-    store,
-    reader_id = "reader-1",
-    kind = "question",
-    request_key = "ask-rill-message-17",
-    pinned_inputs = pinned_inputs
-  )
-  original <- store_claim_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = original$run_id,
-    worker_id = "worker-1",
-    lease_expires_at = as.POSIXct("2026-09-02 12:02:00", tz = "UTC")
-  )
-  original <- store_finish_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = original$run_id,
-    worker_id = "worker-1",
-    status = "failed"
-  )
-
-  retry <- store_retry_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = original$run_id,
-    request_key = "retry-click-1"
-  )
-  replay <- store_retry_agent_run(
-    store,
-    reader_id = "reader-1",
-    run_id = original$run_id,
-    request_key = "retry-click-1"
-  )
-
-  testthat::expect_length(unique(c(retry$run_id, original$run_id)), 2L)
-  testthat::expect_identical(retry$retry_of_run_id, original$run_id)
-  testthat::expect_identical(retry$pinned_inputs, pinned_inputs)
-  testthat::expect_identical(retry$kind, original$kind)
-  testthat::expect_identical(retry$status, "pending")
-  testthat::expect_identical(replay, retry)
 })

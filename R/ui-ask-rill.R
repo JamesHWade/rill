@@ -1,0 +1,82 @@
+reader_agent_document_note_ui <- function(document) {
+  share <- rill_agent_document_text(document$markdown)$share
+  if (share == 1) {
+    return(NULL)
+  }
+  shiny::tags$p(
+    class = "reader-agent-note",
+    paste0(
+      "This story is too long to send whole. Rill answers from its first ",
+      rill_agent_document_percent(share),
+      "%."
+    )
+  )
+}
+
+# `run` is the newest question about the open Document. `elsewhere` names the
+# story of an answer that is still on its way for another Document.
+reader_agent_status_ui <- function(run, elsewhere = NULL) {
+  status <- function(icon, ...) {
+    shiny::tags$p(
+      class = "reader-agent-run-status",
+      role = "status",
+      `aria-live` = "polite",
+      bsicons::bs_icon(icon),
+      ...
+    )
+  }
+  if (!is.null(elsewhere)) {
+    return(shiny::tagList(
+      status(
+        "stars",
+        paste0(
+          "Still answering your question about \u201c",
+          elsewhere$title,
+          "\u201d"
+        )
+      ),
+      shiny::actionButton("stop_other_answer", "Stop", class = "btn-sm")
+    ))
+  }
+  if (is.null(run)) {
+    return(NULL)
+  }
+  switch(
+    run$status,
+    pending = ,
+    running = return(status("stars", "Answering\u2026")),
+    cancelling = return(status("stop-circle", "Stopping\u2026")),
+    completed = {
+      if (!identical(run$terminal_reason, "max_tokens")) {
+        return(NULL)
+      }
+      return(status("scissors", agent_run_explanation(run)))
+    }
+  )
+  # Stopping was the Reader's own choice, so it isn't an alert.
+  stopped <- identical(run$status, "cancelled")
+  shiny::tags$div(
+    class = "reader-agent-retry",
+    role = if (stopped) "status" else "alert",
+    shiny::tags$p(
+      if (stopped) "You stopped this answer." else agent_run_explanation(run)
+    ),
+    shiny::actionButton(
+      "retry_agent_run",
+      if (stopped) "Ask again" else "Retry",
+      class = "btn-sm"
+    )
+  )
+}
+
+ask_rill_ready_ui <- function(title) {
+  shiny::tagList(
+    paste0("Rill answered your question about \u201c", title, "\u201d. "),
+    shiny::tags$button(
+      type = "button",
+      class = "btn btn-link btn-sm",
+      onclick = "rillReopenLastAnswer()",
+      "Read it"
+    )
+  )
+}

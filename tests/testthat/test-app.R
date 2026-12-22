@@ -18,10 +18,12 @@ testthat::test_that("the package exposes a focused application API", {
 
 testthat::test_that("rill_app creates a Shiny application in demo mode", {
   withr::local_envvar(DATABASE_URL = "")
+  withr::local_options(ellmer_timeout_s = NULL, ellmer_max_tries = NULL)
 
   app <- rill_app()
 
   testthat::expect_s3_class(app, "shiny.appobj")
+  testthat::expect_identical(getOption("ellmer_max_tries"), 1)
   testthat::expect_type(app$serverFuncSource, "closure")
 })
 
@@ -150,11 +152,12 @@ testthat::test_that("installed runtime assets are available", {
     rill_package_file("sql", "008_reader_identities.sql"),
     rill_package_file("sql", "009_reader_library.sql"),
     rill_package_file("sql", "010_reader_documents.sql"),
-    rill_package_file("sql", "011_feed_polling.sql")
+    rill_package_file("sql", "011_feed_polling.sql"),
+    rill_package_file("sql", "020_agent_run_kinds.sql")
   )
 
-  testthat::expect_length(assets, 18L)
-  testthat::expect_identical(file.exists(assets), rep(TRUE, 18L))
+  testthat::expect_length(assets, 19L)
+  testthat::expect_identical(file.exists(assets), rep(TRUE, 19L))
 })
 
 testthat::test_that("chat submissions receive an idempotency token", {

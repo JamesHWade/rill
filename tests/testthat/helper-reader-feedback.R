@@ -21,20 +21,13 @@ feedback_test_run <- function(store, reader_id, key, requested_at) {
     lease_expires_at = requested_at + 120,
     started_at = requested_at
   )
-  store_record_agent_run_response(
-    store,
-    reader_id,
-    run$run_id,
-    "test-worker",
-    paste("Answer", key),
-    updated_at = requested_at + 1
-  )
   store_finish_agent_run(
     store,
     reader_id,
     run$run_id,
     "test-worker",
     "completed",
+    response_text = paste("Answer", key),
     finished_at = requested_at + 2
   )
 }

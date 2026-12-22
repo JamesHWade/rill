@@ -12,20 +12,6 @@ testthat::test_that("PostgreSQL satisfies the shared Orientation behavior contra
   expect_orientation_backend_contract(store, reader_id)
 })
 
-testthat::test_that("memory preserves a deferred Reader question", {
-  reader_id <- "memory-deferred-question-reader"
-  store <- local_orientation_backend_store("memory", reader_id)
-
-  expect_deferred_reader_question_contract(store, reader_id)
-})
-
-testthat::test_that("PostgreSQL preserves a deferred Reader question", {
-  reader_id <- "postgres-deferred-question-reader"
-  store <- local_orientation_backend_store("postgres", reader_id)
-
-  expect_deferred_reader_question_contract(store, reader_id)
-})
-
 testthat::test_that("memory rolls back a failed Orientation selection event", {
   reader_id <- "memory-selection-rollback-reader"
   store <- local_orientation_backend_store("memory", reader_id)

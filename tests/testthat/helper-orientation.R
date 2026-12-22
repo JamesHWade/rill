@@ -37,6 +37,22 @@ confirm_test_orientation_destination <- function(store, config) {
   confirm_orientation_destination(store, config$actor_id, config)
 }
 
+forget_test_orientation <- function(store, reader_id) {
+  store$memory$orientations[[reader_id]] <- NULL
+  store$memory$agent_runs <- Filter(
+    \(run) !identical(run$kind, "orientation"),
+    store$memory$agent_runs
+  )
+}
+
+# Keep the sample Orientation, but let every unread story count as new.
+outdate_test_orientation <- function(store, reader_id) {
+  orientation <- store$memory$orientations[[reader_id]]
+  forget_test_orientation(store, reader_id)
+  orientation$boundary$candidates <- list()
+  store$memory$orientations[[reader_id]] <- orientation
+}
+
 orientation_test_destination_check <- function(
   store,
   reader_id,
@@ -97,101 +113,6 @@ expect_orientation_policy_consent_contract <- function(store, reader_id) {
   )
 }
 
-expect_deferred_reader_question_contract <- function(store, reader_id) {
-  started_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
-  orientation <- store_start_agent_run(
-    store,
-    reader_id = reader_id,
-    kind = "orientation",
-    request_key = "orientation-before-question",
-    pinned_inputs = list(boundary_hash = "boundary-before-question"),
-    requested_at = started_at,
-    worker_id = "orientation-worker"
-  )
-  orientation <- store_claim_agent_run(
-    store,
-    reader_id = reader_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    started_at = started_at + 1,
-    lease_expires_at = started_at + 120
-  )
-  pinned_inputs <- list(
-    document_id = "document-for-question",
-    question = "What changed?"
-  )
-
-  waiting <- store_start_prioritized_reader_question(
-    store,
-    reader_id = reader_id,
-    request_key = "question-after-orientation",
-    pinned_inputs = pinned_inputs,
-    requested_at = started_at + 2,
-    worker_id = "question-worker",
-    transition_at = started_at + 2
-  )
-  deferred <- store_get_deferred_reader_question(store, reader_id)
-
-  testthat::expect_null(waiting$run)
-  testthat::expect_identical(waiting$preempted$status, "cancelling")
-  testthat::expect_identical(
-    deferred$request_key,
-    "question-after-orientation"
-  )
-  testthat::expect_identical(
-    as.character(canonical_json(deferred$pinned_inputs)),
-    as.character(canonical_json(pinned_inputs))
-  )
-  testthat::expect_error(
-    store_save_deferred_reader_question(
-      store,
-      reader_id,
-      request_key = "different-question",
-      pinned_inputs = list(question = "Different")
-    ),
-    class = "rill_agent_run_draining"
-  )
-
-  store_finish_agent_run(
-    store,
-    reader_id = reader_id,
-    run_id = orientation$run_id,
-    worker_id = "orientation-worker",
-    status = "cancelled",
-    terminal_reason = "reader_question",
-    finished_at = started_at + 3
-  )
-  transitioned_at <- started_at + 90
-  started <- store_start_prioritized_reader_question(
-    store,
-    reader_id = reader_id,
-    request_key = deferred$request_key,
-    pinned_inputs = deferred$pinned_inputs,
-    requested_at = deferred$requested_at,
-    worker_id = "question-worker",
-    transition_at = transitioned_at
-  )
-
-  testthat::expect_identical(started$run$status, "pending")
-  testthat::expect_equal(started$run$requested_at, started_at + 2)
-  testthat::expect_equal(
-    started$run$lease_expires_at,
-    transitioned_at + agent_run_pending_lease_seconds()
-  )
-  testthat::expect_null(store_get_deferred_reader_question(store, reader_id))
-
-  replay <- store_start_prioritized_reader_question(
-    store,
-    reader_id = reader_id,
-    request_key = deferred$request_key,
-    pinned_inputs = deferred$pinned_inputs,
-    requested_at = deferred$requested_at,
-    worker_id = "another-worker",
-    transition_at = transitioned_at + 1
-  )
-  testthat::expect_identical(replay$run$run_id, started$run$run_id)
-}
-
 orientation_test_tool_state <- function(
   agent,
   output = NULL,
@@ -229,6 +150,85 @@ orientation_test_agent_result <- function(
     ),
     run_id = run_id
   )
+}
+
+# An Orientation agent that submits `output` as soon as it runs, unless
+# `run_async` says otherwise.
+orientation_test_agent <- function(
+  output = NULL,
+  run_async = \(...) promises::promise_resolve(orientation_test_agent_result()),
+  source_calls = if (is.null(output)) 0L else 1L
+) {
+  agent <- new.env(parent = emptyenv())
+  agent$get_model <- \() "gpt-test"
+  agent$get_provider <- \() stop("No provider object in this test.")
+  agent$run_async <- run_async
+  agent$interrupts <- character()
+  agent$interrupt <- function(reason) {
+    agent$interrupts <- c(agent$interrupts, reason)
+    TRUE
+  }
+  orientation_test_tool_state(agent, output, source_calls)
+  agent
+}
+
+# An agent that works until the test calls `submit()`, `end()`, or `fail()`.
+orientation_test_working_agent <- function() {
+  end <- NULL
+  agent <- orientation_test_agent(run_async = function(...) {
+    promises::promise(function(resolve, reject) end <<- resolve)
+  })
+  agent$submit <- function(output) {
+    state <- rill_orientation_agent_tool_state(agent)
+    state$source_calls <- 1L
+    orientation_test_submit(state, output)
+  }
+  agent$end <- function(...) end(orientation_test_agent_result(...))
+  agent$fail <- function(error) end(promises::promise_reject(error))
+  agent
+}
+
+orientation_test_output <- function(document) {
+  list(
+    status = "One story deserves attention.",
+    question = "What changed?",
+    cards = list(list(
+      document_id = document$document_id,
+      interpretation = "This is worth reading first.",
+      why_now = "It is unread.",
+      evidence = "This story comes with Rill's demo"
+    ))
+  )
+}
+
+# Start a check of the test Reader's unread stories with a fake `agent`.
+maintain_test_orientation <- function(
+  store,
+  agent,
+  reader_id = "reader-1",
+  worker_id = "orientation-worker-1",
+  candidate_limit = 3L,
+  destination_check = orientation_test_destination_check(store, reader_id),
+  agent_factory = \(...) agent,
+  ...
+) {
+  maintain_orientation_async(
+    store = store,
+    reader_id = reader_id,
+    worker_id = worker_id,
+    model = "openai/gpt-test",
+    candidate_limit = candidate_limit,
+    destination_check = destination_check,
+    agent_factory = agent_factory,
+    ...
+  )
+}
+
+await_orientation <- function(control) {
+  ended <- NULL
+  promises::then(control$promise, \(value) ended <<- value)
+  wait_until(\() !is.null(ended))
+  ended
 }
 
 local_orientation_backend_store <- function(
@@ -284,7 +284,8 @@ local_orientation_backend_store <- function(
     list(
       mode = "postgres",
       pool = database_pool,
-      private_reader_id = reader_id
+      private_reader_id = reader_id,
+      live_runs = new.env(parent = emptyenv())
     ),
     class = "rill_store"
   )
@@ -524,8 +525,7 @@ expect_orientation_selection_event_conflict <- function(store, reader_id) {
 }
 
 expect_orientation_backend_contract <- function(store, reader_id) {
-  candidate_limit <- 12L
-  seeded <- seed_orientation_backend(store, reader_id, candidate_limit)
+  seeded <- seed_orientation_backend(store, reader_id, candidate_limit = 2L)
   initial_run_count <- orientation_backend_run_count(store, reader_id)
   launched <- FALSE
 
@@ -534,24 +534,22 @@ expect_orientation_backend_contract <- function(store, reader_id) {
     reader_id = reader_id,
     worker_id = paste0("reuse-worker-", store$mode),
     model = "openai/gpt-test",
-    candidate_limit = candidate_limit,
+    candidate_limit = 2L,
     agent_factory = function(...) {
       launched <<- TRUE
       stop("A current Orientation must not construct an Agent.")
-    },
-    schedule_timeout = FALSE
+    }
   )
 
-  testthat::expect_identical(reused$status, "current")
-  testthat::expect_identical(reused$orientation$revision_id, seeded$revision_id)
-  testthat::expect_null(reused$run)
-  testthat::expect_null(reused$promise)
+  testthat::expect_identical(reused, list(status = "current"))
   testthat::expect_identical(launched, FALSE)
   testthat::expect_identical(
     orientation_backend_run_count(store, reader_id),
     initial_run_count
   )
 
+  # The rest of the sample stories count as new arrivals.
+  candidate_limit <- 12L
   invalidated <- seeded$cards[[1L]]
   retained <- seeded$cards[[2L]]
   store_mark_opened(store, reader_id, invalidated$entry_id)
@@ -569,39 +567,16 @@ expect_orientation_backend_contract <- function(store, reader_id) {
   )
   testthat::expect_length(store_get_orientation(store, reader_id)$cards, 2L)
 
-  agent_factory <- function(...) {
-    agent <- new.env(parent = emptyenv())
-    agent$get_model <- \() "gpt-test"
-    agent$get_provider <- \() stop("No provider object in this test.")
-    orientation_test_tool_state(agent)
-    agent$run_async <- function(...) {
+  control <- maintain_test_orientation(
+    store,
+    orientation_test_agent(run_async = function(...) {
       promises::promise_reject(simpleError("Provider unavailable."))
-    }
-    agent$interrupt <- \(reason) TRUE
-    agent
-  }
-  control <- maintain_orientation_async(
-    store = store,
+    }),
     reader_id = reader_id,
     worker_id = paste0("failure-worker-", store$mode),
-    model = "openai/gpt-test",
-    candidate_limit = candidate_limit,
-    destination_check = orientation_test_destination_check(store, reader_id),
-    agent_factory = agent_factory,
-    schedule_timeout = FALSE
+    candidate_limit = candidate_limit
   )
-  rejected <- NULL
-  promises::then(
-    control$promise,
-    onRejected = function(error) {
-      rejected <<- error
-      NULL
-    }
-  )
-  deadline <- Sys.time() + 2
-  while (is.null(rejected) && Sys.time() < deadline) {
-    later::run_now(0.01)
-  }
+  ended <- await_orientation(control)
 
   failed_run <- store_get_agent_run(
     store,
@@ -611,7 +586,7 @@ expect_orientation_backend_contract <- function(store, reader_id) {
   fallback <- orientation_status(store, reader_id, limit = candidate_limit)
   queue <- store_list_entries(store, reader_id, view = "unread", limit = 500L)
 
-  testthat::expect_s3_class(rejected, "simpleError")
+  testthat::expect_s3_class(ended$error, "simpleError")
   testthat::expect_identical(failed_run$status, "failed")
   testthat::expect_identical(
     failed_run$terminal_reason,

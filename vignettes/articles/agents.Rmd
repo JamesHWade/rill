@@ -17,19 +17,30 @@ commands, or run R code.
 
 Open a story and choose **Ask Rill**. The panel beside the story sends your
 question and the story's stored copy to the provider, and the footer names
-where it goes. The agent reads the copy through a single read-only tool. Its
-answers quote the story for claims the text supports, label interpretation,
-and say when the story doesn't answer the question.
+where it goes. Rill sends the first 120,000 bytes of the copy, about 20,000
+English words, and says so in the panel when a story is longer. The agent is
+told to quote the story word for word, to keep the story's claims apart from
+its own reading, and to say when the story doesn't answer the question.
 
 Each question runs with fixed limits: at most 8 model requests, 16 tool calls,
-128,000 tokens, US$2 of estimated cost, and five minutes. You can stop a
-response while it streams and retry one that failed.
+200,000 tokens, US$2 of estimated cost, and five minutes. The cost limit
+applies only when ellmer knows the model's price, which it doesn't for local
+models. You can stop a response while it streams and retry one that failed.
 
-The chat panel shows the conversation for the current browser session. Rill
-also keeps a record of each question: the question, the answer, which copy of
-the story it used, and how it ended. **Reopen last answer** in the Library
-brings back your latest answer with the copy it was based on. In the demo,
-these records last until R restarts.
+A provider that stops replying holds up the whole app until the request times
+out, after two minutes. A slow local model may need longer: set
+`options(ellmer_timeout_s = 600)` before starting Rill.
+
+You don't have to wait for an answer. Open another story, or close the
+browser, and Rill finishes in the background. It tells you when the answer is
+ready, and the answer is there when you return to the story. Rill works on one
+question at a time.
+
+Rill keeps a record of each question: the question, the answer, which copy of
+the story it used, and how it ended. When you open a story, the panel shows
+your latest questions about that copy, and a new question continues that
+conversation. **Reopen last answer** in the Library takes you to your latest
+answer. In the demo, these records last until R restarts.
 
 ## Orientation
 
@@ -57,6 +68,11 @@ Rill remembers the confirmation for that exact endpoint. Changing the endpoint
 turns Orientation off until the Reader confirms again. Upgrading the model at
 the same endpoint does not.
 
+Rill updates Orientation when you have read or dismissed every pick, or when at
+least three new stories have arrived since the last update. It waits at least
+30 minutes between updates, unless you press **Retry**. With nothing unread, it
+doesn't contact the provider.
+
 When it updates, Orientation sends the stored text of up to 36 of the newest
 unread stories. That reveals which of those stories are unread. It does not
 send the rest of your Library, your reading history, Reader Memory, or
@@ -67,9 +83,9 @@ endpoint for a provider, set `RILL_AGENT_BASE_URL`.
 Rill checks every quoted passage against the text it supplied and returns
 mismatches to the agent to correct. An update gets 6 model requests, 8 tool
 calls, 160,000 tokens, US$0.50, and three minutes. A typical update uses 3
-requests; the rest leaves room to correct quotes. If you ask a question while
-Orientation is updating, Rill stops the update and answers your question
-first.
+requests; the rest leaves room to correct quotes. You can keep reading and
+asking questions during an update. Stories you read in the meantime drop out of
+the result.
 
 When an update fails, Orientation shows the error message, and
 **Error details** shows the full condition and backtrace. These details stay in

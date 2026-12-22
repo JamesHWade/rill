@@ -115,38 +115,33 @@ app <- shiny::shinyApp(
           "fixture-worker",
           lease_expires_at = Sys.time() + 120
         )
-        store_record_agent_run_response(
-          store,
-          reader_id,
-          run$run_id,
-          "fixture-worker",
-          if (identical(reader_id, config$actor_id)) {
+        response <- if (identical(reader_id, config$actor_id)) {
+          paste(
+            "\n\n## Source boundary",
+            "Interpretation: keep source material separate from generated explanation.",
+            "**Source evidence** remains separate from this explanation.",
             paste(
-              "\n\n## Source boundary",
-              "Interpretation: keep source material separate from generated explanation.",
-              "**Source evidence** remains separate from this explanation.",
-              paste(
-                rep(
-                  "A retained paragraph for checking long answer review.",
-                  40L
-                ),
-                collapse = "\n\n"
+              rep(
+                "A retained paragraph for checking long answer review.",
+                40L
               ),
-              strrep("unbroken", 40L),
-              '<a id="feedback_withdraw" class="action-button" href="#">Inspect source</a>',
+              collapse = "\n\n"
+            ),
+            strrep("unbroken", 40L),
+            '<a id="feedback_withdraw" class="action-button" href="#">Inspect source</a>',
 
-              sep = "\n\n"
-            )
-          } else {
-            "PRIVATE_OTHER_READER_OUTPUT"
-          }
-        )
+            sep = "\n\n"
+          )
+        } else {
+          "PRIVATE_OTHER_READER_OUTPUT"
+        }
         run <- store_finish_agent_run(
           store,
           reader_id,
           run$run_id,
           "fixture-worker",
           "completed",
+          response_text = response,
           finished_at = Sys.time() - 3
         )
         if (!identical(reader_id, config$actor_id)) {
@@ -254,31 +249,6 @@ app <- shiny::shinyApp(
       output,
       session
     )
-    if (identical(query$tools, "fixture")) {
-      shiny::observeEvent(input$audit_document_result, {
-        document <- sample_rill_data()$documents[[2L]]
-        request <- ellmer::ContentToolRequest(
-          id = "fixture-tool",
-          name = "read_current_document",
-          arguments = list()
-        )
-        result <- ellmer::ContentToolResult(
-          value = rill_document_tool(document)(),
-          request = request
-        )
-        stream <- coro::async_generator(function() {
-          coro::yield(request)
-          coro::yield(result)
-          coro::yield(
-            "Interpretation: this synthetic tool result stays attached to the source returned for this question."
-          )
-        })()
-        append_reader_chat(
-          track_reader_agent_stream(stream, function(text) invisible(NULL)),
-          session
-        )
-      })
-    }
     if (identical(query$agent, "fixture")) {
       agent_status <- shiny::reactiveVal(NULL)
       output$reader_agent_status <- shiny::renderUI({
@@ -294,25 +264,20 @@ app <- shiny::shinyApp(
       })
       shiny::observeEvent(input$audit_agent_stream, {
         agent_status(list(status = "running"))
-        session$onFlushed(
+        answer <- reader_chat_stream(session)
+        answer$update("Interpretation: ")
+        later::later(
           function() {
-            response <- coro::async_generator(function() {
-              coro::yield("Interpretation: ")
-              coro::await(promises::promise(function(resolve, reject) {
-                later::later(function() resolve(NULL), 5)
-              }))
-              coro::yield(
-                "This is a synthetic response for browser validation."
-              )
-            })()
-            promises::then(
-              append_reader_chat(response, session),
-              onFulfilled = function(value) {
-                agent_status(list(status = "completed"))
-              }
+            answer$update(
+              "Interpretation: This is a synthetic response for browser validation."
+            )
+            answer$close()
+            shiny::withReactiveDomain(
+              session,
+              agent_status(list(status = "completed"))
             )
           },
-          once = TRUE
+          5
         )
       })
     }

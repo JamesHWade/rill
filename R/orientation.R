@@ -426,7 +426,7 @@ orientation_status <- function(
       candidates = candidates,
       boundary = boundary,
       unread_total = unread_total,
-      due = TRUE,
+      due = orientation_is_due(NULL, list(), candidates),
       invalid_document_ids = character()
     ))
   }
@@ -455,6 +455,7 @@ orientation_status <- function(
   valid <- card_document_ids %in%
     boundary$document_ids &
     card_basis %in% active_basis
+  due <- orientation_is_due(orientation, orientation$cards[valid], candidates)
   orientation$cards <- orientation$cards[valid]
   if (any(!valid)) {
     count <- length(orientation$cards)
@@ -485,9 +486,49 @@ orientation_status <- function(
     candidates = candidates,
     boundary = boundary,
     unread_total = unread_total,
-    due = !identical(orientation$boundary$hash, boundary$hash),
+    due = due,
     invalid_document_ids = unname(card_document_ids[!valid])
   )
+}
+
+# Each check costs the Reader money, so it takes more than a different set of
+# unread stories: reading one changes that set too. Rill checks again when
+# every pick is used up, or when enough stories have arrived.
+orientation_is_due <- function(orientation, current_cards, candidates) {
+  if (!length(candidates)) {
+    return(FALSE)
+  }
+  if (
+    is.null(orientation) ||
+      (length(orientation$cards) && !length(current_cards))
+  ) {
+    return(TRUE)
+  }
+  checked <- vapply(
+    orientation$boundary$candidates,
+    \(candidate) as.character(candidate$entry_id),
+    character(1)
+  )
+  # Stories that arrived while Rill was still checking count as well.
+  since <- orientation$evaluated_at - rill_orientation_wall_time_seconds()
+  arrived <- Filter(
+    function(candidate) {
+      !as.character(candidate$entry$entry_id) %in% checked &&
+        as.POSIXct(candidate$entry$inserted_at, tz = "UTC") > since
+    },
+    candidates
+  )
+  length(arrived) >= if (length(current_cards)) 3L else 1L
+}
+
+# Seconds until Rill may check again without being asked.
+orientation_cooldown <- function(store, reader_id, now = Sys.time()) {
+  latest <- store_get_latest_agent_run(store, reader_id, "orientation")
+  if (is.null(latest) || !latest$status %in% c("completed", "failed")) {
+    return(0)
+  }
+  ended_at <- as.POSIXct(latest$terminal_at, tz = "UTC")
+  max(0, 30 * 60 - as.numeric(difftime(now, ended_at, units = "secs")))
 }
 
 orientation_live_themes <- function(themes, candidates, cards) {
@@ -1042,6 +1083,8 @@ orientation_dismissal_event <- function(event, dismissal) {
   event
 }
 
+# Publish against the stories the run looked at. Reading one of them in the
+# meantime only retires that pick (see `orientation_status()`).
 store_complete_orientation_run <- function(
   store,
   orientation,
@@ -1049,32 +1092,8 @@ store_complete_orientation_run <- function(
   usage = list(),
   terminal_reason = "complete",
   deputy_run_id = NULL,
-  finished_at = Sys.time(),
-  allow_cancelling = FALSE
+  finished_at = Sys.time()
 ) {
-  publishable_statuses <- if (isTRUE(allow_cancelling)) {
-    c("running", "cancelling")
-  } else {
-    "running"
-  }
-  run <- store_get_agent_run(
-    store,
-    orientation$reader_id,
-    orientation$agent_run_id
-  )
-  if (
-    is.null(run) ||
-      !identical(run$kind, "orientation") ||
-      !run$status %in% publishable_statuses ||
-      !identical(run$worker_id, worker_id) ||
-      !identical(
-        run$pinned_inputs$boundary_hash,
-        orientation$boundary$hash
-      )
-  ) {
-    return(NULL)
-  }
-
   complete <- function(target_store) {
     owned_run <- store_get_agent_run(
       target_store,
@@ -1084,7 +1103,7 @@ store_complete_orientation_run <- function(
     if (
       is.null(owned_run) ||
         !identical(owned_run$kind, "orientation") ||
-        !owned_run$status %in% publishable_statuses ||
+        !identical(owned_run$status, "running") ||
         !identical(owned_run$worker_id, worker_id) ||
         !identical(
           owned_run$pinned_inputs$boundary_hash,
@@ -1111,20 +1130,6 @@ store_complete_orientation_run <- function(
       )
       orientation$dismissals <- c(orientation$dismissals, carried)
     }
-    candidate_limit <- as.integer(
-      owned_run$pinned_inputs$candidate_limit %||%
-        orientation$boundary$candidate_count %||%
-        orientation_candidate_limit()
-    )
-    current_boundary <- orientation_boundary(orientation_candidates(
-      target_store,
-      orientation$reader_id,
-      limit = candidate_limit,
-      include_text = FALSE
-    ))
-    if (!identical(current_boundary$hash, orientation$boundary$hash)) {
-      return(NULL)
-    }
     orientation$evaluated_at <- as.POSIXct(finished_at, tz = "UTC")
     orientation$updated_at <- orientation$evaluated_at
     validate_orientation(target_store, orientation)
@@ -1149,15 +1154,10 @@ store_complete_orientation_run <- function(
 
   if (identical(store$mode, "postgres")) {
     return(pool::poolWithTransaction(store$pool, function(connection) {
-      DBI::dbExecute(
-        connection,
-        "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"
-      )
-      transaction_store <- structure(
+      complete(structure(
         list(mode = "postgres", pool = connection),
         class = "rill_store"
-      )
-      complete(transaction_store)
+      ))
     }))
   }
 

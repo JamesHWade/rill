@@ -8,34 +8,27 @@ orientation_server <- function(
   selected_id,
   refresh_tick,
   library_state_tick,
-  bump_refresh,
-  orientation_control,
-  orientation_attempted_boundary
+  bump_refresh
 ) {
   orientation_preparing <- shiny::reactiveVal(FALSE)
   orientation_failure <- shiny::reactiveVal(NULL)
   orientation_destination_tick <- shiny::reactiveVal(0L)
   orientation_destination_poll_token <- NULL
   orientation_poll_token <- NULL
-  orientation_retry_cancel <- NULL
+  next_check <- shiny::reactiveVal(NULL)
+  unwatch <- \() NULL
+  # The Reader just turned Orientation on, so don't make them wait.
+  reader_asked <- FALSE
 
-  schedule_orientation_retry <- function(delay = 2) {
-    if (is.function(orientation_retry_cancel)) {
-      return(invisible(NULL))
+  shiny::observe({
+    shiny::req(next_check())
+    wait <- as.numeric(difftime(next_check(), Sys.time(), units = "secs"))
+    if (wait > 0) {
+      return(shiny::invalidateLater(ceiling(wait * 1000), session))
     }
-    orientation_retry_cancel <<- later::later(
-      rill_session_callback(session, function() {
-        orientation_retry_cancel <<- NULL
-        if (!session$isClosed()) {
-          orientation_attempted_boundary(NULL)
-          bump_refresh()
-        }
-        NULL
-      }),
-      delay = delay
-    )
-    invisible(NULL)
-  }
+    next_check(NULL)
+    bump_refresh()
+  })
 
   orientation_destination_status <- shiny::reactive({
     orientation_destination_tick()
@@ -63,33 +56,11 @@ orientation_server <- function(
     )
   }
 
-  cancel_active_orientation <- function(reason) {
-    active <- store_get_active_agent_run(store, actor_id)
-    if (is.null(active) || !identical(active$kind, "orientation")) {
-      return(invisible(NULL))
+  cancel_active_orientation <- function() {
+    live <- live_agent_run(store, actor_id, "orientation")
+    if (!is.null(live)) {
+      live$stop("orientation_disabled")
     }
-    cancelling <- store_request_agent_run_cancel(
-      store,
-      reader_id = actor_id,
-      run_id = active$run_id
-    )
-    signalled <- if (
-      !is.null(cancelling) &&
-        identical(cancelling$status, "cancelling")
-    ) {
-      rill_signal_orientation_interrupt(cancelling$run_id, reason)
-    } else {
-      FALSE
-    }
-    control <- shiny::isolate(orientation_control())
-    if (
-      !isTRUE(signalled) &&
-        !is.null(control) &&
-        identical(control$run$run_id %||% NULL, active$run_id)
-    ) {
-      try(control$interrupt(reason), silent = TRUE)
-    }
-    invisible(cancelling)
   }
 
   shiny::observe({
@@ -106,7 +77,7 @@ orientation_server <- function(
     orientation_destination_poll_token <<- token
     if (!is.null(previous) && !identical(token, previous)) {
       if (!isTRUE(state$enabled)) {
-        cancel_active_orientation("orientation_disabled")
+        cancel_active_orientation()
       }
       orientation_destination_tick(
         shiny::isolate(orientation_destination_tick()) + 1L
@@ -139,22 +110,45 @@ orientation_server <- function(
     }
   })
 
+  # Another session of the same Reader may have started this run, and it
+  # finishes even when every session has gone.
+  follow_orientation <- function(live) {
+    unwatch()
+    orientation_preparing(TRUE)
+    orientation_failure(NULL)
+    unwatch <<- live$watch(
+      on_change = rill_session_callback(session, function(run) {
+        if (!agent_run_ended(run)) {
+          return(NULL)
+        }
+        unwatch()
+        orientation_preparing(FALSE)
+        if (run$status %in% c("failed", "interrupted")) {
+          orientation_failure(live$error %||% orientation_failure_message(run))
+        }
+        bump_refresh()
+      })
+    )
+  }
+
   start_orientation_maintenance <- function(
-    retry_id = orientation_automatic_retry_id()
+    retry_id = orientation_automatic_retry_id(),
+    asked = reader_asked
   ) {
     destination <- tryCatch(
       orientation_destination_state(store, actor_id, config),
       error = \(error) NULL
     )
-    if (is.null(destination) || !isTRUE(destination$enabled)) {
+    if (
+      is.null(destination) ||
+        !isTRUE(destination$enabled) ||
+        orientation_preparing()
+    ) {
       return(invisible(NULL))
     }
-    current_control <- shiny::isolate(orientation_control())
-    if (
-      !is.null(current_control) &&
-        identical(current_control$status, "running")
-    ) {
-      return(invisible(current_control))
+    live <- live_agent_run(store, actor_id, "orientation")
+    if (!is.null(live)) {
+      return(invisible(follow_orientation(live)))
     }
     prepared <- tryCatch(
       prepare_orientation_documents(store, actor_id),
@@ -170,17 +164,23 @@ orientation_server <- function(
       return(invisible(NULL))
     }
     state <- orientation_status(store, actor_id)
-    boundary_hash <- state$boundary$hash
-    if (!isTRUE(state$due)) {
+    if (!state$due) {
       orientation_failure(NULL)
       return(invisible(NULL))
     }
-    if (identical(orientation_attempted_boundary(), boundary_hash)) {
+    wait <- if (asked) 0 else orientation_cooldown(store, actor_id)
+    if (wait > 0) {
+      latest <- store_get_latest_agent_run(store, actor_id, "orientation")
+      if (
+        identical(latest$status, "failed") && is.null(orientation_failure())
+      ) {
+        orientation_failure(orientation_failure_message(latest))
+      }
+      next_check(Sys.time() + wait)
       return(invisible(NULL))
     }
+    reader_asked <<- FALSE
 
-    orientation_attempted_boundary(boundary_hash)
-    orientation_preparing(TRUE)
     orientation_failure(NULL)
     span <- telemetry_start(
       "orientation.maintain",
@@ -218,7 +218,6 @@ orientation_server <- function(
           diagnostics$attributes(control)
         )
       )
-      orientation_preparing(FALSE)
       telemetry_log(
         "warn",
         "orientation.start_failed",
@@ -226,18 +225,11 @@ orientation_server <- function(
       )
       return(invisible(NULL))
     }
-    control$session_token <- rill_id(
-      "orientation-control",
-      session_id,
-      control$run$run_id %||% boundary_hash,
-      stats::runif(1)
-    )
-    orientation_control(control)
-    if (!identical(control$status, "running") || is.null(control$promise)) {
+    if (is.null(control$promise)) {
       if (control$status %in% c("failed", "cancelled", "interrupted")) {
-        orientation_failure(orientation_failure_message(
-          control$run$terminal_reason %||% control$status
-        ))
+        orientation_failure(orientation_failure_message(control$run))
+      } else if (identical(control$status, "busy")) {
+        next_check(Sys.time() + 60)
       }
       finish_trace(
         attributes = list(
@@ -245,101 +237,53 @@ orientation_server <- function(
           "orientation.execution_started" = FALSE
         )
       )
-      orientation_preparing(FALSE)
-      orientation_control(NULL)
-      if (control$status %in% c("busy", "running")) {
-        schedule_orientation_retry()
-      } else if (identical(control$status, "boundary_changed")) {
-        schedule_orientation_retry(delay = 0)
-      }
       return(invisible(control))
     }
 
-    settle <- function(value = NULL, error = NULL) {
-      run_status <- value$run$status %||% "stopped"
-      outcome <- if (!is.null(error)) {
-        "failed"
-      } else if (run_status %in% c("failed", "cancelled", "interrupted")) {
-        run_status
-      } else if (
-        identical(run_status, "completed") &&
-          identical(value$run$run_id, control$run$run_id) &&
-          identical(value$orientation$agent_run_id, control$run$run_id)
-      ) {
-        "published"
-      } else {
-        "stopped"
-      }
-      finish_trace(
-        status = if (identical(outcome, "failed")) "error" else "ok",
-        attributes = c(
-          list(
-            "orientation.outcome" = outcome,
-            "orientation.execution_started" = TRUE,
-            "orientation.card_count" = if (identical(outcome, "published")) {
-              length(value$orientation$cards)
-            }
-          ),
-          diagnostics$attributes(error)
-        )
-      )
-      if (session$isClosed()) {
-        return(value)
-      }
-      current_control <- shiny::isolate(orientation_control())
-      if (
-        is.null(current_control) ||
-          !identical(
-            current_control$session_token,
-            control$session_token
-          )
-      ) {
-        return(value)
-      }
-      orientation_preparing(FALSE)
-      orientation_control(NULL)
-      if (outcome %in% c("failed", "cancelled", "interrupted")) {
-        orientation_failure(
-          diagnostics$error() %||%
-            error %||%
-            orientation_failure_message(
-              value$run$terminal_reason %||% outcome
-            )
-        )
-      } else {
-        orientation_failure(NULL)
-      }
-      bump_refresh()
-      value
-    }
-    promises::then(
-      control$promise,
-      onFulfilled = settle,
-      onRejected = function(error) {
+    follow_orientation(control$live)
+    promises::then(control$promise, function(ended) {
+      failed <- !is.null(ended$error)
+      if (failed) {
         telemetry_log(
           "warn",
           "orientation.maintenance_failed",
-          diagnostics$attributes(error)
+          diagnostics$attributes(ended$error)
         )
-        settle(NULL, error = error)
       }
-    )
+      finish_trace(
+        status = if (failed) "error" else "ok",
+        attributes = c(
+          list(
+            "orientation.outcome" = if (is.null(ended$orientation)) {
+              ended$run$status
+            } else {
+              "published"
+            },
+            "orientation.execution_started" = TRUE,
+            "orientation.card_count" = if (!is.null(ended$orientation)) {
+              length(ended$orientation$cards)
+            }
+          ),
+          diagnostics$attributes(ended$error)
+        )
+      )
+      NULL
+    })
     invisible(control)
   }
 
   retry_orientation <- function() {
-    if (is.null(shiny::isolate(orientation_failure()))) {
-      return(invisible(NULL))
-    }
-    orientation_attempted_boundary(NULL)
-    start_orientation_maintenance(
-      retry_id = rill_id(
-        "orientation-reader-retry",
-        session_id,
-        utc_now(),
-        stats::runif(1)
+    if (!is.null(orientation_failure())) {
+      start_orientation_maintenance(
+        retry_id = rill_id(
+          "orientation-reader-retry",
+          session_id,
+          utc_now(),
+          stats::runif(1)
+        ),
+        asked = TRUE
       )
-    )
+    }
   }
   shiny::observeEvent(
     input$retry_orientation,
@@ -360,7 +304,7 @@ orientation_server <- function(
       destination <- orientation_destination_status()
       orientation_state()
       if (isTRUE(destination$enabled)) {
-        start_orientation_maintenance()
+        shiny::isolate(start_orientation_maintenance())
       }
     })
   }
@@ -404,6 +348,7 @@ orientation_server <- function(
         enabled = TRUE,
         config = config
       )
+      reader_asked <<- TRUE
       orientation_destination_tick(orientation_destination_tick() + 1L)
       bump_refresh()
       focus_orientation_destination()
@@ -430,7 +375,7 @@ orientation_server <- function(
       }
       shiny::removeModal()
       orientation_destination_tick(orientation_destination_tick() + 1L)
-      orientation_attempted_boundary(NULL)
+      reader_asked <<- TRUE
       bump_refresh()
       focus_orientation_destination()
     },
@@ -447,7 +392,7 @@ orientation_server <- function(
         config = config
       )
       orientation_destination_tick(orientation_destination_tick() + 1L)
-      cancel_active_orientation("orientation_disabled")
+      cancel_active_orientation()
       bump_refresh()
       focus_orientation_destination()
     },
@@ -460,11 +405,6 @@ orientation_server <- function(
     preparing = orientation_preparing,
     display_failure = orientation_display_failure,
     failure = orientation_failure,
-    close = function() {
-      if (is.function(orientation_retry_cancel)) {
-        try(orientation_retry_cancel(), silent = TRUE)
-        orientation_retry_cancel <<- NULL
-      }
-    }
+    close = \() unwatch()
   )
 }

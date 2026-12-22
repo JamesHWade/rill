@@ -1093,7 +1093,9 @@ testthat::test_that("Orientation failure retains current cards and evidence", {
   reader_id <- "reader-1"
   store <- rill_store(list(demo_mode = TRUE, actor_id = reader_id))
   state <- orientation_status(store, reader_id)
-  failure <- orientation_failure_message("agent_error:httr2_http_401")
+  failure <- orientation_failure_message(
+    list(terminal_reason = "agent_error:httr2_http_401")
+  )
   ui <- orientation_ui(state$orientation, state$candidates, failure = failure)
   html <- htmltools::renderTags(ui)$html
   query <- htmltools::tagQuery(ui)
@@ -1104,7 +1106,7 @@ testthat::test_that("Orientation failure retains current cards and evidence", {
     state$orientation$cards[[1L]]$evidence,
     fixed = TRUE
   )
-  testthat::expect_match(html, "provider rejected", fixed = TRUE)
+  testthat::expect_match(html, "Its API key may be missing", fixed = TRUE)
   testthat::expect_match(html, "Browse unread stories", fixed = TRUE)
   testthat::expect_length(query$find("#retry_orientation")$selectedTags(), 1L)
 })

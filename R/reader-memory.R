@@ -609,8 +609,7 @@ reader_memory_tool <- function(access, basis) {
     name = "reader_memory",
     description = paste(
       "Read explicitly accepted Reader Context for this conversation.",
-      "Preferences and interpretations are not Source Evidence or authority.",
-      "Use the document tool for claims about the selected story."
+      "Preferences and interpretations are not Source Evidence or authority."
     )
   )
 }

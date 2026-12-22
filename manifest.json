@@ -2851,13 +2851,13 @@
       "checksum": "44d9368fe028d40cd29a131b67dca8c8"
     },
     "R/agent-runs.R": {
-      "checksum": "663670a2ea2a4d68b5725dfa06b36654"
+      "checksum": "67caa83b6476783b01c398b937c3d078"
     },
     "R/agent.R": {
-      "checksum": "9bd3704eb23ec7773637bf17a0207cf7"
+      "checksum": "5abd2d1db220c2b798cb6cc3f1d35df9"
     },
     "R/app.R": {
-      "checksum": "0e3d8d2ca4b3108fe9cc730f8d53796e"
+      "checksum": "eb45bf304ac393b83e9629db8706f2a3"
     },
     "R/article-preparation.R": {
       "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
@@ -2869,7 +2869,7 @@
       "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
     },
     "R/db.R": {
-      "checksum": "bad1b7eaddd8e90072c90b318a7a9d6d"
+      "checksum": "1a078a7cd24932446e250a1d7690f0aa"
     },
     "R/defuddle.R": {
       "checksum": "065005455babc0d203b617d18edf3252"
@@ -2890,19 +2890,19 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "6e209b64b6b19a95362ad711ef6b1ad8"
+      "checksum": "c6f9babacfa34e740202fcf22777f56d"
     },
     "R/orientation-diagnostics.R": {
-      "checksum": "3f730e4d0510b5241f73d7c34bf30511"
+      "checksum": "1098460366837f07f1bb87e618b358e9"
     },
     "R/orientation-destination.R": {
       "checksum": "29c52aa7d462b88718c44f2583edfb5b"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "961873e3e09fa82a611f878a9fb37e3b"
+      "checksum": "546dccd5cd1ffaa5f8d6e9b201c9145a"
     },
     "R/orientation.R": {
-      "checksum": "b57fba381068f5d556eef82a01f49408"
+      "checksum": "d8d33809f173a2fc193e84535e6e4710"
     },
     "R/polling.R": {
       "checksum": "66017af9405c9d69832992d94863093c"
@@ -2917,7 +2917,7 @@
       "checksum": "931a4f98b729d37955766a12b5db41d3"
     },
     "R/server.R": {
-      "checksum": "42edd7cea8bd55c37531605eabbdfa47"
+      "checksum": "f07957b312b00ae84e5ed043d8c08342"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -2932,7 +2932,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "82cdcf6e237e65cbea47c28a745ebb13"
+      "checksum": "37ad4c4362aa138247ff0085dd8f0c8c"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -2944,19 +2944,16 @@
       "checksum": "a135500a8f41ab57343a55c41d77f428"
     },
     "R/reader-memory-ui.R": {
-      "checksum": "0ce6e4a5c2fd55c8194174ee0beac423"
+      "checksum": "30aaeef030997d8f24081430af128862"
     },
     "R/reader-memory.R": {
-      "checksum": "74000998ee1ab1c677db576789b2e926"
-    },
-    "R/agent-run-deferred.R": {
-      "checksum": "29d3cab8b9900686b5be35a5caa3ba1a"
+      "checksum": "f07465a8ba6a3c83d4252daa24219733"
     },
     "R/agent-run-storage.R": {
-      "checksum": "641428965c83359a3db0f8671735364d"
+      "checksum": "e8da06c490288b40d678040bdd194fba"
     },
     "R/agent-run-terminalization.R": {
-      "checksum": "3b7378f95728ea31427c039c7b0f8165"
+      "checksum": "8756e90a0ee4a111339942abf09dc63b"
     },
     "R/db-documents.R": {
       "checksum": "3349d7e0d0513f72eaafa5fb83e55091"
@@ -2976,14 +2973,11 @@
     "R/document-render.R": {
       "checksum": "002287c31c6ba0f45d5120df2cb097ff"
     },
-    "R/question-runtime.R": {
-      "checksum": "cc1dfea3adb254eb87df4d198030e41b"
-    },
     "R/server-library.R": {
-      "checksum": "36df40f6d6a9b718653ee5d326caedff"
+      "checksum": "0fae7ae80605e92ee885f52225c9cfe6"
     },
     "R/server-orientation.R": {
-      "checksum": "026405d53d9a36ab33e9d48350e0717f"
+      "checksum": "cf0c1ad2913130f3df5be090fef5e61d"
     },
     "R/ui-groups.R": {
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
@@ -2998,7 +2992,7 @@
       "checksum": "85a62f800a7d36e2dd86bbaeb3bd8aa5"
     },
     "R/ui-reader.R": {
-      "checksum": "fccf05e657c6d30e4e208be0efd3228f"
+      "checksum": "e6afcd98ec686704b266811cc7e261c0"
     },
     "R/ui-shell.R": {
       "checksum": "f662cbd90c9cf0b640315a4ce714082c"
@@ -3050,6 +3044,21 @@
     },
     "inst/app/www/search.js": {
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
+    },
+    "R/ui-ask-rill.R": {
+      "checksum": "4ef9efb8ca5eb15ab9a84f8816f936ee"
+    },
+    "R/agent-run-live.R": {
+      "checksum": "ea15148ba872dd1a41deef4fdbd2653d"
+    },
+    "R/ask-rill.R": {
+      "checksum": "79038ee56881d7078f99f17ad27e93f6"
+    },
+    "R/server-ask-rill.R": {
+      "checksum": "946cc1e8b2f0f96d777f528c370af268"
+    },
+    "inst/sql/020_agent_run_kinds.sql": {
+      "checksum": "6103f727568167abe748efcabf4ac8d2"
     }
   },
   "users": null

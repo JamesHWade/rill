@@ -1,0 +1,337 @@
+testthat::test_that("an answer is what the model says after its last tool call", {
+  chunks <- list(
+    ellmer::ContentText("Let me check. "),
+    ellmer::ContentToolRequest("1", "reader_memory"),
+    ellmer::ContentToolResult("done"),
+    ellmer::ContentText("The author "),
+    ellmer::ContentThinking("Hmm."),
+    ellmer::ContentText("disagrees.")
+  )
+  testthat::expect_identical(
+    Reduce(answer_text_with, chunks, ""),
+    "The author disagrees."
+  )
+})
+
+testthat::test_that("an answer that finished before a limit tripped counts", {
+  result <- function(stop_reason, finish_reason) {
+    list(
+      stop_reason = stop_reason,
+      turns = list(ellmer::AssistantTurn("Yes.", finish_reason = finish_reason))
+    )
+  }
+  cases <- list(
+    list("complete", "success", "Yes.", "complete", TRUE),
+    list("complete", "max_tokens", "Yes.", "max_tokens", TRUE),
+    list("complete", "success", " ", "empty_answer", FALSE),
+    list("total_token_limit", "success", "Yes.", "total_token_limit", TRUE),
+    list("total_token_limit", "tool_use", "Yes.", "total_token_limit", FALSE),
+    list("reader_cancelled", "success", "Yes.", "reader_cancelled", FALSE)
+  )
+  for (case in cases) {
+    testthat::expect_identical(
+      answer_ending(result(case[[1L]], case[[2L]]), NULL, case[[3L]]),
+      list(reason = case[[4L]], finished = case[[5L]])
+    )
+  }
+})
+
+testthat::test_that("a failed answer keeps the class of the error behind it", {
+  error <- rlang::error_cnd("httr2_http_401", message = "HTTP 401.")
+  testthat::expect_identical(
+    answer_ending(list(stop_reason = "error"), error, "Half")$reason,
+    "provider_error:httr2_http_401"
+  )
+  testthat::expect_identical(
+    answer_ending(NULL, NULL, "")$reason,
+    "no_result"
+  )
+  # A limit is a better explanation than the error it causes.
+  testthat::expect_identical(
+    answer_ending(list(stop_reason = "request_limit"), error, "Half")$reason,
+    "request_limit"
+  )
+})
+
+testthat::test_that("each way a run can end has its own explanation", {
+  reasons <- c(
+    "provider_error:httr2_http_401",
+    "provider_error:httr2_http_404",
+    "provider_error:httr2_http_429",
+    "provider_error:httr2_http_503",
+    "provider_error:httr2_http_400",
+    "provider_error:httr2_failure",
+    "interrupt_unconfirmed:wall_time_limit",
+    "setup_error:rlang_error",
+    "max_tokens",
+    "wall_time_limit",
+    "total_token_limit",
+    "process_restarted",
+    "not_saved",
+    "empty_answer",
+    "private-provider-value"
+  )
+  explain <- function(reason) {
+    agent_run_explanation(list(
+      terminal_reason = reason,
+      pinned_inputs = list(data_destination = "OpenAI at api.openai.com")
+    ))
+  }
+  testthat::expect_snapshot(
+    cat(paste0(reasons, "\n  ", vapply(reasons, explain, "")), sep = "\n")
+  )
+})
+
+testthat::test_that("a question pins its inputs, streams, and keeps its answer", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  provenance <- list(card_id = "card")
+
+  asked <- ask_rill(
+    store,
+    config,
+    reader_id = config$actor_id,
+    session_id = "session",
+    document = document,
+    question = "What is the main point?",
+    request_key = "first",
+    orientation_selection = provenance
+  )
+  testthat::expect_identical(asked$run$status, "running")
+  testthat::expect_identical(asked$new_conversation, FALSE)
+  testthat::expect_length(fakes$latest()$asked, 0L)
+
+  wait_until(\() length(fakes$latest()$asked) > 0L)
+  fakes$latest()$say("It is ")
+  fakes$latest()$say("this.")
+  wait_until(\() identical(asked$live$text, "It is this."))
+  fakes$latest()$end()
+  wait_until(asked$live$ended)
+
+  run <- store_get_agent_run(store, config$actor_id, asked$run$run_id)
+  pinned <- run$pinned_inputs
+  testthat::expect_identical(run$status, "completed")
+  testthat::expect_identical(run$response_text, "It is this.")
+  testthat::expect_identical(run$deputy_run_id, "deputy-run")
+  testthat::expect_identical(run$usage$requests, 1L)
+  testthat::expect_identical(
+    fakes$latest()$run_context$rill_agent_run_id,
+    run$run_id
+  )
+  testthat::expect_identical(pinned$submission_id, run$request_key)
+  testthat::expect_identical(pinned$question, "What is the main point?")
+  testthat::expect_identical(
+    pinned$document_content_hash,
+    document$content_hash
+  )
+  testthat::expect_identical(pinned$document_record_hash, document$record_hash)
+  testthat::expect_identical(
+    pinned$research_scope,
+    list(kind = "selected_document", document_ids = document$document_id)
+  )
+  testthat::expect_identical(pinned$orientation_selection, provenance)
+  testthat::expect_identical(
+    pinned$data_destination,
+    "OpenAI at api.openai.com"
+  )
+  testthat::expect_identical(
+    pinned$data_destination_id,
+    rill_agent_data_destination_details("openai")$id
+  )
+  testthat::expect_identical(pinned$limits, rill_agent_run_limits())
+  testthat::expect_identical(pinned$history_run_ids, list())
+
+  again <- ask_rill(
+    store,
+    config,
+    reader_id = config$actor_id,
+    session_id = "session",
+    document = document,
+    question = "What is the main point?",
+    request_key = "first"
+  )
+  testthat::expect_identical(again$run$run_id, run$run_id)
+  testthat::expect_null(again$live)
+  testthat::expect_length(fakes$agents, 1L)
+})
+
+testthat::test_that("a question continues the conversation about its Document", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  documents <- store$memory$documents[1:2]
+  fakes <- local_fake_reader_agents()
+  ask <- function(question, document = documents[[1L]], answer = NULL, ...) {
+    asked <- ask_rill(
+      store,
+      config,
+      reader_id = config$actor_id,
+      session_id = "session",
+      document = document,
+      question = question,
+      request_key = rill_id(question, stats::runif(1)),
+      ...
+    )
+    if (!is.null(answer)) {
+      fakes$latest()$say(answer)
+      fakes$latest()$end()
+    } else {
+      fakes$latest()$fail()
+    }
+    wait_until(asked$live$ended)
+    asked
+  }
+  said <- function(agent) {
+    vapply(agent$turns, \(turn) turn@text, character(1))
+  }
+
+  first <- ask("Who wrote it?", answer = "Ada.")
+  ask("Elsewhere?", documents[[2L]], answer = "Yes.")
+  failed <- ask("And when?")
+  testthat::expect_identical(
+    said(fakes$latest()),
+    c("Who wrote it?", "Ada.")
+  )
+  testthat::expect_identical(
+    failed$run$pinned_inputs$history_run_ids,
+    list(first$run$run_id)
+  )
+
+  ask("Where?", answer = "London.")
+  retried <- ask(
+    "And when?",
+    answer = "1843.",
+    retry_of = store_get_agent_run(
+      store,
+      config$actor_id,
+      failed$run$run_id
+    )
+  )
+  testthat::expect_identical(retried$run$retry_of_run_id, failed$run$run_id)
+  testthat::expect_identical(
+    retried$run$pinned_inputs,
+    failed$run$pinned_inputs
+  )
+  testthat::expect_identical(
+    said(fakes$latest()),
+    c("Who wrote it?", "Ada.")
+  )
+
+  config$agent_model <- "anthropic/another-model"
+  moved <- ask("Why?", answer = "Because.")
+  testthat::expect_null(fakes$latest()$turns)
+  testthat::expect_identical(moved$new_conversation, TRUE)
+})
+
+testthat::test_that("a long conversation sends only its latest part", {
+  exchange <- function(run_id, bytes, destination = "here") {
+    list(
+      run_id = run_id,
+      response_text = strrep("x", bytes),
+      pinned_inputs = list(question = "", data_destination_id = destination)
+    )
+  }
+  now <- list(data_destination_id = "here")
+  ids <- \(runs) vapply(question_history(runs, now), `[[`, "", "run_id")
+
+  testthat::expect_identical(
+    ids(list(exchange("a", 30000), exchange("b", 20000), exchange("c", 20000))),
+    c("b", "c")
+  )
+  testthat::expect_identical(
+    ids(list(exchange("a", 1), exchange("b", 1, "there"), exchange("c", 1))),
+    "c"
+  )
+  testthat::expect_identical(ids(list(exchange("a", 50000))), character())
+})
+
+testthat::test_that("an agent that can't be set up leaves a failed run behind", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  testthat::local_mocked_bindings(
+    rill_reader_agent = \(...) rlang::abort("No key.", class = "test_no_key")
+  )
+  asked <- ask_rill(
+    store,
+    config,
+    reader_id = config$actor_id,
+    session_id = "session",
+    document = store$memory$documents[[1L]],
+    question = "Why?",
+    request_key = "first"
+  )
+  testthat::expect_identical(asked$run$status, "failed")
+  testthat::expect_identical(
+    asked$run$terminal_reason,
+    "setup_error:test_no_key"
+  )
+  testthat::expect_s3_class(asked$error, "test_no_key")
+  testthat::expect_null(asked$live)
+})
+
+testthat::test_that("a retry is refused once its conditions have changed", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  config$agent_model <- "openai/gpt-test"
+  store <- rill_store(config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  ask <- function(memory_access = NULL, retry_of = NULL) {
+    ask_rill(
+      store,
+      config,
+      reader_id = config$actor_id,
+      session_id = "session",
+      document = document,
+      question = "Why?",
+      request_key = rill_id("ask", stats::runif(1)),
+      retry_of = retry_of,
+      memory_access = memory_access
+    )
+  }
+  fail <- function(asked) {
+    force(asked)
+    fakes$latest()$fail()
+    wait_until(asked$live$ended)
+    asked$live$run
+  }
+  access <- reader_memory_access(store, config$actor_id)
+  saved <- reader_memory_accept(
+    access,
+    reader_memory_propose(access, "An accepted preference")
+  )
+  without_memory <- fail(ask())
+  with_memory <- fail(ask(access))
+  runs <- length(store$memory$agent_runs)
+
+  testthat::expect_error(
+    ask(access, retry_of = without_memory),
+    class = "rill_agent_memory_changed"
+  )
+  testthat::expect_error(
+    ask(retry_of = with_memory),
+    class = "rill_agent_memory_changed"
+  )
+  reader_memory_archive(
+    access,
+    saved$memory_id,
+    saved$decision$id,
+    "another-session"
+  )
+  testthat::expect_error(
+    ask(access, retry_of = with_memory),
+    class = "rill_agent_memory_changed"
+  )
+  testthat::expect_length(fakes$agents, 2L)
+
+  config$agent_model <- "anthropic/another-model"
+  testthat::expect_error(
+    ask(retry_of = without_memory),
+    class = "rill_agent_runtime_changed"
+  )
+  testthat::expect_length(store$memory$agent_runs, runs)
+})

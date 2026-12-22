@@ -1,0 +1,408 @@
+# The Ask Rill panel in one browser session.
+
+append_chat_message <- function(
+  session,
+  text,
+  chunk,
+  operation = "append",
+  role = "assistant"
+) {
+  shinychat::chat_append_message(
+    "reader_chat",
+    list(role = role, content = text),
+    chunk = chunk,
+    operation = operation,
+    session = session
+  )
+}
+
+reader_chat_say <- function(session, text, role = "assistant") {
+  append_chat_message(session, text, chunk = FALSE, role = role)
+}
+
+# One message that grows. shinychat keeps its composer locked until the
+# message is closed.
+reader_chat_stream <- function(session) {
+  shown <- ""
+  open <- TRUE
+  append_chat_message(session, "", "start")
+  list(
+    update = function(text) {
+      if (!open || identical(text, shown)) {
+        return(invisible(NULL))
+      }
+      if (startsWith(text, shown)) {
+        append_chat_message(session, substring(text, nchar(shown) + 1L), TRUE)
+      } else {
+        append_chat_message(session, text, TRUE, "replace")
+      }
+      shown <<- text
+      invisible(NULL)
+    },
+    close = function() {
+      if (open) {
+        open <<- FALSE
+        append_chat_message(session, "", "end")
+      }
+      invisible(NULL)
+    }
+  )
+}
+
+clear_reader_chat <- function(session) {
+  # `greeting = TRUE` would also remove the greeting, and Rill has no
+  # chat_server() to send it again.
+  shinychat::chat_clear("reader_chat", session = session)
+}
+
+return_reader_question <- function(session, question) {
+  shinychat::update_chat_user_input(
+    "reader_chat",
+    value = question,
+    session = session
+  )
+}
+
+# The panel follows the open Document: it shows that Document's questions and
+# answers, and joins an answer that is still on its way. Leaving a story only
+# stops watching. The answer finishes, and is there on return.
+#
+# `document()` is the open Document, and may fail when no story is open.
+# `orientation_selection()` is what led the Reader to it.
+#
+# The result is a list:
+# * `run()`: the newest question about the open Document, or NULL.
+# * `last_answer()`: the Reader's newest finished answer, or NULL. Call it with
+#   NULL to forget an answer whose Document is gone.
+# * `resume()`: the Document to open on a fresh visit, or NULL.
+# * `partial(run_id)`: what this session saw of an answer that never finished.
+ask_rill_server <- function(
+  input,
+  output,
+  session,
+  config,
+  store,
+  reader_id,
+  session_id,
+  document,
+  orientation_selection = \() NULL,
+  memory_access = NULL
+) {
+  in_session <- \(callback) rill_session_callback(session, callback)
+  run <- shiny::reactiveVal(NULL)
+  elsewhere <- shiny::reactiveVal(NULL)
+  last_answer <- shiny::reactiveVal(NULL)
+  shown_document_id <- NULL
+  unwatch <- \() NULL
+  close_answer <- \() NULL
+  partials <- list()
+  request_count <- 0L
+
+  read_ledger <- function(code, default = NULL) {
+    tryCatch(code, error = function(error) {
+      telemetry_log(
+        "warn",
+        "agent_run.read_failed",
+        list("error.type" = class(error)[[1L]])
+      )
+      default
+    })
+  }
+  document_for <- function(run) {
+    read_ledger(store_get_document_by_id(
+      store,
+      reader_id,
+      run$pinned_inputs$document_id
+    ))
+  }
+  live_question <- \() live_agent_run(store, reader_id, "question")
+
+  newest_answer <- read_ledger(store_get_latest_agent_run(
+    store,
+    reader_id,
+    "question",
+    status = "completed"
+  ))
+  if (!is.null(newest_answer) && !is.null(document_for(newest_answer))) {
+    last_answer(newest_answer)
+  }
+
+  leave <- function() {
+    unwatch()
+    close_answer()
+    unwatch <<- close_answer <<- \() NULL
+  }
+
+  watch_here <- function(live) {
+    answer <- reader_chat_stream(session)
+    close_answer <<- answer$close
+    unwatch <<- live$watch(
+      on_text = in_session(answer$update),
+      on_change = in_session(function(current) {
+        run(current)
+        if (!agent_run_ended(current)) {
+          return(NULL)
+        }
+        if (identical(current$status, "completed")) {
+          last_answer(current)
+        } else if (nzchar(live$text)) {
+          partials[[current$run_id]] <<- live$text
+        } else {
+          answer$update("*No answer.*")
+        }
+        leave()
+      })
+    )
+    run(live$run)
+    answer$update(live$text)
+  }
+
+  watch_elsewhere <- function(live) {
+    title <- document_for(live$run)$title %||% "another story"
+    elsewhere(list(title = title, run_id = live$run$run_id))
+    unwatch <<- live$watch(
+      on_change = in_session(function(current) {
+        if (!agent_run_ended(current)) {
+          return(NULL)
+        }
+        leave()
+        elsewhere(NULL)
+        if (identical(current$status, "completed")) {
+          last_answer(current)
+          shiny::showNotification(
+            ask_rill_ready_ui(title),
+            type = "message",
+            duration = 10
+          )
+        }
+      })
+    )
+  }
+
+  # A run the ledger calls active but nobody is working on was lost with its
+  # process.
+  settle_lost_run <- function(lost) {
+    read_ledger(
+      store_interrupt_agent_run(
+        store,
+        reader_id = reader_id,
+        run_id = lost$run_id,
+        worker_id = lost$worker_id,
+        terminal_reason = "process_restarted"
+      )
+    ) %||%
+      lost
+  }
+
+  show_document <- function(document) {
+    if (identical(document$document_id, shown_document_id)) {
+      return(invisible(NULL))
+    }
+    leave()
+    if (!is.null(shown_document_id)) {
+      clear_reader_chat(session)
+    }
+    shown_document_id <<- document$document_id
+    run(NULL)
+    elsewhere(NULL)
+    live <- live_question()
+    asked <- if (!is.null(document)) {
+      read_ledger(
+        store_list_question_agent_runs(store, reader_id, document$document_id),
+        list()
+      )
+    }
+    for (past in asked) {
+      newest <- identical(past, asked[[length(asked)]])
+      answered <- identical(past$status, "completed")
+      if (!answered && !newest) {
+        next
+      }
+      reader_chat_say(session, past$pinned_inputs$question, role = "user")
+      if (answered) {
+        reader_chat_say(session, past$response_text %||% "*No answer.*")
+      }
+      if (newest) {
+        if (identical(past$run_id, live$run$run_id)) {
+          watch_here(live)
+          return(invisible(NULL))
+        }
+        run(if (agent_run_ended(past)) past else settle_lost_run(past))
+      }
+    }
+    if (!is.null(live)) {
+      watch_elsewhere(live)
+    }
+    invisible(NULL)
+  }
+
+  open_document <- shiny::reactive({
+    tryCatch(document(), error = \(error) NULL)
+  })
+  shiny::observe({
+    current <- open_document()
+    shiny::isolate(show_document(current))
+  })
+
+  # Show the conversation as it now stands, and hand the question back.
+  refuse <- function(question, document) {
+    shown_document_id <<- NULL
+    clear_reader_chat(session)
+    show_document(document)
+    return_reader_question(session, question)
+    shiny::showNotification(
+      "Rill is still answering your last question. Wait for it, or stop it.",
+      type = "message"
+    )
+    invisible(NULL)
+  }
+
+  ask <- function(question, document, request_key, retry_of = NULL) {
+    live <- live_question()
+    if (!is.null(live) && !identical(live$run$request_key, request_key)) {
+      return(refuse(question, document))
+    }
+    asked <- tryCatch(
+      ask_rill(
+        store,
+        config,
+        reader_id = reader_id,
+        session_id = session_id,
+        document = document,
+        question = question,
+        request_key = request_key,
+        retry_of = retry_of,
+        memory_access = memory_access,
+        orientation_selection = orientation_selection()
+      ),
+      error = \(error) list(error = error)
+    )
+    if (!is.null(asked$error)) {
+      telemetry_log(
+        "warn",
+        "ask_rill.start_failed",
+        list("error.type" = class(asked$error)[[1L]])
+      )
+      # Rill's own messages and the agent's setup error say what to fix.
+      explained <- !is.null(asked$run) ||
+        any(startsWith(class(asked$error), "rill_"))
+      reader_chat_say(
+        session,
+        paste(
+          "Rill couldn't start answering.",
+          if (explained) cli::ansi_strip(conditionMessage(asked$error))
+        )
+      )
+    }
+    if (!is.null(asked$run)) {
+      run(asked$run)
+    }
+    if (!is.null(asked$live)) {
+      leave()
+      elsewhere(NULL)
+      if (isTRUE(asked$new_conversation)) {
+        reader_chat_say(
+          session,
+          paste(
+            "**New conversation.** Reader Memory or the model's provider",
+            "changed, so earlier messages stay here but aren't sent to Rill."
+          )
+        )
+      }
+      watch_here(asked$live)
+    }
+    invisible(asked$run)
+  }
+
+  shiny::observeEvent(
+    input$reader_chat_user_input,
+    {
+      question <- trimws(input$reader_chat_user_input %||% "")
+      if (!nzchar(question)) {
+        return()
+      }
+      current <- open_document()
+      if (is.null(current)) {
+        reader_chat_say(session, "Open a story first, then ask about it.")
+        return()
+      }
+      show_document(current)
+      request_count <<- request_count + 1L
+      ask(
+        question,
+        current,
+        request_key = rill_id(
+          "ask-rill",
+          session_id,
+          as.character(input$reader_chat_submission_id %||% request_count)
+        )
+      )
+    },
+    ignoreInit = TRUE
+  )
+
+  shiny::observeEvent(
+    input$retry_agent_run,
+    {
+      previous <- run()
+      current <- open_document()
+      if (
+        is.null(previous) ||
+          is.null(current) ||
+          !previous$status %in% c("failed", "cancelled", "interrupted")
+      ) {
+        return()
+      }
+      ask(
+        previous$pinned_inputs$question,
+        current,
+        # A second press on the same button is the same retry.
+        request_key = rill_id("ask-rill-retry", previous$run_id),
+        retry_of = previous
+      )
+    },
+    ignoreInit = TRUE
+  )
+
+  stop_answer <- function() {
+    live <- live_question()
+    if (!is.null(live)) {
+      live$stop("reader_cancelled")
+    }
+  }
+  shiny::observeEvent(
+    input$reader_chat_cancel,
+    stop_answer(),
+    ignoreInit = TRUE
+  )
+  # While Rill answers about another story, its Stop button isn't in the
+  # composer.
+  shiny::observeEvent(input$stop_other_answer, stop_answer(), ignoreInit = TRUE)
+
+  output$reader_agent_status <- shiny::renderUI({
+    current <- open_document()
+    shiny::tagList(
+      if (!is.null(current)) reader_agent_document_note_ui(current),
+      reader_agent_status_ui(run(), elsewhere())
+    )
+  })
+  shiny::outputOptions(output, "reader_agent_status", suspendWhenHidden = FALSE)
+
+  session$onSessionEnded(\() unwatch())
+
+  list(
+    run = run,
+    last_answer = last_answer,
+    resume = function() {
+      latest <- read_ledger(store_get_latest_agent_run(
+        store,
+        reader_id,
+        "question"
+      ))
+      if (!is.null(latest) && question_run_reopens(latest)) {
+        document_for(latest)
+      }
+    },
+    partial = \(run_id) partials[[run_id]]
+  )
+}

@@ -55,12 +55,10 @@ hosted observations in the report use a real account and model request.
 Run `node pane-focus.mjs` to check the layout: which panes step aside for Ask
 Rill, the reading place through every change, both sides of the 768 and 1100 px
 breakpoints, the Library drawer, skip links, native sidebar widths, Escape,
-unsent drafts, doubled root text size, and 320-pixel reflow. Run `node
-tool-results.mjs` to check the public shinychat Document display, pinned source
-identity, and exact JSON clipboard content. The feedback suite also checks long
-Markdown, unbroken text, original-answer copying, and doubled text size. Text
-enlargement is distinct from browser zoom; the automated checks do not certify
-a screen reader or browser zoom behavior.
+unsent drafts, doubled root text size, and 320-pixel reflow. The feedback suite
+also checks long Markdown, unbroken text, original-answer copying, and doubled
+text size. Text enlargement is distinct from browser zoom; the automated checks
+do not certify a screen reader or browser zoom behavior.
 
 Run `node comfort.mjs` to check story addresses (Back, Forward, reload, and
 bookmarks), text settings and their persistence, the keyboard shortcut list, and
