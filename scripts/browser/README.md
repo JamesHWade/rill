@@ -69,6 +69,11 @@ Run `node search.mjs` to check search at phone, tablet, and desktop widths: the
 result, clearing and closing, and searching everywhere from an empty view.
 Screenshots go to `artifacts/search/`.
 
+Run `node passages.mjs` to check passages at the same widths: asking about a
+selection, opening a citation from the keyboard, showing it in the story, and
+copying an answer. The fixture app answers with a stand-in, so nothing goes to a
+model provider. Screenshots go to `artifacts/passages/`.
+
 Run `RILL_LEGACY_MEDIA_QUERIES=true node pane-focus.mjs` to repeat the pane
 workflow using Rill's legacy MediaQueryList listeners. Third-party component
 media queries retain their normal browser APIs.

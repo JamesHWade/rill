@@ -84,9 +84,9 @@
 
 * A question no longer stops an Orientation update or waits for it. Both run at the same time (#139).
 
-* Ask Rill shows the passages behind an answer. A number in the answer opens the exact words from the story, which Rill has looked up in its copy, and an answer without a passage says so (#122).
+* Ask Rill shows the passages behind an answer. A number in the answer opens the exact words from the story, which Rill has looked up in its copy, and **Show in story** takes you to them. An answer without a passage says so (#122).
 
-* The Ask Rill panel suggests a few questions to start with (#142).
+* Select part of a story to have Ask Rill explain it or to ask your own question about it. The panel also suggests a few questions to start with, and copies an answer with one button (#142).
 
 * An interpretation in Reader Memory accepts a passage copied from the page. Links, bold text, and line breaks in the passage used to make Rill reject it (#122).
 

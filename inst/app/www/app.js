@@ -93,7 +93,7 @@
   let readingPlace = null;
   let shownStoryId = null;
   let agentFocusPending = false;
-  let agentOpenedFromKeyboard = false;
+  let agentFocusesQuestion = false;
   const dialogOwnedEscapeEvents = new WeakSet();
   let connectionState = "starting";
   let hasConnected = false;
@@ -1565,8 +1565,9 @@
   function toggleAskRillFromKeyboard() {
     const trigger = document.querySelector(".reader-agent-trigger");
     if (!trigger) return false;
-    agentOpenedFromKeyboard = !paneExpanded("reader_agent_sidebar");
-    window.rillToggleAskRill(trigger);
+    if (window.rillAskAboutPassage("ask", trigger)) return true;
+    if (paneExpanded("reader_agent_sidebar")) window.rillCloseAskRill();
+    else window.rillOpenAskRill(trigger, true);
     return true;
   }
 
@@ -2082,9 +2083,9 @@
   function focusAgentSidebar() {
     window.requestAnimationFrame(function () {
       const { sidebar } = readerAgentElements();
-      const question = agentOpenedFromKeyboard &&
+      const question = agentFocusesQuestion &&
         sidebar?.querySelector('[contenteditable="true"], textarea:not([disabled])');
-      agentOpenedFromKeyboard = false;
+      agentFocusesQuestion = false;
       if (question) {
         question.focus({ preventScroll: true });
         return;
@@ -2187,7 +2188,8 @@
     syncPaneControls();
   }
 
-  window.rillOpenAskRill = function (trigger) {
+  window.rillOpenAskRill = function (trigger, toQuestion = false) {
+    agentFocusesQuestion = toQuestion;
     if (paneExpanded("reader_agent_sidebar")) {
       focusAgentSidebar();
       return;
@@ -2203,6 +2205,12 @@
       focusPane("restore");
     }
     setSidebarExpanded("reader_agent_sidebar", false);
+  };
+
+  // Bring the article out from behind Ask Rill.
+  window.rillShowArticle = function () {
+    if (compactReaderMode.matches) window.rillCloseAskRill();
+    else if (document.getElementById("rill-app").dataset.paneFocus === "ask") focusPane("restore");
   };
 
   window.rillToggleAskRill = function (trigger) {

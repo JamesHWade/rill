@@ -170,7 +170,7 @@ testthat::test_that("type never drops below 12px and scales with the Reader's se
 testthat::test_that("every action in the page has a script behind it", {
   scripts <- paste(
     unlist(lapply(
-      c("app.js", "comfort.js", "queue.js", "search.js"),
+      c("app.js", "comfort.js", "queue.js", "search.js", "passage.js"),
       function(name) {
         readLines(rill_package_file("app", "www", name), warn = FALSE)
       }
@@ -187,6 +187,8 @@ testthat::test_that("every action in the page has a script behind it", {
     as.character(reader_toolbar_ui(entry, document)),
     as.character(reader_document_ui(document, "entry", "story_list")),
     as.character(story_card(entry, 1L)),
+    as.character(copy_answer_ui(list(response_text = "An answer."))),
+    as.character(ask_rill_ready_ui("A story")),
     as.character(library_link_ui("Feed", 1L, FALSE, "rillSelectFeed", "id")),
     collapse = "\n"
   )

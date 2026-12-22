@@ -274,7 +274,7 @@ shortcut_help_ui <- function() {
       c("Save or unsave", "S"),
       c("Mark read or unread", "M"),
       c("Open the original in a new tab", "O"),
-      c("Open or close Ask Rill", "A")
+      c("Open or close Ask Rill, or ask about selected text", "A")
     ),
     shiny::tags$p("Shortcuts pause while you type in a field.")
   )

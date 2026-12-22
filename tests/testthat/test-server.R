@@ -2640,7 +2640,7 @@ testthat::test_that("calendar views filter the queue and clear the reader", {
   store <- rill_store(config)
   recent_id <- store$memory$entries$entry_id[[1]]
   store$memory$entries$published_at <- format(
-    Sys.time() - c(60, rep(60 * 60 * 24 * 40, 5)),
+    Sys.time() - c(0, rep(60 * 60 * 24 * 40, 5)),
     tz = "UTC",
     usetz = TRUE
   )

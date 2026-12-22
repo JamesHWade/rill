@@ -646,6 +646,7 @@ reader_feedback_server <- function(
   output$reader_feedback_actions <- shiny::renderUI({
     run <- active_run()
     shiny::tagList(
+      if (store_scalar_string(run$response_text)) copy_answer_ui(run),
       if (feedback_question_ready(run)) {
         feedback_action_button(
           "rate_response",

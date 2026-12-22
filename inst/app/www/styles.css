@@ -114,7 +114,6 @@
   --bs-body-bg: var(--paper);
   --bs-body-color: var(--ink);
   --bs-emphasis-color: var(--ink);
-  --bs-secondary-color: var(--muted);
   --bs-border-color: var(--line);
   --bs-primary: var(--green);
   --bs-primary-rgb: 159, 206, 194;
@@ -136,6 +135,8 @@ body,
 }
 
 body {
+  /* The brand's second color is an accent, too light for text. */
+  --bs-secondary-color: var(--muted);
   --shiny-pulse-background: var(--green);
   --shiny-pulse-height: 2px;
 
@@ -2175,6 +2176,14 @@ div.story-list.shiny-html-output {
   line-height: 1.55;
 }
 
+.reader-agent-sidebar .shiny-chat-suggestion-list .shiny-chat-suggestion-list-item {
+  border-color: var(--line);
+}
+
+.reader-agent-sidebar .shiny-chat-suggestion-list .shiny-chat-suggestion-list-item-body {
+  color: var(--ink);
+}
+
 .reader-agent-sidebar .shiny-chat-message {
   gap: 10px;
 }
@@ -2247,6 +2256,74 @@ div.story-list.shiny-html-output {
   border-color: var(--green);
   color: var(--green-deep);
   background-color: var(--green-soft);
+}
+
+/* Passages ---------------------------------------------------------------- */
+
+/* A citation opens above Ask Rill, which may itself be above the article. */
+[data-floating-ui-portal] {
+  position: relative;
+  z-index: 1050;
+}
+
+.reader-document ::selection {
+  background-color: color-mix(in srgb, var(--green) 30%, transparent);
+}
+
+::highlight(rill-passage) {
+  color: var(--ink);
+  background-color: var(--mark);
+}
+
+.reader-document [tabindex="-1"]:focus {
+  outline: none;
+}
+
+.passage-actions {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  overflow: hidden;
+  border-radius: 8px;
+  color: var(--notice-ink);
+  background: var(--notice-background);
+  box-shadow: var(--shadow);
+}
+
+.passage-actions[hidden] {
+  display: none;
+}
+
+.passage-actions button {
+  display: flex;
+  min-height: 2.25rem;
+  padding: 4px 12px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.passage-actions button + button {
+  border-left: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.passage-actions button:is(:hover, :focus-visible) {
+  color: var(--notice-action);
+}
+
+.evidence-show {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  color: var(--green);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* Orientation ------------------------------------------------------------- */
@@ -2856,18 +2933,6 @@ div.story-list.shiny-html-output {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-}
-
-.rill-document-result {
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.rill-document-result pre {
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 /* Notifications ----------------------------------------------------------- */

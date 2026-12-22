@@ -118,7 +118,7 @@ sample_rill_data <- function() {
         "| S | Save or unsave |",
         "| M | Mark read or unread |",
         "| O | Open the original page in a new tab |",
-        "| A | Open or close Ask Rill |",
+        "| A | Open or close Ask Rill, or ask about selected text |",
         "| Esc | Close the story |",
         "| ? | Show every shortcut |",
         sep = "\n"
@@ -133,12 +133,14 @@ sample_rill_data <- function() {
     paste(
       paste(
         "Open a story and choose **Ask Rill**. Try asking for a summary, the",
-        "main argument, or the evidence behind a claim."
+        "main argument, or the evidence behind a claim. You can also select a",
+        "passage in the story and ask about that."
       ),
       paste(
         "Rill sends your question and the story's text to the model provider",
         "you configure. The agent can't browse the web or run code. It quotes",
-        "the story for what the text supports and says when it goes further."
+        "the story for what the text supports. Numbers in an answer open those",
+        "passages, and each one can be shown in the story."
       ),
       "Choose the model before starting Rill, for example:",
       "    RILL_AGENT_MODEL=openai\n    OPENAI_API_KEY=your-key",

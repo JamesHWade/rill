@@ -4,6 +4,46 @@ Sys.setenv(RILL_IDENTITY_MODE = "local")
 pkgload::load_all(helpers = FALSE)
 config <- rill_config()
 stopifnot(config$demo_mode)
+# A stand-in answers questions, so no story or question leaves this machine. It
+# quotes the story's first long sentence.
+assignInNamespace(
+  "rill_reader_agent",
+  function(document, ..., evidence) {
+    agent <- new.env()
+    agent$get_model <- \() "browser-fixture"
+    agent$get_provider <- \() stop("The fixture has no provider.")
+    agent$set_turns <- \(turns) NULL
+    agent$interrupt <- \(reason) TRUE
+    agent$last_run <- function() {
+      list(
+        stop_reason = "complete",
+        turns = list(ellmer::AssistantTurn("", finish_reason = "success")),
+        usage = deputy::AgentUsage(requests = 1L),
+        run_id = "browser-fixture"
+      )
+    }
+    agent$stream_async <- function(question, stream, run_context) {
+      story <- evidence_text(document$markdown)
+      sentences <- regmatches(story, gregexpr("[A-Z][^.]{60,}[.]", story))[[1L]]
+      cited <- evidence$cite(utils::tail(sentences, 1L))
+      chunks <- list(
+        ellmer::ContentToolResult(cited),
+        ellmer::ContentText("The story says so near its end. [^1]"),
+        ellmer::ContentText("\n\nThis answer is a fixture."),
+        coro::exhausted()
+      )
+      function() {
+        chunk <- chunks[[1L]]
+        chunks <<- chunks[-1L]
+        promises::promise(\(resolve, reject) {
+          later::later(\() resolve(chunk), 0.15)
+        })
+      }
+    }
+    agent
+  },
+  "rill"
+)
 shiny::addResourcePath("rill-assets", rill_package_file("app", "www"))
 stress_store <- function(store) {
   feeds <- store$memory$feeds[rep(1L, 116L), ]
