@@ -2776,7 +2776,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "3e3c22d8f22926632a37765559923c42"
+      "checksum": "62e50b2eddfcf2c08f1a7051b7d0fea3"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2803,7 +2803,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "3fc12c96bc8fdc2a6be248bbf9d0ad53"
+      "checksum": "220d6343858df379039fdd2d6e18cc5c"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2860,10 +2860,10 @@
       "checksum": "0e3d8d2ca4b3108fe9cc730f8d53796e"
     },
     "R/article-preparation.R": {
-      "checksum": "01cf6a51093a90ccfe29b290590ba6da"
+      "checksum": "48c4b6c5059cf9635cf0df87492b608a"
     },
     "R/capture.R": {
-      "checksum": "abcb82a29dd76278aefe85555c4f369a"
+      "checksum": "8c895aae215292f140cba692c6170536"
     },
     "R/config.R": {
       "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
@@ -2872,7 +2872,7 @@
       "checksum": "a3f8053ae8c3f50fccea9cee4654694c"
     },
     "R/defuddle.R": {
-      "checksum": "09728baf0c744b56c147ee23452b364e"
+      "checksum": "7678c8321ada61bf10ee94df440b9e76"
     },
     "R/documents.R": {
       "checksum": "5dcf49da675db48e2493adc1bad1f409"
@@ -2881,7 +2881,7 @@
       "checksum": "587d3fc70a9e2ad50b15b68fbd016e16"
     },
     "R/feeds.R": {
-      "checksum": "11180e428ca39e5abac59f4769e9fd38"
+      "checksum": "6e6dbaa65fd340b144605eb527eb5105"
     },
     "R/identity.R": {
       "checksum": "3cb6ff9a438e518f076858e058daf854"
@@ -2914,10 +2914,10 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "25b55824b9968b5c011fa3af881c572a"
+      "checksum": "332c73fead76b0b6d0aeb7d299372344"
     },
     "R/server.R": {
-      "checksum": "0aae3629b6f4e431021ade4dd72207c6"
+      "checksum": "fd53324e5caa756f7abe0f7709d57b76"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -2980,7 +2980,7 @@
       "checksum": "cc1dfea3adb254eb87df4d198030e41b"
     },
     "R/server-library.R": {
-      "checksum": "2b8b29de15537d51698a2305ec66bd38"
+      "checksum": "36df40f6d6a9b718653ee5d326caedff"
     },
     "R/server-orientation.R": {
       "checksum": "026405d53d9a36ab33e9d48350e0717f"
@@ -2989,7 +2989,7 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "23b0fdba4ff08efe769a073f8ecdec60"
+      "checksum": "d9d54070510cb69270cbcabbc813b434"
     },
     "R/ui-orientation.R": {
       "checksum": "b7b60bc4c77f19d9ea95b5de664c4043"
@@ -3017,6 +3017,15 @@
     },
     "inst/sql/017_feed_url_aliases.sql": {
       "checksum": "afdac41a7a22f9f97ed9408ba8f9dc3b"
+    },
+    "R/feed-content.R": {
+      "checksum": "0a528009b087f512632cb3470f17ea2e"
+    },
+    "R/json-feed.R": {
+      "checksum": "2930d325dbd43ad5d572eda8604bff15"
+    },
+    "R/feed-discovery.R": {
+      "checksum": "f01806fbcf36a1b029462e54385a8ade"
     }
   },
   "users": null

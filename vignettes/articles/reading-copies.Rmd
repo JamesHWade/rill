@@ -32,6 +32,10 @@ never waits on it:
 - when you choose **Prepare full article** on a story, or **Prepare** in the
   Today view.
 
+Stories that come with their own player, such as podcast episodes and YouTube
+videos, keep their feed copy, because an extracted page would lose the player.
+So do stories that only link to the site's front page.
+
 When a full copy is ready for the story you're reading, Rill offers
 **Load full article** rather than swapping the text under you. Copies you
 captured in your browser are never replaced.

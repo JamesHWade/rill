@@ -2343,10 +2343,12 @@ rill_server <- function(
       } else {
         "missing"
       }
+      entry <- selected_entry()
       reader_article_header_ui(
-        selected_entry(),
+        entry,
         document,
-        can_prepare = is.null(selected_document_id()),
+        can_prepare = is.null(selected_document_id()) &&
+          isTRUE(has_article_page(entry, entry$site_url)),
         preparation = state
       )
     })

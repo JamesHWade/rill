@@ -38,7 +38,7 @@ sample_rill_data <- function() {
     feed_id = "sample-rill",
     external_id = paste0("sample-", 1:6),
     url = c(
-      repo,
+      paste0(repo, "/blob/main/README.md"),
       paste0(repo, "#features"),
       paste0(articles, "agents.Rmd"),
       paste0(articles, "agents.Rmd#orientation"),

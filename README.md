@@ -5,18 +5,19 @@
 <!-- badges: end -->
 
 Rill is a personal feed reader, packaged as an R package with a Shiny app. It
-follows RSS and Atom feeds, keeps a clean copy of each article, and remembers
-what you have read, starred, and saved. Two optional features use a language
-model: Ask Rill answers questions about the story you are reading, and
-Orientation suggests what to read next. Both work from Rill's saved copy of
-each article and say when they go beyond its text.
+follows RSS, Atom, and JSON feeds, keeps a clean copy of each article, and
+remembers what you have read, starred, and saved. Two optional features use a
+language model: Ask Rill answers questions about the story you are reading,
+and Orientation suggests what to read next. Both work from Rill's saved copy
+of each article and say when they go beyond its text.
 
 ![The Rill reader: feeds and views on the left, the unread queue in the middle, and an article on the right.](man/figures/README-reader.png)
 
 ## Features
 
-- Reads RSS 2.0, RSS 1.0, and Atom feeds. Give it a website address and it
-  finds the feed.
+- Reads RSS, Atom, and JSON feeds. Give it a website address and it finds the
+  feed.
+- Plays podcast episodes and YouTube videos in the article.
 - Sorts feeds into Groups. A feed can belong to several Groups, and OPML import
   and export keep them.
 - Shows Unread, All, Starred, Saved, Today, This week, and This month views.

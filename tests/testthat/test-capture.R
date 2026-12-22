@@ -20,6 +20,10 @@ testthat::test_that("browser capture reaches the normal document boundary", {
 
   testthat::expect_identical(result$created, TRUE)
   testthat::expect_identical(entry$title, "A locally captured document")
+  testthat::expect_identical(
+    entry$summary,
+    "A local document Source-grounded text."
+  )
   testthat::expect_s3_class(document, "rill_document")
   testthat::expect_identical(document$document_id, result$document_id)
   testthat::expect_identical(document$acquisition_method, "browser_capture")

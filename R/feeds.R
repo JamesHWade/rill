@@ -58,6 +58,9 @@ response_markup <- function(response) {
 }
 
 looks_like_feed <- function(response, body) {
+  if (looks_like_json_feed(body)) {
+    return(TRUE)
+  }
   is_obvious_html <- grepl(
     "^\\s*(?:<\\?xml[^>]*>\\s*)?(?:<!doctype\\s+html(?:\\s|>)|<html(?:\\s|>))",
     body,
@@ -144,26 +147,6 @@ repair_xml <- function(xml) {
   paste0(opening, cdata, markup, collapse = "")
 }
 
-discover_feed_url <- function(page_url, html) {
-  document <- read_markup(html, as_html = TRUE)
-  link <- xml2::xml_find_first(
-    document,
-    paste0(
-      "//link[contains(translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
-      " 'abcdefghijklmnopqrstuvwxyz'), 'rss') or ",
-      "contains(translate(@type, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',",
-      " 'abcdefghijklmnopqrstuvwxyz'), 'atom')][@href][1]"
-    )
-  )
-  if (inherits(link, "xml_missing")) {
-    cli::cli_abort("The page does not advertise an RSS or Atom feed.")
-  }
-  validate_public_http_url(xml2::url_absolute(
-    xml2::xml_attr(link, "href"),
-    page_url
-  ))
-}
-
 # These lookups name no namespaces, which saves xml2 from listing the whole
 # document's every time.
 xml_first_text <- function(node, xpath) {
@@ -196,44 +179,62 @@ xml_first_attr <- function(node, xpath, attribute) {
   if (nzchar(value)) value else NA_character_
 }
 
-plain_summary <- function(value, max_chars = 360L) {
-  if (is.null(value) || length(value) == 0L || is.na(value) || !nzchar(value)) {
-    return(NA_character_)
-  }
-  text <- tryCatch(
-    xml2::xml_text(xml2::read_html(paste0("<div>", value, "</div>"))),
-    error = function(error) gsub("<[^>]+>", " ", value)
-  )
-  text <- trimws(gsub("\\s+", " ", text))
-  if (nchar(text) > max_chars) {
-    paste0(substr(text, 1L, max_chars - 1L), "\u2026")
-  } else {
-    text
-  }
-}
+# Minutes east of UTC. Ambiguous names take their most common meaning in feeds.
+feed_time_zones <- c(
+  GMT = 0L,
+  UT = 0L,
+  UTC = 0L,
+  Z = 0L,
+  WET = 0L,
+  WEST = 60L,
+  BST = 60L,
+  CET = 60L,
+  MET = 60L,
+  CEST = 120L,
+  MEST = 120L,
+  EET = 120L,
+  SAST = 120L,
+  EEST = 180L,
+  MSK = 180L,
+  IST = 330L,
+  HKT = 480L,
+  SGT = 480L,
+  AWST = 480L,
+  JST = 540L,
+  KST = 540L,
+  AEST = 600L,
+  AEDT = 660L,
+  NZST = 720L,
+  NZDT = 780L,
+  NST = -210L,
+  NDT = -150L,
+  AST = -240L,
+  ADT = -180L,
+  EST = -300L,
+  EDT = -240L,
+  CST = -360L,
+  CDT = -300L,
+  MST = -420L,
+  MDT = -360L,
+  PST = -480L,
+  PDT = -420L,
+  AKST = -540L,
+  AKDT = -480L,
+  HST = -600L
+)
 
 rfc822_zone_minutes <- function(zone) {
-  if (grepl("^[+-][0-9]{4}$", zone)) {
-    sign <- if (startsWith(zone, "-")) -1L else 1L
-    hours <- as.integer(substr(zone, 2L, 3L))
-    minutes <- as.integer(substr(zone, 4L, 5L))
-    return(sign * (hours * 60L + minutes))
+  if (!nzchar(zone)) {
+    return(0L)
   }
-  zones <- c(
-    GMT = 0L,
-    UT = 0L,
-    UTC = 0L,
-    Z = 0L,
-    EST = -300L,
-    EDT = -240L,
-    CST = -360L,
-    CDT = -300L,
-    MST = -420L,
-    MDT = -360L,
-    PST = -480L,
-    PDT = -420L
-  )
-  if (!nzchar(zone)) 0L else unname(zones[zone])
+  if (!grepl("[0-9]", zone)) {
+    return(unname(feed_time_zones[zone]))
+  }
+  digits <- gsub("[^0-9]", "", zone)
+  minutes <- as.integer(substr(digits, 1L, 2L)) *
+    60L +
+    as.integer(substr(digits, 3L, 4L))
+  if (grepl("-", zone, fixed = TRUE)) -minutes else minutes
 }
 
 # parsedate ignores RFC 822 offsets such as `-0700`, which RSS pubDates use.
@@ -241,7 +242,7 @@ parse_rfc822_date <- function(value) {
   pattern <- paste0(
     "^\\s*(?:[A-Za-z]+,?\\s+)?([0-9]{1,2})\\s+([A-Za-z]{3})[A-Za-z]*\\.?\\s+",
     "([0-9]{4}|[0-9]{2})\\s+([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?",
-    "\\s*([+-][0-9]{4}|[A-Za-z]{1,3})?\\s*$"
+    "\\s*((?:GMT|UTC)?[+-][0-9]{2}:?[0-9]{2}|[A-Za-z]{1,5})?\\s*$"
   )
   parts <- regmatches(value, regexec(pattern, value, perl = TRUE))[[1L]]
   missing <- as.POSIXct(NA_real_, tz = "UTC")
@@ -274,10 +275,14 @@ parse_feed_date <- function(value) {
     return(NA_character_)
   }
   parsed <- parse_rfc822_date(value)
-  if (is.na(parsed)) {
-    parsed <- suppressWarnings(parsedate::parse_date(value))
+  # parsedate reads "0000-00-00" as today and skips over the names of zones.
+  if (is.na(parsed) && !startsWith(value, "0000")) {
+    zone <- feed_time_zones[sub("^.*[0-9] ?", "", value)] %||% 0L
+    parsed <- suppressWarnings(parsedate::parse_date(value)) - unname(zone) * 60
   }
-  if (is.na(parsed)) {
+  # A story from the future would stay above everything else, so it sorts by the
+  # time Rill found it until its date has come.
+  if (is.na(parsed) || parsed > Sys.time()) {
     return(NA_character_)
   }
   # An explicit time keeps midnight values from parsing as bare dates.
@@ -304,23 +309,17 @@ empty_entries <- function() {
   )
 }
 
-# RSS channels often carry an `atom:link rel="self"` before their `<link>`.
-rss_link_xpath <- paste0(
-  "./*[local-name()='link' and ",
-  "namespace-uri()!='http://www.w3.org/2005/Atom'][1]"
-)
-
 # An archive feed can list everything a site ever published. Later polls only
 # need its newest items, which most feeds list first.
 feed_max_items <- 500L
 
-newest_feed_items <- function(items, date_xpaths) {
+newest_feed_items <- function(items, published) {
   if (length(items) <= feed_max_items) {
     return(items)
   }
   ends <- vapply(
-    c(1L, length(items)),
-    \(index) parse_feed_date(xml_first_text_of(items[[index]], date_xpaths)),
+    items[c(1L, length(items))],
+    \(item) parse_feed_date(published(item)),
     character(1)
   )
   if (!anyNA(ends) && ends[[1L]] < ends[[2L]]) {
@@ -330,184 +329,267 @@ newest_feed_items <- function(items, date_xpaths) {
   }
 }
 
-parse_feed_document <- function(xml, feed_url, headers = list()) {
-  document <- read_lenient_xml(xml)
-  is_atom <- identical(xml2::xml_name(document), "feed")
-  channel <- xml2::xml_find_first(
-    document,
-    "/*[local-name()='rss' or local-name()='RDF']/*[local-name()='channel']"
+# Feeds are untrusted, and an address such as `javascript:` would run in the app.
+web_address <- function(value, base_url) {
+  if (is.na(value %||% NA)) {
+    return(NA_character_)
+  }
+  url <- xml2::url_absolute(value, base_url)
+  if (grepl("^https?://[^/]", url, ignore.case = TRUE)) url else NA_character_
+}
+
+xml_bases <- function(node) {
+  xml2::xml_text(xml2::xml_find_all(
+    node,
+    "ancestor-or-self::*/@xml:base",
+    ns = character()
+  ))
+}
+
+xml_base_url <- function(node, base_url) {
+  Reduce(
+    \(outer, inner) xml2::url_absolute(inner, outer),
+    xml_bases(node),
+    base_url
   )
-  if (!is_atom && inherits(channel, "xml_missing")) {
+}
+
+read_xml_feed <- function(text, feed_url) {
+  document <- read_lenient_xml(text)
+  is_atom <- identical(xml2::xml_name(document), "feed")
+  channel <- if (is_atom) {
+    document
+  } else {
+    xml2::xml_find_first(
+      document,
+      "/*[local-name()='rss' or local-name()='RDF']/*[local-name()='channel']"
+    )
+  }
+  if (inherits(channel, "xml_missing")) {
     cli::cli_abort(
       "The document is not an RSS or Atom feed.",
       class = "rill_feed_unsupported_document"
     )
   }
-  items <- if (is_atom) {
-    xml2::xml_find_all(
-      document,
-      "/*[local-name()='feed']/*[local-name()='entry']"
-    )
-  } else {
-    xml2::xml_find_all(
-      document,
+  items <- xml2::xml_find_all(
+    document,
+    if (is_atom) {
+      "/*/*[local-name()='entry']"
+    } else {
       paste0(
         "/*[local-name()='rss']/*[local-name()='channel']/*[local-name()='item']",
         " | /*[local-name()='RDF']/*[local-name()='item']"
       )
-    )
-  }
-
-  date_xpaths <- c(
-    "./*[local-name()='pubDate'][1]",
-    "./*[local-name()='published'][1]",
-    "./*[local-name()='updated'][1]",
-    "./*[local-name()='date'][1]"
+    }
   )
-  items <- newest_feed_items(items, date_xpaths)
+  site_url <- web_address(
+    xml_link(channel, is_atom),
+    xml_base_url(channel, feed_url)
+  )
+  # RSS has no rule for relative links, and many feeds are hosted elsewhere.
+  base_url <- if (is_atom) feed_url else site_url %||% feed_url
+  list(
+    title = xml_title(channel, is_atom),
+    site_url = site_url,
+    items = lapply(
+      newest_feed_items(items, xml_published),
+      \(item) read_xml_item(item, is_atom, base_url)
+    )
+  )
+}
 
-  feed_title <- if (is_atom) {
-    xml_first_text(
-      document,
-      "/*[local-name()='feed']/*[local-name()='title'][1]"
-    )
-  } else {
-    xml_first_text(
-      channel,
-      "./*[local-name()='title'][1]"
-    )
-  }
-  site_url <- if (is_atom) {
-    xml_first_attr(
-      document,
-      "/*[local-name()='feed']/*[local-name()='link'][@rel='alternate' or not(@rel)][1]",
+xml_link <- function(node, is_atom) {
+  if (is_atom) {
+    return(xml_first_attr(
+      node,
+      "./*[local-name()='link'][@rel='alternate' or not(@rel)][1]",
       "href"
+    ))
+  }
+  # RSS channels often carry an `atom:link rel="self"` before their `<link>`.
+  xml_first_text(
+    node,
+    paste0(
+      "./*[local-name()='link' and ",
+      "namespace-uri()!='http://www.w3.org/2005/Atom'][1]"
     )
-  } else {
-    xml_first_text(channel, rss_link_xpath)
-  }
-  if (!is.na(site_url)) {
-    site_url <- xml2::url_absolute(site_url, feed_url)
-  }
+  )
+}
 
-  feed_id <- rill_id("feed", feed_url)
-  entry_rows <- lapply(items, function(item) {
-    title <- xml_first_text(item, "./*[local-name()='title'][1]")
-    url <- if (is_atom) {
-      xml_first_attr(
+xml_title <- function(node, is_atom) {
+  xpath <- "./*[local-name()='title'][1]"
+  title <- xml_first_text(node, xpath)
+  # Atom says whether a title holds markup, so `<` can be meant literally.
+  if (is_atom && !xml_first_attr(node, xpath, "type") %in% c("html", "xhtml")) {
+    title <- gsub("<", "&lt;", title, fixed = TRUE)
+  }
+  title
+}
+
+xml_published <- function(item) {
+  xml_first_text_of(
+    item,
+    c(
+      "./*[local-name()='pubDate'][1]",
+      "./*[local-name()='published'][1]",
+      "./*[local-name()='updated'][1]",
+      "./*[local-name()='date'][1]"
+    )
+  )
+}
+
+read_xml_item <- function(item, is_atom, base_url) {
+  item_base <- xml_base_url(item, base_url)
+  url <- web_address(xml_link(item, is_atom), item_base) %||%
+    web_address(
+      xml_first_text(
         item,
-        "./*[local-name()='link'][@rel='alternate' or not(@rel)][1]",
-        "href"
-      )
-    } else {
-      xml_first_text(item, rss_link_xpath) %||%
-        xml_first_text(
-          item,
-          paste0(
-            "./*[local-name()='guid'][not(@isPermaLink='false')]",
-            "[starts-with(normalize-space(.), 'http')][1]"
-          )
+        paste0(
+          "./*[local-name()='id' or ",
+          "(local-name()='guid' and not(@isPermaLink='false'))]",
+          "[starts-with(normalize-space(.), 'http')][1]"
         )
-    }
-    if (!is.na(url)) {
-      url <- xml2::url_absolute(url, feed_url)
-    }
-
-    external_id <- xml_first_text(
-      item,
-      "./*[local-name()='guid' or local-name()='id'][1]"
+      ),
+      item_base
     )
-    if (is.na(external_id)) {
-      external_id <- xml_first_text(
-        item,
-        "./@*[local-name()='about' and namespace-uri()='http://www.w3.org/1999/02/22-rdf-syntax-ns#']"
+  content <- xml_content(item, base_url)
+  attachments <- xml2::xml_find_all(
+    item,
+    paste0(
+      "./*[local-name()='enclosure'] | ",
+      "./*[local-name()='link' and @rel='enclosure'] | ",
+      ".//*[local-name()='content' and ",
+      "namespace-uri()='http://search.yahoo.com/mrss/']"
+    ),
+    ns = character()
+  )
+  addresses <- xml2::xml_attr(attachments, "url")
+  addresses[is.na(addresses)] <- xml2::xml_attr(attachments, "href")[is.na(
+    addresses
+  )]
+  types <- xml2::xml_attr(attachments, "type")
+  types[is.na(types)] <- xml2::xml_attr(attachments, "medium")[is.na(types)]
+
+  list(
+    external_id = xml_first_text_of(
+      item,
+      c(
+        "./*[local-name()='guid' or local-name()='id'][1]",
+        paste0(
+          "./@*[local-name()='about' and ",
+          "namespace-uri()='http://www.w3.org/1999/02/22-rdf-syntax-ns#']"
+        )
       )
-    }
-    published_raw <- xml_first_text_of(item, date_xpaths)
-    author <- xml_first_text_of(
+    ),
+    url = url,
+    title = xml_title(item, is_atom),
+    author = xml_first_text_of(
       item,
       c(
         "./*[local-name()='author']/*[local-name()='name'][1]",
         "./*[local-name()='creator'][1]",
         "./*[local-name()='author'][not(*)][1]"
       )
-    )
-    # Media RSS also uses `content`, but carries no text.
-    content <- xml_first_text_of(
-      item,
-      c(
-        "./*[local-name()='encoded'][1]",
-        paste0(
-          "./*[local-name()='content' and ",
-          "namespace-uri()!='http://search.yahoo.com/mrss/'][1]"
-        ),
-        "./*[local-name()='description'][1]",
-        "./*[local-name()='summary'][1]"
-      )
-    )
-
-    if (is.na(url) || !nzchar(url)) {
-      return(NULL)
-    }
-    external_id <- external_id %||% url
-    if (is.na(external_id) || !nzchar(external_id)) {
-      external_id <- url
-    }
-    if (is.na(title) || !nzchar(title)) {
-      title <- "Untitled"
-    }
-    published_at <- parse_feed_date(published_raw)
-    preview <- entry_preview_image(content, url, item)
-
-    data.frame(
-      entry_id = rill_id("entry", feed_id, external_id),
-      feed_id = feed_id,
-      external_id = external_id,
-      url = url,
-      canonical_url = NA_character_,
-      title = title,
-      author = author,
-      summary = plain_summary(content),
-      feed_content = content,
-      preview_image_url = preview$url,
-      preview_image_alt = preview$alt,
-      published_at = published_at,
-      inserted_at = utc_now(),
-      content_hash = rill_id("content", content %||% "", title),
-      stringsAsFactors = FALSE
-    )
-  })
-  entry_rows <- Filter(Negate(is.null), entry_rows)
-  entries <- if (length(entry_rows)) {
-    do.call(rbind, entry_rows)
-  } else {
-    empty_entries()
-  }
-
-  feed <- list(
-    feed_id = feed_id,
-    feed_url = feed_url,
-    site_url = site_url,
-    title = if (is.na(feed_title)) feed_url else feed_title,
-    etag = headers$etag %||% NA_character_,
-    last_modified = headers$last_modified %||% NA_character_,
-    poll_status = "ok",
-    last_polled_at = utc_now()
+    ),
+    published = xml_published(item),
+    content = content,
+    preview = entry_preview_image(content, url %||% item_base, item),
+    media = first_media(addresses, types, item_base)
   )
-
-  list(feed = feed, entries = entries)
 }
 
-fetch_feed <- function(url) {
-  result <- fetch_feeds(data.frame(
-    feed_url = url,
-    etag = NA_character_,
-    last_modified = NA_character_
-  ))[[1L]]
-  if (inherits(result, "error")) {
-    stop(result)
+xml_content <- function(item, base_url) {
+  # Media RSS names a file `content`, and describes it in plain text.
+  xpaths <- c(
+    "./*[local-name()='encoded'][1]",
+    paste0(
+      "./*[local-name()='content' and ",
+      "namespace-uri()!='http://search.yahoo.com/mrss/'][1]"
+    ),
+    "./*[local-name()='description'][1]",
+    "./*[local-name()='summary'][1]",
+    "./*[local-name()='group']/*[local-name()='description'][1]"
+  )
+  for (xpath in xpaths) {
+    node <- xml2::xml_find_first(item, xpath, ns = character())
+    content <- if (inherits(node, "xml_missing")) "" else node_html(node)
+    if (!nzchar(content)) {
+      next
+    }
+    if (length(xml_bases(node))) {
+      content <- absolute_links(content, xml_base_url(node, base_url))
+    }
+    return(content)
   }
-  result
+  NA_character_
+}
+
+parse_feed_document <- function(text, feed_url, headers = list()) {
+  feed <- if (looks_like_json_feed(text)) {
+    read_json_feed(text, feed_url)
+  } else {
+    read_xml_feed(text, feed_url)
+  }
+  feed_id <- rill_id("feed", feed_url)
+  entries <- lapply(
+    feed$items,
+    \(item) feed_entry(item, feed_id, feed$site_url %||% feed_url)
+  )
+  entries <- Filter(Negate(is.null), entries)
+  columns <- names(empty_entries())
+  list(
+    feed = list(
+      feed_id = feed_id,
+      feed_url = feed_url,
+      site_url = feed$site_url,
+      title = title_text(feed$title) %||% feed_url,
+      etag = headers$etag %||% NA_character_,
+      last_modified = headers$last_modified %||% NA_character_,
+      poll_status = "ok",
+      last_polled_at = utc_now()
+    ),
+    entries = as.data.frame(lapply(
+      stats::setNames(columns, columns),
+      \(column) vapply(entries, `[[`, character(1), column)
+    ))
+  )
+}
+
+feed_entry <- function(item, feed_id, site_url) {
+  link <- item$url %||% item$media$url
+  if (is.na(item$title %||% item$content %||% link %||% NA)) {
+    return(NULL)
+  }
+  # An episode or note without a page of its own still belongs in the Library.
+  url <- link %||% site_url
+  content <- content_with_player(
+    item$content,
+    item$media,
+    url,
+    poster = item$preview$url
+  )
+  text <- readable_text(content)
+  title <- title_text(item$title) %||% opening_words(text) %||% "Untitled"
+  external_id <- item$external_id %||%
+    link %||%
+    rill_id("item", title, item$published, text)
+
+  list(
+    entry_id = rill_id("entry", feed_id, external_id),
+    feed_id = feed_id,
+    external_id = external_id,
+    url = url,
+    canonical_url = NA_character_,
+    title = title,
+    author = item$author,
+    summary = shorten(text, 360L),
+    feed_content = content,
+    preview_image_url = item$preview$url,
+    preview_image_alt = item$preview$alt,
+    published_at = parse_feed_date(item$published),
+    inserted_at = utc_now(),
+    content_hash = rill_id("content", content %||% "", title)
+  )
 }
 
 # Returns one result per Feed: what it published, or the condition that stopped
@@ -549,7 +631,7 @@ read_fetched_feed <- function(fetched) {
     }
     body <- response_markup(fetched$response)
     if (!looks_like_feed(fetched$response, body)) {
-      cli::cli_abort("The discovered URL did not return RSS or Atom XML.")
+      cli::cli_abort("The feed that this page links to could not be read.")
     }
   }
 
@@ -572,7 +654,7 @@ read_fetched_feed <- function(fetched) {
 }
 
 ingest_feed_url <- function(store, reader_id, url, folder = NULL) {
-  saved <- store_save_fetched_feed(store, fetch_feed(url))
+  saved <- store_save_fetched_feed(store, find_feed(url))
   store_subscribe_feed(store, reader_id, saved$feed_id, folder = folder)
   saved
 }

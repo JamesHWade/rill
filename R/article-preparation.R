@@ -79,6 +79,8 @@ preparation_entry <- function(store, entry_id, reader_id = NULL) {
         "SELECT e.*, f.title AS feed_title FROM entries e",
         "JOIN feeds f ON f.feed_id = e.feed_id",
         "WHERE e.entry_id = $1 AND f.source_kind = 'subscription'",
+        "AND",
+        has_article_page_sql,
         "AND EXISTS (SELECT 1 FROM subscriptions s",
         "JOIN readers r ON r.reader_id = s.reader_id",
         "WHERE s.feed_id = e.feed_id AND s.status = 'active'",
@@ -105,12 +107,29 @@ preparation_entry <- function(store, entry_id, reader_id = NULL) {
       ,
       drop = FALSE
     ]
-    if (nrow(rows)) {
-      rows$feed_title <- feeds$title[match(rows$feed_id, feeds$feed_id)]
-    }
+    feed <- feeds[match(rows$feed_id, feeds$feed_id), , drop = FALSE]
+    rows$feed_title <- feed$title
+    rows <- rows[has_article_page(rows, feed$site_url), , drop = FALSE]
   }
   if (!nrow(rows)) NULL else as.list(rows[1, , drop = FALSE])
 }
+
+# A story with its own player, or whose link is only the site's address, reads
+# best as the Feed published it. Its page would lose the player or be about
+# something else.
+player_pattern <- "<(audio|video)[ >]|^<p><iframe "
+
+has_article_page <- function(entries, site_url) {
+  !entries$url %in% site_url &
+    !grepl(player_pattern, entries$feed_content, ignore.case = TRUE)
+}
+
+has_article_page_sql <- paste0(
+  "e.url IS DISTINCT FROM f.site_url ",
+  "AND COALESCE(e.feed_content, '') !~* '",
+  player_pattern,
+  "'"
+)
 
 preparation_candidates <- function(
   store,
@@ -129,6 +148,8 @@ preparation_candidates <- function(
         "LEFT JOIN documents d ON d.document_id = h.document_id",
         "LEFT JOIN article_preparations p ON p.entry_id = e.entry_id",
         "WHERE f.source_kind = 'subscription'",
+        "AND",
+        has_article_page_sql,
         "AND COALESCE(e.published_at, e.inserted_at) >= $1::timestamptz",
         "AND (d.document_id IS NULL OR d.acquisition_method = 'feed_fallback')",
         "AND (p.entry_id IS NULL OR (p.next_attempt_at <= $2::timestamptz AND p.attempts < 5)",

@@ -174,6 +174,156 @@ testthat::test_that("feed dates keep RFC 822 offsets and explicit times", {
   )
 })
 
+testthat::test_that("feed dates understand named zones and never lie ahead", {
+  dates <- c(
+    "Tue, 02 Jan 2024 03:04:05 CEST",
+    "Tue, 02 Jan 2024 03:04:05 BST",
+    "Tue, 02 Jan 2024 03:04:05 AEST",
+    "Tue, 02 Jan 2024 03:04:05 GMT+0200",
+    "Tue, 02 Jan 2024 03:04:05 -03:30",
+    "2024-01-02 03:04:05 EST",
+    "Thu, 01 Jan 2099 00:00:00 GMT",
+    "2099-01-01T00:00:00Z",
+    "0000-00-00 00:00:00"
+  )
+
+  testthat::expect_identical(
+    vapply(dates, parse_feed_date, character(1), USE.NAMES = FALSE),
+    c(
+      "2024-01-02 01:04:05 UTC",
+      "2024-01-02 02:04:05 UTC",
+      "2024-01-01 17:04:05 UTC",
+      "2024-01-02 01:04:05 UTC",
+      "2024-01-02 06:34:05 UTC",
+      "2024-01-02 08:04:05 UTC",
+      NA_character_,
+      NA_character_,
+      NA_character_
+    )
+  )
+})
+
+testthat::test_that("stories without a link still reach the Library", {
+  rss <- paste0(
+    "<rss><channel><title>Show</title><link>https://show.example/</link>",
+    "<item><title>Episode</title><guid isPermaLink='false'>ep-1</guid>",
+    "<enclosure url='https://cdn.example/1.mp3' type='audio/mpeg'/></item>",
+    "<item><title>Note</title><description>First</description></item>",
+    "<item><title>Note</title><description>Second</description></item>",
+    "<item/></channel></rss>"
+  )
+
+  entries <- parse_feed_document(rss, "https://feeds.example/show")$entries
+
+  testthat::expect_identical(entries$title, c("Episode", "Note", "Note"))
+  testthat::expect_identical(
+    entries$url,
+    c(
+      "https://cdn.example/1.mp3",
+      "https://show.example/",
+      "https://show.example/"
+    )
+  )
+  testthat::expect_length(unique(entries$external_id), 3L)
+})
+
+testthat::test_that("relative links lead to the site instead of the feed's host", {
+  rss <- paste0(
+    "<rss><channel><title>Blog</title><link>https://blog.example/</link>",
+    "<item><title>One</title><link>/posts/1</link></item></channel></rss>"
+  )
+  atom <- paste0(
+    "<feed xmlns='http://www.w3.org/2005/Atom' xml:base='https://blog.example/'>",
+    "<title>Blog</title><link href='/'/><entry xml:base='notes/'><id>1</id>",
+    "<title>One</title><link href='1'/><content type='html'>",
+    "&lt;a href='2'&gt;Two&lt;/a&gt; &lt;a href='#end'&gt;End&lt;/a&gt;",
+    "</content></entry></feed>"
+  )
+
+  rss <- parse_feed_document(rss, "https://feeds.example/blog")
+  atom <- parse_feed_document(atom, "https://feeds.example/blog")
+
+  testthat::expect_identical(rss$entries$url, "https://blog.example/posts/1")
+  testthat::expect_identical(atom$entries$url, "https://blog.example/notes/1")
+  testthat::expect_identical(atom$feed$site_url, "https://blog.example/")
+  testthat::expect_identical(
+    atom$entries$feed_content,
+    paste0(
+      "<a href=\"https://blog.example/notes/2\">Two</a> ",
+      "<a href=\"#end\">End</a>"
+    )
+  )
+})
+
+testthat::test_that("links that would run in the app are ignored", {
+  rss <- paste0(
+    "<rss><channel><title>Blog</title><link>javascript:alert(1)</link>",
+    "<item><title>One</title><link>javascript:alert(1)</link></item>",
+    "</channel></rss>"
+  )
+
+  parsed <- parse_feed_document(rss, "https://feeds.example/blog")
+
+  testthat::expect_identical(parsed$feed$site_url, NA_character_)
+  testthat::expect_identical(parsed$entries$url, "https://feeds.example/blog")
+})
+
+testthat::test_that("content published as elements keeps its markup", {
+  atom <- paste0(
+    "<feed xmlns='http://www.w3.org/2005/Atom'><title>Blog</title><entry>",
+    "<id>1</id><title>One</title><link href='https://blog.example/1'/>",
+    "<content type='xhtml'><x:div xmlns:x='http://www.w3.org/1999/xhtml'>",
+    "<x:p>See <x:a href='https://a.example'>this</x:a>.</x:p>",
+    "<x:iframe src='https://b.example'/></x:div></content></entry></feed>"
+  )
+  rss <- paste0(
+    "<rss><channel><title>Blog</title><item><title>One</title>",
+    "<description><p>First<br/>line</p><p>Second</p></description>",
+    "</item></channel></rss>"
+  )
+  content <- \(feed) {
+    parse_feed_document(feed, "https://blog.example/feed")$entries$feed_content
+  }
+
+  testthat::expect_identical(
+    content(atom),
+    paste0(
+      "<div><p>See <a href=\"https://a.example\">this</a>.</p>",
+      "<iframe src=\"https://b.example\"></iframe></div>"
+    )
+  )
+  testthat::expect_identical(
+    content(rss),
+    "<p>First<br />line</p><p>Second</p>"
+  )
+})
+
+testthat::test_that("YouTube stories play and describe their video", {
+  atom <- paste0(
+    "<feed xmlns='http://www.w3.org/2005/Atom' ",
+    "xmlns:media='http://search.yahoo.com/mrss/'><title>Channel</title>",
+    "<entry><id>yt:video:abcdefghijk</id><title>Video</title>",
+    "<link rel='alternate' href='https://www.youtube.com/watch?v=abcdefghijk'/>",
+    "<media:group><media:content ",
+    "url='https://www.youtube.com/v/abcdefghijk?version=3' ",
+    "type='application/x-shockwave-flash'/>",
+    "<media:description>First line\nSecond line</media:description>",
+    "</media:group></entry></feed>"
+  )
+
+  entry <- parse_feed_document(atom, "https://www.youtube.com/feed")$entries
+
+  testthat::expect_identical(entry$summary, "First line Second line")
+  article <- xml2::read_html(as.character(
+    render_document(document_fallback(as.list(entry)))
+  ))
+  testthat::expect_identical(
+    xml2::xml_attr(xml2::xml_find_all(article, "//iframe"), "src"),
+    "https://www.youtube-nocookie.com/embed/abcdefghijk"
+  )
+  testthat::expect_length(xml2::xml_find_all(article, "//br"), 1L)
+})
+
 testthat::test_that("RSS 1.0 preserves channel metadata and sibling items", {
   rdf <- paste0(
     '<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" ',
@@ -219,9 +369,9 @@ testthat::test_that("empty feeds refresh metadata without losing saved entries",
     '<rss><channel><title>Empty RSS</title><link>/</link></channel></rss>',
     '<feed xmlns="http://www.w3.org/2005/Atom"><title>Empty Atom</title><link href="/"/></feed>',
     '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><channel><title>Empty RDF</title><link>/</link></channel></rdf:RDF>',
-    '<rss><channel><title>No usable links</title><link>/</link><item><title>No link</title></item></channel></rss>'
+    '<rss><channel><title>Empty item</title><link>/</link><item><title/></item></channel></rss>'
   )
-  titles <- c("Empty RSS", "Empty Atom", "Empty RDF", "No usable links")
+  titles <- c("Empty RSS", "Empty Atom", "Empty RDF", "Empty item")
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
   feed <- as.list(store$memory$feeds[1L, , drop = FALSE])
   original_entries <- store$memory$entries
@@ -279,7 +429,7 @@ testthat::test_that("feed bodies are parsed as text, never opened as paths or UR
   )
   testthat::expect_error(
     discover_feed_url("https://example.com/", path),
-    "does not advertise"
+    class = "rill_feed_not_advertised"
   )
   testthat::expect_identical(
     entry_preview_image(path, "https://example.com/post")$url,
@@ -304,7 +454,7 @@ testthat::test_that("feeds decode the encoding declared in their XML prolog", {
     )
   })
 
-  result <- fetch_feed("https://example.com/feed.xml")
+  result <- find_feed("https://example.com/feed.xml")
 
   testthat::expect_identical(result$feed$title, "Café")
   testthat::expect_identical(result$entries$title, "Crème brûlée")
@@ -334,7 +484,7 @@ testthat::test_that("UTF-16 feeds decode in full", {
         body = body
       )
     })
-    fetch_feed("https://example.com/feed.xml")
+    find_feed("https://example.com/feed.xml")
   }
 
   declared <- fetch(little_endian, "application/rss+xml; charset=UTF-16")
@@ -353,7 +503,7 @@ testthat::test_that("re-adding a Feed restores its saved folder", {
   store_unsubscribe_feed(store, "reader", feed$feed_id)
 
   testthat::local_mocked_bindings(
-    fetch_feed = function(url) {
+    find_feed = function(url) {
       list(
         feed = feed,
         entries = empty_entries(),
@@ -379,7 +529,7 @@ testthat::test_that("refresh counts new entries without counting updates again",
   )
   parsed <- parse_feed_document(xml, "https://example.com/rss")
   parsed$not_modified <- FALSE
-  testthat::local_mocked_bindings(fetch_feed = function(...) parsed)
+  testthat::local_mocked_bindings(find_feed = function(...) parsed)
 
   first <- ingest_feed_url(store, "reader", "https://example.com/rss")
   testthat::expect_identical(first$added, 1L)
