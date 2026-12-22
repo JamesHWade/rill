@@ -115,10 +115,22 @@ testthat::test_that("a feed that moves onto another one joins it with all Reader
     store_unsubscribe_feed(store, "reader", into)
     store_subscribe_feed(store, "reader", into)
     store_mark_opened(store, "reader", entry(from, "both"))
-    store_toggle_state(store, "reader", entry(from, "both"), "starred")
-    store_toggle_state(store, "reader", entry(into, "both"), "saved")
-    store_toggle_state(store, "reader", entry(from, "old-only"), "saved")
-    store_toggle_state(store, "second-reader", entry(from, "both"), "saved")
+    store_set_entry_flag(store, "reader", entry(from, "both"), "starred", TRUE)
+    store_set_entry_flag(store, "reader", entry(into, "both"), "saved", TRUE)
+    store_set_entry_flag(
+      store,
+      "reader",
+      entry(from, "old-only"),
+      "saved",
+      TRUE
+    )
+    store_set_entry_flag(
+      store,
+      "second-reader",
+      entry(from, "both"),
+      "saved",
+      TRUE
+    )
     store_record_event(
       store,
       list(

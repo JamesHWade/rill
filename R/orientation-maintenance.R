@@ -231,7 +231,12 @@ maintain_orientation_async <- function(
   started_at = Sys.time(),
   diagnostics = orientation_diagnostics()
 ) {
-  state <- orientation_status(store, reader_id, limit = candidate_limit)
+  state <- orientation_status(
+    store,
+    reader_id,
+    limit = candidate_limit,
+    include_text = TRUE
+  )
   if (!isTRUE(state$due)) {
     return(list(
       status = "current",
@@ -899,7 +904,8 @@ maintain_orientation_async <- function(
           current_boundary <- orientation_boundary(orientation_candidates(
             store,
             reader_id,
-            limit = candidate_limit
+            limit = candidate_limit,
+            include_text = FALSE
           ))
           if (!identical(current_boundary$hash, boundary$hash)) {
             cli::cli_abort(

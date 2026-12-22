@@ -8,27 +8,26 @@ reading_document <- function(store, reader_id, entry) {
   )
   telemetry_attributes(span, list("copy.cached" = !is.null(current)))
   if (!is.null(current)) {
-    if (
-      identical(current$producer, "orientation-feed-copy") &&
-        is.na(current$producer_version) &&
-        is.na(current$reader_id)
-    ) {
-      return(tryCatch(
-        {
-          head <- public_reading_document(store, entry$entry_id)
-          if (
-            is.null(head) || !identical(head$document_id, current$document_id)
-          ) {
-            return(current)
-          }
-          repaired <- document_fallback(entry, reason = current$producer)
-          store_replace_public_document(store, current$document_id, repaired)
-          store_get_document(store, reader_id, entry$entry_id)
-        },
-        error = function(error) current
-      ))
+    if (!outdated_feed_copy(current, entry)) {
+      return(current)
     }
-    return(current)
+    return(tryCatch(
+      {
+        # Only the shared default follows a publisher's correction. A copy the
+        # Reader selected stays as it was.
+        head <- public_reading_document(store, entry$entry_id)
+        if (!identical(head$document_id, current$document_id)) {
+          return(current)
+        }
+        corrected <- document_fallback(entry, reason = current$producer)
+        shown <- c("title", "markdown")
+        if (!identical(unclass(corrected)[shown], unclass(current)[shown])) {
+          store_replace_public_document(store, current$document_id, corrected)
+        }
+        store_get_document(store, reader_id, entry$entry_id)
+      },
+      error = function(error) current
+    ))
   }
   fallback <- telemetry_span(
     "article.feed_copy",
@@ -47,6 +46,12 @@ reading_document <- function(store, reader_id, entry) {
     "store.reading_copy.save",
     store_save_document_if_missing_head(store, reader_id, fallback)$document
   )
+}
+
+outdated_feed_copy <- function(document, entry) {
+  is.na(document$reader_id) &&
+    !full_reading_document(document) &&
+    !identical(document$provenance$entry_content_hash, entry$content_hash)
 }
 
 public_reading_document <- function(store, entry_id) {
@@ -76,7 +81,9 @@ preparation_entry <- function(store, entry_id, reader_id = NULL) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT e.*, f.title AS feed_title FROM entries e",
+        "SELECT",
+        entry_columns_sql(),
+        ", f.title AS feed_title FROM entries e",
         "JOIN feeds f ON f.feed_id = e.feed_id",
         "WHERE e.entry_id = $1 AND f.source_kind = 'subscription'",
         "AND",

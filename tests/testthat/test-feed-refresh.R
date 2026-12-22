@@ -57,7 +57,7 @@ testthat::test_that("worker acquisition merges without replacing concurrent Read
   job <- start_feed_refresh(config, store, config$actor_id, feed_id)
   withr::defer(close_feed_refresh(job))
   entry_id <- store$memory$entries$entry_id[[1L]]
-  store_toggle_state(store, config$actor_id, entry_id, "starred")
+  store_set_entry_flag(store, config$actor_id, entry_id, "starred", TRUE)
   store_rename_feed(store, config$actor_id, feed_id, "My renamed feed")
   store_move_feed(store, config$actor_id, feed_id, "Research")
   store_unsubscribe_feed(store, config$actor_id, feed_id)

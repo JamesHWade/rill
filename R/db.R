@@ -115,14 +115,7 @@ rill_store <- function(config) {
       read_reason = character(),
       starred = logical(),
       saved = logical(),
-      hidden = logical(),
       last_opened_at = character(),
-      stringsAsFactors = FALSE
-    )
-    memory$subscription_preferences <- data.frame(
-      reader_id = character(),
-      feed_id = character(),
-      display_title = character(),
       stringsAsFactors = FALSE
     )
     subscription_feeds <- sample$feeds[
@@ -302,7 +295,6 @@ rill_store <- function(config) {
     class = "rill_store"
   )
   store_apply_schema(store, legacy_reader_id = legacy_reader_id)
-  store_migrate_legacy_feed_titles(store, legacy_reader_id)
   store_expire_reader_admissions(store)
   initialized <- TRUE
   store

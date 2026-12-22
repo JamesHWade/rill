@@ -111,9 +111,6 @@ testthat::test_that("capture uses an existing feed entry for the same URL", {
   testthat::expect_identical(current$markdown, payload$markdown)
 
   store_unsubscribe_feed(store, "reader", entry$feed_id[[1L]])
-  testthat::expect_null(
-    store_get_entry(store, "reader", entry$entry_id[[1L]])
-  )
   captured_entry <- store_get_entry_for_document_pin(
     store,
     "reader",

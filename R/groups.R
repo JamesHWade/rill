@@ -307,14 +307,14 @@ store_update_group_memberships <- function(
 }
 
 store_set_legacy_folder <- function(store, reader_id, feed_id, folder) {
-  active <- store_list_feeds(store, reader_id)
-  if (!feed_id %in% active$feed_id) {
+  source_kind <- store_active_source_kind(store, reader_id, feed_id)
+  if (is.na(source_kind)) {
     cli::cli_abort(
       "That Subscription is not active.",
       class = "rill_subscription_inactive"
     )
   }
-  if (active$source_kind[match(feed_id, active$feed_id)] != "subscription") {
+  if (source_kind != "subscription") {
     return(invisible(NULL))
   }
   ids <- if (tolower(folder) == "unsorted") {
@@ -323,6 +323,27 @@ store_set_legacy_folder <- function(store, reader_id, feed_id, folder) {
     store_create_group(store, reader_id, folder)
   }
   store_update_group_memberships(store, reader_id, feed_id, ids)
+}
+
+store_active_source_kind <- function(store, reader_id, feed_id) {
+  if (identical(store$mode, "postgres")) {
+    return(
+      DBI::dbGetQuery(
+        store$pool,
+        paste(
+          "SELECT f.source_kind FROM subscriptions s JOIN feeds f USING (feed_id)",
+          "WHERE s.reader_id = $1 AND s.feed_id = $2 AND s.status = 'active'"
+        ),
+        params = list(reader_id, feed_id)
+      )$source_kind[1L]
+    )
+  }
+  subscriptions <- store$memory$subscriptions
+  active <- subscriptions$feed_id[
+    subscriptions$reader_id == reader_id & subscriptions$status == "active"
+  ]
+  feeds <- store$memory$feeds
+  feeds$source_kind[match(intersect(feed_id, active), feeds$feed_id)][1L]
 }
 
 store_attach_feed_groups <- function(store, reader_id, feeds) {

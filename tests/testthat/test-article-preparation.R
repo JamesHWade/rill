@@ -457,6 +457,61 @@ testthat::test_that("failed legacy repairs leave the cached copy readable", {
   )
 })
 
+testthat::test_that("a publisher's correction replaces the shared feed copy", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    store_ensure_reader(store, "other")
+    store_subscribe_feed(
+      store,
+      "other",
+      sample_rill_data()$entries$feed_id[[1L]]
+    )
+    open_story <- function(reader_id) {
+      entry <- store_get_entry(store, reader_id, "corrected")
+      reading_document(store, reader_id, entry)
+    }
+    published <- queue_read_timestamp()
+    publish <- function(content, hash) {
+      add_library_story(
+        store,
+        "corrected",
+        feed_content = content,
+        content_hash = hash,
+        published_at = published
+      )
+    }
+    publish("<p>First draft.</p>", "one")
+    first <- open_story("reader")
+    store_select_document(store, "other", first$document_id)
+    testthat::expect_identical(
+      open_story("reader")$document_id,
+      first$document_id
+    )
+
+    publish("<p>First draft.</p>", "same text")
+    testthat::expect_identical(
+      open_story("reader")$document_id,
+      first$document_id
+    )
+
+    publish("<p>Corrected text.</p>", "two")
+    corrected <- open_story("reader")
+    testthat::expect_match(corrected$markdown, "Corrected text.")
+    testthat::expect_identical(
+      public_reading_document(store, "corrected")$document_id,
+      corrected$document_id
+    )
+    testthat::expect_identical(
+      open_story("other")$document_id,
+      first$document_id
+    )
+    testthat::expect_match(
+      store_get_document_by_id(store, "reader", first$document_id)$markdown,
+      "First draft."
+    )
+  }
+})
+
 testthat::test_that("pinned legacy copies do not repeat a completed repair", {
   store <- preparation_test_store()
   entry <- as.list(store$memory$entries[1, , drop = FALSE])

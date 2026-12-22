@@ -1,42 +1,3 @@
-queue_authorized_entry_sql <- function() {
-  paste(
-    "SELECT e.entry_id, e.feed_id FROM entries e",
-    "JOIN feeds f ON f.feed_id = e.feed_id",
-    "JOIN subscriptions sub ON sub.feed_id = e.feed_id",
-    "AND sub.reader_id = $1 AND sub.status = 'active'",
-    "WHERE e.entry_id = $2 AND",
-    postgres_capture_entry_visible_sql("$1"),
-    "FOR SHARE OF sub"
-  )
-}
-
-queue_memory_state_index <- function(store, reader_id, entry_id) {
-  feed_id <- store_entry_feed_for_reader(store, reader_id, entry_id)
-  index <- which(
-    store$memory$state$reader_id == reader_id &
-      store$memory$state$entry_id == entry_id
-  )
-  if (!length(index)) {
-    store$memory$state <- rbind(
-      store$memory$state,
-      data.frame(
-        reader_id = reader_id,
-        entry_id = entry_id,
-        feed_id = feed_id,
-        read_at = NA_character_,
-        read_reason = NA_character_,
-        starred = FALSE,
-        saved = FALSE,
-        hidden = FALSE,
-        last_opened_at = NA_character_,
-        stringsAsFactors = FALSE
-      )
-    )
-    index <- nrow(store$memory$state)
-  }
-  index[[1L]]
-}
-
 queue_read_timestamp <- function() {
   format(Sys.time(), "%Y-%m-%d %H:%M:%OS6 UTC", tz = "UTC")
 }
@@ -48,7 +9,7 @@ store_queue_mark_read <- function(store, reader_id, entry_id) {
       store$pool,
       paste(
         "WITH authorized AS (",
-        queue_authorized_entry_sql(),
+        library_entry_sql(),
         "),",
         "changed AS (INSERT INTO entry_state",
         "(reader_id, entry_id, feed_id, read_at, read_reason)",
@@ -77,7 +38,8 @@ store_queue_mark_read <- function(store, reader_id, entry_id) {
       last_opened_at = result$last_opened_at[[1L]]
     ))
   }
-  index <- queue_memory_state_index(store, reader_id, entry_id)
+  feed_id <- store_entry_feed_for_reader(store, reader_id, entry_id)
+  index <- memory_state_index(store, reader_id, entry_id, feed_id)
   if (!is.na(store$memory$state$read_at[[index]])) {
     return(NULL)
   }
@@ -96,7 +58,7 @@ store_queue_undo_read <- function(store, reader_id, receipt) {
       store$pool,
       paste(
         "WITH authorized AS (",
-        queue_authorized_entry_sql(),
+        library_entry_sql(),
         "),",
         "changed AS (UPDATE entry_state state SET read_at = NULL,",
         "read_reason = NULL FROM authorized",
@@ -119,7 +81,8 @@ store_queue_undo_read <- function(store, reader_id, receipt) {
     }
     return(isTRUE(result$changed[[1L]]))
   }
-  index <- queue_memory_state_index(store, reader_id, receipt$entry_id)
+  feed_id <- store_entry_feed_for_reader(store, reader_id, receipt$entry_id)
+  index <- memory_state_index(store, reader_id, receipt$entry_id, feed_id)
   state <- store$memory$state[index, , drop = FALSE]
   if (
     !identical(state$read_reason[[1L]], "manual_queue") ||
@@ -131,35 +94,6 @@ store_queue_undo_read <- function(store, reader_id, receipt) {
   store$memory$state$read_at[[index]] <- NA_character_
   store$memory$state$read_reason[[index]] <- NA_character_
   TRUE
-}
-
-store_queue_set_saved <- function(store, reader_id, entry_id, saved) {
-  if (identical(store$mode, "postgres")) {
-    result <- DBI::dbGetQuery(
-      store$pool,
-      paste(
-        "WITH authorized AS (",
-        queue_authorized_entry_sql(),
-        "),",
-        "changed AS (INSERT INTO entry_state (reader_id, entry_id, feed_id, saved)",
-        "SELECT $1, entry_id, feed_id, $3 FROM authorized",
-        "ON CONFLICT (reader_id, entry_id) DO UPDATE SET saved = EXCLUDED.saved",
-        "WHERE entry_state.saved IS DISTINCT FROM EXCLUDED.saved",
-        "RETURNING entry_id)",
-        "SELECT EXISTS (SELECT 1 FROM authorized) AS authorized,",
-        "EXISTS (SELECT 1 FROM changed) AS changed"
-      ),
-      params = list(reader_id, entry_id, saved)
-    )
-    if (!isTRUE(result$authorized[[1L]])) {
-      store_abort_entry_forbidden()
-    }
-    return(isTRUE(result$changed[[1L]]))
-  }
-  index <- queue_memory_state_index(store, reader_id, entry_id)
-  changed <- !identical(store$memory$state$saved[[index]], saved)
-  store$memory$state$saved[[index]] <- saved
-  changed
 }
 
 reader_queue_server <- function(
@@ -270,22 +204,17 @@ reader_queue_server <- function(
                 reader_id,
                 request$entry_id
               ),
-              save = store_queue_set_saved(
+              store_set_entry_flag(
                 store,
                 reader_id,
                 request$entry_id,
-                TRUE
-              ),
-              unsave = store_queue_set_saved(
-                store,
-                reader_id,
-                request$entry_id,
-                FALSE
+                "saved",
+                request$action == "save"
               )
             )
           )
+          reading <- request$action %in% c("mark_read", "mark_unread")
           if (changed) {
-            reading <- request$action %in% c("mark_read", "mark_unread")
             record_event(
               if (reading) "read_state_changed" else "save_changed",
               request$entry_id,
@@ -300,7 +229,7 @@ reader_queue_server <- function(
               }
             )
           }
-          refresh(request$entry_id)
+          refresh(request$entry_id, counts = reading)
           list(
             id = request$id,
             entry_id = request$entry_id,

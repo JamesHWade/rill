@@ -1,13 +1,18 @@
-document_select_sql <- function() {
+document_columns_sql <- function(include_text = TRUE) {
   paste(
-    "SELECT d.document_id, d.entry_id, d.reader_id, d.source_url,",
+    "d.document_id, d.entry_id, d.reader_id, d.source_url,",
     "d.canonical_url,",
     "d.acquisition_method, d.producer, d.producer_version,",
     "d.producer_record_id, d.captured_at, d.received_at, d.title,",
-    "d.author, d.site, d.published_at, d.markdown, d.word_count,",
-    "d.content_hash, d.record_hash, d.provenance::text AS provenance,",
-    "d.schema_version FROM documents d"
+    "d.author, d.site, d.published_at,",
+    if (include_text) "d.markdown,",
+    "d.word_count, d.content_hash, d.record_hash,",
+    "d.provenance::text AS provenance, d.schema_version"
   )
+}
+
+document_select_sql <- function() {
+  paste("SELECT", document_columns_sql(), "FROM documents d")
 }
 
 store_get_document_record <- function(store, document_id) {
@@ -60,6 +65,12 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
   agent_run_pin || orientation_pin
 }
 
+memory_follows_entry <- function(store, reader_id, entry_id) {
+  entries <- store$memory$entries
+  entries$feed_id[match(entry_id, entries$entry_id)] %in%
+    memory_followed_feed_ids(store, reader_id)
+}
+
 store_get_document_by_id <- function(store, reader_id, document_id) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
@@ -105,7 +116,7 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
     return(NULL)
   }
   if (
-    !is.null(store_get_entry(store, reader_id, document$entry_id)) ||
+    memory_follows_entry(store, reader_id, document$entry_id) ||
       memory_document_is_pinned(store, reader_id, document_id)
   ) {
     return(document)
@@ -113,26 +124,22 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
   NULL
 }
 
-store_list_documents <- function(store, reader_id, entry_ids = NULL) {
+store_list_documents <- function(
+  store,
+  reader_id,
+  entry_ids = NULL,
+  include_text = TRUE
+) {
   if (identical(store$mode, "postgres")) {
     query <- paste(
-      document_select_sql(),
-      "JOIN entries e ON e.entry_id = d.entry_id",
-      "JOIN feeds f ON f.feed_id = e.feed_id",
-      paste(
-        "JOIN subscriptions sub ON sub.feed_id = e.feed_id",
-        "AND sub.reader_id = $1 AND sub.status = 'active'"
-      ),
-      paste(
-        "LEFT JOIN reader_document_selections selected",
-        "ON selected.reader_id = $1 AND selected.entry_id = e.entry_id"
-      ),
-      "LEFT JOIN public_document_heads public ON public.entry_id = e.entry_id",
-      paste(
-        "WHERE d.document_id =",
-        "COALESCE(selected.document_id, public.document_id)"
-      ),
-      "AND (f.source_kind <> 'capture' OR d.reader_id = $1)"
+      "SELECT",
+      document_columns_sql(include_text),
+      library_from_sql(),
+      library_document_joins_sql(),
+      "JOIN documents d ON d.document_id =",
+      library_document_sql(),
+      "WHERE",
+      library_visible_sql()
     )
     params <- list(reader_id)
     if (!is.null(entry_ids)) {
@@ -168,36 +175,44 @@ store_list_documents <- function(store, reader_id, entry_ids = NULL) {
     ))
   }
 
-  visible_entry_ids <- memory_reader_visible_entry_ids(store, reader_id)
+  visible <- memory_library_entries(store, reader_id)
   if (!is.null(entry_ids)) {
-    visible_entry_ids <- intersect(visible_entry_ids, as.character(entry_ids))
+    visible <- visible[visible$entry_id %in% entry_ids, , drop = FALSE]
   }
-  if (!length(visible_entry_ids)) {
-    return(list())
-  }
-  heads <- store$memory$document_heads
-  heads <- heads[names(heads) %in% visible_entry_ids]
+  followed <- memory_followed_feed_ids(store, reader_id)
   selections <- store$memory$document_selections
-  selections <- selections[
-    selections$reader_id == reader_id &
-      selections$entry_id %in% visible_entry_ids,
-    ,
-    drop = FALSE
-  ]
-  if (nrow(selections)) {
-    heads[selections$entry_id] <- selections$document_id
-  }
-  documents <- unname(lapply(heads, function(id) {
-    store$memory$documents[[id]]
-  }))
-  documents <- Filter(Negate(is.null), documents)
-  if (!length(documents)) {
-    return(list())
-  }
-  stats::setNames(
-    documents,
-    vapply(documents, `[[`, character(1), "entry_id")
+  selections <- selections[selections$reader_id == reader_id, , drop = FALSE]
+  documents <- Map(
+    function(entry_id, feed_id) {
+      selected <- selections$document_id[selections$entry_id == entry_id]
+      ids <- if (feed_id %in% followed) {
+        c(selected, unname(store$memory$document_heads[entry_id]))
+      } else {
+        own <- Filter(
+          \(document) {
+            identical(document$reader_id, reader_id) &&
+              identical(document$entry_id, entry_id)
+          },
+          store$memory$documents
+        )
+        own_ids <- vapply(own, `[[`, character(1), "document_id")
+        received <- vapply(own, `[[`, character(1), "received_at")
+        c(
+          intersect(selected, own_ids),
+          own_ids[order(received, decreasing = TRUE)]
+        )
+      }
+      ids <- ids[!is.na(ids)]
+      document <- if (length(ids)) store$memory$documents[[ids[[1L]]]]
+      if (!include_text) {
+        document$markdown <- NULL
+      }
+      document
+    },
+    visible$entry_id,
+    visible$feed_id
   )
+  Filter(Negate(is.null), documents)
 }
 
 store_get_document <- function(store, reader_id, entry_id) {
@@ -299,7 +314,7 @@ store_select_document <- function(
     )
   }
   public_access <- is.na(document$reader_id) &&
-    document$entry_id %in% memory_reader_visible_entry_ids(store, reader_id)
+    memory_follows_entry(store, reader_id, document$entry_id)
   if (!identical(document$reader_id, reader_id) && !public_access) {
     cli::cli_abort(
       "That Document is not available to this Reader.",

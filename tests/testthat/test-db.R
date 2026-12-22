@@ -11,7 +11,7 @@ testthat::test_that("the memory store tracks reading state", {
   testthat::expect_equal(nrow(unread), 5L)
 
   testthat::expect_identical(
-    store_toggle_state(store, actor_id, entry_id, "starred"),
+    store_set_entry_flag(store, actor_id, entry_id, "starred", TRUE),
     TRUE
   )
   starred <- store_list_entries(store, actor_id, view = "starred")
@@ -198,7 +198,7 @@ testthat::test_that("Reader Libraries isolate shared Feed membership and state",
   testthat::expect_equal(nrow(store_list_feeds(store, reader_one)), 0L)
   testthat::expect_null(store_get_entry(store, reader_one, entry_id))
   testthat::expect_error(
-    store_toggle_state(store, reader_one, entry_id, "saved"),
+    store_set_entry_flag(store, reader_one, entry_id, "saved", TRUE),
     class = "rill_entry_forbidden"
   )
   testthat::expect_no_error(store_record_event(store, replay_event))
@@ -465,7 +465,7 @@ testthat::test_that("state fields are validated", {
   store <- rill_store(list(demo_mode = TRUE))
 
   testthat::expect_snapshot(
-    store_toggle_state(store, "reader", "entry", "archived"),
+    store_set_entry_flag(store, "reader", "entry", "archived", TRUE),
     error = TRUE
   )
 })

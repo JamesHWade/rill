@@ -69,3 +69,73 @@ testthat::test_that("PostgreSQL rejects an occupied Orientation event ID", {
 
   expect_orientation_selection_event_conflict(store, reader_id)
 })
+
+testthat::test_that("Orientation reads article text only when a run needs it", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    labels <- orientation_status(store, "reader")
+    sources <- orientation_status(store, "reader", include_text = TRUE)
+    testthat::expect_identical(labels$boundary, sources$boundary)
+    testthat::expect_length(labels$candidates, 6L)
+    testthat::expect_all_true(vapply(
+      labels$candidates,
+      \(candidate) is.null(candidate$document$markdown),
+      logical(1)
+    ))
+    testthat::expect_all_true(vapply(
+      sources$candidates,
+      \(candidate) nzchar(candidate$document$markdown),
+      logical(1)
+    ))
+    testthat::expect_disjoint(
+      "feed_content",
+      names(sources$candidates[[1L]]$entry)
+    )
+  }
+})
+
+testthat::test_that("Orientation candidates agree after a dismissal and past recent reads", {
+  store <- local_orientation_backend_store("postgres", "reader")
+  oldest <- utils::tail(
+    store_list_entries(store, "reader", sort = "newest")$entry_id,
+    1L
+  )
+  shown <- orientation_candidates(store, "reader")
+  read <- sample_rill_data()$entries[rep(1L, 2100L), ]
+  read$entry_id <- read$external_id <- sprintf("read-%04d", 1:2100)
+  read$published_at <- "2099-01-01 00:00:00 UTC"
+  DBI::dbAppendTable(
+    store$pool,
+    "entries",
+    read[setdiff(names(read), "inserted_at")]
+  )
+  store_mark_entries_read(
+    store,
+    "reader",
+    reason = "bulk_all",
+    before = as.POSIXct("2100-01-01", tz = "UTC")
+  )
+  store_restore_unread(store, "reader", c(oldest, shown[[1L]]$entry$entry_id))
+  ids <- \(candidates) {
+    vapply(candidates, \(x) x$document$document_id, character(1))
+  }
+  remaining <- orientation_candidates(store, "reader")
+  testthat::expect_identical(
+    ids(remaining),
+    ids(Filter(
+      \(x) x$entry$entry_id %in% c(oldest, shown[[1L]]$entry$entry_id),
+      shown
+    ))
+  )
+  testthat::expect_identical(
+    ids(orientation_candidates(
+      store,
+      "reader",
+      dismissals = list(list(
+        entry_id = remaining[[1L]]$entry$entry_id,
+        document_id = remaining[[1L]]$document$document_id
+      ))
+    )),
+    ids(remaining[-1L])
+  )
+})

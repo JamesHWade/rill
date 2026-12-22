@@ -120,9 +120,9 @@ store_merge_feed <- function(store, from, into) {
       "WITH",
       duplicates,
       "INSERT INTO entry_state AS kept (reader_id, entry_id, feed_id, read_at,",
-      "read_reason, starred, saved, hidden, last_opened_at)",
+      "read_reason, starred, saved, last_opened_at)",
       "SELECT s.reader_id, d.new_id, $2, s.read_at, s.read_reason, s.starred,",
-      "s.saved, s.hidden, s.last_opened_at",
+      "s.saved, s.last_opened_at",
       "FROM entry_state s JOIN duplicates d ON d.old_id = s.entry_id",
       "ON CONFLICT (reader_id, entry_id) DO UPDATE SET",
       "read_at = COALESCE(kept.read_at, EXCLUDED.read_at),",
@@ -130,7 +130,6 @@ store_merge_feed <- function(store, from, into) {
       "THEN EXCLUDED.read_reason ELSE kept.read_reason END,",
       "starred = kept.starred OR EXCLUDED.starred,",
       "saved = kept.saved OR EXCLUDED.saved,",
-      "hidden = kept.hidden OR EXCLUDED.hidden,",
       "last_opened_at = GREATEST(kept.last_opened_at, EXCLUDED.last_opened_at)"
     ),
     paste(
@@ -286,7 +285,7 @@ memory_merge_feed <- function(store, from, into) {
       row[c("read_at", "read_reason")] <-
         rows[read[[1L]], c("read_at", "read_reason")]
     }
-    for (flag in c("starred", "saved", "hidden")) {
+    for (flag in c("starred", "saved")) {
       row[[flag]] <- any(rows[[flag]] %in% TRUE)
     }
     row$last_opened_at <- sort(rows$last_opened_at, decreasing = TRUE)[1L]
