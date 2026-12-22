@@ -11,7 +11,7 @@ render_document <- function(document) {
       "tasklist"
     )
   )
-  htmltools::HTML(sanitize_rendered_html(html))
+  htmltools::HTML(sanitize_rendered_html(html, document$source_url))
 }
 
 normalize_video_embeds <- function(markdown) {
@@ -147,7 +147,138 @@ standardize_video_iframe <- function(node, source_url) {
   invisible(node)
 }
 
-sanitize_rendered_html <- function(html) {
+# Articles are written by strangers, and Shiny turns ordinary attributes into
+# behavior: a class can become a button and an ID can become an input. Only the
+# markup listed here reaches the page.
+article_elements <- c(
+  "a",
+  "abbr",
+  "address",
+  "article",
+  "aside",
+  "audio",
+  "b",
+  "bdi",
+  "bdo",
+  "blockquote",
+  "br",
+  "caption",
+  "cite",
+  "code",
+  "col",
+  "colgroup",
+  "dd",
+  "del",
+  "details",
+  "dfn",
+  "div",
+  "dl",
+  "dt",
+  "em",
+  "figcaption",
+  "figure",
+  "footer",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hr",
+  "i",
+  "iframe",
+  "img",
+  "ins",
+  "kbd",
+  "li",
+  "main",
+  "mark",
+  "ol",
+  "p",
+  "picture",
+  "pre",
+  "q",
+  "rp",
+  "rt",
+  "ruby",
+  "s",
+  "samp",
+  "section",
+  "small",
+  "source",
+  "span",
+  "strong",
+  "sub",
+  "summary",
+  "sup",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "time",
+  "tr",
+  "u",
+  "ul",
+  "var",
+  "video",
+  "wbr"
+)
+
+# Browsers parse the contents of most of these as raw text, so a serialized
+# child could close the element early. They are dropped whole.
+article_dropped_elements <- c(
+  "script",
+  "style",
+  "object",
+  "embed",
+  "form",
+  "input",
+  "button",
+  "svg",
+  "math",
+  "link",
+  "meta",
+  "base",
+  "noscript",
+  "noembed",
+  "noframes",
+  "template",
+  "xmp",
+  "plaintext",
+  "textarea",
+  "title",
+  "select",
+  "frame",
+  "frameset",
+  "applet"
+)
+
+article_attributes <- list(
+  a = c("href", "aria-label", "data-footnote-ref", "data-footnote-backref"),
+  audio = c("src", "controls"),
+  col = "span",
+  colgroup = "span",
+  details = "open",
+  img = c("src", "alt", "width", "height"),
+  li = "value",
+  ol = c("start", "reversed", "type"),
+  source = c("src", "type"),
+  td = c("colspan", "rowspan"),
+  th = c("colspan", "rowspan", "scope"),
+  time = "datetime",
+  video = c("src", "poster", "controls", "width", "height")
+)
+
+article_classes <- "^(footnotes|footnote-ref|footnote-backref|language-[\\w+#.-]+)$"
+
+# Generated IDs keep links inside an article working without letting an article
+# name one of the app's own elements.
+article_id_prefix <- "user-content-"
+
+sanitize_rendered_html <- function(html, base_url = NULL) {
   parsed <- xml2::read_html(paste0(
     "<div id='rill-sanitizer-root'>",
     html,
@@ -157,87 +288,160 @@ sanitize_rendered_html <- function(html) {
 
   # Browsers and libxml2 disagree about where comments end (`<!-->`), so a
   # comment can hide markup that only becomes live in the browser.
-  inert <- xml2::xml_find_all(
+  xml2::xml_remove(xml2::xml_find_all(
     root,
     ".//comment() | .//processing-instruction()"
-  )
-  if (length(inert)) {
-    xml2::xml_remove(inert)
-  }
+  ))
 
-  video_images <- xml2::xml_find_all(root, ".//img[@src]")
-  for (node in video_images) {
-    embed_url <- video_embed_url(xml2::xml_attr(node, "src"))
-    if (!is.na(embed_url)) {
-      iframe <- xml2::xml_add_sibling(
-        node,
-        xml2::xml_new_root("iframe"),
-        .where = "before"
-      )
-      standardize_video_iframe(iframe, embed_url)
-      xml2::xml_remove(node)
-    }
-  }
-
-  iframes <- xml2::xml_find_all(root, ".//iframe")
-  for (node in iframes) {
-    embed_url <- video_embed_url(xml2::xml_attr(node, "src") %||% "")
-    if (is.na(embed_url)) {
-      xml2::xml_remove(node)
-    } else {
-      xml2::xml_remove(xml2::xml_contents(node))
-      standardize_video_iframe(node, embed_url)
-    }
-  }
-
-  # Elements whose contents browsers parse as raw text are dropped whole,
-  # because their serialized children could close the element early.
-  blocked <- xml2::xml_find_all(
+  replace_task_checkboxes(root)
+  xml2::xml_remove(xml2::xml_find_all(
     root,
-    paste(
-      ".//script | .//style | .//object | .//embed | .//form | .//input |",
-      ".//button | .//svg | .//math | .//link | .//meta | .//base |",
-      ".//noscript | .//noembed | .//noframes | .//template | .//xmp |",
-      ".//plaintext | .//textarea | .//title | .//select | .//frame |",
-      ".//frameset | .//applet"
-    )
-  )
-  if (length(blocked)) {
-    xml2::xml_remove(blocked)
+    paste0(".//", article_dropped_elements, collapse = " | ")
+  ))
+  replace_video_embeds(root)
+
+  nodes <- xml2::xml_find_all(root, ".//*[not(self::iframe)]")
+  unknown <- !xml2::xml_name(nodes) %in% article_elements
+  xml2::xml_set_name(nodes[unknown], "span")
+  for (node in nodes) {
+    sanitize_article_attributes(node, base_url)
   }
 
-  nodes <- xml2::xml_find_all(root, ".//*")
-  for (node in nodes) {
-    attributes <- names(xml2::xml_attrs(node))
-    unsafe_names <- attributes[
-      grepl("^on", attributes, ignore.case = TRUE) |
-        attributes %in% c("style", "srcdoc", "srcset")
-    ]
-    for (attribute in unsafe_names) {
-      xml2::xml_attr(node, attribute) <- NULL
-    }
+  # An image one pixel wide or tall reports that the article was opened.
+  xml2::xml_remove(xml2::xml_find_all(
+    root,
+    ".//img[@width = '0' or @width = '1' or @height = '0' or @height = '1']"
+  ))
 
-    for (attribute in intersect(attributes, c("href", "src", "poster"))) {
-      value <- trimws(xml2::xml_attr(node, attribute) %||% "")
-      safe <- grepl(
-        "^(https?:|mailto:|#|/|\\./|\\.\\./)",
+  root <- article_content_root(root)
+  paste(as.character(xml2::xml_contents(root)), collapse = "")
+}
+
+replace_task_checkboxes <- function(root) {
+  boxes <- xml2::xml_find_all(root, ".//input[@type = 'checkbox']")
+  for (box in boxes) {
+    mark <- if (is.na(xml2::xml_attr(box, "checked"))) "\u2610 " else "\u2611 "
+    xml2::xml_name(box) <- "span"
+    xml2::xml_text(box) <- mark
+  }
+}
+
+replace_video_embeds <- function(root) {
+  for (node in xml2::xml_find_all(root, ".//img[@src] | .//iframe")) {
+    embed_url <- video_embed_url(xml2::xml_attr(node, "src") %||% "")
+    if (!is.na(embed_url)) {
+      xml2::xml_remove(xml2::xml_contents(node))
+      xml2::xml_name(node) <- "iframe"
+      standardize_video_iframe(node, embed_url)
+    } else if (identical(xml2::xml_name(node), "iframe")) {
+      xml2::xml_remove(node)
+    }
+  }
+}
+
+sanitize_article_attributes <- function(node, base_url) {
+  name <- xml2::xml_name(node)
+  given <- as.list(xml2::xml_attrs(node))
+  kept <- given[
+    names(given) %in% c("title", "lang", "dir", article_attributes[[name]])
+  ]
+
+  for (attribute in intersect(names(kept), c("href", "src", "poster"))) {
+    kept[[attribute]] <- article_destination(
+      kept[[attribute]],
+      base_url,
+      image = !identical(attribute, "href") &&
+        name %in% c("img", "video")
+    )
+  }
+
+  id <- given$id %||% if (identical(name, "a")) given$name
+  if (!is.null(id) && nzchar(id)) {
+    kept$id <- article_fragment(id)
+  }
+  classes <- strsplit(given$class %||% "", "[[:space:]]+")[[1L]]
+  classes <- classes[grepl(article_classes, classes, perl = TRUE)]
+  if (length(classes)) {
+    kept$class <- paste(classes, collapse = " ")
+  }
+
+  if (identical(name, "img")) {
+    kept$loading <- "lazy"
+    kept$decoding <- "async"
+    kept$referrerpolicy <- "no-referrer"
+  }
+  if (grepl("^https?:", kept$href %||% "", ignore.case = TRUE)) {
+    kept$target <- "_blank"
+    kept$rel <- "noopener noreferrer"
+  }
+  if (!identical(given, kept)) {
+    xml2::xml_set_attrs(node, unlist(kept) %||% character())
+  }
+}
+
+article_fragment <- function(id) {
+  if (startsWith(id, article_id_prefix)) id else paste0(article_id_prefix, id)
+}
+
+article_destination <- function(value, base_url, image = FALSE) {
+  value <- trimws(value)
+  if (identical(value, "#")) {
+    return(NULL)
+  }
+  if (startsWith(value, "#")) {
+    return(paste0("#", article_fragment(substring(value, 2L))))
+  }
+  if (
+    image &&
+      grepl(
+        "^data:image/(png|gif|jpeg|webp);base64,",
         value,
         ignore.case = TRUE
       )
-      safe_data_image <- identical(attribute, "src") &&
-        grepl(
-          "^data:image/(png|gif|jpeg|webp);base64,",
-          value,
-          ignore.case = TRUE
-        )
-      if (nzchar(value) && !safe && !safe_data_image) {
-        xml2::xml_attr(node, attribute) <- NULL
-      }
-    }
+  ) {
+    return(value)
   }
+  if (!is.null(base_url) && !is.na(base_url)) {
+    value <- xml2::url_absolute(value, base_url)
+  }
+  allowed <- if (image) {
+    "^(https?:|/|\\./|\\.\\./)"
+  } else {
+    "^(https?:|mailto:|/|\\./|\\.\\./)"
+  }
+  if (grepl(allowed, value, ignore.case = TRUE)) value
+}
 
-  paste(
-    vapply(xml2::xml_children(root), as.character, character(1)),
-    collapse = "\n"
-  )
+# Many feeds wrap a whole article in nested containers, which hides its first
+# heading and last paragraph from the article's own spacing rules.
+article_content_root <- function(root) {
+  repeat {
+    contents <- xml2::xml_contents(root)
+    contents <- contents[
+      xml2::xml_type(contents) != "text" |
+        nzchar(trimws(xml2::xml_text(contents)))
+    ]
+    if (
+      length(contents) != 1L ||
+        !xml2::xml_name(contents[[1L]]) %in%
+          c("div", "article", "section", "main") ||
+        length(xml2::xml_attrs(contents[[1L]]))
+    ) {
+      return(root)
+    }
+    root <- contents[[1L]]
+  }
+}
+
+# CommonMark leaves an HTML block alone until its first blank line. Rendering
+# feed HTML as one block keeps indented paragraphs, code samples, and literal
+# asterisks from being read as Markdown.
+html_as_markdown_block <- function(html) {
+  html <- gsub("\r\n?", "\n", html)
+  code <- gregexpr("(?is)<pre\\b.*?</pre>", html, perl = TRUE)
+  prose <- regmatches(html, code, invert = TRUE)[[1L]]
+  samples <- regmatches(html, code)[[1L]]
+  prose <- gsub("\n([ \t]*\n)+", "\n", prose)
+  samples <- gsub("\n(?=[ \t]*\n)", "&#10;", samples, perl = TRUE)
+  paste0("<div>", paste0(prose, c(samples, ""), collapse = ""), "</div>")
 }

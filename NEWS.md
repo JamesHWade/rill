@@ -1,5 +1,9 @@
 # rill 0.0.0.9000
 
+* Articles show only markup that Rill knows is safe, so a feed can't add its own buttons or components to the page. Links in articles open in a new tab, images load as you reach them without telling the image's site which page you were on, and one-pixel tracking images are removed (#129).
+
+* Articles that feeds publish as HTML appear as written. Indented paragraphs no longer turn into code blocks, asterisks stay in place, code samples keep their blank lines, and task lists show which items are done (#129).
+
 * Orientation finishes again when you have many unread stories. Its list of stories was being split into pieces, and fetching them used up the update's requests before it could make picks (#115).
 
 * Orientation updates get more room: 6 model requests, 160,000 tokens, and three minutes, so an update with many unread stories can still correct a rejected quote and finish (#116).
