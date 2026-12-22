@@ -2956,7 +2956,7 @@
       "checksum": "3349d7e0d0513f72eaafa5fb83e55091"
     },
     "R/db-entries.R": {
-      "checksum": "d34f0c00faea0d1a117619202133eedf"
+      "checksum": "bec549845fa1766f4883478933441d90"
     },
     "R/db-feeds.R": {
       "checksum": "7427fa1fc0868da7f87272b5e84b08b5"
@@ -3028,7 +3028,7 @@
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
     },
     "R/db-library.R": {
-      "checksum": "bdafb1348511999fae2404339319508d"
+      "checksum": "fc72c829be6a518d9f56524101851172"
     },
     "inst/sql/018_fast_library.sql": {
       "checksum": "88814a82ae0df81fe463e7707e13c9bf"

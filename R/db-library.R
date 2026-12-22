@@ -269,7 +269,9 @@ memory_library_entries <- function(
     keep <- keep & entries$feed_id %in% intersect(active_ids, grouped)
   }
   if (!is.null(before)) {
-    keep <- keep & entry_effective_time(entries) < before
+    # As numbers, since comparing two time zones warns.
+    keep <- keep &
+      as.numeric(entry_effective_time(entries)) < as.numeric(before)
   }
   if (!is.null(as_of)) {
     keep <- keep &
