@@ -207,14 +207,13 @@ reader_toolbar_ui <- function(entry, document) {
     shiny::tags$span(class = "toolbar-gap"),
     if (isTRUE(entry$library_access)) {
       shiny::tagList(
-        if (is_read) {
-          state_action(
-            "mark_unread",
-            "Mark unread",
-            "circle",
-            class = "reader-unread"
-          )
-        },
+        state_action(
+          if (is_read) "mark_unread" else "mark_read",
+          if (is_read) "Mark unread" else "Mark read",
+          if (is_read) "circle" else "check2-circle",
+          class = "reader-read-state",
+          key = "m"
+        ),
         state_action(
           "toggle_star",
           if (starred) "Starred" else "Star",

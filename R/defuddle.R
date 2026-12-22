@@ -386,11 +386,7 @@ feed_content_markdown <- function(content, source_url) {
   html <- if (has_html && !has_markdown_syntax(content)) {
     content
   } else {
-    commonmark::markdown_html(
-      content,
-      footnotes = TRUE,
-      extensions = c("table", "strikethrough", "autolink", "tasklist")
-    )
+    markdown_as_html(content)
   }
   relative <- has_relative_destinations(html)
   html <- sanitize_rendered_html(html, source_url)
@@ -414,6 +410,15 @@ feed_content_markdown <- function(content, source_url) {
     return(content)
   }
   html_as_markdown_block(html)
+}
+
+markdown_as_html <- function(content, hardbreaks = FALSE) {
+  commonmark::markdown_html(
+    content,
+    hardbreaks = hardbreaks,
+    footnotes = TRUE,
+    extensions = c("table", "strikethrough", "autolink", "tasklist")
+  )
 }
 
 # Feeds carry HTML, but some publish Markdown with HTML embedded in it. Text

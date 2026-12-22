@@ -144,8 +144,9 @@ store_mark_unread <- function(store, reader_id, entry_id) {
 }
 
 # Marks every unread story in a scope and returns the IDs that changed, which
-# `store_restore_unread()` accepts. `as_of` comes from `store_library_as_of()`
-# and leaves out stories that arrived after the Reader's list was read.
+# `store_restore_unread()` accepts together with `marked_at`. `as_of` comes from
+# `store_library_as_of()` and leaves out stories that arrived after the Reader's
+# list was read.
 store_mark_entries_read <- function(
   store,
   reader_id,
@@ -156,7 +157,8 @@ store_mark_entries_read <- function(
   group_ids = NULL,
   group_match = "any",
   ungrouped = FALSE,
-  as_of = NULL
+  as_of = NULL,
+  marked_at = queue_read_timestamp()
 ) {
   group_match <- match.arg(group_match, c("any", "all"))
   if (!rlang::is_string(reason) || !reason %in% bulk_read_reasons) {
@@ -164,11 +166,10 @@ store_mark_entries_read <- function(
       "{.arg reason} must describe a supported bulk read action."
     )
   }
-  now <- utc_now()
 
   if (identical(store$mode, "postgres")) {
     scope <- library_scope_sql(
-      list(reader_id, now, reason),
+      list(reader_id, marked_at, reason),
       feed_id = feed_id,
       folder = folder,
       group_ids = group_ids,
@@ -223,29 +224,31 @@ store_mark_entries_read <- function(
       entries$entry_id[[row]],
       entries$feed_id[[row]]
     )
-    store$memory$state$read_at[[index]] <- now
+    store$memory$state$read_at[[index]] <- marked_at
     store$memory$state$read_reason[[index]] <- reason
   }
   as.character(entries$entry_id)
 }
 
 # Undoes a bulk read for exactly these stories and returns the IDs it restored.
-# A story that was opened or marked unread since then keeps its current state.
-store_restore_unread <- function(store, reader_id, entry_ids) {
+# A story that was opened, marked unread, or marked read again since then keeps
+# its current state.
+store_restore_unread <- function(store, reader_id, entry_ids, marked_at) {
   if (identical(store$mode, "postgres")) {
     # One JSON parameter, because a bulk change can pass PostgreSQL's limit.
     restored <- DBI::dbGetQuery(
       store$pool,
       paste(
         "UPDATE entry_state SET read_at = NULL, read_reason = NULL",
-        "WHERE reader_id = $1 AND read_at IS NOT NULL AND read_reason IN (",
+        "WHERE reader_id = $1 AND read_at = $3 AND read_reason IN (",
         paste0("'", bulk_read_reasons, "'", collapse = ", "),
         ") AND entry_id IN (SELECT jsonb_array_elements_text($2::jsonb))",
         "RETURNING entry_id"
       ),
       params = list(
         reader_id,
-        as.character(jsonlite::toJSON(as.character(entry_ids)))
+        as.character(jsonlite::toJSON(as.character(entry_ids))),
+        marked_at
       )
     )
     return(as.character(restored$entry_id))
@@ -255,7 +258,7 @@ store_restore_unread <- function(store, reader_id, entry_ids) {
   index <- which(
     state$reader_id == reader_id &
       state$entry_id %in% entry_ids &
-      !is.na(state$read_at) &
+      state$read_at %in% marked_at &
       state$read_reason %in% bulk_read_reasons
   )
   store$memory$state$read_at[index] <- NA_character_

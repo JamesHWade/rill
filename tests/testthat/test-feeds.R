@@ -684,3 +684,25 @@ testthat::test_that("feeds are fetched together without failing together", {
     headers[["https://works.example/feed"]]$`If-None-Match`
   )
 })
+
+testthat::test_that("relative links follow the address a feed came from", {
+  local_web(function(req) {
+    if (identical(req$url, "https://example.com/feed")) {
+      return(redirect(req, "https://cdn.example/blog/feed.xml", 302L))
+    }
+    httr2::response(
+      200L,
+      req$url,
+      headers = "Content-Type: application/atom+xml",
+      body = charToRaw(paste0(
+        "<feed xmlns='http://www.w3.org/2005/Atom'><title>Blog</title><entry>",
+        "<title>One</title><link href='one'/></entry></feed>"
+      ))
+    )
+  })
+
+  found <- read_fetched_feed(fetch_public("https://example.com/feed")[[1L]])
+
+  testthat::expect_identical(found$feed$feed_url, "https://example.com/feed")
+  testthat::expect_identical(found$entries$url, "https://cdn.example/blog/one")
+})

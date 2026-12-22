@@ -124,6 +124,18 @@ testthat::test_that("audio and video attached to a story play in its article", {
     )
   )
 
+  written <- article(paste0(
+    "<description>**Read** [the notes](/notes)\nand more</description>",
+    "<enclosure url='https://cdn.example/1.mp3' type='audio/mpeg'/>"
+  ))
+  testthat::expect_length(player(written), 1L)
+  testthat::expect_identical(
+    xml2::xml_attr(xml2::xml_find_all(written, "//a"), "href"),
+    "https://show.example/notes"
+  )
+  testthat::expect_length(xml2::xml_find_all(written, "//strong"), 1L)
+  testthat::expect_length(xml2::xml_find_all(written, "//br"), 1L)
+
   # Many podcast sites already include a player in their notes.
   testthat::expect_length(
     player(article(paste0(
@@ -133,4 +145,20 @@ testthat::test_that("audio and video attached to a story play in its article", {
     ))),
     1L
   )
+})
+
+testthat::test_that("a story about one video plays it once", {
+  videos <- function(content) {
+    url <- "https://www.youtube.com/watch?v=abcdefghijk"
+    html <- sanitize_rendered_html(content_with_player(content, NULL, url))
+    sum(gregexpr("<iframe", html, fixed = TRUE)[[1L]] > 0L)
+  }
+  thumbnail <- "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"
+
+  testthat::expect_identical(videos("Watch https://youtu.be/abcdefghijk"), 1L)
+  testthat::expect_identical(
+    videos("<iframe src='//www.youtube.com/embed/abcdefghijk'></iframe>"),
+    1L
+  )
+  testthat::expect_identical(videos(sprintf("<img src='%s'>", thumbnail)), 1L)
 })

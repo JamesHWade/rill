@@ -40,6 +40,8 @@ normalize_video_embeds <- function(markdown) {
 }
 
 video_embed_url <- function(value) {
+  # Embed codes often leave the scheme to the page.
+  value <- sub("^\\s*//", "https://", value)
   parsed <- tryCatch(
     httr2::url_parse(value),
     error = function(error) NULL

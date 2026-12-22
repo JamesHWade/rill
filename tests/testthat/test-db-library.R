@@ -100,14 +100,15 @@ testthat::test_that("lists, counts, and bulk changes cover the same stories", {
         do.call(store_count_unread, arguments),
         length(listed)
       )
+      marked_at <- queue_read_timestamp()
       marked <- do.call(
         store_mark_entries_read,
-        c(arguments, reason = "bulk_all")
+        c(arguments, reason = "bulk_all", marked_at = marked_at)
       )
       testthat::expect_setequal(marked, listed)
       testthat::expect_identical(do.call(store_count_unread, arguments), 0L)
       testthat::expect_setequal(
-        store_restore_unread(store, "reader", marked),
+        store_restore_unread(store, "reader", marked, marked_at),
         marked
       )
     }
@@ -138,8 +139,14 @@ testthat::test_that("the store opens and lists stories past the newest ones", {
       oldest
     )
 
-    store_mark_entries_read(store, "reader", reason = "bulk_all")
-    store_restore_unread(store, "reader", c(oldest, "many-0003"))
+    marked_at <- queue_read_timestamp()
+    store_mark_entries_read(
+      store,
+      "reader",
+      reason = "bulk_all",
+      marked_at = marked_at
+    )
+    store_restore_unread(store, "reader", c(oldest, "many-0003"), marked_at)
     for (sort in c("newest", "recently_added", "feed", "title")) {
       testthat::expect_setequal(
         store_list_entries(store, "reader", sort = sort)$entry_id,

@@ -810,7 +810,9 @@ rill_server <- function(
       )
     })
 
-    a_day_ago <- \() Sys.time() - 24 * 60 * 60
+    a_day_ago <- \() reader_calendar_now() - 24 * 60 * 60
+    # What the menu calls older than a day, so choosing it marks what it counted.
+    counted_before <- NULL
     output$read_actions <- shiny::renderUI({
       # These act on every story in scope, not only on the ones found.
       if (is.null(search_query())) read_actions_ui()
@@ -833,9 +835,10 @@ rill_server <- function(
           as_of = queue_as_of
         )
       }
+      counted_before <<- a_day_ago()
       read_action_choices_ui(
         unread(),
-        unread(before = a_day_ago()),
+        unread(before = counted_before),
         selected_feed_title()
       )
     })
@@ -1690,6 +1693,32 @@ rill_server <- function(
       ignoreInit = TRUE
     )
 
+    shiny::observeEvent(
+      input$mark_read,
+      {
+        entry <- selected_entry()
+        shiny::req(isTRUE(entry$library_access))
+        marked <- attempt_reader_action(
+          \() list(store_queue_mark_read(store, actor_id, entry$entry_id)),
+          "Rill couldn't mark that story read. Try again."
+        )
+        if (is.null(marked)) {
+          return()
+        }
+        if (!is.null(marked[[1L]])) {
+          record_event(
+            "read_state_changed",
+            entry$entry_id,
+            payload = list(read = TRUE, reason = "manual_queue")
+          )
+        }
+        status_kind("success")
+        status_text("Marked story as read")
+        bump_entry_refresh(entry$entry_id)
+      },
+      ignoreInit = TRUE
+    )
+
     queue_actions <- reader_queue_server(
       store,
       actor_id,
@@ -1881,6 +1910,7 @@ rill_server <- function(
     )
 
     mark_scope_read <- function(before = NULL, reason) {
+      marked_at <- queue_read_timestamp()
       marked <- attempt_reader_action(
         \() {
           store_mark_entries_read(
@@ -1893,7 +1923,8 @@ rill_server <- function(
             ungrouped = selected_ungrouped(),
             before = before,
             reason = reason,
-            as_of = queue_as_of
+            as_of = queue_as_of,
+            marked_at = marked_at
           )
         },
         "Rill couldn't mark those stories as read. Try again."
@@ -1938,15 +1969,20 @@ rill_server <- function(
       status_text(status)
       queue_actions$announce(
         status,
-        undo = if (count) \() undo_bulk_read(marked)
+        undo = if (count) \() undo_bulk_read(marked, marked_at)
       )
       bump_refresh()
       invisible(marked)
     }
 
     # Only the stories that change covered, and not the ones read since.
-    undo_bulk_read <- function(entry_ids) {
-      restored <- length(store_restore_unread(store, actor_id, entry_ids))
+    undo_bulk_read <- function(entry_ids, marked_at) {
+      restored <- length(store_restore_unread(
+        store,
+        actor_id,
+        entry_ids,
+        marked_at
+      ))
       if (restored) {
         record_event(
           "read_state_bulk_changed",
@@ -1977,7 +2013,7 @@ rill_server <- function(
       input$mark_older_read,
       {
         mark_scope_read(
-          before = a_day_ago(),
+          before = counted_before %||% a_day_ago(),
           reason = "bulk_older_than_day"
         )
       },

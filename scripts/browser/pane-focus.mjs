@@ -181,6 +181,17 @@ async function breakpoints() {
       assert.equal(found.covered, true, 'The covered article leaves the focus order');
     }
   }
+
+  // Losing room without crossing a breakpoint counts too.
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width: 1920, height: 900});
+  await settled(page);
+  await page.locator('.reader-agent-trigger').click();
+  assert.deepEqual(openPanes(await panes(page)), {library: true, stories: true, ask: true});
+  await page.setViewportSize({width: 1101, height: 900});
+  const narrowed = await panes(page);
+  assert.equal(narrowed.library, false);
+  assert.ok(narrowed.article >= 560, `The article keeps ${narrowed.article}px of 1101px`);
   await page.close();
 }
 

@@ -1979,7 +1979,7 @@ testthat::test_that("marking a story unread keeps its open history", {
   entry_id <- store$memory$entries$entry_id[[1]]
 
   shiny::testServer(rill_server(config, store), {
-    session$setInputs(select_entry = NULL, mark_unread = NULL)
+    session$setInputs(select_entry = NULL, mark_unread = NULL, mark_read = NULL)
     session$flushReact()
     session$setInputs(
       select_entry = list(id = entry_id, position = 1L, nonce = 1)
@@ -2001,6 +2001,12 @@ testthat::test_that("marking a story unread keeps its open history", {
       c("entry_opened", "read_state_changed")
     )
     testthat::expect_identical(status_text(), "Marked story as unread")
+    testthat::expect_match(output$reader_toolbar$html, 'id="mark_read"')
+
+    session$setInputs(mark_read = 1L)
+    testthat::expect_identical(store$memory$state$read_reason, "manual_queue")
+    testthat::expect_identical(status_text(), "Marked story as read")
+    testthat::expect_match(output$reader_toolbar$html, 'id="mark_unread"')
   })
 })
 
@@ -2105,6 +2111,35 @@ testthat::test_that("bulk read actions use non-engagement reasons", {
     testthat::expect_identical(
       store$memory$events$event_type,
       c("read_state_bulk_changed", "read_state_bulk_changed")
+    )
+  })
+})
+
+testthat::test_that("marking older stories covers the ones the menu counted", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  now <- Sys.time()
+  day <- 24 * 60 * 60
+  store$memory$entries$published_at <- format(
+    now - c(day - 60, rep(2 * day, 5)),
+    tz = "UTC",
+    usetz = TRUE
+  )
+  testthat::local_mocked_bindings(reader_calendar_now = \() now)
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(mark_older_read = NULL)
+    testthat::expect_match(
+      output$read_action_choices$html,
+      "5 stories",
+      fixed = TRUE
+    )
+    now <<- now + 120
+    session$setInputs(mark_older_read = 1L)
+    testthat::expect_identical(
+      status_text(),
+      "Marked 5 stories older than a day as read"
     )
   })
 })

@@ -126,6 +126,23 @@ async function passages(width) {
   await page.getByRole('button', {name: 'Copied'}).waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture.');
+
+  // Closing Ask Rill puts the keyboard back in the story, and A does too.
+  const reading = () => page.waitForFunction(() =>
+    document.activeElement.matches('.reader-agent-trigger'));
+  await page.evaluate(() => window.rillCloseAskRill());
+  await reading();
+  await page.evaluate(() => document.activeElement.blur());
+  await select(page, 2);
+  await actions.getByRole('button', {name: /Ask about this/}).click();
+  await page.waitForFunction(composer =>
+    document.querySelector(composer) === document.activeElement, composer);
+  await page.evaluate(() => window.rillCloseAskRill());
+  await reading();
+  await page.locator('.reader-agent-trigger').click();
+  await page.waitForFunction(() => document.activeElement.id === 'reader-agent-title');
+  await page.keyboard.press('a');
+  await reading();
   await context.close();
 }
 

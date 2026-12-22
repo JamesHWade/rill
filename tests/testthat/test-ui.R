@@ -553,6 +553,7 @@ testthat::test_that("the toolbar shows each story state and its shortcut", {
 
   html <- toolbar()
   testthat::expect_no_match(html, 'id="mark_unread"', fixed = TRUE)
+  testthat::expect_match(html, 'title="Mark read (m)"', fixed = TRUE)
   testthat::expect_match(html, 'title="Star (f)"', fixed = TRUE)
   testthat::expect_match(html, 'title="Saved (s)"', fixed = TRUE)
   buttons <- xml2::xml_find_all(
@@ -568,11 +569,11 @@ testthat::test_that("the toolbar shows each story state and its shortcut", {
   )
 
   entry$read_at <- "2026-08-30 12:00:00 UTC"
-  testthat::expect_match(toolbar(), 'id="mark_unread"', fixed = TRUE)
+  testthat::expect_match(toolbar(), 'title="Mark unread (m)"', fixed = TRUE)
 
   entry$library_access <- FALSE
   html <- toolbar()
-  testthat::expect_no_match(html, "mark_unread|toggle_star|toggle_save")
+  testthat::expect_no_match(html, "mark_(un)?read|toggle_star|toggle_save")
   testthat::expect_match(html, "Original", fixed = TRUE)
 })
 

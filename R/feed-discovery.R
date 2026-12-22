@@ -92,11 +92,18 @@ advertised_feeds <- function(page_url, html) {
   if (!all(comments)) {
     feeds <- feeds[!comments, ]
   }
-  # The same stories are often offered in several formats.
+  # The same stories are often offered in several formats. Without a title, only
+  # the address can say so.
+  untitled <- !nzchar(feeds$title)
+  subject <- ifelse(
+    untitled,
+    gsub("\\brss2?\\b", "rss", tolower(feeds$url)),
+    gsub("\\b[0-9.]+\\b", " ", tolower(feeds$title))
+  )
   subject <- gsub(
-    "\\b(rss|atom|rdf|json|xml|feed|[0-9.]+)\\b|[^[:alnum:]]+",
+    "\\b(rss|atom|rdf|json|xml|feed)\\b|[^[:alnum:]]+",
     " ",
-    tolower(feeds$title)
+    subject
   )
   feeds <- feeds[!duplicated(trimws(gsub(" +", " ", subject))), ]
   feeds[!duplicated(feeds$url), ]
@@ -116,7 +123,10 @@ discover_feed_url <- function(page_url, html) {
     rlang::abort(
       c(
         "This site offers several feeds. Add the address of the one you want.",
-        rlang::set_names(paste0(feeds$title, ": ", feeds$url), "*")
+        rlang::set_names(
+          paste0(feeds$title, ifelse(nzchar(feeds$title), ": ", ""), feeds$url),
+          "*"
+        )
       ),
       class = "rill_feed_choice",
       feeds = feeds

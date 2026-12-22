@@ -80,6 +80,26 @@ testthat::test_that("Orientation reads article text only when a run needs it", {
   }
 })
 
+testthat::test_that("an open session notices a new copy of a story", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    entry <- orientation_candidates(store, "reader", limit = 1L)[[1L]]$entry
+    before <- public_reading_document(store, entry$entry_id)
+    token <- store_orientation_poll_token(store, "reader")
+
+    entry$feed_content <- "<p>The publisher corrected this story.</p>"
+    store_replace_public_document(
+      store,
+      before$document_id,
+      document_fallback(entry)
+    )
+    testthat::expect_length(
+      unique(c(token, store_orientation_poll_token(store, "reader"))),
+      2L
+    )
+  }
+})
+
 testthat::test_that("Orientation candidates agree after a dismissal and past recent reads", {
   store <- local_orientation_backend_store("postgres", "reader")
   oldest <- utils::tail(
@@ -95,13 +115,20 @@ testthat::test_that("Orientation candidates agree after a dismissal and past rec
     "entries",
     read[setdiff(names(read), "inserted_at")]
   )
+  marked_at <- queue_read_timestamp()
   store_mark_entries_read(
     store,
     "reader",
     reason = "bulk_all",
-    before = as.POSIXct("2100-01-01", tz = "UTC")
+    before = as.POSIXct("2100-01-01", tz = "UTC"),
+    marked_at = marked_at
   )
-  store_restore_unread(store, "reader", c(oldest, shown[[1L]]$entry$entry_id))
+  store_restore_unread(
+    store,
+    "reader",
+    c(oldest, shown[[1L]]$entry$entry_id),
+    marked_at
+  )
   ids <- \(candidates) {
     vapply(candidates, \(x) x$document$document_id, character(1))
   }

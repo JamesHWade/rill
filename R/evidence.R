@@ -6,6 +6,16 @@
 
 evidence_text <- function(markdown) {
   html <- as.character(render_document(list(markdown = markdown)))
+  # A page shows these apart even when nothing in the source separates them.
+  html <- gsub(
+    paste0(
+      "(<br\\b[^>]*>|</(address|article|aside|blockquote|caption|dd|details|div|",
+      "dt|figcaption|figure|footer|h[1-6]|header|li|main|p|pre|section|summary|",
+      "table|td|th|tr)>)"
+    ),
+    "\\1 ",
+    html
+  )
   text <- if (nzchar(trimws(html))) {
     xml2::xml_text(xml2::read_html(html, encoding = "UTF-8"))
   }
@@ -109,9 +119,14 @@ cited_evidence <- function(text, passages) {
   )
 }
 
+# Some models also list their footnotes at the end.
+without_footnotes <- function(text) {
+  gsub("(?m)^\\[\\^[0-9]+\\]:.*\\n?", "", text, perl = TRUE)
+}
+
 # The answer without its markers.
 answer_plain_text <- function(text) {
-  gsub(" *\\[\\^[0-9]+\\]", "", text, perl = TRUE)
+  trimws(gsub(" *\\[\\^[0-9]+\\]", "", without_footnotes(text), perl = TRUE))
 }
 
 # The answer as Markdown for the chat, with each marker turned into a numbered
@@ -121,8 +136,7 @@ answer_markdown <- function(text, passages, streaming = FALSE) {
   # server, or that pass for a passage Rill checked.
   text <- gsub("<(?=[A-Za-z/!?])", "<\u2060", text, perl = TRUE)
   text <- gsub("!(?=\\[)", "", text, perl = TRUE)
-  # Some models also list their footnotes at the end.
-  text <- gsub("(?m)^\\[\\^[0-9]+\\]:.*\\n?", "", text, perl = TRUE)
+  text <- without_footnotes(text)
   if (streaming) {
     # Hold back what could be the start of a marker.
     text <- sub("\\s*(\\[(\\^[0-9]*)?)?$", "", text, perl = TRUE)

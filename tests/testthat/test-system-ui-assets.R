@@ -375,7 +375,7 @@ testthat::test_that("Escape preserves compact Reading before leaving it", {
   )
   testthat::expect_match(
     javascript,
-    "askRillReadingTelemetryPaused ||",
+    "(askRillReadingTelemetryPaused && key !== \"a\") ||",
     fixed = TRUE
   )
   testthat::expect_gt(compact_reader, 0L)

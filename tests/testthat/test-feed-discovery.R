@@ -71,6 +71,25 @@ testthat::test_that("discovery prefers a site's stories over their comments", {
     "Podcast {weekly}: https://example.com/podcast.xml",
     fixed = TRUE
   )
+
+  untitled <- paste0(
+    "<link rel='alternate' type='application/rss+xml' href='",
+    c("/news/feed.rss", "/news/feed.atom", "/podcast.xml", "/2/rss", "/3/rss"),
+    "'>",
+    collapse = ""
+  )
+  error <- testthat::expect_error(
+    discover_feed_url("https://example.com/", untitled),
+    class = "rill_feed_choice"
+  )
+  testthat::expect_identical(
+    error$feeds$url,
+    paste0(
+      "https://example.com",
+      c("/news/feed.rss", "/podcast.xml", "/2/rss", "/3/rss")
+    )
+  )
+  testthat::expect_no_match(conditionMessage(error), ": https", fixed = TRUE)
 })
 
 testthat::test_that("Add feed finds feeds that a site doesn't mention", {
