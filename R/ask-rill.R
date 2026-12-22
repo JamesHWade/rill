@@ -234,9 +234,14 @@ ask_rill <- function(
     history <- question_history(earlier, pinned)
     pinned$history_run_ids <- as.list(vapply(history, `[[`, "", "run_id"))
   } else {
+    # `earlier` holds only the latest questions, and failed attempts push the
+    # ones this question followed out of it.
     history <- Filter(
-      \(run) run$run_id %in% unlist(pinned$history_run_ids),
-      earlier
+      Negate(is.null),
+      lapply(
+        unlist(pinned$history_run_ids),
+        \(run_id) store_get_agent_run(store, reader_id, run_id)
+      )
     )
   }
 

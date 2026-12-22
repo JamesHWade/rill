@@ -141,6 +141,15 @@ rill_orientation_source_payload <- function(candidates) {
   supplied
 }
 
+# The whole text of each candidate, where publication looks for evidence.
+rill_orientation_sources <- function(candidates) {
+  documents <- Filter(Negate(is.null), lapply(candidates, `[[`, "document"))
+  stats::setNames(
+    lapply(documents, `[[`, "markdown"),
+    vapply(documents, `[[`, character(1), "document_id")
+  )
+}
+
 rill_orientation_full_text_count <- function() {
   12L
 }
@@ -192,6 +201,7 @@ rill_orientation_agent_tool_state <- function(agent) {
 
 rill_orientation_source_tool <- function(candidates, state = NULL) {
   supplied <- rill_orientation_source_payload(candidates)
+  sources <- rill_orientation_sources(candidates)
   supplied_json <- as.character(jsonlite::toJSON(
     supplied,
     auto_unbox = TRUE,
@@ -204,6 +214,7 @@ rill_orientation_source_tool <- function(candidates, state = NULL) {
       if (!is.null(state)) {
         state$source_calls <- state$source_calls + 1L
         state$source_payload <- supplied
+        state$sources <- sources
       }
       supplied_json
     },
@@ -246,7 +257,11 @@ rill_orientation_submit_tool <- function(state) {
         cards = cards,
         themes = themes
       )
-      cards <- rill_orientation_output_cards(output, state$source_payload)
+      cards <- rill_orientation_output_cards(
+        output,
+        state$source_payload,
+        state$sources
+      )
       rill_orientation_output_themes(output, state$source_payload, cards)
       state$output <- output
       state$submission_calls <- state$submission_calls + 1L
@@ -436,7 +451,7 @@ rill_orientation_agent <- function(
   agent
 }
 
-rill_orientation_output_cards <- function(output, inspected_payload) {
+rill_orientation_output_cards <- function(output, inspected_payload, sources) {
   if (!is.list(output)) {
     orientation_abort("Orientation output must be a structured object.")
   }
@@ -481,6 +496,13 @@ rill_orientation_output_cards <- function(output, inspected_payload) {
       )
     }
     evidence <- evidence_passage(evidence, evidence_text(source_text))
+    # A cut can leave half a link in the text, which publication won't find.
+    if (!is.null(evidence)) {
+      evidence <- evidence_passage(
+        evidence,
+        evidence_text(sources[[document_id]])
+      )
+    }
     if (is.null(evidence)) {
       orientation_abort(
         "Orientation Source Evidence was not in the inspected source text."
@@ -561,7 +583,11 @@ rill_orientation_from_output <- function(
   evaluated_at = Sys.time()
 ) {
   inspected <- rill_orientation_source_payload(candidates)
-  cards <- rill_orientation_output_cards(output, inspected)
+  cards <- rill_orientation_output_cards(
+    output,
+    inspected,
+    rill_orientation_sources(candidates)
+  )
   themes <- rill_orientation_output_themes(output, inspected, cards)
 
   new_rill_orientation(

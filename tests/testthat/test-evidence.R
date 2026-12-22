@@ -24,6 +24,13 @@ testthat::test_that("a quotation is found as the story shows it", {
   }
 })
 
+testthat::test_that("a passage keeps words apart as the page does", {
+  story <- evidence_text(
+    "<p>They are not<br>able to <b>pro</b>ceed.</p><ul><li>One</li><li>Two</li></ul>"
+  )
+  testthat::expect_identical(story, "They are not able to proceed. One Two")
+})
+
 testthat::test_that("the agent gets a marker for each quotation in the story", {
   evidence <- answer_evidence(list(markdown = "Water is wet. Fire is hot."))
   tool <- cite_passages_tool(evidence)
@@ -84,6 +91,13 @@ testthat::test_that("a streamed answer only ever grows", {
   testthat::expect_identical(
     shown[[length(shown)]],
     answer_markdown(text, passages)
+  )
+})
+
+testthat::test_that("a copied answer has no markers or footnotes", {
+  testthat::expect_identical(
+    answer_plain_text("It is.[^1] So\nthere.\n\n[^1]: A passage.\n[^2]: Two."),
+    "It is. So\nthere."
   )
 })
 

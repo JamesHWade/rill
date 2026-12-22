@@ -220,6 +220,7 @@ testthat::test_that("Source Evidence cannot quote Rill's truncation marker", {
   document <- candidates[[1L]]$document
   candidates[[1L]]$document$markdown <- strrep("visible source text ", 1000L)
   supplied <- rill_orientation_source_payload(candidates)
+  sources <- rill_orientation_sources(candidates)
   card <- function(evidence) {
     list(
       status = "A source was selected.",
@@ -236,13 +237,51 @@ testthat::test_that("Source Evidence cannot quote Rill's truncation marker", {
   testthat::expect_error(
     rill_orientation_output_cards(
       card("[Reading copy truncated at the Orientation source boundary.]"),
-      supplied
+      supplied,
+      sources
     ),
     class = "rill_orientation_invalid"
   )
   testthat::expect_length(
-    rill_orientation_output_cards(card("visible source text"), supplied),
+    rill_orientation_output_cards(
+      card("visible source text"),
+      supplied,
+      sources
+    ),
     1L
+  )
+})
+
+testthat::test_that("evidence the whole Document shows differently is sent back", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidates <- orientation_candidates(store, "reader-1", limit = 1L)
+  document <- candidates[[1L]]$document
+  candidates[[1L]]$document$markdown <- paste0(
+    "It is out. Read [the report][r] for details.\n\n",
+    strrep("More of the same. ", 1000L),
+    "\n\n[r]: https://example.com/report"
+  )
+  accept <- function(evidence) {
+    rill_orientation_output_cards(
+      list(
+        status = "A source was selected.",
+        question = "What matters?",
+        cards = list(list(
+          document_id = document$document_id,
+          interpretation = "The report is out.",
+          why_now = "It is new.",
+          evidence = evidence
+        ))
+      ),
+      rill_orientation_source_payload(candidates),
+      rill_orientation_sources(candidates)
+    )
+  }
+
+  testthat::expect_identical(accept("It is out.")[[1L]]$evidence, "It is out.")
+  testthat::expect_error(
+    accept("Read [the report][r] for details."),
+    class = "rill_orientation_invalid"
   )
 })
 
@@ -478,6 +517,13 @@ testthat::test_that("invalid Source Evidence can be corrected before submission 
     store_save_orientation(store, orientation)$cards[[1L]]$evidence,
     output$cards[[1L]]$evidence
   )
+
+  # Cards saved by earlier versions have their passages as the Markdown does.
+  card <- orientation$cards[[1L]]
+  card$evidence <- paste0("**", gsub(" ", "\n", card$evidence), "**")
+  card$rationale_hash <- orientation_card_rationale(card)
+  orientation$cards[[1L]] <- card
+  testthat::expect_no_error(validate_orientation(store, orientation))
 })
 
 testthat::test_that("a card shows its passage as the story does", {
@@ -498,7 +544,8 @@ testthat::test_that("a card shows its passage as the story does", {
         evidence = "a **feed reader** for [slow](https://example.com) readers"
       ))
     ),
-    source
+    source,
+    list("document-1" = source[[1L]]$markdown)
   )
   testthat::expect_identical(
     cards[[1L]]$evidence,

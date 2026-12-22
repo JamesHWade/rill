@@ -267,6 +267,24 @@ testthat::test_that("a question continues the conversation about its Document", 
     c("Who wrote it?", "Ada.")
   )
 
+  # Failed attempts since then don't push out what the question followed.
+  for (attempt in 1:10) {
+    ask("Anything else?")
+  }
+  ask(
+    "And when?",
+    answer = "1843.",
+    retry_of = store_get_agent_run(
+      store,
+      config$actor_id,
+      failed$run$run_id
+    )
+  )
+  testthat::expect_identical(
+    said(fakes$latest()),
+    c("Who wrote it?", "Ada.")
+  )
+
   config$agent_model <- "anthropic/another-model"
   allow_test_questions(store, config)
   moved <- ask("Why?", answer = "Because.")
