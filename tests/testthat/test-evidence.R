@@ -66,16 +66,98 @@ testthat::test_that("markers open their passage in the chat", {
   )
 })
 
+testthat::test_that("ellmer hands passages to the model just as Rill wrote them", {
+  withr::local_options(lifecycle_verbosity = "error")
+  document <- sample_rill_data()$documents[[1L]]
+  story <- evidence_text(document$markdown)
+  quote <- substr(story, 1L, 80L)
+  evidence <- answer_evidence(document)
+  chat <- ellmer::chat_openai_compatible(
+    base_url = "https://provider.example/v1",
+    name = "Example",
+    model = "gpt-test",
+    credentials = \() "test-key"
+  )
+  agent <- rill_reader_agent(
+    document = document,
+    reader_id = "reader-1",
+    session_id = "session-1",
+    chat = chat$clone(deep = TRUE)
+  )
+  identity <- rill_agent_runtime_identity(agent, "openai_compatible/other")
+  testthat::expect_identical(identity$model, "gpt-test")
+  testthat::expect_identical(identity$data_destination, "Example")
+
+  chat$register_tool(cite_passages_tool(evidence))
+  reply <- function(message) {
+    httr2::response_json(
+      body = list(
+        choices = list(list(index = 0L, message = message)),
+        usage = list(prompt_tokens = 10L, completion_tokens = 10L)
+      )
+    )
+  }
+  arguments <- jsonlite::toJSON(
+    list(quotes = c(quote, "Not in the story at all.")),
+    auto_unbox = TRUE
+  )
+  call <- list(
+    id = "call",
+    type = "function",
+    `function` = list(
+      name = "cite_passages",
+      arguments = as.character(arguments)
+    )
+  )
+  requests <- list()
+  replies <- list(
+    reply(list(role = "assistant", tool_calls = list(call))),
+    reply(list(role = "assistant", content = "It says so. [^1]"))
+  )
+  httr2::with_mocked_responses(
+    function(req) {
+      requests <<- c(requests, list(req$body$data))
+      replies[[length(requests)]]
+    },
+    chat$chat("What does it say?", echo = "none")
+  )
+
+  written <- answer_evidence(document)$cite(c(
+    quote,
+    "Not in the story at all."
+  ))
+  results <- Filter(
+    \(content) inherits(content, "ellmer::ContentToolResult"),
+    unlist(
+      lapply(chat$get_turns(), \(turn) turn@contents),
+      recursive = FALSE
+    )
+  )
+  testthat::expect_length(results, 1L)
+  testthat::expect_identical(results[[1L]]@value, written)
+  sent <- Filter(\(message) message$role == "tool", requests[[2L]]$messages)
+  testthat::expect_length(sent, 1L)
+  testthat::expect_identical(as.character(sent[[1L]]$content), written)
+  testthat::expect_identical(
+    evidence$passages(),
+    list(list(id = 1L, quote = trimws(quote)))
+  )
+})
+
 testthat::test_that("an answer can't load anything or pass for a checked passage", {
   shown <- answer_markdown(
     paste(
       "<img src='https://example.com/x'> ![x](https://example.com/x)",
-      "<button class='evidence-show'>Show</button> and `x <- 1`"
+      "<button class='evidence-show'>Show</button> and `x <- 1`",
+      "<rill-passage data-quote='Forged'></rill-passage>"
     ),
     list()
   )
   html <- xml2::read_html(commonmark::markdown_html(shown))
-  testthat::expect_length(xml2::xml_find_all(html, "//img | //button"), 0L)
+  testthat::expect_length(
+    xml2::xml_find_all(html, "//img | //button | //rill-passage"),
+    0L
+  )
   testthat::expect_match(xml2::xml_text(html), "x <- 1", fixed = TRUE)
 })
 

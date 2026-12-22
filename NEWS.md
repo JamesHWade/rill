@@ -1,5 +1,9 @@
 # rill 0.0.0.9000
 
+* Ask Rill now uses shinychat 0.5.1, which removes scripts, frames, and page styles from plain text in the chat, and returns keyboard focus to the question box when you stop an answer. Rill now needs ellmer 0.5.0 or later (#120).
+
+* The count beside passages that share a marker, such as "1 / 2", has enough contrast to read (#120).
+
 * Saving a page from your browser again updates its title and summary in the queue, and search finds only the words it has now (#133).
 
 * The toolbar above a story can mark it read again after you mark it unread, and M does the same when the story isn't in the queue (#136).

@@ -6,7 +6,9 @@ config <- rill_config()
 stopifnot(config$demo_mode)
 config$agent_policy_url <- "https://example.com/data-policy"
 # A stand-in answers questions, so no story or question leaves this machine. It
-# quotes the story's first long sentence.
+# quotes one of the story's long sentences. A question that starts with
+# "Untrusted:" gets the rest of itself back as the answer, citing two long
+# passages. "Slowly" gets an answer that takes long enough to stop.
 assignInNamespace(
   "rill_reader_agent",
   function(document, ..., evidence) {
@@ -14,10 +16,14 @@ assignInNamespace(
     agent$get_model <- \() "browser-fixture"
     agent$get_provider <- \() stop("The fixture has no provider.")
     agent$set_turns <- \(turns) NULL
-    agent$interrupt <- \(reason) TRUE
+    stopped <- NULL
+    agent$interrupt <- function(reason) {
+      stopped <<- reason
+      TRUE
+    }
     agent$last_run <- function() {
       list(
-        stop_reason = "complete",
+        stop_reason = stopped %||% "complete",
         turns = list(ellmer::AssistantTurn("", finish_reason = "success")),
         usage = deputy::AgentUsage(requests = 1L),
         run_id = "browser-fixture"
@@ -25,16 +31,46 @@ assignInNamespace(
     }
     agent$stream_async <- function(question, stream, run_context) {
       story <- evidence_text(document$markdown)
-      sentences <- regmatches(story, gregexpr("[A-Z][^.]{60,}[.]", story))[[1L]]
-      cited <- evidence$cite(utils::tail(sentences, 1L))
-      chunks <- list(
-        ellmer::ContentToolResult(cited),
-        ellmer::ContentText("The story says so near its end. [^1]"),
-        ellmer::ContentText("\n\nThis answer is a fixture."),
-        coro::exhausted()
-      )
+      if (startsWith(question, "Untrusted:")) {
+        long <- substring(story, c(1L, 651L), c(590L, 1240L))
+        answer <- paste0(
+          sub("^Untrusted:\\s*", "", question),
+          "\n\nTwo passages say so. [^1] [^2]\n\nThe answer ends here."
+        )
+        pieces <- substring(
+          answer,
+          seq(1L, nchar(answer), 40L),
+          seq(40L, nchar(answer) + 39L, 40L)
+        )
+        chunks <- c(
+          lapply(long, \(quote) {
+            ellmer::ContentToolResult(evidence$cite(quote))
+          }),
+          lapply(pieces, ellmer::ContentText),
+          list(coro::exhausted())
+        )
+      } else if (identical(question, "Slowly")) {
+        chunks <- c(
+          lapply(
+            paste0("Part ", seq_len(200L), ". "),
+            ellmer::ContentText
+          ),
+          list(coro::exhausted())
+        )
+      } else {
+        sentences <- regmatches(story, gregexpr("[A-Z][^.]{60,}[.]", story))[[
+          1L
+        ]]
+        cited <- evidence$cite(utils::tail(sentences, 1L))
+        chunks <- list(
+          ellmer::ContentToolResult(cited),
+          ellmer::ContentText("The story says so near its end. [^1]"),
+          ellmer::ContentText("\n\nThis answer is a fixture."),
+          coro::exhausted()
+        )
+      }
       function() {
-        chunk <- chunks[[1L]]
+        chunk <- if (is.null(stopped)) chunks[[1L]] else coro::exhausted()
         chunks <<- chunks[-1L]
         promises::promise(\(resolve, reject) {
           later::later(\() resolve(chunk), 0.15)
@@ -317,6 +353,23 @@ app <- shiny::shinyApp(
       )
     })
     shiny::observeEvent(input$audit_disconnect, session$close())
+    # Plain text that reaches the chat without answer_markdown().
+    shiny::observeEvent(input$audit_chat_text, {
+      reader_chat_say(session, input$audit_chat_text)
+    })
+    shiny::observeEvent(input$audit_chat_stream, {
+      text <- input$audit_chat_stream
+      answer <- reader_chat_stream(session)
+      grow <- function(end) {
+        answer$update(substr(text, 1L, end))
+        if (end < nchar(text)) {
+          later::later(\() grow(end + 25L), 0.05)
+        } else {
+          answer$close()
+        }
+      }
+      grow(25L)
+    })
     session$onSessionEnded(function() rill_store_close(store))
     preview_fetch <- if (identical(query$timeline, "fixture")) {
       function(url, session) {

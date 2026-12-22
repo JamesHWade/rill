@@ -14,5 +14,5 @@
     Code
       cat(answer_markdown("Old. **Rill** is new. [^1] Ask [^2].", passages))
     Output
-      Old. **Rill** is new.<shiny-aside display="compact" label="Quoted from the story" grounded-span="Rill is new&#46;"><q>It&#39;s &#34;&#60;b&#62;&#34; &#38; &#42;new&#42;&#46;</q> <button type="button" class="evidence-show" data-quote="It&#39;s &#34;&#60;b&#62;&#34; &#38; &#42;new&#42;&#46;">Show in story</button></shiny-aside> Ask.
+      Old. **Rill** is new.<shiny-aside display="compact" label="Quoted from the story" grounded-span="Rill is new&#46;"><q>It&#39;s &#34;&#60;b&#62;&#34; &#38; &#42;new&#42;&#46;</q> <rill-passage data-quote="It&#39;s &#34;&#60;b&#62;&#34; &#38; &#42;new&#42;&#46;"></rill-passage></shiny-aside> Ask.
 
