@@ -108,6 +108,7 @@
   --link-underline: #788669;
   --agent-background: #11140f;
   --agent-user-message: #252d21;
+  --mark: #5c4a1a;
   --notice-background: #2b3329;
   --notice-ink: #f2e7d8;
   --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
@@ -3478,7 +3479,7 @@ div.story-list.shiny-html-output {
 }
 
 @container reader (max-width: 24rem) {
-  .reader-unread {
+  .reader-read-state {
     display: none;
   }
 

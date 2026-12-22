@@ -1,5 +1,9 @@
 # rill 0.0.0.9000
 
+* Saving a page from your browser again updates its title and summary in the queue, and search finds only the words it has now (#133).
+
+* The toolbar above a story can mark it read again after you mark it unread, and M does the same when the story isn't in the queue (#136).
+
 * Rill looks for a new feed in the background, so a slow site no longer holds up you or anyone else on the server. You can stop looking or close the dialog, Rill keeps the address you typed until its feed is added, and Enter adds the feed (#159).
 
 * Notices fit a phone's screen and leave its tab bar uncovered (#159).

@@ -241,8 +241,9 @@ capture_document <- function(
       capture$source_url,
       capture$canonical_url
     )
+    feed <- capture_feed()
+    own <- capture_entry(capture, feed, actor_id, received_at)
     if (is.null(entry)) {
-      feed <- capture_feed()
       store_upsert_feed(store, feed)
       store_subscribe_feed(
         store,
@@ -250,11 +251,11 @@ capture_document <- function(
         feed$feed_id,
         folder = feed$folder
       )
-      entry <- capture_entry(capture, feed, actor_id, received_at)
-      store_upsert_entries(store, entry)
-      entry_id <- entry$entry_id[[1]]
-    } else {
-      entry_id <- entry$entry_id
+    }
+    entry_id <- entry$entry_id %||% own$entry_id
+    # A page saved again is listed, and found, as it reads now.
+    if (identical(entry_id, own$entry_id)) {
+      store_upsert_entries(store, own)
     }
     document <- document_from_capture(
       capture,

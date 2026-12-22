@@ -202,6 +202,22 @@ async function shortcuts() {
   await page.keyboard.press('m');
   await isUnread(false);
   await quiet(page);
+
+  // The open story can be missing from the queue, for example during a search.
+  await page.keyboard.press('/');
+  await page.keyboard.type('mouse');
+  await page.waitForFunction(id =>
+    !document.querySelector(`.story-row[data-entry-id="${id}"]`), id);
+  await quiet(page);
+  await page.evaluate(() => document.activeElement.blur());
+  assert.equal(await shown(page), id);
+  await page.keyboard.press('m');
+  await page.locator('#mark_read').waitFor();
+  await quiet(page);
+  await page.keyboard.press('m');
+  await page.locator('#mark_unread').waitFor();
+  await quiet(page);
+
   await page.keyboard.press('a');
   await page.waitForFunction(() => document.querySelector('.reader-agent-trigger')
     ?.getAttribute('aria-expanded') === 'true' && document.activeElement?.matches('#reader_agent_sidebar [contenteditable="true"]'));

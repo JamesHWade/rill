@@ -1576,7 +1576,7 @@
     const row = document.activeElement?.closest(".story-row") ||
       document.querySelector(".story-card.is-selected")?.closest(".story-row");
     const button = row?.querySelector(".story-read") ||
-      document.getElementById("mark_unread");
+      document.querySelector(".reader-read-state");
     if (!button) return false;
     button.click();
     return true;
@@ -1662,7 +1662,8 @@
     if (key !== "escape" && visibleDialogOwnsEscape()) return;
     if (
       key !== "escape" &&
-      (askRillReadingTelemetryPaused ||
+      // Ask Rill covers a phone's screen, and A closes it again.
+      ((askRillReadingTelemetryPaused && key !== "a") ||
         (compactReaderMode.matches && compactSurface === "library"))
     ) {
       return;
@@ -2126,8 +2127,10 @@
   }
 
   function restoreAgentFocus() {
+    // What opened Ask Rill can be gone by now, or hidden like the buttons beside
+    // a selected passage.
     const target =
-      agentReturnFocus && document.contains(agentReturnFocus)
+      agentReturnFocus?.isConnected && agentReturnFocus.getClientRects().length
         ? agentReturnFocus
         : document.querySelector(".reader-agent-trigger, .article-header h1");
     agentReturnFocus = null;
@@ -2260,6 +2263,16 @@
     syncReader();
     syncAskRillControls();
   }
+
+  // A window can lose the room for Ask Rill without crossing a breakpoint.
+  let windowWidth = window.innerWidth;
+  window.addEventListener("resize", function () {
+    const narrower = window.innerWidth < windowWidth;
+    windowWidth = window.innerWidth;
+    if (narrower && !savedPaneLayout && paneExpanded("reader_agent_sidebar")) {
+      foldPanesForAsk();
+    }
+  });
 
   const observedSidebars = new WeakSet();
   const sidebarWidthObserver = new ResizeObserver(function (entries) {

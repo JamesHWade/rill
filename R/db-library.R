@@ -54,11 +54,11 @@ library_unread_sql <- function() {
 library_recent_sql <- function(date) {
   paste(
     date,
-    ">= (SELECT",
+    ">= COALESCE((SELECT",
     date,
     "FROM entries e ORDER BY",
     date,
-    "DESC OFFSET 2000 LIMIT 1)"
+    "DESC OFFSET 2000 LIMIT 1), '-infinity')"
   )
 }
 

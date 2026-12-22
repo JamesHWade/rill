@@ -128,6 +128,42 @@ testthat::test_that("search reads the copy a Reader sees and no one else's", {
   }
 })
 
+testthat::test_that("search skips copies that a later Capture replaced", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    add_copy <- function(url, markdown) {
+      capture_document(
+        store,
+        capture_test_payload(
+          source_url = url,
+          canonical_url = url,
+          capture_id = rill_id("capture", url, markdown),
+          markdown = markdown
+        ),
+        "reader"
+      )$entry_id
+    }
+    story <- add_library_story(store, "corrected", title = "A corrected story")
+    followed <- store_get_entry(store, "reader", story)$url
+    for (url in c(followed, "https://elsewhere.example/essay")) {
+      add_copy(url, "It first said *marmalade*.")
+      entry_id <- add_copy(url, "It now says *quince*.")
+      found <- function(query) {
+        ids <- store_list_entries(
+          store,
+          "reader",
+          view = "all",
+          search = query
+        )$entry_id
+        intersect(ids, entry_id)
+      }
+      testthat::expect_identical(found("quince"), entry_id)
+      testthat::expect_identical(found("marmalade"), character())
+      testthat::expect_identical(found("quince -marmalade"), entry_id)
+    }
+  }
+})
+
 testthat::test_that("a snippet shows the words around the first match", {
   text <- paste(
     strrep("Before it. ", 30L),

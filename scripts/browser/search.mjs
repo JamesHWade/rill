@@ -53,6 +53,11 @@ async function search(width) {
   assert.deepEqual(await page.locator('.story-card mark').allTextContents(), ['mouse']);
   await audit(page);
   await page.screenshot({path: new URL(`results-${width}.png`, output).pathname});
+  await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
+  await page.waitForFunction(() => document.documentElement.dataset.bsTheme === 'dark');
+  await audit(page);
+  await page.screenshot({path: new URL(`results-dark-${width}.png`, output).pathname});
+  await page.emulateMedia({colorScheme: 'light', reducedMotion: 'reduce'});
 
   // Opening a result keeps the search for the way back.
   await page.keyboard.press('Enter');

@@ -8,31 +8,44 @@ testthat::test_that("restoring a bulk read returns exactly the stories it change
     store_mark_opened(store, "reader", ids[[1L]])
     before <- library_state(store, "reader")
 
-    marked <- store_mark_entries_read(store, "reader", reason = "bulk_all")
+    mark_all <- function(marked_at) {
+      store_mark_entries_read(
+        store,
+        "reader",
+        reason = "bulk_all",
+        marked_at = marked_at
+      )
+    }
+    times <- paste0("2026-09-01 12:00:00.", c("000001", "000002"), " UTC")
+
+    marked <- mark_all(times[[1L]])
     testthat::expect_setequal(marked, ids[-1L])
     testthat::expect_identical(
-      store_restore_unread(store, "other", marked),
+      store_restore_unread(store, "other", marked, times[[1L]]),
       character()
     )
     testthat::expect_setequal(
-      store_restore_unread(store, "reader", marked),
+      store_restore_unread(store, "reader", marked, times[[1L]]),
       marked
     )
     testthat::expect_identical(library_state(store, "reader"), before)
     testthat::expect_identical(
-      store_restore_unread(store, "reader", marked),
+      store_restore_unread(store, "reader", marked, times[[1L]]),
       character()
     )
 
-    marked <- store_mark_entries_read(store, "reader", reason = "bulk_all")
+    marked <- mark_all(times[[1L]])
     store_mark_opened(store, "reader", ids[[2L]])
     store_mark_unread(store, "reader", ids[[3L]])
+    # Another session marks one unread and everything read again.
+    store_mark_unread(store, "reader", ids[[4L]])
+    testthat::expect_setequal(mark_all(times[[2L]]), ids[3:4])
     testthat::expect_setequal(
-      store_restore_unread(store, "reader", marked),
-      setdiff(marked, ids[2:3])
+      store_restore_unread(store, "reader", marked, times[[1L]]),
+      setdiff(marked, ids[2:4])
     )
     testthat::expect_identical(
-      store_restore_unread(store, "reader", character()),
+      store_restore_unread(store, "reader", character(), times[[1L]]),
       character()
     )
   }

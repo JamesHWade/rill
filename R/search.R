@@ -80,21 +80,22 @@ search_pattern <- function(term) {
   )
 }
 
-# Stories that match in what the feed sent or in the copy Rill would show,
-# which is never another Reader's Capture.
+# Stories that match in what the feed sent or in the copy Rill would show, which
+# is never an earlier copy or another Reader's Capture.
 search_entries_sql <- function(slot) {
   query <- sprintf("to_tsquery('simple', $%d)", slot)
   paste(
     "(SELECT found.entry_id FROM entries found WHERE found.search_vector @@",
     query,
-    "UNION SELECT d.entry_id FROM documents d",
-    "LEFT JOIN reader_document_selections selected",
-    "ON selected.reader_id = $1 AND selected.entry_id = d.entry_id",
-    "LEFT JOIN public_document_heads public ON public.entry_id = d.entry_id",
+    "UNION SELECT e.entry_id",
+    library_from_sql(),
+    library_document_joins_sql(),
+    "JOIN documents d ON d.entry_id = e.entry_id",
     "WHERE d.search_vector @@",
     query,
-    "AND (d.reader_id = $1 OR (d.reader_id IS NULL AND",
-    "d.document_id = COALESCE(selected.document_id, public.document_id))))"
+    "AND d.document_id =",
+    library_document_sql(),
+    ")"
   )
 }
 
