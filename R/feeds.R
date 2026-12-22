@@ -524,16 +524,23 @@ xml_content <- function(item, base_url) {
   NA_character_
 }
 
-parse_feed_document <- function(text, feed_url, headers = list()) {
+# `base_url` is where the text came from. A temporary redirect makes that differ
+# from the Feed's own address.
+parse_feed_document <- function(
+  text,
+  feed_url,
+  headers = list(),
+  base_url = feed_url
+) {
   feed <- if (looks_like_json_feed(text)) {
-    read_json_feed(text, feed_url)
+    read_json_feed(text, base_url)
   } else {
-    read_xml_feed(text, feed_url)
+    read_xml_feed(text, base_url)
   }
   feed_id <- rill_id("feed", feed_url)
   entries <- lapply(
     feed$items,
-    \(item) feed_entry(item, feed_id, feed$site_url %||% feed_url)
+    \(item) feed_entry(item, feed_id, feed$site_url %||% base_url)
   )
   entries <- Filter(Negate(is.null), entries)
   columns <- names(empty_entries())
@@ -643,7 +650,8 @@ read_fetched_feed <- function(fetched) {
     headers = list(
       etag = httr2::resp_header(fetched$response, "etag"),
       last_modified = httr2::resp_header(fetched$response, "last-modified")
-    )
+    ),
+    base_url = httr2::resp_url(fetched$response)
   )
   c(
     parsed,

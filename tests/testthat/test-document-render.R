@@ -172,6 +172,7 @@ testthat::test_that("feed-copy video embeds survive the complete rendering pipel
     "![YouTube](https://i.ytimg.com/vi/U4xozqrcWdQ/hqdefault.jpg)",
     "<div><iframe src='https://player.vimeo.com/video/12345' onload='bad()'></iframe></div>",
     "<iframe src='https://attacker.example/embed/12345'></iframe>",
+    "<iframe src='//www.youtube.com/embed/18PIeJoxYtc'></iframe>",
     "Read [the details](details).",
     sep = "\n\n"
   )
@@ -184,16 +185,17 @@ testthat::test_that("feed-copy video embeds survive the complete rendering pipel
     xml2::xml_attr(frames, "src"),
     c(
       "https://www.youtube-nocookie.com/embed/U4xozqrcWdQ",
-      "https://player.vimeo.com/video/12345"
+      "https://player.vimeo.com/video/12345",
+      "https://www.youtube-nocookie.com/embed/18PIeJoxYtc"
     )
   )
   testthat::expect_identical(
     xml2::xml_attr(frames, "sandbox"),
-    rep("allow-scripts allow-same-origin allow-presentation", 2L)
+    rep("allow-scripts allow-same-origin allow-presentation", 3L)
   )
   testthat::expect_identical(
     xml2::xml_attr(frames, "onload"),
-    rep(NA_character_, 2L)
+    rep(NA_character_, 3L)
   )
   testthat::expect_identical(
     xml2::xml_text(xml2::xml_find_first(html, ".//h1")),

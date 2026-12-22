@@ -173,7 +173,12 @@ first_media <- function(urls, types, base_url) {
 content_with_player <- function(content, media, url, poster = NA_character_) {
   embed <- video_embed_url(url)
   player <- if (!is.na(embed)) {
-    if (!grepl(basename(embed), content %||% "", fixed = TRUE)) {
+    # A thumbnail becomes the video too, but a link to it doesn't.
+    shown <- paste0(
+      "(<(iframe|img)\\b[^>]*|!\\[[^]]*\\]\\([^)]*)",
+      basename(embed)
+    )
+    if (!grepl(shown, content %||% "", perl = TRUE)) {
       sprintf("<iframe src=\"%s\"></iframe>", embed)
     }
   } else if (
@@ -196,7 +201,9 @@ content_with_player <- function(content, media, url, poster = NA_character_) {
   if (is.null(player)) {
     return(content)
   }
-  if (!is.na(content %||% NA) && !has_markup(content)) {
+  if (has_markdown_syntax(content %||% "")) {
+    content <- markdown_as_html(content, hardbreaks = TRUE)
+  } else if (!is.na(content %||% NA) && !has_markup(content)) {
     content <- text_as_html(content)
   }
   paste0(
