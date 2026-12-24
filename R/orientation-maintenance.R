@@ -335,7 +335,9 @@ maintain_orientation_async <- function(
     if (is.null(error)) {
       diagnostics$at("result_validation")
     }
-    result <- result %||% tryCatch(agent$last_run(), error = \(error) NULL)
+    if (is.null(result)) {
+      result <- tryCatch(agent$last_run(), error = \(error) NULL)
+    }
     if (!live$cancelled()) {
       published <<- tryCatch(publish(result, error), error = function(error) {
         diagnostics$capture(error)

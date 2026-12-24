@@ -234,38 +234,52 @@ rill_orientation_source_tool <- function(candidates, state = NULL) {
   )
 }
 
+# Deputy stops a model that gets the same result three times in a row, and it
+# compares an error with its backtrace. Backtraces can differ between identical
+# calls, so pass on only what the error says.
+without_backtrace <- function(code) {
+  tryCatch(code, error = function(error) {
+    stop(structure(
+      class = class(error),
+      list(message = conditionMessage(error), call = NULL)
+    ))
+  })
+}
+
 rill_orientation_submit_tool <- function(state) {
   ellmer::tool(
     fun = function(status, cards, question = NULL, themes = NULL) {
-      state$submission_attempts <- state$submission_attempts + 1L
-      if (state$source_calls < 1L) {
-        cli::cli_abort(
-          "Read the Orientation candidates before submitting.",
-          class = "rill_orientation_source_not_inspected"
-        )
-      }
-      if (state$submission_calls >= 1L) {
-        cli::cli_abort(
-          "Submit the Orientation exactly once.",
-          class = "rill_orientation_duplicate_submission"
-        )
-      }
+      without_backtrace({
+        state$submission_attempts <- state$submission_attempts + 1L
+        if (state$source_calls < 1L) {
+          cli::cli_abort(
+            "Read the Orientation candidates before submitting.",
+            class = "rill_orientation_source_not_inspected"
+          )
+        }
+        if (state$submission_calls >= 1L) {
+          cli::cli_abort(
+            "Submit the Orientation exactly once.",
+            class = "rill_orientation_duplicate_submission"
+          )
+        }
 
-      output <- list(
-        status = status,
-        question = question,
-        cards = cards,
-        themes = themes
-      )
-      cards <- rill_orientation_output_cards(
-        output,
-        state$source_payload,
-        state$sources
-      )
-      rill_orientation_output_themes(output, state$source_payload, cards)
-      state$output <- output
-      state$submission_calls <- state$submission_calls + 1L
-      "Orientation accepted."
+        output <- list(
+          status = status,
+          question = question,
+          cards = cards,
+          themes = themes
+        )
+        cards <- rill_orientation_output_cards(
+          output,
+          state$source_payload,
+          state$sources
+        )
+        rill_orientation_output_themes(output, state$source_payload, cards)
+        state$output <- output
+        state$submission_calls <- state$submission_calls + 1L
+        "Orientation accepted."
+      })
     },
     name = "submit_orientation",
     description = paste(

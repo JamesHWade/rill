@@ -41,6 +41,8 @@ Imports:
     xml2,
     yaml
 Suggests:
+    compiler,
+    httpuv,
     otel,
     otelsdk,
     pkgload,

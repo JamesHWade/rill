@@ -5,6 +5,10 @@ and `evaluate_reader_feedback()` for a scored vitals Task. The adapter accepts
 one Reader's current records from `list_reader_feedback(reader_id)` or their
 download. It does not generate outputs, contact a model, or write logs.
 
+A rating says whether an answer helped. To check whether Rill quotes the right
+passage and recovers from failures, use the
+[reading checks](reading-evaluation.md).
+
 Imports must retain the run ID and the output fields for their kind, including
 the response state for Ask Rill. Missing historical model or source metadata can
 remain missing. Theme-only Orientations and terminal attempts without retained

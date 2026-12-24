@@ -844,3 +844,17 @@ testthat::test_that("compact submissions reject oversized wording and allow corr
     testthat::expect_identical(state$submission_attempts, 2L)
   }
 })
+
+testthat::test_that("the same refusal is the same wherever it comes from", {
+  submit <- rill_orientation_submit_tool(rill_orientation_tool_state())
+  refuse <- \() rlang::catch_cnd(submit(status = "Ready.", cards = list()))
+  deeper <- \() refuse()
+
+  refusal <- refuse()
+  testthat::expect_s3_class(refusal, "rill_orientation_source_not_inspected")
+  testthat::expect_identical(
+    conditionMessage(refusal),
+    "Read the Orientation candidates before submitting."
+  )
+  testthat::expect_identical(deeper(), refusal)
+})
