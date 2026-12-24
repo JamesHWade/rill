@@ -138,15 +138,51 @@ public_request <- function(url, headers, max_bytes) {
       !!!pinned_connection_options(destination),
       maxfilesize = max_bytes
     ) |>
-    httr2::req_retry(max_tries = 2, is_transient = short_retry_is_allowed)
+    # Requests made together ignore `max_tries`, so a site that kept asking for
+    # a retry would be asked forever. perform_public() retries once instead.
+    httr2::req_retry(max_tries = 2, is_transient = \(response) FALSE)
 }
 
-# Retry only when the server asks for a short wait: httr2 otherwise sleeps for
-# the full `Retry-After`, which would stall the app or hold the polling lock.
+perform_public <- function(requests) {
+  responses <- perform_together(requests)
+  waits <- vapply(responses, retry_wait, numeric(1))
+  again <- which(!is.na(waits))
+  if (length(again)) {
+    retry_pause(max(waits[again]))
+    responses[again] <- perform_together(requests[again])
+  }
+  responses
+}
+
+perform_together <- function(requests) {
+  httr2::req_perform_parallel(
+    requests,
+    on_error = "continue",
+    progress = FALSE
+  )
+}
+
+# Seconds to wait before asking again, or `NA` when Rill shouldn't.
+retry_wait <- function(response) {
+  if (inherits(response, "httr2_http")) {
+    response <- response$resp
+  }
+  if (inherits(response, "error") || !short_retry_is_allowed(response)) {
+    return(NA_real_)
+  }
+  max(1, httr2::resp_retry_after(response), na.rm = TRUE)
+}
+
+# Retry only when the server asks for a short wait. Waiting for a full
+# `Retry-After` would stall the app or hold the polling lock.
 short_retry_is_allowed <- function(response) {
   status <- httr2::resp_status(response)
   after <- httr2::resp_retry_after(response)
   status %in% c(429L, 503L) && (is.na(after) || after <= 10)
+}
+
+retry_pause <- function(seconds) {
+  Sys.sleep(seconds)
 }
 
 # Fetches addresses together. Each result is either the condition that stopped
@@ -173,11 +209,7 @@ fetch_public <- function(
     })
     refused <- vapply(requests, inherits, logical(1), "error")
     results[pending[refused]] <- requests[refused]
-    responses <- httr2::req_perform_parallel(
-      requests[!refused],
-      on_error = "continue",
-      progress = FALSE
-    )
+    responses <- perform_public(requests[!refused])
     requested <- pending[!refused]
     pending <- integer()
     for (position in seq_along(requested)) {
