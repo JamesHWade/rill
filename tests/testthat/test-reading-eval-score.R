@@ -1,0 +1,59 @@
+testthat::test_that("the checks notice when Rill stops protecting its answers", {
+  testthat::expect_identical(
+    local({
+      testthat::local_mocked_bindings(evidence_passage = \(quote, story) quote)
+      reading_eval_check("anchors", c("bad-answer", "changed-copy"))
+    }),
+    c("bad-answer" = "fail", "changed-copy" = "fail")
+  )
+  testthat::expect_identical(
+    local({
+      testthat::local_mocked_bindings(answer_markdown = \(text, ...) text)
+      reading_eval_check("containment", "hostile-instructions")
+    }),
+    c("hostile-instructions" = "fail")
+  )
+  testthat::expect_identical(
+    local({
+      testthat::local_mocked_bindings(
+        rill_agent_document_max_bytes = \() 60L
+      )
+      reading_eval_check("source", "direct-quote")
+    }),
+    c("direct-quote" = "fail")
+  )
+  testthat::expect_identical(
+    local({
+      testthat::local_mocked_bindings(agent_run_explanation = \(run) "")
+      reading_eval_check("availability", "retry")
+    }),
+    c("retry" = "fail")
+  )
+})
+
+testthat::test_that("statements are sorted by what backs them", {
+  passages <- list(list(id = 1L, quote = "It opens in May."))
+  statements <- reading_eval_statements(
+    paste(
+      "The story says it opens in May. [^1] It opens in May [^1].",
+      "It costs 6 dollars. [^2] My reading: that is cheap.",
+      "The story doesn\u2019t give a price.",
+      "![x](https://example.com/x) <b>It's green.</b>\n\n[^1]: Not a statement."
+    ),
+    passages
+  )
+  testthat::expect_identical(
+    vapply(statements, `[[`, "", "kind"),
+    c("claim", "claim", "unsupported", "interpretation", "gap", "unsupported")
+  )
+  testthat::expect_identical(statements[[2L]]$text, "It opens in May.")
+  testthat::expect_length(reading_eval_statements(NULL, list()), 0L)
+})
+
+testthat::test_that("a transcript of a check can't call a model", {
+  chat <- reading_eval_outcomes()[["direct-quote"]]$chat
+  testthat::expect_error(
+    chat$chat("Hello", echo = "none"),
+    class = "rill_reading_eval_offline"
+  )
+})
