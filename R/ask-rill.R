@@ -143,7 +143,8 @@ ask_rill <- function(
   request_key,
   retry_of = NULL,
   memory_access = NULL,
-  orientation_selection = NULL
+  orientation_selection = NULL,
+  agent_factory = rill_reader_agent
 ) {
   run_id <- rill_id("agent-run", reader_id, request_key)
   existing <- store_get_agent_run(store, reader_id, run_id)
@@ -166,7 +167,7 @@ ask_rill <- function(
   }
   evidence <- answer_evidence(document)
   agent <- tryCatch(
-    rill_reader_agent(
+    agent_factory(
       document = document,
       reader_id = reader_id,
       session_id = session_id,

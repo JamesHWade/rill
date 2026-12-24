@@ -2729,6 +2729,21 @@
     }
   },
   "files": {
+    "inst/evals/reading-cases.json": {
+      "checksum": "07e532dce20ef11fac9bfd4487a775c9"
+    },
+    "R/reading-eval.R": {
+      "checksum": "9b9254578023bb7455dc1164c2e4658c"
+    },
+    "R/reading-eval-score.R": {
+      "checksum": "7b54dbef5316a724eb0d64a877034c30"
+    },
+    "R/reading-eval-report.R": {
+      "checksum": "2f6c82b8b7099e4b9e89fec1b09fe22f"
+    },
+    "R/reading-eval-provider.R": {
+      "checksum": "2c1776510b03474fe516561781bcd3ae"
+    },
     "inst/examples/reader-feedback.json": {
       "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
     },
@@ -2766,7 +2781,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "153e0501555ef34acc2b318d034b062e"
+      "checksum": "bb867a8dce05e8267a0ede42c90eacb1"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2892,7 +2907,7 @@
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "546dccd5cd1ffaa5f8d6e9b201c9145a"
+      "checksum": "826f5423c08845d76ad2090094593513"
     },
     "R/orientation.R": {
       "checksum": "36eb3cd19fed1c77beabb125324aeaff"
@@ -3045,7 +3060,7 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "c483d5a26928c7e91bc7421c0e875e6a"
+      "checksum": "49d7eb43dcea2be5624c930a28b55620"
     },
     "R/server-ask-rill.R": {
       "checksum": "5e422e6196aedf7cf1b5afff5e581e28"
