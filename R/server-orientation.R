@@ -197,7 +197,8 @@ orientation_server <- function(
           orientation_destination_state(store, actor_id, config)
         },
         retry_id = retry_id,
-        diagnostics = diagnostics
+        diagnostics = diagnostics,
+        run_records = config$run_records
       ),
       error = \(error) error
     )

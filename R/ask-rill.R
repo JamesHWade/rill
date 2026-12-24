@@ -277,6 +277,7 @@ ask_rill <- function(
     interrupt = \(reason) agent$interrupt(reason),
     wall_time_seconds = rill_agent_wall_time_seconds()
   )
+  keep_run_record(live, agent, config$run_records)
   # The browser shows that Rill is on it before the provider holds up R.
   later::later(\() stream_answer(live, agent, question, evidence), 0)
   list(

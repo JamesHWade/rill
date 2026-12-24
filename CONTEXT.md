@@ -111,6 +111,11 @@ outlive a Reader's connection, never waits for Approval, and a retry creates a
 new linked Agent Run.
 _Avoid_: Conversation, Reading Loop, background task
 
+**Run Record**:
+Each step of one Agent Run, kept for a few days on the computer of a Reader who
+asked for it, to find out why the run went wrong. Nothing in Rill depends on it.
+_Avoid_: Conversation, Reading History, Action Receipt
+
 ### Evidence and interpretation
 
 **Original Source**:

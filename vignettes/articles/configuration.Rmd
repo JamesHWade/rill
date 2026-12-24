@@ -58,6 +58,8 @@ describes how to admit more readers.
 | `RILL_AGENT_POLICY_URL` | unset | Link to the provider's data-use terms, shown to each Reader before anything is sent. Rill sends nothing to an external provider without it. |
 | `RILL_ORIENTATION_ENABLED` | `false` | Allow automatic Orientation. Each Reader still has to turn it on in the app. |
 | `RILL_READER_MEMORY_ENABLED` | `false` | Show the Reader Memory pilot. |
+| `RILL_RUN_RECORDS_DAYS` | unset | Keep each step of every question and Orientation on this computer for this many days, including story text. Only `local` and `tailscale` sign-in allow it. See the [Mac guide](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#find-out-why-an-answer-went-wrong). |
+| `RILL_RUN_RECORDS_DIR` | R's data directory for Rill | Where those records go. The Mac service uses `~/.rill/run-records`. |
 
 The
 [Ask Rill and Orientation](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/agents.Rmd)

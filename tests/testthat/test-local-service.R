@@ -53,6 +53,28 @@ testthat::test_that("restarting the Mac service shares a changed port", {
   )
 })
 
+testthat::test_that("uninstalling the Mac service deletes only run records", {
+  testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
+  service <- local_service(list(
+    Rscript = "echo \"$RILL_RUN_RECORDS_DIR\" > \"$RILL_HOME/records-dir\"",
+    launchctl = "[ \"$1\" != print ]",
+    tailscale = "exit 0"
+  ))
+  records <- file.path(service$home, "run-records")
+  dir.create(records, recursive = TRUE)
+  file.create(file.path(records, "a.rds"), file.path(service$home, "rill.env"))
+
+  testthat::expect_identical(service$run("uninstall")$status, 0L)
+  testthat::expect_setequal(
+    list.files(service$home),
+    c("records-dir", "rill.env")
+  )
+  testthat::expect_identical(
+    readLines(file.path(service$home, "records-dir")),
+    records
+  )
+})
+
 testthat::test_that("the Mac service needs a Tailscale account to admit", {
   testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
   service <- local_service(list(

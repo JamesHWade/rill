@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Find out why an answer or an Orientation went wrong. Set `RILL_RUN_RECORDS_DAYS` on your own computer, and Rill keeps each step of a run there for that many days. It's off by default, and hosted apps refuse it.
+
 * A site that keeps answering "try again now" no longer holds up a feed check. Rill asks once more after a short pause, records the failure, and goes on to your other feeds.
 
 * Run Rill on your own Mac and read on your phone. `bash inst/local/rill install` starts Rill when you log in, checks feeds hourly, saves a backup each night, and shares the app with your own devices through Tailscale. The new `RILL_IDENTITY_MODE=tailscale` opens Rill only for your Tailscale account and for browsers on the Mac itself (#119).

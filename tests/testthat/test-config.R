@@ -22,6 +22,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
     RILL_POLL_INTERVAL_MINUTES = NA,
     RILL_POLL_FAILURE_THRESHOLD = NA,
     RILL_ORIENTATION_ENABLED = NA,
+    RILL_RUN_RECORDS_DAYS = NA,
     RILL_REFRESH_ON_START = NA,
     OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = NA
   ))
@@ -49,6 +50,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
   testthat::expect_identical(config$poll_interval_minutes, 60L)
   testthat::expect_identical(config$poll_failure_threshold, 5L)
   testthat::expect_identical(config$orientation_enabled, FALSE)
+  testthat::expect_identical(config$run_records$days, 0L)
   testthat::expect_identical(config$refresh_on_start, FALSE)
 })
 

@@ -161,7 +161,8 @@ maintain_orientation_async <- function(
   policy_version = "orientation-v1",
   retry_id = NULL,
   agent_factory = rill_orientation_agent,
-  diagnostics = orientation_diagnostics()
+  diagnostics = orientation_diagnostics(),
+  run_records = NULL
 ) {
   state <- orientation_status(
     store,
@@ -273,6 +274,7 @@ maintain_orientation_async <- function(
     interrupt = \(reason) !inherits(agent, "error") && agent$interrupt(reason),
     wall_time_seconds = rill_orientation_wall_time_seconds()
   )
+  keep_run_record(live, agent, run_records)
   published <- NULL
   promise <- promises::promise(function(resolve, reject) {
     live$watch(on_change = function(run) {

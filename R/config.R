@@ -389,6 +389,7 @@ rill_config <- function() {
       5L
     ),
     orientation_enabled = env_flag("RILL_ORIENTATION_ENABLED", FALSE),
+    run_records = run_records_config(identity_mode),
     telemetry_enabled = nzchar(Sys.getenv(
       "OTEL_EXPORTER_OTLP_ENDPOINT",
       unset = ""
