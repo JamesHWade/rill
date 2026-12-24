@@ -2736,10 +2736,10 @@
       "checksum": "9b9254578023bb7455dc1164c2e4658c"
     },
     "R/reading-eval-score.R": {
-      "checksum": "7b54dbef5316a724eb0d64a877034c30"
+      "checksum": "0dd23891e92c0a9b77deb7d27ae92ead"
     },
     "R/reading-eval-report.R": {
-      "checksum": "2f6c82b8b7099e4b9e89fec1b09fe22f"
+      "checksum": "a8ba719c1fd3d33adada95eb13d576a0"
     },
     "R/reading-eval-provider.R": {
       "checksum": "2c1776510b03474fe516561781bcd3ae"

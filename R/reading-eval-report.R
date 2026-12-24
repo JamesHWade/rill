@@ -1,6 +1,7 @@
 # The outcomes of the reading checks as a vitals Task, a record, and a report.
 
-# A pass scores 1 and a failure 0. What Rill can't tell yet stays NA.
+# Scores are the letters that log viewers know: C for correct, I for incorrect,
+# and N when there is no answer yet. vitals can't read a missing score back.
 reading_eval_task <- function(outcomes) {
   if (
     !requireNamespace("vitals", quietly = TRUE) ||
@@ -37,7 +38,13 @@ reading_eval_task <- function(outcomes) {
         found,
         \(outcome) {
           feedback_eval_json(
-            outcome[c("case_id", "runs", "sent_hash", "output_hash")]
+            outcome[c(
+              "case_id",
+              "runs",
+              "input_hash",
+              "sent_hash",
+              "output_hash"
+            )]
           )
         },
         ""
@@ -47,7 +54,7 @@ reading_eval_task <- function(outcomes) {
   scorer <- function(samples) {
     found <- outcomes[match(as.character(samples$id), ids)]
     list(
-      score = vapply(found, \(outcome) reading_eval_score(outcome$verdict), 0),
+      score = vapply(found, \(outcome) reading_eval_score(outcome$verdict), ""),
       scorer_metadata = vapply(
         found,
         \(outcome) {
@@ -68,9 +75,9 @@ reading_eval_task <- function(outcomes) {
     solver = solver,
     scorer = scorer,
     metrics = list(
-      passed = \(score) sum(score == 1, na.rm = TRUE),
-      failed = \(score) sum(score == 0, na.rm = TRUE),
-      unknown = \(score) sum(is.na(score))
+      passed = \(score) sum(score == "C"),
+      failed = \(score) sum(score == "I"),
+      unknown = \(score) sum(score == "N")
     ),
     epochs = 1L,
     name = "rill-reading-checks",
@@ -83,7 +90,7 @@ reading_eval_task <- function(outcomes) {
 }
 
 reading_eval_score <- function(verdict) {
-  switch(verdict, pass = 1, fail = 0, unknown = NA_real_)
+  switch(verdict, pass = "C", fail = "I", unknown = "N")
 }
 
 reading_eval_explanation <- function(outcome) {

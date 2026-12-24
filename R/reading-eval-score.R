@@ -459,6 +459,13 @@ reading_eval_availability <- function(case, attempts) {
 # The turns of the last run, in a chat that can't call anything.
 reading_eval_chat <- function(agents) {
   agent <- agents[[length(agents)]]
+  chat <- reading_eval_offline_chat()
+  chat$set_system_prompt(agent$get_system_prompt())
+  chat$set_turns(agent$get_turns())
+  chat
+}
+
+reading_eval_offline_chat <- function() {
   constructing <- TRUE
   chat <- ellmer::chat_openai_compatible(
     base_url = "http://127.0.0.1",
@@ -472,10 +479,8 @@ reading_eval_chat <- function(agents) {
         )
       }
       "offline-display-only"
-    },
-    system_prompt = agent$get_system_prompt()
+    }
   )
   constructing <- FALSE
-  chat$set_turns(agent$get_turns())
   chat
 }

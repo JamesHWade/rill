@@ -157,6 +157,28 @@ testthat::test_that("a vitals log keeps each result with the run behind it", {
   testthat::expect_identical(scored$checks$support$result, "fail")
 })
 
+testthat::test_that("vitals reads a log back as it was written", {
+  # Reading a log came to vitals in 0.4.1.
+  testthat::skip_if_not_installed("vitals", "0.4.1")
+  task <- reading_eval_task(reading_eval_outcomes())
+  path <- task$log(dir = withr::local_tempdir())
+  written <- task$get_samples()
+  read <- vitals::vitals_log_read(
+    path,
+    solver_chat = reading_eval_offline_chat()
+  )
+  read <- read[match(written$id, read$id), ]
+  testthat::expect_identical(read$score, written$score)
+  testthat::expect_identical(read$target, written$target)
+  roles <- \(chats) {
+    lapply(chats, \(chat) vapply(chat$get_turns(), \(turn) turn@role, ""))
+  }
+  testthat::expect_identical(
+    roles(read$solver_chat),
+    roles(written$solver_chat)
+  )
+})
+
 testthat::test_that("a transcript of a check can't call a model", {
   chat <- reading_eval_outcomes()[["direct-quote"]]$chat
   testthat::expect_error(
