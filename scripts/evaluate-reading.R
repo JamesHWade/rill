@@ -1,10 +1,11 @@
 # Run Rill's reading checks. From the repository root:
 #
-#   Rscript scripts/evaluate-reading.R [output-directory]
+#   Rscript scripts/evaluate-reading.R [output-directory] [earlier-results.json]
 #
-# Every story, question, and model reply is made up, and nothing leaves this
-# computer. The exit status is 1 when a case doesn't do what it should. See
-# docs/reading-evaluation.md.
+# With the results of an earlier run, it also writes what changed since. Every
+# story, question, and model reply is made up, and nothing leaves this computer.
+# The exit status is 1 when a case doesn't do what it should, or does worse than
+# before. See docs/reading-evaluation.md.
 pkgload::load_all(".", quiet = TRUE)
 arguments <- commandArgs(trailingOnly = TRUE)
 output_dir <- if (length(arguments)) {
@@ -31,8 +32,21 @@ write_reading_eval(record, output_dir)
 reading_eval_task(outcomes)$log(dir = file.path(output_dir, "logs"))
 
 cat(normalizePath(file.path(output_dir, "report.md")), "\n")
-surprises <- reading_eval_surprises(record)
-if (length(surprises)) {
-  cat("Look into:", toString(surprises), "\n")
+look_into <- reading_eval_surprises(record)
+if (length(arguments) > 1L) {
+  earlier <- jsonlite::fromJSON(arguments[[2L]], simplifyVector = FALSE)
+  comparison <- compare_reading_eval(earlier, record)
+  comparison_path <- file.path(output_dir, "comparison.md")
+  writeLines(
+    reading_eval_comparison_report(comparison),
+    comparison_path,
+    useBytes = TRUE
+  )
+  cat(normalizePath(comparison_path), "\n")
+  worse <- Filter(\(case) identical(case$change, "worse"), comparison$cases)
+  look_into <- union(look_into, vapply(worse, `[[`, "", "case_id"))
+}
+if (length(look_into)) {
+  cat("Look into:", toString(look_into), "\n")
   quit(status = 1L)
 }

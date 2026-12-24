@@ -2729,6 +2729,12 @@
     }
   },
   "files": {
+    "inst/evals/reading-reviews.csv": {
+      "checksum": "c08677949539b4c09703f6e9dc649257"
+    },
+    "R/reading-eval-compare.R": {
+      "checksum": "f2d8d1f8ef49b85d113fcbf5a06a4c5a"
+    },
     "inst/evals/reading-cases.json": {
       "checksum": "07e532dce20ef11fac9bfd4487a775c9"
     },
@@ -2739,7 +2745,7 @@
       "checksum": "0dd23891e92c0a9b77deb7d27ae92ead"
     },
     "R/reading-eval-report.R": {
-      "checksum": "a8ba719c1fd3d33adada95eb13d576a0"
+      "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
     },
     "R/reading-eval-provider.R": {
       "checksum": "2c1776510b03474fe516561781bcd3ae"

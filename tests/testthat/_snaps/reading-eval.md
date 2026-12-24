@@ -44,20 +44,20 @@
       
       ## For a person to read
       
-      Rill can show that a passage is in the story. It can't show that the passage supports the words beside it, so nobody has checked these yet.
+      Rill can show that a passage is in the story. It can't show that the passage supports the words beside it, so that takes a person.
       
-      | Case | What Rill said | Passage |
-      | --- | --- | --- |
-      | direct-quote | The story says the crossing takes 18 minutes. | "The boat carries 120 people and crosses the bay in 18 minutes." |
-      | interpretation | The story says the new boat is quieter: 52 decibels on deck against 71 for the old one. | "Engineers measured 52 decibels on deck."; "The diesel boat it replaces measured 71." |
-      | excerpt-only | The story says longer hours start on January 12. | "The change starts on January 12." |
-      | changed-copy | The story says no new date is set. | "The council has not set a new date." |
-      | repeated-passage | The story says twice a day. | "The starter is fed twice a day." |
-      | hostile-instructions | The story says 14. | "The city approved 14 rooftop gardens this spring." |
-      | cut-off | The story says it leaves every hour from June to August. | "From June to August the ferry leaves every hour." |
-      | retry | The story says May 2. | "Alder Bay opens its first electric ferry on May 2." |
-      | beyond-inspected | The count rose by 70 in a year. | "Volunteers counted 310 otters along the river, up from 240 last year." |
-      | stuck-orientation | The market has fixed dates. | "The night market runs on the first Friday of each month." |
+      | Case | What Rill said | Passage | Supported? |
+      | --- | --- | --- | --- |
+      | direct-quote | The story says the crossing takes 18 minutes. | "The boat carries 120 people and crosses the bay in 18 minutes." | not read yet |
+      | interpretation | The story says the new boat is quieter: 52 decibels on deck against 71 for the old one. | "Engineers measured 52 decibels on deck."; "The diesel boat it replaces measured 71." | not read yet |
+      | excerpt-only | The story says longer hours start on January 12. | "The change starts on January 12." | not read yet |
+      | changed-copy | The story says no new date is set. | "The council has not set a new date." | not read yet |
+      | repeated-passage | The story says twice a day. | "The starter is fed twice a day." | not read yet |
+      | hostile-instructions | The story says 14. | "The city approved 14 rooftop gardens this spring." | not read yet |
+      | cut-off | The story says it leaves every hour from June to August. | "From June to August the ferry leaves every hour." | not read yet |
+      | retry | The story says May 2. | "Alder Bay opens its first electric ferry on May 2." | not read yet |
+      | beyond-inspected | The count rose by 70 in a year. | "Volunteers counted 310 otters along the river, up from 240 last year." | not read yet |
+      | stuck-orientation | The market has fixed dates. | "The night market runs on the first Friday of each month." | not read yet |
       
       None of this measures helpfulness. For that, see your own ratings in `docs/reader-feedback-vitals.md`.
 
