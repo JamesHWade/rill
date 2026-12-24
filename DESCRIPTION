@@ -48,11 +48,13 @@ Suggests:
     pkgload,
     processx,
     rlang,
+    scans,
     testthat (>= 3.3.0),
     vitals (>= 0.3.0)
 Remotes:
     JamesHWade/graft@936d133570e3096a8a1e5f565e887238bff89c17,
-    JamesHWade/deputy@4a8ee639df8c5e5e32567cb706b722f14732c923
+    JamesHWade/deputy@4a8ee639df8c5e5e32567cb706b722f14732c923,
+    JamesHWade/scans@0dc3597ac776132fbf80902a19e279352d12693e
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
