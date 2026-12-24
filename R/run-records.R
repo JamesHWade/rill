@@ -37,7 +37,10 @@ keep_run_record <- function(live, agent, records) {
     }
     tryCatch(
       {
-        write_run_record(records$directory, run, agent$get_turns())
+        # A question's story reaches the model in its instructions, so a record
+        # without them can't show what the answer was based on.
+        turns <- agent$get_turns(include_system_prompt = TRUE)
+        write_run_record(records$directory, run, turns)
         delete_old_run_records(records)
       },
       error = function(error) {

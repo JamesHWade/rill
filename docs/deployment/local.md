@@ -86,10 +86,10 @@ RILL_RUN_RECORDS_DAYS=14
 ```
 
 From then on, each question and Orientation leaves a file in
-`~/.rill/run-records`. It holds your questions, the story text the model got,
-what it asked for, and what Rill refused. The files stay on this Mac, only your
-account can read them, and they aren't in Rill's backups. Time Machine does copy
-them, unless you exclude the folder.
+`~/.rill/run-records`. It holds your questions, the instructions and story text
+the model got, what it asked for, and what Rill refused. The files stay on this
+Mac, only your account can read them, and they aren't in Rill's backups. Time
+Machine does copy them, unless you exclude the folder.
 
 Rill deletes each file after that many days. To stop, remove the line and run
 `restart`. The next feed check deletes the files that are left.
@@ -101,6 +101,14 @@ then list your records or look into one:
 ```sh
 Rscript scripts/scan-run-records.R ~/.rill/run-records
 Rscript scripts/scan-run-records.R ~/.rill/run-records <record>
+```
+
+The second command shortens each step. To read everything the model got, story
+included, use R in the clone:
+
+```r
+pkgload::load_all()
+read_run_record("~/.rill/run-records/<record>.rds")$turns
 ```
 
 These commands call no model and send nothing anywhere. The output quotes your

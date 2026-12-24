@@ -58,7 +58,10 @@ testthat::test_that("a question leaves a record only when records are on", {
   record <- read_run_record(path)
   testthat::expect_identical(record$run_id, run$run_id)
   testthat::expect_identical(record$status, "completed")
-  testthat::expect_identical(record$turns[[1L]]@text, "What is the main point?")
+  testthat::expect_identical(
+    vapply(record$turns, \(turn) turn@text, ""),
+    c("Instructions.", "What is the main point?")
+  )
   testthat::skip_on_os("windows")
   testthat::expect_identical(
     format(file.mode(c(directory, path))),
@@ -72,7 +75,7 @@ testthat::test_that("an Orientation leaves a record, even when it fails", {
   agent$get_model <- \() "gpt-test"
   agent$get_provider <- \() stop("No provider object in this test.")
   agent$last_run <- \() NULL
-  agent$get_turns <- \() list(ellmer::UserTurn("Look at these."))
+  agent$get_turns <- \(...) list(ellmer::UserTurn("Look at these."))
   agent$run_async <- \(...) promises::promise_reject("It broke.")
   agent$interrupt <- \(reason) TRUE
   records <- list(days = 1L, directory = withr::local_tempdir())
@@ -89,7 +92,7 @@ testthat::test_that("an Orientation leaves a record, even when it fails", {
 testthat::test_that("a record that can't be saved doesn't stop the run", {
   live <- new.env(parent = emptyenv())
   live$watch <- \(on_change) live$tell <- on_change
-  agent <- list(get_turns = \() stop("No turns."))
+  agent <- list(get_turns = \(...) stop("No turns."))
   records <- list(days = 1L, directory = withr::local_tempdir())
   keep_run_record(live, agent, records)
 
@@ -97,6 +100,23 @@ testthat::test_that("a record that can't be saved doesn't stop the run", {
     live$tell(list(status = "completed", kind = "question", run_id = "run"))
   )
   testthat::expect_length(run_record_files(records$directory), 0L)
+})
+
+testthat::test_that("a question's record holds the story the model got", {
+  live <- new.env(parent = emptyenv())
+  live$watch <- \(on_change) live$tell <- on_change
+  records <- list(days = 1L, directory = withr::local_tempdir())
+  chat <- reading_eval_outcomes()[["direct-quote"]]$chat
+  keep_run_record(live, chat, records)
+  live$tell(list(
+    run_id = strrep("a", 64L),
+    kind = "question",
+    status = "completed"
+  ))
+
+  record <- read_run_record(run_record_files(records$directory))
+  story <- reading_eval_suite()$cases[["direct-quote"]]$stories[[1L]]
+  testthat::expect_match(record$turns[[1L]]@text, story$markdown, fixed = TRUE)
 })
 
 testthat::test_that("a record keeps the steps of a run and none of its settings", {
@@ -108,7 +128,8 @@ testthat::test_that("a record keeps the steps of a run and none of its settings"
     status = "failed",
     terminal_reason = "tool_loop"
   )
-  path <- write_run_record(directory, run, chat$get_turns())
+  turns <- chat$get_turns(include_system_prompt = TRUE)
+  path <- write_run_record(directory, run, turns)
 
   # Anything that isn't plain data could hold a key or a database address.
   types <- character()
@@ -128,7 +149,7 @@ testthat::test_that("a record keeps the steps of a run and none of its settings"
   testthat::skip_if_not_installed("scans")
   testthat::expect_identical(
     run_scan_report("it", scans::as_trajectory(read_run_record(path)$turns)),
-    run_scan_report("it", scans::as_trajectory(chat))
+    run_scan_report("it", scans::as_trajectory(turns))
   )
   testthat::expect_match(
     run_records_overview(directory),

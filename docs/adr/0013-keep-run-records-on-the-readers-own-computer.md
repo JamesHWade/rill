@@ -5,8 +5,8 @@ status: accepted
 # Keep Run Records only on the Reader's own computer
 
 A Reader who runs Rill on their own computer may keep a Run Record: each step of
-one Agent Run, with the questions, the source text the model got, its tool calls,
-and what Rill refused. It is off by default. `RILL_RUN_RECORDS_DAYS` turns it on
+one Agent Run, with the instructions, questions, and source text the model got,
+its tool calls, and what Rill refused. It is off by default. `RILL_RUN_RECORDS_DAYS` turns it on
 and sets how long each record lasts.
 
 The ledger says how a run ended, not why. For many failed Orientation runs it
@@ -35,7 +35,8 @@ telemetry, Rill never sends it anywhere, and the app never reads it.
   check. Turning the setting off deletes the rest at the next feed check.
 - A copy that something else makes, such as Time Machine, is outside Rill's
   control.
-- System instructions aren't in a record. They are in the source of the version
-  that ran.
+- A record includes Rill's instructions to the model, because a question's story
+  is part of them. Without them, nobody could tell whether the story supports the
+  answer.
 - [scans](https://github.com/JamesHWade/scans) reads the records from a clone of
   Rill. The app doesn't need it.
