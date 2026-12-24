@@ -22,7 +22,8 @@ These settings cover most installations:
 migrations when the app starts.
 \item \code{RILL_AGENT_MODEL}: the model used by Ask Rill and Orientation, in any
 form that \code{\link[ellmer:chat]{ellmer::chat()}} accepts. Set the provider's API key as well.
-\item \code{RILL_IDENTITY_MODE}: \code{local} (the default) for a single reader, \code{auth0}
+\item \code{RILL_IDENTITY_MODE}: \code{local} (the default) for a single reader,
+\code{tailscale} for one reader's own devices through Tailscale Serve, \code{auth0}
 for sign-in inside the app, or \code{oidc_proxy} behind an OpenID Connect
 proxy.
 \item \code{RILL_CAPTURE_TOKEN}: turns on \code{POST /api/v1/captures} for pages captured

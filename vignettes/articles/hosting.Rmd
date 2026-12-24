@@ -2,8 +2,11 @@
 title: "Running Rill for others"
 ---
 
-On your own machine, Rill trusts whoever runs it and serves one Library.
-Hosting it adds three jobs: signing people in, keeping feeds fresh without
+If you're the only reader, you don't need a host. The
+[Mac guide](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md)
+runs Rill on your own computer and opens it on your phone through Tailscale.
+
+Hosting Rill for other people adds three jobs: signing people in, keeping feeds fresh without
 anyone having the app open, and knowing when something breaks.
 
 ## Choosing a host

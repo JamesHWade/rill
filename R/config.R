@@ -46,14 +46,14 @@ normalize_identity_mode <- function(value) {
   if (
     length(value) != 1L ||
       is.na(value) ||
-      !value %in% c("local", "oidc_proxy", "auth0")
+      !value %in% c("local", "tailscale", "oidc_proxy", "auth0")
   ) {
     cli::cli_abort(
       c(
         "Invalid Reader identity mode {.val {value}}.",
         "i" = paste(
-          "Set {.envvar RILL_IDENTITY_MODE} to {.val local} or",
-          "{.val oidc_proxy} or {.val auth0}."
+          "Set {.envvar RILL_IDENTITY_MODE} to {.val local},",
+          "{.val tailscale}, {.val oidc_proxy}, or {.val auth0}."
         )
       ),
       class = "rill_identity_config_invalid"
@@ -285,8 +285,21 @@ rill_config <- function() {
   # A blank setting must mean the default Reader, or it opens a second, empty
   # Library. Other local values stay exactly as set, because existing
   # Libraries are stored under them.
-  if (identical(identity_mode, "local") && !nzchar(trimws(actor_id))) {
+  if (identity_mode %in% c("local", "tailscale") && !nzchar(trimws(actor_id))) {
     actor_id <- "reader"
+  }
+  tailscale_login <- trimws(Sys.getenv("RILL_TAILSCALE_LOGIN", unset = ""))
+  if (identical(identity_mode, "tailscale") && !nzchar(tailscale_login)) {
+    cli::cli_abort(
+      c(
+        "The Tailscale identity gate is incomplete.",
+        "i" = paste(
+          "Set {.envvar RILL_TAILSCALE_LOGIN} to the account that",
+          "{.code tailscale status} shows for your own devices."
+        )
+      ),
+      class = "rill_identity_config_invalid"
+    )
   }
   if (
     identical(identity_mode, "oidc_proxy") &&
@@ -342,6 +355,7 @@ rill_config <- function() {
     app_env = Sys.getenv("RILL_ENV", unset = "development"),
     actor_id = actor_id,
     identity_mode = identity_mode,
+    tailscale_login = tailscale_login,
     oidc_client_id = oidc_client_id,
     oidc_issuer = oidc_issuer,
     oidc_logout_redirect_url = oidc_logout_redirect_url,

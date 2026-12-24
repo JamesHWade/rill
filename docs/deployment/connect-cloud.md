@@ -1,5 +1,9 @@
 # Run a real-use trial on Posit Connect Cloud
 
+This runbook demonstrates a hosted deployment. For everyday reading by one
+person, [run Rill on your own Mac](local.md) instead. Never attach both to one
+database.
+
 For the two-Reader acceptance sequence and preview database isolation, use the
 [hosted proof runbook](hosted-proof.md).
 

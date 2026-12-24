@@ -11,7 +11,8 @@
 #'   migrations when the app starts.
 #' * `RILL_AGENT_MODEL`: the model used by Ask Rill and Orientation, in any
 #'   form that [ellmer::chat()] accepts. Set the provider's API key as well.
-#' * `RILL_IDENTITY_MODE`: `local` (the default) for a single reader, `auth0`
+#' * `RILL_IDENTITY_MODE`: `local` (the default) for a single reader,
+#'   `tailscale` for one reader's own devices through Tailscale Serve, `auth0`
 #'   for sign-in inside the app, or `oidc_proxy` behind an OpenID Connect
 #'   proxy.
 #' * `RILL_CAPTURE_TOKEN`: turns on `POST /api/v1/captures` for pages captured

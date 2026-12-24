@@ -22,6 +22,10 @@ files. The repository's `.env.example` shows a typical single-reader setup.
 
 - `local` (the default) trusts the R process and serves one Library. Use it on
   your own machine.
+- `tailscale` serves one Library to browsers on the same machine and to one
+  Tailscale account, through Tailscale Serve. The
+  [Mac guide](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md)
+  sets this up.
 - `auth0` adds an Auth0 sign-in page inside the app. Use it on hosts that
   serve apps publicly, such as Posit Connect Cloud.
 - `oidc_proxy` trusts identity headers from an
@@ -30,6 +34,7 @@ files. The repository's `.env.example` shows a typical single-reader setup.
 
 | Variable | Used by | Purpose |
 |---|---|---|
+| `RILL_TAILSCALE_LOGIN` | `tailscale` | The account that may open Rill, as `tailscale status` shows it, such as `you@example.com` or `you@github`. |
 | `RILL_ALLOWED_OIDC_SUBJECTS` | `auth0`, `oidc_proxy` | Comma-separated `sub` claims that may sign in to `RILL_ACTOR_ID`'s Library. Anyone else who signs in is recorded as an access request. |
 | `AUTH0_DOMAIN` | `auth0` | Your Auth0 tenant, such as `your-tenant.us.auth0.com`. |
 | `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | `auth0` | Credentials of a Regular Web Application in Auth0. |
@@ -96,4 +101,4 @@ flag would export prompts, answers, and article text.
 | Variable | Default | Purpose |
 |---|---|---|
 | `RILL_TEST_DATABASE_URL` | unset | Disposable PostgreSQL database for the PostgreSQL tests. The tests create and drop their own schemas. |
-| `RILL_SHINY_PORT` | `3838` | Port used by the Docker image's web process. |
+| `RILL_SHINY_PORT` | `3838` | Port used by the Docker image's web process. The Mac service sets it to 7455 and uses the same port on your tailnet. |

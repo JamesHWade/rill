@@ -57,12 +57,24 @@ shows a fixed sample, and Ask Rill works once a model provider is set up.
 
 ## Keep your reading
 
-Point `DATABASE_URL` at a PostgreSQL database to keep your feeds and reading
-state. Rill creates and updates its tables when it starts. A
-[Neon](https://neon.tech) connection string works well:
+The simplest way to use Rill every day is to run it on a Mac you own and open it
+from your phone through [Tailscale](https://tailscale.com). With R, PostgreSQL,
+and Tailscale installed, run this from a clone:
+
+```sh
+bash inst/local/rill install
+```
+
+It starts Rill when you log in, checks feeds hourly, saves a backup each night,
+and prints the address for your phone. Only your Tailscale account can open it.
+The [Mac guide](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md)
+covers setup, updates, and moving an existing Library.
+
+To run Rill another way, point `DATABASE_URL` at a PostgreSQL database. Rill
+creates and updates its tables when it starts:
 
 ```text
-DATABASE_URL=postgresql://user:password@host.neon.tech/neondb?sslmode=require
+DATABASE_URL=postgresql://user:password@host.example/rill?sslmode=require
 RILL_ACTOR_ID=reader
 ```
 

@@ -1,0 +1,106 @@
+# Run Rill on your Mac and read on your phone
+
+Rill runs on a Mac you own and keeps everything in PostgreSQL beside it.
+[Tailscale](https://tailscale.com) connects your phone to it without opening it
+to the internet. [ADR 0012](../adr/0012-run-the-personal-reader-on-the-readers-own-computer.md)
+records why this is the default.
+
+Use a Mac that stays awake, such as a desktop. In **System Settings › Energy**,
+turn on **Prevent automatic sleeping when the display is off**. While the Mac
+sleeps, your phone can't open Rill and feeds aren't checked.
+
+## Set it up
+
+1. Install R 4.3 or later, [Tailscale](https://tailscale.com/download), and
+   PostgreSQL:
+
+   ```sh
+   brew install postgresql@17 node
+   brew services start postgresql@17
+   ```
+
+2. Sign in to Tailscale on the Mac and on your phone with the same account.
+3. From a clone of this repository, run:
+
+   ```sh
+   bash inst/local/rill install
+   ```
+
+4. Open the address it prints on your phone, then add it to your Home Screen.
+
+The first time, Tailscale may ask you to turn on HTTPS for your network.
+
+To change settings before anything starts, run `bash inst/local/rill configure`
+first and edit `~/.rill/rill.env`.
+
+## What it installs
+
+Everything is in `~/.rill`: settings in `rill.env`, Rill and its packages in
+`library`, plus `logs` and `backups`. Rill comes from the `main` branch on
+GitHub, so work in a clone never changes the copy you read with. Three launchd
+agents start when you log in:
+
+| Agent | What it does |
+|---|---|
+| `com.jameshwade.rill.web` | Runs the app on `127.0.0.1:7455` and restarts it if it stops. |
+| `com.jameshwade.rill.poll` | Checks feeds hourly, and on waking if the Mac slept through a check. |
+| `com.jameshwade.rill.backup` | Saves the database each night and keeps the newest 14 copies. |
+
+## Look after it
+
+```sh
+bash ~/.rill/library/rill/local/rill status
+```
+
+`status` checks the app, sharing, the last feed check, and the last backup. It
+exits with an error if any of them needs attention. The other commands are:
+
+- `update` saves a backup, installs the latest Rill, and restarts it.
+- `restart` applies changes to `rill.env`.
+- `backup` saves a copy now.
+- `uninstall` stops Rill and sharing. It keeps your database, settings, and
+  backups.
+
+Backups are on the same disk as the database. Include `~/.rill/backups` in Time
+Machine or copy it elsewhere. To check one, restore it into a new database:
+
+```sh
+createdb rill_restored
+pg_restore --no-owner --dbname=rill_restored ~/.rill/backups/<file>.dump
+```
+
+After you move to a new minor version of R, such as 4.6 to 4.7, delete
+`~/.rill/library` and run `install` again from a clone.
+
+## Move a hosted Library here
+
+Move the Library; don't run it in both places. Starting either app interrupts
+the other's unfinished questions.
+
+1. Set the repository variable `RILL_POLLING_ENABLED` to `false` and stop the
+   hosted app.
+2. Run `bash inst/local/rill configure`. In `~/.rill/rill.env`, set
+   `RILL_ACTOR_ID` to the hosted value. A different one opens an empty Library.
+3. Copy the database. Use PostgreSQL tools at least as new as the hosted server,
+   and its direct connection string rather than the pooled one:
+
+   ```sh
+   createdb rill_library
+   pg_dump --format=custom --no-owner --no-privileges --file=hosted.dump "<hosted URL>"
+   pg_restore --no-owner --exit-on-error --dbname=rill_library hosted.dump
+   ```
+
+4. Run `bash inst/local/rill install`, then compare your feeds, starred stories,
+   and saved stories with the hosted app's.
+5. Keep the hosted database until you trust the copy. It is your way back.
+
+## Who can open it
+
+- Rill admits browsers on the Mac itself and the Tailscale account in
+  `RILL_TAILSCALE_LOGIN`. It refuses other accounts, people you share the Mac
+  with, tagged devices, and Tailscale Funnel.
+- The app listens only on the Mac's loopback address, so other devices on your
+  Wi-Fi can't reach it. Other programs on the Mac can.
+- Anyone holding your unlocked phone can read your Library. If you lose the
+  phone, remove it from your Tailscale machines page.
+- Browser captures use `RILL_CAPTURE_TOKEN` instead of your Tailscale account.
