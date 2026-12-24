@@ -154,7 +154,7 @@ maintain_orientation_async <- function(
   store,
   reader_id,
   worker_id,
-  model = "openai",
+  model = rill_default_agent_model(),
   base_url = "",
   destination_check = NULL,
   candidate_limit = orientation_candidate_limit(),

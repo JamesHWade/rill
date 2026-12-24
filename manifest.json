@@ -2766,7 +2766,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "153e0501555ef34acc2b318d034b062e"
+      "checksum": "d64a7e22446e8190d732ddd62252b6e0"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2793,7 +2793,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "61fc716112864473ede7c34f8d024642"
+      "checksum": "dbe89c3cbaf1eab6d2b38eff7407e87f"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2844,7 +2844,7 @@
       "checksum": "67caa83b6476783b01c398b937c3d078"
     },
     "R/agent.R": {
-      "checksum": "621b7b139942add19a2f356e7e278b93"
+      "checksum": "37cf27f80c9e66c6af022d254cbc7717"
     },
     "R/app.R": {
       "checksum": "eb45bf304ac393b83e9629db8706f2a3"
@@ -2856,7 +2856,7 @@
       "checksum": "5c80cb46876bc2170eae4dc5da72ac7e"
     },
     "R/config.R": {
-      "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
+      "checksum": "ae71ad89989ba54bba0ccb20692f9eea"
     },
     "R/db.R": {
       "checksum": "7c885a4c0855d5d5b7ae418285da81e9"
@@ -2880,13 +2880,13 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "c691df89d688d3497407c5baeff7e217"
+      "checksum": "ad6a4501bba73796d77462ffb9e3a81e"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "546dccd5cd1ffaa5f8d6e9b201c9145a"
+      "checksum": "831188b10181d43a8fcb0018aef80559"
     },
     "R/orientation.R": {
       "checksum": "36eb3cd19fed1c77beabb125324aeaff"
@@ -2901,7 +2901,7 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "ea3d58c3c23337a3a29f2b3de1edafcf"
+      "checksum": "d006461bf7e0b510feb49d249a9733d9"
     },
     "R/server.R": {
       "checksum": "a5208456f662e263a85e334ed9dee863"

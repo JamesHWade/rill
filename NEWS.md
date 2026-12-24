@@ -1,6 +1,8 @@
 # rill 0.0.0.9000
 
-* Ask Rill now uses shinychat 0.5.1, which removes scripts, frames, and page styles from plain text in the chat, and returns keyboard focus to the question box when you stop an answer. Rill now needs ellmer 0.5.0 or later (#120).
+* Ask Rill and Orientation use OpenAI's `gpt-6.1-terra` unless `RILL_AGENT_MODEL` names another model. Before, an update to ellmer could change the model. Rill now needs ellmer 0.5.1 or later, which knows this model's price and so can keep each run's cost limit.
+
+* Ask Rill now uses shinychat 0.5.1, which removes scripts, frames, and page styles from plain text in the chat, and returns keyboard focus to the question box when you stop an answer (#120).
 
 * The count beside passages that share a marker, such as "1 / 2", has enough contrast to read (#120).
 

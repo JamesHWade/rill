@@ -86,7 +86,7 @@ Orientation is off by default because it sends article text to the provider
 without you asking a question. To make it available:
 
 ```text
-RILL_AGENT_MODEL=openai
+RILL_AGENT_MODEL=openai/gpt-6.1-terra
 OPENAI_API_KEY=your-key
 RILL_ORIENTATION_ENABLED=true
 RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/

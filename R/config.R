@@ -202,6 +202,12 @@ normalize_oidc_logout_redirect_url <- function(value) {
   httr2::url_build(parsed)
 }
 
+# Named in full, because a provider alone means whatever model the installed
+# ellmer prefers. ellmer must know its price, or runs lose their cost limit.
+rill_default_agent_model <- function() {
+  "openai/gpt-6.1-terra"
+}
+
 rill_config <- function() {
   if (env_flag("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", FALSE)) {
     cli::cli_abort(
@@ -217,9 +223,9 @@ rill_config <- function() {
   }
 
   database_url <- trimws(Sys.getenv("DATABASE_URL", unset = ""))
-  agent_model <- trimws(Sys.getenv("RILL_AGENT_MODEL", unset = "openai"))
+  agent_model <- trimws(Sys.getenv("RILL_AGENT_MODEL", unset = ""))
   if (!nzchar(agent_model)) {
-    agent_model <- "openai"
+    agent_model <- rill_default_agent_model()
   }
   agent_provider <- rill_agent_provider(agent_model)
   agent_base_url <- trimws(Sys.getenv("RILL_AGENT_BASE_URL", unset = ""))

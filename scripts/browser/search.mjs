@@ -64,6 +64,25 @@ async function search(width) {
   await page.waitForFunction(() => document.getElementById('reader-document')?.checkVisibility());
   await quiet(page);
   assert.equal(await page.locator('.story-row').count(), 1);
+
+  // Its table of shortcuts keeps every word whole, even beside a long column.
+  const broken = await page.evaluate(() => {
+    const words = [];
+    for (const cell of document.querySelectorAll('#reader-document :is(th, td)')) {
+      const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) {
+        for (const word of text.currentNode.data.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(text.currentNode, word.index);
+          range.setEnd(text.currentNode, word.index + word[0].length);
+          if (range.getClientRects().length > 1) words.push(word[0]);
+        }
+      }
+    }
+    return {words, cells: document.querySelectorAll('#reader-document th').length};
+  });
+  assert.deepEqual(broken, {words: [], cells: 2}, `Words stay whole at ${width}px`);
+  await page.screenshot({path: new URL(`table-${width}.png`, output).pathname});
   if (touch) await page.evaluate(() => window.rillOpenQueue());
 
   // Letters typed in the field stay letters. Escape clears, then closes.

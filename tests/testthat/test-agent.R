@@ -169,10 +169,8 @@ testthat::test_that("only models with a known price get a cost limit", {
     list(question$usage_limits, orientation$usage_limits)
   }
 
-  priced <- limits(ellmer::chat_openai(
-    credentials = \() "test-key",
-    model = "gpt-5.4"
-  ))
+  withr::local_envvar(OPENAI_API_KEY = "test-key")
+  priced <- limits(rill_agent_chat(rill_default_agent_model()))
   unpriced <- limits(ellmer::chat_openai_compatible(
     base_url = "http://127.0.0.1:9/v1",
     name = "Local",
