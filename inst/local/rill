@@ -43,7 +43,7 @@ pg_bin() {
       found=$(dirname "$tool")
     fi
   done
-  [[ -n "$found" ]] || fail "Install PostgreSQL first: brew install postgresql@17"
+  [[ -n "$found" ]] || fail "Install PostgreSQL first: brew install postgresql@18"
   echo "$found"
 }
 
@@ -102,11 +102,13 @@ RILL_SHINY_PORT=7455
 RILL_ENV=production
 DEFUDDLE_BACKEND=$extractor
 
-# Ask Rill and Orientation. A model from Ollama on this Mac needs only the
-# first line. Other providers also need a key and a link to their data policy.
+# Ask Rill. A model from Ollama on this Mac needs only the first line. Other
+# providers also need a key and a link to their data policy.
 # RILL_AGENT_MODEL=openai
 # OPENAI_API_KEY=
 # RILL_AGENT_POLICY_URL=
+# Orientation also needs this line:
+# RILL_ORIENTATION_ENABLED=true
 SETTINGS
   )
   echo "Wrote settings to $config"

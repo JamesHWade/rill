@@ -15,8 +15,8 @@ sleeps, your phone can't open Rill and feeds aren't checked.
    PostgreSQL:
 
    ```sh
-   brew install postgresql@17 node
-   brew services start postgresql@17
+   brew install postgresql@18 node
+   brew services start postgresql@18
    ```
 
 2. Sign in to Tailscale on the Mac and on your phone with the same account.
@@ -28,7 +28,9 @@ sleeps, your phone can't open Rill and feeds aren't checked.
 
 4. Open the address it prints on your phone, then add it to your Home Screen.
 
-The first time, Tailscale may ask you to turn on HTTPS for your network.
+The first time, Tailscale may ask you to turn on HTTPS for your network. The
+first page can take several seconds or fail once, while Tailscale gets a
+certificate and Rill downloads its fonts.
 
 To change settings before anything starts, run `bash inst/local/rill configure`
 first and edit `~/.rill/rill.env`.
@@ -53,7 +55,9 @@ bash ~/.rill/library/rill/local/rill status
 ```
 
 `status` checks the app, sharing, the last feed check, and the last backup. It
-exits with an error if any of them needs attention. The other commands are:
+exits with an error if any of them needs attention. On a new install, that
+includes the first feed check until it finishes and the first backup until
+3:30 AM, unless you run `backup` yourself. The other commands are:
 
 - `update` saves a backup, installs the latest Rill, and restarts it.
 - `restart` applies changes to `rill.env`.
