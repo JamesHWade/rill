@@ -2774,6 +2774,9 @@
     "inst/app/www/app.js": {
       "checksum": "f5e463a01eda2fd40bc30d2b30087542"
     },
+    "inst/local/rill": {
+      "checksum": "ac7e6db322c1c240d9888c58b9472f2c"
+    },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
     },
@@ -2847,7 +2850,7 @@
       "checksum": "621b7b139942add19a2f356e7e278b93"
     },
     "R/app.R": {
-      "checksum": "eb45bf304ac393b83e9629db8706f2a3"
+      "checksum": "5027dc6b35d47eb9155ed5bc292a1f24"
     },
     "R/article-preparation.R": {
       "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
@@ -2856,7 +2859,7 @@
       "checksum": "5c80cb46876bc2170eae4dc5da72ac7e"
     },
     "R/config.R": {
-      "checksum": "c91f914df6cffb95d6ddcd482c4b0333"
+      "checksum": "23e936530dff4234818b5edc06a78077"
     },
     "R/db.R": {
       "checksum": "7c885a4c0855d5d5b7ae418285da81e9"
@@ -2871,10 +2874,13 @@
       "checksum": "4b4e2de8a81e4737aaa7f9a2908590b5"
     },
     "R/feeds.R": {
-      "checksum": "1073dada916970d23e668ac4cd75e2d7"
+      "checksum": "52ba0e817f5fcf0af148a25dc1f24631"
     },
     "R/identity.R": {
-      "checksum": "3cb6ff9a438e518f076858e058daf854"
+      "checksum": "13f57d79fc8e66c55113b5ac7f3689cc"
+    },
+    "R/identity-tailscale.R": {
+      "checksum": "b0c3d94244152d5cd048087c699e0d2b"
     },
     "R/opml.R": {
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"

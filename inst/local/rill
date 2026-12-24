@@ -1,0 +1,345 @@
+#!/bin/bash
+# Run Rill on this Mac and open it from your own devices through Tailscale.
+# See docs/deployment/local.md.
+set -euo pipefail
+
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+home="${RILL_HOME:-$HOME/.rill}"
+agents="${RILL_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
+label="${RILL_LABEL:-com.jameshwade.rill}"
+source="${RILL_SOURCE:-JamesHWade/rill}"
+config="$home/rill.env"
+library="$home/library"
+roles=(web poll backup)
+
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+# Rill gets its own settings and packages, so work in a checkout or in your
+# usual R library can't change the reader you rely on.
+run_r() {
+  (cd "$home" && R_ENVIRON_USER="$config" R_LIBS="$library" \
+    R_LIBS_USER="$library" exec perl -e 'alarm shift; exec @ARGV' \
+    "${seconds:-0}" Rscript --no-init-file "$@")
+}
+
+setting() {
+  run_r -e "cat(Sys.getenv('$1'))"
+}
+
+# Homebrew keeps versioned PostgreSQL tools off PATH. The newest can work with
+# any older server.
+pg_bin() {
+  local tool major best=0 found=""
+  for tool in "$(command -v pg_dump || true)" \
+    {/opt/homebrew,/usr/local}/opt/{postgresql@*,libpq}/bin/pg_dump; do
+    [[ -x "$tool" ]] || continue
+    major=$("$tool" --version | sed -E 's/^[^0-9]*([0-9]+).*/\1/')
+    if ((major > best)); then
+      best=$major
+      found=$(dirname "$tool")
+    fi
+  done
+  [[ -n "$found" ]] || fail "Install PostgreSQL first: brew install postgresql@18"
+  echo "$found"
+}
+
+tailscale_cli() {
+  local app=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  if command -v tailscale >/dev/null; then
+    tailscale "$@"
+  elif [[ -x "$app" ]]; then
+    TAILSCALE_BE_CLI=1 "$app" "$@"
+  else
+    fail "Install Tailscale on this Mac first: https://tailscale.com/download"
+  fi
+}
+
+tailscale_field() {
+  tailscale_cli status --json | plutil -extract "$1" raw -o - - 2>/dev/null || true
+}
+
+tailscale_host() {
+  local host
+  host=$(tailscale_field Self.DNSName)
+  echo "${host%.}"
+}
+
+tailscale_login() {
+  local login
+  login=$(tailscale_field "User.$(tailscale_field Self.UserID).LoginName")
+  # A tagged device belongs to nobody, so there's no owner to admit.
+  [[ "$login" == *@* ]] ||
+    fail "Connect Tailscale with your own account, then try again."
+  echo "$login"
+}
+
+configure() {
+  local login extractor=hosted
+  # The guide deletes the library after an R upgrade, so a reinstall makes it.
+  mkdir -p "$library" "$home/logs" "$home/backups"
+  chmod 700 "$home"
+  if [[ -e "$config" ]]; then
+    echo "Using the settings in $config"
+    return
+  fi
+  login=$(tailscale_login)
+  if command -v node >/dev/null || command -v deno >/dev/null; then
+    extractor=local
+  fi
+  (
+    umask 077
+    cat >"$config" <<SETTINGS
+# Settings for Rill on this Mac, one NAME=value per line. After a change, run:
+#   bash $library/rill/local/rill restart
+DATABASE_URL=postgresql://$(id -un)@127.0.0.1:5432/rill_library
+RILL_ACTOR_ID=reader
+RILL_IDENTITY_MODE=tailscale
+RILL_TAILSCALE_LOGIN=$login
+RILL_SHINY_PORT=7455
+RILL_ENV=production
+DEFUDDLE_BACKEND=$extractor
+
+# Ask Rill. A model from Ollama on this Mac needs only the first line. Other
+# providers also need a key and a link to their data policy.
+# RILL_AGENT_MODEL=openai
+# OPENAI_API_KEY=
+# RILL_AGENT_POLICY_URL=
+# Orientation also needs this line:
+# RILL_ORIENTATION_ENABLED=true
+SETTINGS
+  )
+  echo "Wrote settings to $config"
+}
+
+create_database() {
+  local bin url name
+  bin=$(pg_bin)
+  url=$(setting DATABASE_URL)
+  [[ -n "$url" ]] || fail "Set DATABASE_URL in $config."
+  "$bin/psql" -XAtqc "select 1" "$url" >/dev/null 2>&1 && return
+  name=${url##*/}
+  name=${name%%\?*}
+  # Creating it on the same server needs a database that is always there.
+  "$bin/psql" -XAtqc "create database \"$name\"" \
+    "${url%/*}/postgres" >/dev/null ||
+    fail "PostgreSQL isn't answering. Start it or fix DATABASE_URL in $config."
+  echo "Created the $name database"
+}
+
+install_package() {
+  run_r -e '
+    args <- commandArgs(TRUE)
+    if (!requireNamespace("pak", quietly = TRUE)) {
+      install.packages("pak", args[[2]], "https://cloud.r-project.org")
+    }
+    pak::pkg_install(args[[1]], lib = args[[2]], upgrade = FALSE, ask = FALSE)
+  ' "$source" "$library"
+}
+
+write_agent() {
+  local role="$1" schedule="$2"
+  cat >"$agents/$label.$role.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label.$role</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$library/rill/local/rill</string>
+    <string>$role</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>$PATH</string>
+    <key>RILL_HOME</key><string>$home</string>
+  </dict>
+  <key>StandardOutPath</key><string>$home/logs/$role.log</string>
+  <key>StandardErrorPath</key><string>$home/logs/$role.log</string>
+  $schedule
+</dict>
+</plist>
+PLIST
+}
+
+start() {
+  local role
+  mkdir -p "$agents"
+  # launchd runs a calendar job missed during sleep when the Mac wakes. It
+  # skips a missed StartInterval job.
+  write_agent web "<key>KeepAlive</key><true/>"
+  write_agent poll "<key>RunAtLoad</key><true/><key>StartCalendarInterval</key>
+  <dict><key>Minute</key><integer>17</integer></dict>"
+  write_agent backup "<key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>30</integer></dict>"
+  # The app applies migrations, so the first poll waits for it.
+  launchctl bootstrap "gui/$UID" "$agents/$label.web.plist"
+  wait_until_ready
+  for role in poll backup; do
+    launchctl bootstrap "gui/$UID" "$agents/$label.$role.plist"
+  done
+  share
+}
+
+stop() {
+  local role
+  for role in "${roles[@]}"; do
+    launchctl bootout "gui/$UID/$label.$role" 2>/dev/null || true
+    # bootout returns before a process has finished stopping.
+    for _ in {1..50}; do
+      launchctl print "gui/$UID/$label.$role" >/dev/null 2>&1 || break
+      sleep 0.2
+    done
+  done
+}
+
+ready() {
+  [[ "$(curl -fs --noproxy '*' --max-time 3 \
+    "http://127.0.0.1:$1/_rill/health")" == ok ]]
+}
+
+wait_until_ready() {
+  local port
+  port=$(setting RILL_SHINY_PORT)
+  for _ in {1..120}; do
+    ready "$port" && return
+    sleep 0.5
+  done
+  fail "Rill didn't start. See $home/logs/web.log."
+}
+
+# Tailscale keeps sharing a port until told to stop, and the port in the
+# settings may have changed since.
+unshare() {
+  local port
+  port=$(cat "$home/shared-port" 2>/dev/null || setting RILL_SHINY_PORT)
+  tailscale_cli serve "--https=$port" off >/dev/null 2>&1 || true
+}
+
+share() {
+  local port
+  port=$(setting RILL_SHINY_PORT)
+  unshare
+  # The first run may print a link for turning on HTTPS.
+  tailscale_cli serve --bg "--https=$port" "http://127.0.0.1:$port" >/dev/null
+  echo "$port" >"$home/shared-port"
+  echo "On this Mac:   http://127.0.0.1:$port/"
+  echo "On your phone: https://$(tailscale_host):$port/"
+  echo "Only $(setting RILL_TAILSCALE_LOGIN) can open it."
+}
+
+install_rill() {
+  local port
+  configure
+  create_database
+  stop
+  port=$(setting RILL_SHINY_PORT)
+  if curl -s --noproxy '*' --max-time 2 -o /dev/null "http://127.0.0.1:$port/"; then
+    fail "Another app is using port $port. Change RILL_SHINY_PORT in $config."
+  fi
+  install_package
+  start
+}
+
+update() {
+  backup
+  stop
+  # A failed install leaves the previous version in place, so start either way.
+  local status=0
+  install_package || status=$?
+  start
+  ((status == 0)) || fail "The update failed. Rill is running the old version."
+}
+
+web() {
+  run_r -e 'shiny::runApp(
+    rill::rill_app(),
+    host = "127.0.0.1",
+    port = as.integer(Sys.getenv("RILL_SHINY_PORT")),
+    launch.browser = FALSE
+  )'
+}
+
+poll() {
+  # Wi-Fi can take a moment after the Mac wakes, and Rill waits longer to retry
+  # feeds that fail.
+  for _ in {1..24}; do
+    curl -fs --max-time 5 -o /dev/null http://captive.apple.com/ && break
+    sleep 5
+  done
+  caffeinate -i -w $$ &
+  # launchd won't start a poll while the last one runs, so a stuck feed mustn't
+  # hold up every later check. macOS has no timeout command.
+  seconds=1800 run_r -e 'rill::poll_feeds()'
+}
+
+backup() {
+  local file
+  file="$home/backups/rill-$(date +%Y%m%d-%H%M%S).dump"
+  (umask 077 && "$(pg_bin)/pg_dump" --format=custom --file="$file.partial" \
+    "$(setting DATABASE_URL)")
+  mv "$file.partial" "$file"
+  echo "Saved $file"
+  # Keep the newest 14.
+  find "$home/backups" -name 'rill-*.dump' | sort -r | tail -n +15 |
+    while read -r file; do rm -- "$file"; done
+}
+
+status() {
+  local port polled saved problems=0
+  port=$(setting RILL_SHINY_PORT)
+  if ready "$port"; then
+    echo "App:     running at http://127.0.0.1:$port/"
+  else
+    echo "App:     not answering. See $home/logs/web.log."
+    problems=1
+  fi
+
+  if [[ "$(tailscale_cli serve status 2>/dev/null)" == *"http://127.0.0.1:$port"* ]]; then
+    echo "Phone:   https://$(tailscale_host):$port/"
+  else
+    echo "Phone:   not shared through Tailscale"
+    problems=1
+  fi
+
+  polled=$("$(pg_bin)/psql" -XAtq "$(setting DATABASE_URL)" -c "
+    select format('%s of %s feeds succeeded %s minutes ago', succeeded_count,
+      due_count, round(extract(epoch from now() - completed_at) / 60))
+    from feed_poll_runs
+    where completed_at > now() - interval '3 hours'
+    order by completed_at desc limit 1" 2>/dev/null || true)
+  echo "Feeds:   ${polled:-not checked in the last 3 hours. See $home/logs/poll.log.}"
+  [[ -n "$polled" ]] || problems=1
+
+  saved=$(find "$home/backups" -name 'rill-*.dump' -mtime -2 | sort | tail -1)
+  echo "Backup:  ${saved:-none in the last 2 days}"
+  [[ -n "$saved" ]] || problems=1
+  return "$problems"
+}
+
+uninstall() {
+  local role
+  stop
+  for role in "${roles[@]}"; do
+    rm -f "$agents/$label.$role.plist"
+  done
+  unshare
+  echo "Rill has stopped. Your database is untouched, and $home still holds"
+  echo "your settings and backups."
+}
+
+case "${1:-}" in
+  configure) configure ;;
+  install) install_rill ;;
+  update) update ;;
+  restart) stop && start ;;
+  status) status ;;
+  uninstall) uninstall ;;
+  web | poll | backup) "$1" ;;
+  *) fail "Usage: rill configure|install|update|restart|status|backup|uninstall" ;;
+esac

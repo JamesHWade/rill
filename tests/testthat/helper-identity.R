@@ -51,6 +51,48 @@ local_proxy_identity <- function(
   )
 }
 
+local_tailscale_identity <- function(login = "reader@example.com") {
+  withr::local_envvar(
+    c(
+      DATABASE_URL = "",
+      RILL_ACTOR_ID = "private-reader",
+      RILL_CAPTURE_TOKEN = NA_character_,
+      RILL_IDENTITY_MODE = "tailscale",
+      RILL_TAILSCALE_LOGIN = login
+    ),
+    .local_envir = parent.frame()
+  )
+}
+
+# Headers as Tailscale Serve sends them on. NULL removes one.
+identity_test_served <- function(...) {
+  utils::modifyList(
+    list(
+      host = "mac.tail1234.ts.net:7455",
+      `tailscale-user-login` = "reader@example.com",
+      `x-forwarded-for` = "100.64.0.2",
+      `x-forwarded-host` = "mac.tail1234.ts.net:7455",
+      `x-forwarded-proto` = "https"
+    ),
+    list(...)
+  )
+}
+
+identity_test_tailscale_request <- function(
+  headers,
+  path = "/",
+  remote_addr = "127.0.0.1"
+) {
+  request <- identity_test_request(path = path, remote_addr = remote_addr)
+  request$HEADERS <- unlist(headers)
+  # httpuv also exposes every header this way, underscores and all.
+  for (name in names(headers)) {
+    variable <- paste0("HTTP_", toupper(gsub("-", "_", name)))
+    assign(variable, headers[[name]], envir = request)
+  }
+  request
+}
+
 local_auth0_identity <- function(subjects = "auth0|reader") {
   withr::local_envvar(
     c(

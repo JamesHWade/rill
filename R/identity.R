@@ -1,38 +1,52 @@
 identity_denied_response <- function(config, status = "denied") {
-  sign_out_href <- htmltools::htmlEscape(identity_sign_out_href(config))
+  if (identical(config$identity_mode, "tailscale")) {
+    return(identity_page_response(
+      "Access denied",
+      paste0(
+        "<p>This Rill opens only for its owner's Tailscale account.</p>",
+        "<p>If that's you, check the account Tailscale uses on this device.</p>"
+      )
+    ))
+  }
   pending <- identical(status, "pending")
-  content <- paste0(
-    "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">",
-    "<meta name=\"viewport\" content=\"width=device-width\">",
-    "<title>",
+  identity_page_response(
     if (pending) "Access requested" else "Access denied",
-    " - Rill</title></head><body>",
-    "<main><h1>",
-    if (pending) "Access requested" else "Access denied",
-    "</h1>",
-    if (pending) {
-      paste0(
-        "<p>Your sign-in worked. Rill recorded an access request for the ",
-        "operator to approve.</p>",
-        "<p>After approval, reload this page.</p>"
-      )
-    } else {
-      paste0(
-        "<p>This identity is not permitted to open this Rill Library.</p>",
-        "<p>Contact the Rill operator if access was expected.</p>"
-      )
-    },
-    "<p><a href=\"",
-    sign_out_href,
-    "\">",
-    "Sign out and try another identity</a></p></main>",
-    "</body></html>"
+    paste0(
+      if (pending) {
+        paste0(
+          "<p>Your sign-in worked. Rill recorded an access request for the ",
+          "operator to approve.</p>",
+          "<p>After approval, reload this page.</p>"
+        )
+      } else {
+        paste0(
+          "<p>This identity is not permitted to open this Rill Library.</p>",
+          "<p>Contact the Rill operator if access was expected.</p>"
+        )
+      },
+      "<p><a href=\"",
+      htmltools::htmlEscape(identity_sign_out_href(config)),
+      "\">Sign out and try another identity</a></p>"
+    )
   )
+}
+
+identity_page_response <- function(title, body) {
   structure(
     list(
       status = 403L,
       content_type = "text/html; charset=UTF-8",
-      content = content,
+      content = paste0(
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">",
+        "<meta name=\"viewport\" content=\"width=device-width\">",
+        "<title>",
+        title,
+        " - Rill</title></head><body><main><h1>",
+        title,
+        "</h1>",
+        body,
+        "</main></body></html>"
+      ),
       headers = list(
         "Cache-Control" = "no-store",
         "Content-Security-Policy" = "default-src 'none'; style-src 'unsafe-inline'",
@@ -65,6 +79,21 @@ reader_identity_adapter <- function(config, store) {
       config,
       store,
       resolve = \(request) store_resolve_reader(store, reader_id)
+    ))
+  }
+  if (identical(config$identity_mode, "tailscale")) {
+    reader_id <- config$actor_id
+    store_ensure_reader(store, reader_id)
+    return(new_reader_identity_adapter(
+      "tailscale",
+      config,
+      store,
+      resolve = function(request) {
+        if (!identity_tailscale_admits(request, config$tailscale_login)) {
+          return(reader_identity_resolution(NULL, "denied"))
+        }
+        store_resolve_reader(store, reader_id)
+      }
     ))
   }
   if (identical(config$identity_mode, "oidc_proxy")) {
@@ -238,7 +267,7 @@ identity_http_handler <- function(base_handler, adapter) {
   force(base_handler)
   force(adapter)
 
-  if (!identical(adapter$kind, "oidc_proxy")) {
+  if (!adapter$kind %in% c("oidc_proxy", "tailscale")) {
     return(base_handler)
   }
 
