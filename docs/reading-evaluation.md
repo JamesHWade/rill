@@ -13,12 +13,28 @@ This takes a few seconds, needs no account or key, and writes to
 
 - `report.md`: what passed, what failed, and what a person still has to read.
 - `results.json`: the same results, with a hash for each input and answer.
+- `to-read.csv`: the statements that nobody has read yet.
 - `logs/`: a [vitals](https://vitals.tidyverse.org) log with every step of each
   case. Open it with `vitals::vitals_view("reading-checks/logs")`.
 
 The exit status is 1 when a case doesn't do what it should.
 
 You need the vitals and httpuv packages. Rill itself doesn't need vitals.
+
+## Compare two versions
+
+Keep `results.json` from before your change, and give it to the next run:
+
+```sh
+Rscript scripts/evaluate-reading.R before
+# Make your change.
+Rscript scripts/evaluate-reading.R after before/results.json
+```
+
+`after/comparison.md` starts with what got worse, then what can't be told, then
+what got better. Overall counts come last. A case is compared only when both
+runs had the same stories and question. The exit status is also 1 when a case
+got worse.
 
 ## What runs
 
@@ -52,6 +68,11 @@ which one it means (#122).
 
 - **Whether a passage supports the words beside it.** Rill can only show that
   the passage is in the story. The report lists each pair for a person to read.
+  To record what you decide, fill in `supported` (`yes` or `no`) and `reviewer`
+  in `to-read.csv`, and add those rows to
+  [`reading-reviews.csv`](../inst/evals/reading-reviews.csv). A reading stops
+  counting when the story, the question, or the answer changes. These readings
+  are separate from Reader Feedback.
 - **Whether a real model behaves well.** The replies are fixed, so a pass means
   that Rill handles them, not that a model would write them.
 - **Whether an answer is helpful.** Only a Reader can say. See

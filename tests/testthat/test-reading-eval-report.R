@@ -64,3 +64,35 @@ testthat::test_that("vitals reads a log back as it was written", {
     roles(written$solver_chat)
   )
 })
+
+testthat::test_that("a person's reading counts only for the answer they read", {
+  suite <- reading_eval_suite()
+  outcomes <- reading_eval_outcomes()["direct-quote"]
+  directory <- write_reading_eval(
+    reading_eval_record(outcomes, suite),
+    withr::local_tempdir()
+  )
+  path <- file.path(directory, "to-read.csv")
+  rows <- utils::read.csv(path)
+  testthat::expect_identical(rows$case_id, "direct-quote")
+  testthat::expect_error(
+    reading_eval_reviews(path),
+    class = "rill_reading_eval_review_invalid"
+  )
+
+  rows$supported <- "yes"
+  rows$reviewer <- "A person"
+  rows$note <- ""
+  utils::write.csv(rows, path, row.names = FALSE)
+  reviews <- reading_eval_reviews(path)
+  read <- reading_eval_record(outcomes, suite, reviews = reviews)
+  testthat::expect_identical(
+    reading_eval_reading(read$cases[[1L]]$claims[[1L]]$review),
+    "yes (A person)"
+  )
+  testthat::expect_identical(nrow(reading_eval_unread(read)), 0L)
+
+  outcomes[[1L]]$output_hash <- "another answer"
+  changed <- reading_eval_record(outcomes, suite, reviews = reviews)
+  testthat::expect_identical(nrow(reading_eval_unread(changed)), 1L)
+})
