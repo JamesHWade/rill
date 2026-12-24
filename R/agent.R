@@ -442,7 +442,7 @@ rill_reader_agent <- function(
   document,
   reader_id,
   session_id,
-  model = "openai",
+  model = rill_default_agent_model(),
   base_url = "",
   chat = NULL,
   memory_access = NULL,

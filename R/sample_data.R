@@ -147,7 +147,7 @@ sample_rill_data <- function() {
         "policy, which Rill shows you before it sends anything. For example:"
       ),
       paste(
-        "    RILL_AGENT_MODEL=openai",
+        "    RILL_AGENT_MODEL=openai/gpt-6.1-terra",
         "    OPENAI_API_KEY=your-key",
         "    RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/",
         sep = "\n"

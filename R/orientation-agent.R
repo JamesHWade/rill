@@ -413,7 +413,7 @@ rill_orientation_agent <- function(
   reader_id,
   session_id,
   boundary_hash,
-  model = "openai",
+  model = rill_default_agent_model(),
   base_url = "",
   chat = NULL
 ) {

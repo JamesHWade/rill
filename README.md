@@ -75,7 +75,7 @@ To ask questions about stories, set `RILL_AGENT_MODEL` to any model that
 along with that provider's API key and a link to its data policy:
 
 ```text
-RILL_AGENT_MODEL=openai
+RILL_AGENT_MODEL=openai/gpt-6.1-terra
 OPENAI_API_KEY=your-key
 RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/
 ```

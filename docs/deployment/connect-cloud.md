@@ -72,7 +72,7 @@ AUTH0_CLIENT_ID=<Auth0 client ID>
 AUTH0_CLIENT_SECRET=<Auth0 client secret>
 AUTH0_REDIRECT_URI=https://rill.share.connect.posit.cloud/
 DATABASE_URL=<Neon pooled URL ending in sslmode=require>
-RILL_AGENT_MODEL=openai
+RILL_AGENT_MODEL=openai/gpt-6.1-terra
 OPENAI_API_KEY=<dedicated project key>
 RILL_AGENT_POLICY_URL=https://platform.openai.com/docs/models/default-usage-policies-by-endpoint
 RILL_ORIENTATION_ENABLED=true

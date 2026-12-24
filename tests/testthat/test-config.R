@@ -42,7 +42,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
   testthat::expect_identical(config$auth0_redirect_uri, "")
   testthat::expect_identical(config$demo_mode, TRUE)
   testthat::expect_identical(config$defuddle_backend, "hosted")
-  testthat::expect_identical(config$agent_model, "openai")
+  testthat::expect_identical(config$agent_model, "openai/gpt-6.1-terra")
   testthat::expect_identical(config$agent_base_url, "")
   testthat::expect_identical(config$agent_policy_url, "")
   testthat::expect_identical(config$capture_token, "")
@@ -298,7 +298,7 @@ testthat::test_that("a blank Agent model uses the default", {
     OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = NA
   ))
 
-  testthat::expect_identical(rill_config()$agent_model, "openai")
+  testthat::expect_identical(rill_config()$agent_model, "openai/gpt-6.1-terra")
 })
 
 testthat::test_that("configuration reads provider endpoint overrides", {

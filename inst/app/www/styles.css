@@ -1853,8 +1853,13 @@ div.story-list.shiny-html-output {
   border-radius: 4px;
 }
 
-.reader-document :is(p, li, td, th, figcaption) {
+.reader-document :is(p, li, figcaption) {
   overflow-wrap: anywhere;
+}
+
+/* A column keeps its longest word whole, and a wide table scrolls. */
+.reader-document :is(th, td) {
+  overflow-wrap: break-word;
 }
 
 .reader-document figure {

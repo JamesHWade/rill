@@ -47,7 +47,7 @@ describes how to admit more readers.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `RILL_AGENT_MODEL` | `openai` | Model used by Ask Rill and Orientation, in any form that [`ellmer::chat()`](https://ellmer.tidyverse.org/reference/chat.html) accepts, such as `anthropic` or `openai/gpt-4.1-mini`. |
+| `RILL_AGENT_MODEL` | `openai/gpt-6.1-terra` | Model used by Ask Rill and Orientation, in any form that [`ellmer::chat()`](https://ellmer.tidyverse.org/reference/chat.html) accepts, such as `anthropic` or `openai/gpt-4.1-mini`. With only a provider's name, ellmer chooses the model, and an update to ellmer can change it. |
 | Provider key | unset | The credential that ellmer expects for that provider, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. |
 | `RILL_AGENT_BASE_URL` | provider default | Custom endpoint for the provider. Required when Rill cannot work out the endpoint itself. `OPENAI_BASE_URL`, `AZURE_OPENAI_ENDPOINT`, and `OLLAMA_BASE_URL` are used when this is unset. |
 | `RILL_AGENT_POLICY_URL` | unset | Link to the provider's data-use terms, shown to each Reader before anything is sent. Rill sends nothing to an external provider without it. |
