@@ -151,6 +151,51 @@ testthat::test_that("endless redirects and oversized responses are refused", {
   testthat::expect_s3_class(fetched[[2L]], "rill_response_too_large")
 })
 
+testthat::test_that("a site that keeps asking for a retry is asked only twice", {
+  requested <- character()
+  pauses <- numeric()
+  testthat::local_mocked_bindings(
+    retry_pause = \(seconds) pauses <<- c(pauses, seconds)
+  )
+  local_web(function(req) {
+    requested <<- c(requested, req$url)
+    asked <- sum(requested == req$url)
+    # Answering in the end keeps a missing limit from hanging the test.
+    busy <- switch(
+      req$url,
+      "https://busy.example/feed" = asked < 10L,
+      "https://brief.example/feed" = asked < 2L,
+      FALSE
+    )
+    if (busy) {
+      return(httr2::response(
+        503L,
+        req$url,
+        headers = list(`Retry-After` = "0")
+      ))
+    }
+    httr2::response(200L, req$url, body = charToRaw("<rss/>"))
+  })
+
+  fetched <- fetch_public(c(
+    "https://busy.example/feed",
+    "https://brief.example/feed",
+    "https://example.com/feed"
+  ))
+  testthat::expect_s3_class(fetched[[1L]], "httr2_http_503")
+  testthat::expect_identical(httr2::resp_status(fetched[[2L]]$response), 200L)
+  testthat::expect_identical(httr2::resp_status(fetched[[3L]]$response), 200L)
+  testthat::expect_identical(
+    c(table(requested)),
+    c(
+      "https://brief.example/feed" = 2L,
+      "https://busy.example/feed" = 2L,
+      "https://example.com/feed" = 1L
+    )
+  )
+  testthat::expect_identical(pauses, 1)
+})
+
 testthat::test_that("retries only honour short Retry-After waits", {
   short <- httr2::response(503L, headers = list(`Retry-After` = "5"))
   long <- httr2::response(503L, headers = list(`Retry-After` = "86400"))
