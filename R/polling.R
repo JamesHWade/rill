@@ -37,6 +37,8 @@ poll_feeds <- function() {
   }
 
   init_telemetry(config)
+  # This runs every hour, so records go on time even when nobody asks anything.
+  delete_old_run_records(config$run_records)
   store <- rill_store(config)
   on.exit(rill_store_close(store), add = TRUE)
 

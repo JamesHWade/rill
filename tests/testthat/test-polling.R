@@ -278,6 +278,9 @@ testthat::test_that("a new run marks an interrupted predecessor failed", {
 })
 
 testthat::test_that("poll_feeds reports skipped and successful runs", {
+  records <- withr::local_tempdir()
+  old <- file.path(records, "20260101T000000Z-question-aaaaaaaaaaaa.rds")
+  file.create(old)
   store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
   result <- list(
     status = "skipped_overlap",
@@ -290,7 +293,8 @@ testthat::test_that("poll_feeds reports skipped and successful runs", {
       list(
         demo_mode = FALSE,
         poll_interval_minutes = 60L,
-        poll_failure_threshold = 5L
+        poll_failure_threshold = 5L,
+        run_records = list(days = 0L, directory = records)
       )
     },
     init_telemetry = \(config) NULL,
@@ -303,6 +307,7 @@ testthat::test_that("poll_feeds reports skipped and successful runs", {
     poll_feeds(),
     "Another Feed polling run is active; skipped."
   )
+  testthat::expect_identical(file.exists(old), FALSE)
   result$status <- "succeeded"
   result$due_count <- 1L
   testthat::expect_message(
@@ -329,6 +334,7 @@ testthat::test_that("failed polling prepares healthy articles before signaling t
         demo_mode = FALSE,
         poll_interval_minutes = 60L,
         poll_failure_threshold = 1L,
+        run_records = list(days = 0L, directory = tempfile()),
         defuddle_backend = "hosted"
       )
     },

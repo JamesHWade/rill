@@ -51,6 +51,7 @@ fake_reader_agent <- function(evidence) {
   agent$get_model <- \() "gpt-test"
   agent$get_provider <- \() stop("No provider object in this test.")
   agent$set_turns <- \(turns) agent$turns <- turns
+  agent$get_turns <- \() lapply(agent$asked, ellmer::UserTurn)
   agent$last_run <- \() agent$result
   agent$stream_async <- function(question, stream, run_context) {
     agent$asked <- c(agent$asked, question)

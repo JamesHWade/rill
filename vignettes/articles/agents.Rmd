@@ -73,6 +73,11 @@ conversation, so up to 40,000 bytes of it go to the provider again. **Reopen las
 answer** in the Library takes you to your latest
 answer. In the demo, these records last until R restarts.
 
+These records don't say what the model looked at on the way. On your own
+computer, you can keep that too for a few days, to
+[find out why an answer went wrong](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#find-out-why-an-answer-went-wrong).
+It's off unless you turn it on.
+
 ## Orientation
 
 With no story open, or when you choose **Orientation** in the Library, Rill

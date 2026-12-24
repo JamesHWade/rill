@@ -63,7 +63,7 @@ includes the first feed check until it finishes and the first backup until
 - `restart` applies changes to `rill.env`.
 - `backup` saves a copy now.
 - `uninstall` stops Rill and sharing. It keeps your database, settings, and
-  backups.
+  backups, and deletes any run records.
 
 Backups are on the same disk as the database. Include `~/.rill/backups` in Time
 Machine or copy it elsewhere. To check one, restore it into a new database:
@@ -75,6 +75,39 @@ pg_restore --no-owner --dbname=rill_restored ~/.rill/backups/<file>.dump
 
 After you move to a new minor version of R, such as 4.6 to 4.7, delete
 `~/.rill/library` and run `install` again from a clone.
+
+## Find out why an answer went wrong
+
+Rill keeps your questions and answers, but not what the model did in between. To
+keep that too, add this line to `~/.rill/rill.env` and run `restart`:
+
+```sh
+RILL_RUN_RECORDS_DAYS=14
+```
+
+From then on, each question and Orientation leaves a file in
+`~/.rill/run-records`. It holds your questions, the story text the model got,
+what it asked for, and what Rill refused. The files stay on this Mac, only your
+account can read them, and they aren't in Rill's backups. Time Machine does copy
+them, unless you exclude the folder.
+
+Rill deletes each file after that many days. To stop, remove the line and run
+`restart`. The next feed check deletes the files that are left.
+
+[scans](https://github.com/JamesHWade/scans) reads the files and points at what
+went wrong. In a clone of Rill, install it with `pak::pak("JamesHWade/scans")`,
+then list your records or look into one:
+
+```sh
+Rscript scripts/scan-run-records.R ~/.rill/run-records
+Rscript scripts/scan-run-records.R ~/.rill/run-records <record>
+```
+
+These commands call no model and send nothing anywhere. The output quotes your
+stories, so read it before you paste it into an issue. To turn a problem into a
+check that anyone can run, write a
+[made-up case](../reading-evaluation.md#change-or-add-a-case) that fails the same
+way.
 
 ## Move a hosted Library here
 

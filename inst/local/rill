@@ -22,7 +22,7 @@ fail() {
 # usual R library can't change the reader you rely on.
 run_r() {
   (cd "$home" && R_ENVIRON_USER="$config" R_LIBS="$library" \
-    R_LIBS_USER="$library" exec perl -e 'alarm shift; exec @ARGV' \
+    R_LIBS_USER="$library" RILL_RUN_RECORDS_DIR="$home/run-records" exec perl -e 'alarm shift; exec @ARGV' \
     "${seconds:-0}" Rscript --no-init-file "$@")
 }
 
@@ -110,6 +110,8 @@ DEFUDDLE_BACKEND=$extractor
 # RILL_AGENT_POLICY_URL=
 # Orientation also needs this line:
 # RILL_ORIENTATION_ENABLED=true
+# To find out why an answer went wrong, keep each step on this Mac for some days.
+# RILL_RUN_RECORDS_DAYS=14
 SETTINGS
   )
   echo "Wrote settings to $config"
@@ -329,6 +331,8 @@ uninstall() {
     rm -f "$agents/$label.$role.plist"
   done
   unshare
+  # Nothing would delete these on time once Rill has stopped.
+  rm -rf "$home/run-records"
   echo "Rill has stopped. Your database is untouched, and $home still holds"
   echo "your settings and backups."
 }
