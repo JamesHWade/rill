@@ -36,6 +36,46 @@ what got better. Overall counts come last. A case is compared only when both
 runs had the same stories and question. The exit status is also 1 when a case
 got worse.
 
+## Find out why a run failed
+
+The log keeps every step of each case: what the model asked for, what Rill
+replied, and what it refused. [scans](https://github.com/JamesHWade/scans) reads
+those steps and points at what went wrong. It's optional, and it isn't one of
+Rill's dependencies:
+
+```r
+pak::pak("JamesHWade/scans")
+```
+
+```sh
+Rscript scripts/scan-reading-checks.R reading-checks stuck-orientation
+```
+
+In this case, Orientation fails with `tool_loop`. That says how the run ended,
+not why. The steps do:
+
+```text
+What happened in stuck-orientation:
+ 1. The model calls read_orientation_candidates: {}
+ 2. Reply to read_orientation_candidates: [{"entry_id":"eval-tram","docume...
+ 3. The model calls submit_orientation: {"cards":[{"document_id":"68903fe1...
+ 4. Rill refuses submit_orientation: Orientation Source Evidence was not i...
+ 5. The model calls submit_orientation: {"cards":[{"document_id":"68903fe1...
+ 6. Rill refuses submit_orientation: Orientation Source Evidence was not i...
+ 7. The model calls submit_orientation: {"cards":[{"document_id":"68903fe1...
+
+What scans found:
+- Repeated tool call (steps 3, 5, 7)
+- Suspicious tool loop (steps 3, 5, 7)
+```
+
+The model sent a paraphrase as a quotation, and Rill refused it. The model sent
+the same thing twice more, until Deputy stopped the run. So the cause is a model
+that doesn't correct its quotation, not a slow provider or a limit set too low.
+
+This only works because the log has the steps. A saved answer or a rating
+doesn't show what happened on the way.
+
 ## What runs
 
 [`reading-cases.json`](../inst/evals/reading-cases.json) holds the stories, the
