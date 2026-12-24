@@ -31,6 +31,34 @@ An Ollama server on the same machine counts as part of your installation, so
 Rill doesn't ask about it. Any other endpoint is external. If Rill can't
 determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
 
+## Use a ChatGPT plan
+
+With `RILL_AGENT_MODEL=chatgpt`, Rill uses the ChatGPT plan you already pay for
+instead of an API key. This is for Rill on your own computer. It needs a version
+of ellmer with `chat_chatgpt()`, which is
+[proposed](https://github.com/tidyverse/ellmer/pull/1261) but not released.
+
+1. On the computer that runs Rill, run `ellmer::chatgpt_login()` in R, using the
+   same packages as Rill. ellmer keeps the sign-in unencrypted in your R user
+   configuration folder and renews it.
+2. Set these, then restart Rill:
+
+   ```text
+   RILL_AGENT_MODEL=chatgpt
+   RILL_AGENT_POLICY_URL=https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance
+   ```
+
+Rill treats this as a new destination and asks before it sends anything.
+
+- **Training:** OpenAI may train on what you send from a personal plan unless you
+  turn off **Improve the model for everyone** in ChatGPT's data controls. It
+  doesn't train on API requests by default. OpenAI doesn't say which rule covers
+  other apps that use your plan, so turn it off if that matters to you.
+- **Limits:** Questions and Orientation count toward your plan's usage. ellmer
+  has no price for them, so Rill's cost limit doesn't apply.
+- **Signing in again:** If every answer fails, your sign-in may have ended. Run
+  `ellmer::chatgpt_login()` again.
+
 ## Ask Rill
 
 Open a story and choose **Ask Rill**. The panel beside the story sends your
