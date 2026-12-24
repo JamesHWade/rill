@@ -15,6 +15,42 @@ testthat::test_that("the Mac service writes private settings once", {
   writeLines("RILL_ACTOR_ID=mine", settings)
   testthat::expect_identical(service$run("configure")$status, 0L)
   testthat::expect_identical(readLines(settings), "RILL_ACTOR_ID=mine")
+
+  # The guide deletes the library after an R upgrade.
+  unlink(file.path(service$home, "library"), recursive = TRUE)
+  testthat::expect_identical(service$run("configure")$status, 0L)
+  testthat::expect_in("library", list.files(service$home))
+})
+
+testthat::test_that("restarting the Mac service shares a changed port", {
+  testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
+  service <- local_service(list(
+    Rscript = "sed -n 's/^RILL_SHINY_PORT=//p' \"$RILL_HOME/rill.env\"",
+    curl = "echo ok",
+    launchctl = "[ \"$1\" != print ]",
+    tailscale = c(
+      "[ \"$1\" = serve ] && echo \"$@\" >> \"$RILL_HOME/serve.log\" && exit",
+      local_service_tailscale("reader@example.com")
+    )
+  ))
+  restart <- function(port) {
+    writeLines(
+      paste0("RILL_SHINY_PORT=", port),
+      file.path(service$home, "rill.env")
+    )
+    service$run("restart")$status
+  }
+  dir.create(service$home)
+
+  testthat::expect_identical(restart(8001), 0L)
+  testthat::expect_identical(restart(8002), 0L)
+  testthat::expect_identical(
+    utils::tail(readLines(file.path(service$home, "serve.log")), 2L),
+    c(
+      "serve --https=8001 off",
+      "serve --bg --https=8002 http://127.0.0.1:8002"
+    )
+  )
 })
 
 testthat::test_that("the Mac service needs a Tailscale account to admit", {

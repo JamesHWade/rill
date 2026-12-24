@@ -18,7 +18,8 @@ local_service <- function(programs, frame = parent.frame()) {
         c(shQuote(rill_package_file("local", "rill")), command),
         env = c(
           paste0("PATH=", shQuote(paste0(bin, ":/usr/bin:/bin"))),
-          paste0("RILL_HOME=", shQuote(home))
+          paste0("RILL_HOME=", shQuote(home)),
+          paste0("RILL_AGENTS_DIR=", shQuote(file.path(directory, "agents")))
         ),
         stdout = TRUE,
         stderr = TRUE

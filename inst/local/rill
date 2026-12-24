@@ -79,6 +79,9 @@ tailscale_login() {
 
 configure() {
   local login extractor=hosted
+  # The guide deletes the library after an R upgrade, so a reinstall makes it.
+  mkdir -p "$library" "$home/logs" "$home/backups"
+  chmod 700 "$home"
   if [[ -e "$config" ]]; then
     echo "Using the settings in $config"
     return
@@ -87,8 +90,6 @@ configure() {
   if command -v node >/dev/null || command -v deno >/dev/null; then
     extractor=local
   fi
-  mkdir -p "$library" "$home/logs" "$home/backups"
-  chmod 700 "$home"
   (
     umask 077
     cat >"$config" <<SETTINGS
@@ -182,6 +183,7 @@ start() {
   for role in poll backup; do
     launchctl bootstrap "gui/$UID" "$agents/$label.$role.plist"
   done
+  share
 }
 
 stop() {
@@ -211,11 +213,21 @@ wait_until_ready() {
   fail "Rill didn't start. See $home/logs/web.log."
 }
 
+# Tailscale keeps sharing a port until told to stop, and the port in the
+# settings may have changed since.
+unshare() {
+  local port
+  port=$(cat "$home/shared-port" 2>/dev/null || setting RILL_SHINY_PORT)
+  tailscale_cli serve "--https=$port" off >/dev/null 2>&1 || true
+}
+
 share() {
   local port
   port=$(setting RILL_SHINY_PORT)
+  unshare
   # The first run may print a link for turning on HTTPS.
   tailscale_cli serve --bg "--https=$port" "http://127.0.0.1:$port" >/dev/null
+  echo "$port" >"$home/shared-port"
   echo "On this Mac:   http://127.0.0.1:$port/"
   echo "On your phone: https://$(tailscale_host):$port/"
   echo "Only $(setting RILL_TAILSCALE_LOGIN) can open it."
@@ -232,7 +244,6 @@ install_rill() {
   fi
   install_package
   start
-  share
 }
 
 update() {
@@ -312,13 +323,12 @@ status() {
 }
 
 uninstall() {
-  local role port
+  local role
   stop
   for role in "${roles[@]}"; do
     rm -f "$agents/$label.$role.plist"
   done
-  port=$(setting RILL_SHINY_PORT)
-  tailscale_cli serve "--https=$port" off >/dev/null 2>&1 || true
+  unshare
   echo "Rill has stopped. Your database is untouched, and $home still holds"
   echo "your settings and backups."
 }
