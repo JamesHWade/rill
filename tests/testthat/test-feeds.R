@@ -706,3 +706,21 @@ testthat::test_that("relative links follow the address a feed came from", {
   testthat::expect_identical(found$feed$feed_url, "https://example.com/feed")
   testthat::expect_identical(found$entries$url, "https://cdn.example/blog/one")
 })
+
+testthat::test_that("a large damaged feed is repaired without a long wait", {
+  row <- "caf\u00e9 &lt;p&gt;one&nbsp;two&lt;/p&gt; & more ]]> "
+  xml <- paste0(
+    "<rss><channel><title>Large</title><item><title>Story</title>",
+    "<description>",
+    strrep(row, 10000L),
+    "</description></item></channel></rss>"
+  )
+
+  elapsed <- system.time(document <- read_lenient_xml(xml))[["elapsed"]]
+
+  testthat::expect_lt(elapsed, 5)
+  testthat::expect_match(
+    xml2::xml_text(xml2::xml_find_first(document, "//description")),
+    "^caf\u00e9 <p>one\u00a0two</p> & more ]]> caf\u00e9"
+  )
+})

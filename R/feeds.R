@@ -124,10 +124,11 @@ repair_xml <- function(xml) {
   end[c(1L, which(end < 0L))] <- -2L
   cdata <- substr(pieces, 1L, end + 2L)
   markup <- gsub("]]>", "]]&gt;", substring(pieces, end + 3L), fixed = TRUE)
-  names <- unique(unlist(regmatches(
-    markup,
-    gregexpr("&[A-Za-z][A-Za-z0-9]*;", markup)
-  )))
+  # Extracting each entity from the whole document rescans it every time, which
+  # takes hours for a feed of several megabytes. Short pieces keep it linear.
+  after <- unlist(strsplit(markup, "&", fixed = TRUE))
+  names <- regmatches(after, regexpr("^[A-Za-z][A-Za-z0-9]*;", after))
+  names <- paste0("&", unique(names), recycle0 = TRUE)
   for (name in setdiff(names, c("&amp;", "&lt;", "&gt;", "&quot;", "&apos;"))) {
     character <- xml2::xml_text(read_markup(
       paste0("<p>", name, "</p>"),
