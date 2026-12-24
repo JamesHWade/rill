@@ -105,7 +105,7 @@ DEFUDDLE_BACKEND=$extractor
 
 # Ask Rill. A model from Ollama on this Mac needs only the first line. Other
 # providers also need a key and a link to their data policy.
-# RILL_AGENT_MODEL=openai
+# RILL_AGENT_MODEL=openai/gpt-6.1-terra
 # OPENAI_API_KEY=
 # RILL_AGENT_POLICY_URL=
 # Orientation also needs this line:
