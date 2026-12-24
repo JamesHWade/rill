@@ -40,8 +40,7 @@ got worse.
 
 The log keeps every step of each case: what the model asked for, what Rill
 replied, and what it refused. [scans](https://github.com/JamesHWade/scans) reads
-those steps and points at what went wrong. It's optional, and it isn't one of
-Rill's dependencies:
+those steps and points at what went wrong. Rill itself doesn't need it:
 
 ```r
 pak::pak("JamesHWade/scans")

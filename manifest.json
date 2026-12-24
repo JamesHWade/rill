@@ -2729,6 +2729,9 @@
     }
   },
   "files": {
+    "R/run-scans.R": {
+      "checksum": "0bc19ffdb065e38391d5c618f3d4c2cc"
+    },
     "inst/evals/reading-reviews.csv": {
       "checksum": "c08677949539b4c09703f6e9dc649257"
     },
@@ -2787,7 +2790,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "bb867a8dce05e8267a0ede42c90eacb1"
+      "checksum": "17b5fd2390a627c89accdcafc2f3e398"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
