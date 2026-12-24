@@ -25,6 +25,11 @@ if (length(git("status", "--porcelain", "--untracked-files=no"))) {
   ref <- paste(ref, "with local changes")
 }
 
+# Read these first, because they may be in the directory this run writes to.
+earlier <- if (length(arguments) > 1L) {
+  jsonlite::fromJSON(arguments[[2L]], simplifyVector = FALSE)
+}
+
 suite <- reading_eval_suite()
 outcomes <- run_reading_eval(suite)
 record <- reading_eval_record(outcomes, suite, ref = ref)
@@ -33,8 +38,7 @@ reading_eval_task(outcomes)$log(dir = file.path(output_dir, "logs"))
 
 cat(normalizePath(file.path(output_dir, "report.md")), "\n")
 look_into <- reading_eval_surprises(record)
-if (length(arguments) > 1L) {
-  earlier <- jsonlite::fromJSON(arguments[[2L]], simplifyVector = FALSE)
+if (!is.null(earlier)) {
   comparison <- compare_reading_eval(earlier, record)
   comparison_path <- file.path(output_dir, "comparison.md")
   writeLines(
