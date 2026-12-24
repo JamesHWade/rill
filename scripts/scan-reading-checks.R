@@ -12,6 +12,16 @@ case <- if (length(arguments) > 1L) arguments[[2L]] else "stuck-orientation"
 if (!requireNamespace("scans", quietly = TRUE)) {
   stop("Install scans first: pak::pak(\"JamesHWade/scans\")")
 }
+# Reading a log came to vitals in 0.4.1.
+if (
+  !requireNamespace(
+    "vitals",
+    versionCheck = list(op = ">=", version = "0.4.1"),
+    quietly = TRUE
+  )
+) {
+  stop("Update vitals first: pak::pak(\"vitals\")")
+}
 pkgload::load_all(".", quiet = TRUE)
 
 logs <- list.files(file.path(arguments[[1L]], "logs"), full.names = TRUE)

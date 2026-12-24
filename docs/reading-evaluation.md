@@ -40,10 +40,11 @@ got worse.
 
 The log keeps every step of each case: what the model asked for, what Rill
 replied, and what it refused. [scans](https://github.com/JamesHWade/scans) reads
-those steps and points at what went wrong. Rill itself doesn't need it:
+those steps and points at what went wrong. Rill itself doesn't need it. You also
+need vitals 0.4.1 or later, which can read its own logs:
 
 ```r
-pak::pak("JamesHWade/scans")
+pak::pak(c("JamesHWade/scans", "vitals"))
 ```
 
 ```sh
