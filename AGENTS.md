@@ -4,6 +4,13 @@ Rill is a personal, source-first feed reader. Preserve source provenance and
 keep captured source documents distinct from agent-generated interpretation.
 Read `CONTEXT.md` before changing domain language or product boundaries.
 
+## Design decisions
+
+While implementing a change, keep a running list of taste and design decisions
+the request leaves open. For each one, record what you chose, why, and the
+other options you considered. Include the list in your final report. If there
+were no such decisions, say so briefly.
+
 ## Agent skills
 
 ### Issue tracker
