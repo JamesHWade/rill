@@ -80,11 +80,54 @@ rill_document_original_source_url <- function(document) {
   document_optional_string(document$source_url)
 }
 
-rill_document_limitations <- function(document) {
+# Inspect the selected copy, since the Feed may have changed since it was saved.
+# Only count players that survive rendering, not examples in code blocks.
+feed_copy_player <- function(document, html = render_document(document)) {
+  if (
+    !identical(document$acquisition_method, "feed_fallback") ||
+      !grepl(
+        "<(audio|video|iframe|img)\\b|!\\[",
+        document$markdown %||% "",
+        ignore.case = TRUE
+      )
+  ) {
+    return(NULL)
+  }
+  rendered <- xml2::read_html(paste0("<div>", html, "</div>"))
+  players <- xml2::xml_find_all(
+    rendered,
+    paste(
+      "//audio[@controls and (@src or source/@src)] |",
+      "//video[@controls and (@src or source/@src)] | //iframe[@src]"
+    )
+  )
+  kinds <- xml2::xml_name(players)
+  audio <- "audio" %in% kinds
+  video <- any(kinds %in% c("video", "iframe"))
+  if (audio && video) {
+    "Audio and video players"
+  } else if (audio) {
+    "Audio player"
+  } else if (video) {
+    "Video player"
+  }
+}
+
+rill_document_limitations <- function(
+  document,
+  player = feed_copy_player(document)
+) {
   switch(
     document$acquisition_method %||% "",
     sample = "This demo story ships with Rill; it isn't from a real feed.",
-    feed_fallback = "This copy comes from the feed and may be an excerpt.",
+    feed_fallback = if (!is.null(player)) {
+      paste(
+        "This feed copy links to media that plays from the original source.",
+        "Ask Rill can read the text in this copy only."
+      )
+    } else {
+      "This copy comes from the feed and may be an excerpt."
+    },
     web_extraction = paste(
       "Automatic extraction can leave out or reorder parts of the original",
       "page."

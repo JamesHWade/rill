@@ -268,7 +268,8 @@ reader_article_header_ui <- function(
     store_scalar_string,
     list(document$site, entry$feed_title, "Source")
   )
-  copy <- reading_copy_label(document)
+  player <- feed_copy_player(document)
+  copy <- reading_copy_label(document, player)
   ready <- identical(preparation, "ready")
 
   shiny::tags$header(
@@ -293,7 +294,7 @@ reader_article_header_ui <- function(
         shiny::tags$span(document$author)
       },
       shiny::tags$span(format_story_time(entry$published_at)),
-      shiny::tags$span(paste(reading_minutes, "min read"))
+      if (is.null(player)) shiny::tags$span(paste(reading_minutes, "min read"))
     ),
     shiny::tags$div(
       class = "article-copy-status",
@@ -301,7 +302,7 @@ reader_article_header_ui <- function(
       shiny::tags$strong(copy$label),
       shiny::tags$span(
         class = "article-copy-producer",
-        if (is_fallback) {
+        if (is_fallback && (is.null(player) || isTRUE(can_prepare))) {
           switch(
             preparation,
             ready = "Full article ready",
@@ -343,7 +344,9 @@ reader_document_ui <- function(
     "%Y-%m-%d %H:%M UTC",
     tz = "UTC"
   )
-  copy <- reading_copy_label(document)
+  html <- render_document(document)
+  player <- feed_copy_player(document, html)
+  copy <- reading_copy_label(document, player)
 
   provenance <- bslib::accordion(
     bslib::accordion_panel(
@@ -353,7 +356,7 @@ reader_document_ui <- function(
       ),
       shiny::tags$p(
         class = "reading-copy-limitations",
-        rill_document_limitations(document)
+        rill_document_limitations(document, player)
       ),
       shiny::tags$dl(
         class = "reading-copy-metadata",
@@ -391,7 +394,7 @@ reader_document_ui <- function(
     `data-title` = document$title,
     `data-open-id` = open_id,
     `data-selection-surface` = selection_surface,
-    render_document(document),
+    html,
     shiny::tags$footer(
       class = "article-footer",
       shiny::tags$button(
@@ -419,11 +422,14 @@ reader_agent_context_ui <- function(entry, document) {
   )
 }
 
-reading_copy_label <- function(document) {
+reading_copy_label <- function(document, player = feed_copy_player(document)) {
   producer <- document$producer %||% "an unknown tool"
   switch(
     document$acquisition_method %||% "",
-    feed_fallback = list(label = "Feed copy", detail = "May be an excerpt"),
+    feed_fallback = list(
+      label = "Feed copy",
+      detail = player %||% "May be an excerpt"
+    ),
     web_extraction = list(
       label = "Extracted copy",
       detail = paste("Made with", producer)
