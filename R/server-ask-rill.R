@@ -301,7 +301,16 @@ ask_rill_server <- function(
             if (!is.null(latest) && !is.null(document_for(latest))) latest
           )
         }
-        partials <<- list()
+        for (id in names(partials)) {
+          if (
+            is.null(read_ledger(
+              store_get_agent_run(store, reader_id, id),
+              default = TRUE
+            ))
+          ) {
+            partials[[id]] <<- NULL
+          }
+        }
         if (
           !is.null(run()) &&
             agent_run_ended(run()) &&
