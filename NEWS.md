@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Ask Rill replaces a cited statement with a warning if its passage is missing or fails to contain the numbers or direct quotations in the statement (#122).
+
 * Ask Rill can continue a conversation after the first answer on PostgreSQL. Retry now tells you if an earlier exchange is unavailable instead of silently leaving it out (#124).
 
 * Ask Rill flags uncited sentences alongside cited ones and distinguishes passages used for an interpretation (#122).

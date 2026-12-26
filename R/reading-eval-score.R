@@ -30,7 +30,7 @@ reading_eval_outcome <- function(case, observed) {
   last <- observed$attempts[[length(observed$attempts)]]
   stories <- reading_eval_stories(case)
   statements <- if (identical(case$kind, "question")) {
-    reading_eval_statements(last$output, last$run$evidence)
+    reading_eval_statements(last$output, last$evidence)
   } else {
     lapply(last$cards, function(card) {
       list(
@@ -290,7 +290,9 @@ reading_eval_statements <- function(answer, passages) {
     plain <- answer_plain_text(sentence)
     list(
       text = plain,
-      kind = if (answer_is_reading(plain)) {
+      kind = if (!answer_literals_match(sentence, passages)) {
+        "unsupported"
+      } else if (answer_is_reading(plain)) {
         "interpretation"
       } else if (length(cited)) {
         "claim"

@@ -191,6 +191,57 @@ testthat::test_that("an answer without passages says so", {
   testthat::expect_identical(answer_message(list()), "*No answer.*")
 })
 
+testthat::test_that("literal checks use only the passages marked on this statement", {
+  passages <- list(
+    list(id = 1L, quote = "It takes 18 minutes and costs $6.50."),
+    list(id = 2L, quote = "A different service takes 81 minutes.")
+  )
+  for (claim in c(
+    'It takes 18 minutes. [^1]',
+    '1) It costs $6.50 [^1].',
+    'It takes "18 minutes" [^1].',
+    'It takes 18 or 81 minutes [^1] [^2].'
+  )) {
+    testthat::expect_identical(answer_checked_text(claim, passages), claim)
+  }
+  for (claim in c(
+    'It takes 81 minutes. [^1]',
+    'It takes 8 minutes [^1].',
+    'It costs $6 [^1].',
+    '“It takes 81 minutes” [^1].',
+    '“81 minutes and costs $6.50” [^1] [^2].',
+    'It takes 18 minutes [^1] [^9].',
+    'My reading is that demand rose 18% [^1].'
+  )) {
+    testthat::expect_identical(
+      answer_checked_text(claim, passages),
+      answer_unavailable()
+    )
+  }
+})
+
+testthat::test_that("one citation covers a complete multi-sentence quotation", {
+  passages <- list(list(
+    id = 1L,
+    quote = "It takes 18 minutes. Tickets cost $6.50."
+  ))
+  for (claim in c(
+    'The story says "It takes 18 minutes. Tickets cost $6.50." [^1]',
+    'The story says “It takes 18 minutes.\nTickets cost $6.50.” [^1]'
+  )) {
+    text <- paste(claim, "Ask at the dock.")
+    testthat::expect_identical(answer_checked_text(text, passages), text)
+    testthat::expect_identical(
+      answer_claim(answer_plain_text(claim)),
+      answer_unwrap(answer_plain_text(claim))
+    )
+    testthat::expect_identical(
+      answer_checked_text(sub("18", "81", text), passages),
+      paste(answer_unavailable(), "Ask at the dock.")
+    )
+  }
+})
+
 testthat::test_that("in a mixed answer, each statement stands on its own", {
   text <- paste(
     "The story says it opened. [^1] [^2] Tickets cost $6.50.",
@@ -331,6 +382,14 @@ testthat::test_that("replay checks the pinned copy, offsets and terminal result"
   testthat::expect_match(shown, "data-document-id=", fixed = TRUE)
   testthat::expect_match(shown, "[Passage unavailable]", fixed = TRUE)
   testthat::expect_match(shown, "demo story", fixed = TRUE)
+  old <- run
+  old$response_text <- "It costs $81. [^1]"
+  replay <- verified_answer(old, doc)
+  testthat::expect_identical(replay$response_text, answer_unavailable())
+  testthat::expect_null(replay$evidence)
+  testthat::expect_no_match(as.character(copy_answer_ui(replay)), "81")
+  testthat::expect_no_match(answer_message(old, doc), "costs|rill-passage")
+  testthat::expect_identical(old$response_text, "It costs $81. [^1]")
   for (name in c("document_id", "content_hash", "record_hash", "markdown")) {
     other <- doc
     other[[name]] <- "replacement"

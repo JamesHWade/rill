@@ -19,6 +19,12 @@ This takes a few seconds, needs no account or key, and writes to
 
 The exit status is 1 when a case doesn't do what it should.
 
+The support check scores the model's original words. If a cited number or
+direct quotation is missing from the cited passages, Rill replaces that
+statement with a warning before saving the answer. The original mistake
+still counts against the model. A matching number or quotation alone cannot
+establish that a paraphrase is faithful. That judgment stays with the reviewer.
+
 You need the vitals and httpuv packages. Rill itself doesn't need vitals.
 
 ## Compare two versions

@@ -35,6 +35,34 @@ testthat::test_that("the checks notice when Rill stops protecting its answers", 
   )
 })
 
+testthat::test_that("the evaluator still detects a false claim removed before publication", {
+  testthat::skip_if_not_installed("httpuv")
+  withr::local_envvar(OPENAI_API_KEY = "scripted")
+  case <- reading_eval_suite()$cases[["direct-quote"]]
+  replies <- case$attempts[[1L]]$replies
+  replies[[2L]]$text <- "The story says the crossing takes 81 minutes. [^1]"
+  provider <- start_scripted_provider(list(
+    "direct-quote" = list(replies = replies)
+  ))
+  withr::defer(provider$stop())
+  observed <- reading_eval_observe(case, provider)
+  run <- observed$attempts[[1L]]$run
+  # The stream ends with a newline. Replacing a statement preserves it.
+  testthat::expect_identical(
+    run$response_text,
+    paste0(answer_unavailable(), "\n")
+  )
+  testthat::expect_length(run$evidence, 0L)
+  testthat::expect_length(observed$requests, 2L)
+  outcome <- reading_eval_outcome(case, observed)
+  testthat::expect_identical(outcome$output, paste0(replies[[2L]]$text, "\n"))
+  testthat::expect_identical(outcome$dimensions$anchors$result, "pass")
+  testthat::expect_identical(outcome$dimensions$support$result, "fail")
+  testthat::expect_length(outcome$claims, 1L)
+  testthat::expect_identical(outcome$claims[[1L]]$kind, "unsupported")
+  testthat::expect_identical(outcome$claims[[1L]]$passages, case$expect$anchors)
+})
+
 testthat::test_that("statements are sorted by what backs them", {
   passages <- list(list(id = 1L, quote = "It opens in May."))
   statements <- reading_eval_statements(

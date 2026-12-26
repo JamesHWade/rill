@@ -57,6 +57,12 @@ assignInNamespace(
           ),
           list(coro::exhausted())
         )
+      } else if (identical(question, "Check the fare")) {
+        chunks <- list(
+          ellmer::ContentToolResult(evidence$cite(substr(story, 1L, 180L))),
+          ellmer::ContentText("The story says the fare is $83009. [^1]"),
+          coro::exhausted()
+        )
       } else {
         sentences <- regmatches(story, gregexpr("[A-Z][^.]{60,}[.]", story))[[
           1L
