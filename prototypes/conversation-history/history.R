@@ -216,7 +216,7 @@ history_record <- function(store, reader, item) {
   )
 }
 
-history_backend <- function(store, reader) {
+history_backend <- function(store, reader, conflict) {
   stopifnot(store_scalar_string(reader))
   authorized <- function(partition) identical(partition$scope, reader)
   # Each session gets its own backend. Listing titles does not reopen them.
@@ -290,6 +290,15 @@ history_backend <- function(store, reader) {
           return(invisible(NULL))
         }
         saved <- store_with_agent_run_reader_lock(store, reader, function(tx) {
+          if (!is.null(previous)) {
+            current <- history_index(tx, reader)[[record$id]]
+            if (
+              !identical(current$title, previous$title) ||
+                !identical(current$run_ids, previous$run_ids)
+            ) {
+              return(FALSE)
+            }
+          }
           turns <- history_turns(tx, reader, ids, indexed = renaming)
           actual <- unlist(
             lapply(record$nodes, `[[`, "turns"),
@@ -315,37 +324,56 @@ history_backend <- function(store, reader) {
         })
         if (isTRUE(saved)) {
           seen[[record$id]] <- list(title = record$title, run_ids = ids)
+        } else if (
+          isFALSE(saved) && !identical(previous$rejected, record$title)
+        ) {
+          # Switching chats can replay a rejected rename automatically.
+          if (!is.null(previous)) {
+            seen[[record$id]]$rejected <- record$title
+          }
+          conflict("save")
         }
         invisible(NULL)
       },
       delete = function(partition, id) {
         if (authorized(partition)) {
-          store_with_agent_run_reader_lock(store, reader, function(tx) {
-            item <- history_index(tx, reader)[[id]]
-            previous <- seen[[id]]
-            if (
-              is.null(previous) ||
-                !identical(item$title, previous$title) ||
-                !identical(item$run_ids, previous$run_ids) ||
-                is.null(history_turns(tx, reader, item$run_ids, indexed = TRUE))
-            ) {
-              return(invisible(NULL))
+          removed <- store_with_agent_run_reader_lock(
+            store,
+            reader,
+            function(tx) {
+              item <- history_index(tx, reader)[[id]]
+              previous <- seen[[id]]
+              if (
+                is.null(previous) ||
+                  !identical(item$title, previous$title) ||
+                  !identical(item$run_ids, previous$run_ids) ||
+                  is.null(history_turns(
+                    tx,
+                    reader,
+                    item$run_ids,
+                    indexed = TRUE
+                  ))
+              ) {
+                return(FALSE)
+              }
+              first <- store_get_agent_run(
+                tx,
+                reader,
+                item$run_ids[[1L]],
+                history = TRUE
+              )
+              store_delete_questions(
+                tx,
+                reader,
+                first$pinned_inputs$document_id,
+                item$run_ids,
+                entire_copy = FALSE
+              )
+              history_index_delete(tx, reader, id)
+              TRUE
             }
-            first <- store_get_agent_run(
-              tx,
-              reader,
-              item$run_ids[[1L]],
-              history = TRUE
-            )
-            store_delete_questions(
-              tx,
-              reader,
-              first$pinned_inputs$document_id,
-              item$run_ids,
-              entire_copy = FALSE
-            )
-            history_index_delete(tx, reader, id)
-          })
+          )
+          if (isFALSE(removed)) conflict("delete")
         }
         invisible(NULL)
       }

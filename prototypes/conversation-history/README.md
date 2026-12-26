@@ -29,8 +29,9 @@ Conversations, a follow-up question, a fresh R process on PostgreSQL, rename,
 search, rejected private context, retained feedback and loss of access. Switching
 chats in another tab cannot undo a rename. An explicit rename succeeds
 only while the saved title and Runs match what that tab last opened or saved.
-After a conflict, reopen the Conversation before renaming it again. The
-prototype does not yet notify the stale tab of the conflict.
+A rejected save or deletion shows a warning in that tab. Reopen history
+to see the current version before trying again. The notice never includes a
+title or question.
 
 The app and the prototype share the exchange store. The app groups questions
 by reading copy. The prototype can also delete one indexed Conversation while

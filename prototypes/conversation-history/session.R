@@ -3,7 +3,25 @@ history_display <- function(store, reader, session) {
     model = "display-only",
     credentials = \() "credential-marker"
   )
-  backend <- history_backend(store, reader)
+  backend <- history_backend(store, reader, conflict = function(action) {
+    if (session$isClosed()) {
+      return(invisible(NULL))
+    }
+    shiny::showNotification(
+      paste(
+        if (identical(action, "delete")) {
+          "Conversation not deleted."
+        } else {
+          "Changes not saved."
+        },
+        "This conversation changed or is unavailable. Reopen history before trying again."
+      ),
+      id = "history-conflict",
+      type = "warning",
+      duration = NULL,
+      session = session
+    )
+  })
   state <- new.env(parent = emptyenv())
   shiny::withReactiveDomain(session, {
     shinychat::chat_enable_history(
@@ -29,6 +47,12 @@ history_display <- function(store, reader, session) {
 history_session <- function(store, reader, env = parent.frame()) {
   session <- shiny::MockShinySession$new()
   withr::defer(if (!session$isClosed()) session$close(), envir = env)
+  notices <- new.env(parent = emptyenv())
+  session$sendNotification <- function(type, message) {
+    if (identical(type, "show") && identical(message$id, "history-conflict")) {
+      notices$conflicts <- c(notices$conflicts, as.character(message$html))
+    }
+  }
   registered <- history_display(store, reader, session)
   session$flushReact()
   display <- registered$display
@@ -36,6 +60,7 @@ history_session <- function(store, reader, env = parent.frame()) {
   list(
     session = session,
     display = display,
+    conflicts = \() notices$conflicts,
     backend = registered$backend,
     save = function(run) {
       prior <- if (length(display$get_turns())) state$active else character()
