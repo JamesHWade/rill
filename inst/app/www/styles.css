@@ -2765,6 +2765,15 @@ div.story-list.shiny-html-output {
   width: 100%;
 }
 
+.rename-feed-tools .selectize-dropdown-content {
+  max-height: min(12.5rem, 30dvh);
+}
+
+.rename-feed-tools :is(.item, .option) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .feed-tools .btn {
   min-height: 2.75rem;
   margin-bottom: 6px;

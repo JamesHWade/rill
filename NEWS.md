@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Manage feeds lists feeds that need attention first. You can search by name, Group, or status, including “unsubscribed” to find a feed to restore (#99).
+
 * Keyboard skip links now move focus into the visible pane, including with reduced motion, the Library drawer open, or Ask Rill covering the article (#102).
 
 * Feed copies with an audio or video player now say what you can play. About this copy explains where the recording comes from and what Ask Rill can read (#161).

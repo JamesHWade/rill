@@ -297,20 +297,16 @@ feed_manager_choices <- function(feeds) {
   if ("source_kind" %in% names(feeds)) {
     organization[feeds$source_kind == "capture"] <- "Captures"
   }
+  inactive <- feeds$status == "inactive"
+  attention <- !inactive & feeds$poll_status %in% c("failed", "gone")
   labels <- paste(feeds$title, "\u00b7", organization)
-  labels <- paste0(
-    labels,
-    ifelse(
-      feeds$status == "inactive",
-      " (unsubscribed)",
-      ifelse(
-        feeds$poll_status %in% c("failed", "gone"),
-        " (needs attention)",
-        ""
-      )
-    )
+  labels[attention] <- paste("Needs attention \u00b7", labels[attention])
+  labels[inactive] <- paste("Unsubscribed \u00b7", labels[inactive])
+  index <- order(!attention, inactive, tolower(feeds$title))
+  c(
+    "Choose a feed" = "",
+    stats::setNames(feeds$feed_id[index], labels[index])
   )
-  c("Choose a feed" = "", stats::setNames(feeds$feed_id, labels))
 }
 
 feed_manager_ui <- function(feeds, selected = NULL, address = "") {
@@ -458,15 +454,28 @@ feed_tools_ui <- function(feeds = NULL, selected = NULL, address = "") {
       shiny::tags$h3("Edit a feed"),
       shiny::selectizeInput(
         "managed_feed",
-        "Feed",
+        "Find a feed by name, Group, or status",
         choices = if (is.null(feeds)) {
           c("Choose a feed" = "")
         } else {
           feed_manager_choices(feeds)
         },
         selected = selected %||% "",
+        options = list(
+          onDropdownOpen = I(
+            "function(list) { list[0].scrollIntoView({block: 'nearest'}); }"
+          ),
+          onType = I(
+            "function(query) {
+              const empty = query && !this.hasOptions;
+              $('#feed-matches').text(empty ? 'No matching feeds.' : '');
+            }"
+          ),
+          onBlur = I("function() { $('#feed-matches').empty(); }")
+        ),
         width = "100%"
       ),
+      shiny::tags$div(id = "feed-matches", role = "status"),
       shiny::uiOutput("feed_organization_control")
     ),
     shiny::uiOutput("group_management_control")
@@ -511,7 +520,10 @@ feed_organization_control_ui <- function(
   if (is.null(feed)) {
     return(shiny::tags$p(
       class = "feed-tool-help",
-      "Choose a feed to check its status, rename, assign Groups, or unsubscribe."
+      paste(
+        "Feeds that need attention come first.",
+        "Search for \u201cunsubscribed\u201d to restore a feed."
+      )
     ))
   }
 

@@ -339,6 +339,25 @@
       setAppBusy(false);
       announceLibraryReady();
     });
+    // A refresh replaces the Selectize input. Resume a search only if the
+    // replacement took focus away from the Reader.
+    events.on("shiny:updateinput.rillFeedPicker", "#managed_feed", function (event) {
+      const input = document.getElementById("managed_feed-selectized");
+      if (input !== document.activeElement || !event.message.options) return;
+      const query = input.value;
+      const active = this.selectize.$activeOption?.attr("data-value");
+      window.requestAnimationFrame(() => {
+        if (!this.isConnected || !focusWasLost()) return;
+        const picker = this.selectize;
+        picker.setTextboxValue(query);
+        document.getElementById("managed_feed-selectized").focus();
+        picker.refreshOptions(true);
+        if (active && picker.getOption(active).length) {
+          picker.setActiveOption(picker.getOption(active));
+        }
+        picker.trigger("type", query);
+      });
+    });
     // "Stop looking" and a site's Feeds go away once they're used.
     events.on("shiny:value.rillFeedSearchFocus", function (event) {
       if (event.name !== "feed_search") return;
