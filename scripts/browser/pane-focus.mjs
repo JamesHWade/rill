@@ -108,6 +108,25 @@ async function wide() {
   await focusReading.click();
   assert.deepEqual(openPanes(await panes(page)), {library: true, stories: true, ask: false});
   assert.equal(await page.locator('.story-list').evaluate(list => list.scrollTop), 900);
+  await page.locator('[data-rill-skip="story_sidebar"]').press('Enter');
+  await focused(page, '.story-card');
+  assert.equal(await page.locator('.story-list').evaluate(list => list.scrollTop), 900);
+  await page.locator('[data-rill-skip="rill-primary-surface"]').press('Enter');
+  await focused(page, '#rill-primary-surface');
+  assert.equal(await place(page), reading);
+
+  await page.locator('.reader-agent-trigger').click();
+  await focused(page, '#reader-agent-title');
+  await page.locator('.reader-agent-heading .pane-focus').click();
+  await settled(page);
+  await page.locator('.tiptap').fill('Keep this draft');
+  await page.locator('[data-rill-skip="rill-primary-surface"]').press('Enter');
+  await settled(page);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'rill-primary-surface');
+  assert.equal(await page.locator('.tiptap').textContent(), 'Keep this draft');
+  await page.keyboard.press('Escape');
+  await settled(page);
+  assert.equal(await place(page), reading);
 
   await page.locator('.library-hide').click();
   await focused(page, '.library-toggle');
@@ -195,21 +214,78 @@ async function breakpoints() {
   await page.close();
 }
 
-async function skipLinks() {
-  const page = await open({width: 1440, height: 900});
-  await page.keyboard.press('Tab');
-  await focused(page, '[data-rill-skip="rill-primary-surface"]');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() =>
-    document.querySelector('.reader-surface').contains(document.activeElement));
-  for (const [target, landed] of [
-    ['story_sidebar', '.story-card'],
-    ['navigation_sidebar', '.library-heading'],
-  ]) {
-    await page.locator(`[data-rill-skip="${target}"]`).focus();
+async function skipLinks(width) {
+  const page = await open({width, height: 900}, '?stress=1');
+  const compact = width < 768;
+  const reading = 'rill-primary-surface';
+  const library = 'navigation_sidebar';
+  const stories = 'story_sidebar';
+  const link = id => `[data-rill-skip="${id}"]`;
+  async function skip(id, target) {
+    await page.locator(link(id)).focus();
     await page.keyboard.press('Enter');
-    await focused(page, landed);
+    await settled(page);
+    await focused(page, target);
+    const reached = await page.evaluate(() => {
+      const el = document.activeElement;
+      const box = el.getBoundingClientRect();
+      const front = document.elementFromPoint(box.x + box.width / 2, box.y + 5);
+      return !el.closest('[inert], [aria-hidden="true"]') &&
+        el.matches(':focus-visible') && el.contains(front);
+    });
+    assert.ok(reached, `${id} receives visible, uncovered focus at ${width}px`);
   }
+
+  for (const [key, id] of [
+    ['Tab', reading], ['Tab', stories], ['Tab', library],
+    ['Shift+Tab', stories], ['Shift+Tab', reading]
+  ]) {
+    await page.keyboard.press(key);
+    await focused(page, link(id));
+    await settled(page);
+    assert.ok(await page.locator(link(id)).evaluate(el =>
+      el.matches(':focus-visible') && el.getBoundingClientRect().top >= 0));
+  }
+  await skip(reading, compact ? '.story-card' : '#rill-primary-surface');
+  await skip(library, '.library-heading');
+  await page.getByRole('complementary', {name: 'Library'}).waitFor();
+  await skip(stories, '.story-card');
+  await page.getByRole('complementary', {name: 'Stories'}).waitFor();
+  await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(() => document.activeElement.closest('.story-row') !== null));
+  await page.keyboard.press('Shift+Tab');
+  await focused(page, '.story-card');
+  await page.keyboard.press('Enter');
+  const article = page.locator('#reader-document');
+  await article.waitFor();
+  const id = await article.getAttribute('data-document-id');
+  await page.locator('.reader-agent-trigger').click();
+  await focused(page, '#reader-agent-title');
+  if (!compact) await page.locator('.reader-agent-heading .pane-focus').click();
+  await page.locator('.tiptap').fill('An unsent draft');
+  await skip(reading, '.reader-surface :focus');
+  await page.getByRole('region', {name: 'Reading'}).waitFor();
+  await skip(library, '.library-heading');
+  await skip(stories, '.story-card');
+  assert.equal(await article.getAttribute('data-document-id'), id);
+  assert.equal(await page.locator('.tiptap').textContent(), 'An unsent draft');
+  if (width === 1440) {
+    const later = page.locator('.story-card').nth(22);
+    const selected = await later.getAttribute('data-entry-id');
+    await later.click();
+    await page.waitForFunction(entry =>
+      window.rillUiAudit().selectedEntryId === entry, selected);
+    await settled(page);
+    const list = page.locator('.story-list');
+    await list.evaluate(el => el.scrollTop = 0);
+    await skip(stories, '.story-card');
+    assert.equal(await list.evaluate(el => el.scrollTop), 0);
+    assert.equal(await article.getAttribute('data-entry-id'), selected);
+  }
+  await page.goto(url);
+  await page.locator('#rill-orientation').waitFor();
+  await skip(stories, '.story-card');
+  await skip(reading, '#rill-orientation :focus');
   await page.close();
 }
 
@@ -283,7 +359,8 @@ async function draftsAndWidths() {
 }
 
 try {
-  await Promise.all([wide(), medium(), breakpoints(), skipLinks(), draftsAndWidths()]);
+  await Promise.all([wide(), medium(), breakpoints(), draftsAndWidths()]);
+  for (const width of [320, 390, 1024, 1440]) await skipLinks(width);
   assert.deepEqual(errors, []);
   console.log('Panes, breakpoints, reading place, Library drawer, skip links, drafts, widths, scalable text and narrow reflow passed');
 } finally {
