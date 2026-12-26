@@ -146,7 +146,7 @@ testthat::test_that("the reader Agent is tightly bounded", {
 
   for (tool in c("web_search", "run_r_code", "reader_memory")) {
     testthat::expect_identical(
-      permissions$check(tool, list(), context = list())$decision,
+      check_agent_tool(permissions, tool, list(), context = list())$decision,
       "deny"
     )
   }
@@ -160,6 +160,53 @@ testthat::test_that("the reader Agent is tightly bounded", {
     rill_agent_data_destination("anthropic/claude-sonnet-4-5-20250929"),
     "Anthropic at api.anthropic.com"
   )
+})
+
+testthat::test_that("read-only annotations never grant access outside the allowlist", {
+  cite <- cite_passages_tool(NULL)
+  memory <- reader_memory_tool(NULL, NULL)
+  permissions <- rill_agent_permissions("cite_passages")
+  decision <- function(name, tool) {
+    check_agent_tool(
+      permissions,
+      name,
+      list(),
+      context = list(tool_annotations = tool@annotations)
+    )$decision
+  }
+  testthat::expect_identical(permissions$tool_allowlist, "cite_passages")
+  testthat::expect_identical(decision("cite_passages", cite), "allow")
+  testthat::expect_identical(decision("reader_memory", memory), "deny")
+  testthat::expect_identical(decision("web_fetch", cite), "deny")
+  permissions <- rill_agent_permissions(c("cite_passages", "reader_memory"))
+  testthat::expect_identical(decision("reader_memory", memory), "allow")
+})
+
+testthat::test_that("ledger usage keeps prices distinct and omits private fields", {
+  for (cost in c(0, NA_real_, 0.05)) {
+    usage <- deputy::AgentUsage(
+      requests = 1L,
+      tool_calls = 2L,
+      input_tokens = 20,
+      output_tokens = 3,
+      cost_usd = cost
+    )
+    saved <- agent_result_usage(list(usage = usage, stop_reason = "complete"))
+    testthat::expect_identical(class(saved), "list")
+    testthat::expect_identical(saved$cost_usd, cost)
+    testthat::expect_equal(saved$total_tokens, 23)
+    testthat::expect_identical(saved$deputy_stop_reason, "complete")
+    testthat::expect_identical(usage$cost_usd, cost)
+  }
+  saved <- agent_result_usage(list(
+    usage = list(
+      requests = 2L,
+      model = "hidden",
+      output_tokens = 1:2,
+      cost_usd = "hidden"
+    )
+  ))
+  testthat::expect_identical(saved, list(requests = 2L))
 })
 
 testthat::test_that("only models with a known price get a cost limit", {
@@ -195,16 +242,16 @@ testthat::test_that("only models with a known price get a cost limit", {
   ))
 
   testthat::expect_identical(
-    lapply(priced, `[[`, "max_cost_usd"),
+    lapply(priced, \(x) x$max_cost_usd),
     list(2, 0.5)
   )
   testthat::expect_identical(
-    lapply(unpriced, `[[`, "max_cost_usd"),
+    lapply(unpriced, \(x) x$max_cost_usd),
     list(NULL, NULL)
   )
   testthat::expect_identical(
-    lapply(unpriced, `[[`, "max_total_tokens"),
-    lapply(priced, `[[`, "max_total_tokens")
+    lapply(unpriced, \(x) x$max_total_tokens),
+    lapply(priced, \(x) x$max_total_tokens)
   )
 })
 

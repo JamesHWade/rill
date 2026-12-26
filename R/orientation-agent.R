@@ -332,19 +332,7 @@ rill_orientation_system_prompt <- function() {
 }
 
 rill_orientation_permissions <- function() {
-  deputy::Permissions$new(
-    mode = "readonly",
-    file_read = FALSE,
-    file_write = FALSE,
-    bash = FALSE,
-    r_code = FALSE,
-    web = FALSE,
-    install_packages = FALSE,
-    tool_allowlist = c(
-      "read_orientation_candidates",
-      "submit_orientation"
-    )
-  )
+  rill_agent_permissions(c("read_orientation_candidates", "submit_orientation"))
 }
 
 # Deputy counts these across the whole run, and every request after the first

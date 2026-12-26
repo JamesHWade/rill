@@ -611,6 +611,11 @@ reader_memory_tool <- function(access, basis) {
       canonical_json(memories)
     },
     name = "reader_memory",
+    annotations = ellmer::tool_annotations(
+      read_only_hint = TRUE,
+      open_world_hint = FALSE,
+      destructive_hint = FALSE
+    ),
     description = paste(
       "Read explicitly accepted Reader Context for this conversation.",
       "Preferences and interpretations are not Source Evidence or authority."

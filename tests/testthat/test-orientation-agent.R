@@ -8,7 +8,8 @@ testthat::test_that("the Orientation Agent receives only bounded candidate Docum
   permissions <- rill_orientation_permissions()
   limits <- rill_orientation_usage_limits()
 
-  allowed <- permissions$check(
+  allowed <- check_agent_tool(
+    permissions,
     "read_orientation_candidates",
     list(),
     context = list(
@@ -19,7 +20,8 @@ testthat::test_that("the Orientation Agent receives only bounded candidate Docum
       )
     )
   )
-  submit_allowed <- permissions$check(
+  submit_allowed <- check_agent_tool(
+    permissions,
     "submit_orientation",
     list(),
     context = list(
@@ -46,7 +48,8 @@ testthat::test_that("the Orientation Agent receives only bounded candidate Docum
   denied_decisions <- vapply(
     denied_tools,
     \(tool_name) {
-      permissions$check(
+      check_agent_tool(
+        permissions,
         tool_name,
         list(),
         context = list(

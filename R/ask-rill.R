@@ -231,7 +231,11 @@ ask_rill <- function(
         question = question,
         policy_version = question_policy_version(),
         limits = rill_agent_run_limits(
-          agent$usage_limits %||% rill_agent_usage_limits()
+          if (is.null(agent$usage_limits)) {
+            rill_agent_usage_limits()
+          } else {
+            agent$usage_limits
+          }
         )
       )
     )
@@ -364,20 +368,53 @@ answer_text_with <- function(text, chunk) {
 # Why the agent stopped, and whether it had finished its answer by then. A
 # limit can trip on the very request that completed the answer.
 answer_ending <- function(result, error, text) {
-  reason <- result$stop_reason
-  if (!is.null(error) && (is.null(reason) || identical(reason, "error"))) {
+  reason <- agent_result_reason(result)
+  ending <- result$ending
+  if (inherits(ending, "deputy::RunEndingFailed") && is.null(error)) {
+    error <- ending$error
+  }
+  if (
+    !is.null(error) &&
+      (is.null(reason) || reason %in% c("error", "provider_error", "complete"))
+  ) {
     return(list(
       reason = paste0("provider_error:", class(error)[[1L]]),
       finished = FALSE
     ))
   }
   reason <- reason %||% "no_result"
+  answered <- nzchar(trimws(text))
+  if (inherits(ending, "deputy::RunEnding")) {
+    # As on the pinned version, keep a token-truncated answer with its
+    # visible cut-short notice. A filtered response must never be saved.
+    if (inherits(ending, "deputy::RunEndingCutOff")) {
+      return(list(
+        reason = reason,
+        finished = identical(reason, "max_tokens") && answered && is.null(error)
+      ))
+    }
+    if (inherits(ending, "deputy::RunEndingAnswered") && is.null(error)) {
+      return(list(
+        reason = if (answered) "complete" else "empty_answer",
+        finished = answered
+      ))
+    }
+    return(list(
+      reason = reason,
+      finished = inherits(ending, "deputy::RunEndingLimit") &&
+        isTRUE(ending$wrapped_up) &&
+        answered &&
+        is.null(error)
+    ))
+  }
   last_turn <- utils::tail(result$turns, 1L)
   model_reason <- if (length(last_turn)) {
     tryCatch(as.character(last_turn[[1L]]@finish_reason), error = \(error) NULL)
   }
-  answered <- nzchar(trimws(text))
   if (identical(reason, "complete")) {
+    if (isTRUE(model_reason %in% c("context_window", "content_filter"))) {
+      return(list(reason = model_reason, finished = FALSE))
+    }
     cut_short <- identical(model_reason, "max_tokens")
     return(list(
       reason = if (!answered) {
@@ -453,6 +490,8 @@ agent_run_explanation <- function(run) {
     max_tokens = paste(
       "This answer is cut short: it reached the longest reply the model gives."
     ),
+    context_window = "The conversation reached the model's size limit.",
+    content_filter = "The model provider stopped the reply with a content filter.",
     wall_time_limit = "Rill ran out of time.",
     request_limit = ,
     tool_call_limit = ,
