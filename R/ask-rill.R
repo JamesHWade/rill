@@ -83,8 +83,9 @@ question_retry_history <- function(store, reader_id, pinned, document) {
   history
 }
 
-question_history_turns <- function(history) {
+question_history_turns <- function(history, document) {
   turns <- lapply(history, function(run) {
+    run <- verified_answer(run, document)
     list(
       ellmer::UserTurn(list(ellmer::ContentText(run$pinned_inputs$question))),
       # An unknown cost would make Deputy's cost limit stop the next answer.
@@ -308,7 +309,7 @@ ask_rill <- function(
     return(list(run = run, error = agent))
   }
   if (length(history)) {
-    agent$set_turns(question_history_turns(history))
+    agent$set_turns(question_history_turns(history, document))
   }
 
   live <- supervise_agent_run(
@@ -340,13 +341,18 @@ stream_answer <- function(live, agent, question, evidence) {
       live$say(draft)
     }
     ending <- answer_ending(result, error, live$text)
+    response <- if (ending$finished && identical(ending$reason, "complete")) {
+      answer_checked_text(live$text, live$evidence)
+    } else {
+      live$text
+    }
     live$finish(
       ending$reason,
       finished = ending$finished,
       usage = agent_result_usage(result),
       deputy_run_id = result$run_id,
-      response_text = live$text,
-      evidence = cited_evidence(without_footnotes(live$text), live$evidence)
+      response_text = response,
+      evidence = cited_evidence(without_footnotes(response), live$evidence)
     )
     finish_trace(
       if (ending$finished) "ok" else "unset",

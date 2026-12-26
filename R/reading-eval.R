@@ -264,7 +264,9 @@ reading_eval_ask <- function(case, index, earlier, store, config, watched) {
         "explanation"
       },
       explanation = if (cut_short || !answered) agent_run_explanation(run),
-      output = if (answered) run$response_text,
+      # Score the scripted model's own answer even when Rill has removed
+      # an unsupported statement before saving the reader-visible response.
+      output = if (answered) asked$live$text %||% run$response_text,
       passages = if (answered) {
         lapply(run$evidence, function(passage) {
           list(

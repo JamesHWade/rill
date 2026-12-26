@@ -103,7 +103,9 @@ feedback_target <- function(store, reader_id, kind, source) {
       } else if (store_scalar_string(run$partial_response)) {
         run$partial_response
       },
-      response_state = if (store_scalar_string(run$response_text)) {
+      response_state = if (identical(run$terminal_reason, "max_tokens")) {
+        "partial"
+      } else if (store_scalar_string(run$response_text)) {
         "complete"
       } else if (store_scalar_string(run$partial_response)) {
         "partial"
@@ -619,9 +621,17 @@ reader_feedback_server <- function(
   feedback_pending <- shiny::reactiveVal(NULL)
   feedback_visible_orientation <- NULL
   feedback_visible_token <- NULL
+  visible_answer <- function(run) {
+    verified_answer(
+      run,
+      store_get_document_by_id(store, reader_id, run$pinned_inputs$document_id)
+    )
+  }
   question_target <- function(run) {
     if (!is.null(run) && !store_scalar_string(run$response_text)) {
       run$partial_response <- partial(run$run_id)
+    } else if (!is.null(run)) {
+      run <- visible_answer(run)
     }
     feedback_target(store, reader_id, "question", run)
   }
@@ -646,7 +656,9 @@ reader_feedback_server <- function(
   output$reader_feedback_actions <- shiny::renderUI({
     run <- active_run()
     shiny::tagList(
-      if (store_scalar_string(run$response_text)) copy_answer_ui(run),
+      if (store_scalar_string(run$response_text)) {
+        copy_answer_ui(visible_answer(run))
+      },
       if (feedback_question_ready(run)) {
         feedback_action_button(
           "rate_response",

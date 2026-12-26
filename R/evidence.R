@@ -207,16 +207,76 @@ answer_is_reading <- function(text) {
 }
 
 answer_is_gap <- function(text) {
-  grepl(
-    paste0(
-      "^(the|this) (story|copy|excerpt)\\b.*\\b(doesn['\u2019]t|does not|",
-      "didn['\u2019]t|never) (say|tell|mention|give|include|specify|provide|",
-      "answer|explain|state|report|show)\\b"
-    ),
-    text,
-    ignore.case = TRUE,
-    perl = TRUE
+  text == answer_unavailable() |
+    grepl(
+      paste0(
+        "^(the|this) (story|copy|excerpt)\\b.*\\b(doesn['\u2019]t|does not|",
+        "didn['\u2019]t|never) (say|tell|mention|give|include|specify|provide|",
+        "answer|explain|state|report|show)\\b"
+      ),
+      text,
+      ignore.case = TRUE,
+      perl = TRUE
+    )
+}
+
+answer_unavailable <- function() {
+  "I couldn't verify this statement **[Passage unavailable]**."
+}
+
+# Check literal details only. A number or quotation elsewhere in the copy
+# cannot support this statement. Matching literals cannot prove a paraphrase.
+answer_literals_match <- function(statement, passages) {
+  markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
+  ids <- unique(regmatches(statement, markers)[[1L]])
+  if (!length(ids)) {
+    return(TRUE)
+  }
+  cited <- cited_evidence(statement, passages)
+  if (
+    length(cited) != length(ids) ||
+      anyDuplicated(vapply(cited, \(x) as.character(x$id), "")) > 0L
+  ) {
+    return(FALSE)
+  }
+  quotes <- vapply(cited, `[[`, "", "quote")
+  plain <- sub(
+    "^\\s*[0-9]+[.)]\\s+",
+    "",
+    answer_plain_text(answer_unwrap(statement))
   )
+  numbers <- function(text) {
+    pattern <- "[+\\-\u2212]?[\\p{Sc}]?\\p{Nd}+(?:[.,]\\p{Nd}+)*%?"
+    unlist(regmatches(text, gregexpr(pattern, text, perl = TRUE)))
+  }
+  if (!all(numbers(plain) %in% numbers(quotes))) {
+    return(FALSE)
+  }
+  quoted <- gregexpr('"[^"]+"|\u201c[^\u201d]+\u201d', plain, perl = TRUE)
+  outside <- regmatches(plain, quoted, invert = TRUE)[[1L]]
+  if (any(grepl('["\u201c\u201d]', outside))) {
+    return(FALSE)
+  }
+  for (literal in regmatches(plain, quoted)[[1L]]) {
+    words <- substr(literal, 2L, nchar(literal) - 1L)
+    if (!any(grepl(words, quotes, fixed = TRUE))) {
+      return(FALSE)
+    }
+  }
+  TRUE
+}
+
+answer_checked_text <- function(text, passages) {
+  text <- without_footnotes(text)
+  if (!grepl("\\[\\^[0-9]+\\]", text)) {
+    return(text)
+  }
+  boundaries <- answer_boundaries(text)
+  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
+  valid <- vapply(statements, answer_literals_match, NA, passages = passages)
+  statements[!valid] <- answer_unavailable()
+  regmatches(text, boundaries, invert = TRUE) <- list(statements)
+  text
 }
 
 # In a mixed answer the footer for a wholly uncited reply isn't enough.
@@ -398,20 +458,33 @@ verified_passages <- function(run, document) {
   )
 }
 
+# Apply the same checks to older runs before displaying, copying or reusing
+# their text. Leave the original ledger and previously saved ratings alone.
+verified_answer <- function(run, document) {
+  if (!store_scalar_string(run$response_text)) {
+    return(run)
+  }
+  passages <- verified_passages(run, document)
+  run$response_text <- answer_checked_text(run$response_text, passages)
+  retained <- cited_evidence(run$response_text, passages)
+  run$evidence <- if (length(retained)) retained
+  run
+}
+
 # A finished answer as the chat shows it.
 answer_message <- function(run, document = NULL) {
   if (!store_scalar_string(run$response_text)) {
     return("*No answer.*")
   }
-  passages <- verified_passages(run, document)
+  run <- verified_answer(run, document)
   paste0(
     answer_markdown(
       run$response_text,
-      passages,
+      run$evidence,
       document = document,
       show_gaps = TRUE
     ),
-    if (!length(passages)) "\n\n*No passage cited.*"
+    if (!length(run$evidence)) "\n\n*No passage cited.*"
   )
 }
 

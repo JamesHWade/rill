@@ -290,7 +290,9 @@ reading_eval_statements <- function(answer, passages) {
     plain <- answer_plain_text(sentence)
     list(
       text = plain,
-      kind = if (answer_is_reading(plain)) {
+      kind = if (!answer_literals_match(sentence, passages)) {
+        "unsupported"
+      } else if (answer_is_reading(plain)) {
         "interpretation"
       } else if (length(cited)) {
         "claim"

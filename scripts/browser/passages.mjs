@@ -138,6 +138,23 @@ async function passages(width) {
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture.');
 
+  // The provider can borrow a genuine passage for an invented price.
+  await page.locator(composer).fill('Check the fare');
+  await page.keyboard.press('Enter');
+  await answer.getByText('[Passage unavailable]', {exact: true}).waitFor();
+  // The replacement arrives before shinychat finishes the stream and
+  // restores the composer. Wait for that handoff before testing Copy.
+  await page.waitForFunction(selector =>
+    document.activeElement === document.querySelector(selector), composer);
+  await quiet(page);
+  assert.doesNotMatch(await answer.innerText(), /83009/);
+  assert.equal(await answer.locator('.shiny-aside-pill').count(), 2);
+  await page.getByRole('button', {name: 'Copy answer'}).click();
+  await page.getByRole('button', {name: 'Copied'}).waitFor();
+  const gap = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(gap, /couldn't verify/);
+  assert.doesNotMatch(gap, /83009/);
+
   // Closing Ask Rill puts the keyboard back in the story, and A does too.
   const reading = () => page.waitForFunction(() =>
     document.activeElement.matches('.reader-agent-trigger'));

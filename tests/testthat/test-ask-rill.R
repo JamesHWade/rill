@@ -250,6 +250,55 @@ testthat::test_that("an answer is stored with the passages it uses", {
   )
 })
 
+testthat::test_that("a real citation cannot vouch for an invented detail", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  reader <- config$actor_id
+  document <- sample_rill_data()$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, reader)
+    allow_test_questions(store, config)
+    ask <- function(key) {
+      ask_rill(store, config, reader, "session", document, "What is it?", key)
+    }
+    asked <- ask("cited")
+    agent <- fakes$latest()
+    agent$cite("Rill is a feed reader.", "Rill has three columns.")
+    agent$say(paste(
+      'The story says “Rill is a feed reader.” [^1]',
+      'It says “Rill is a database.” [^2]',
+      'It costs $81. [^2] It is free. [^9]'
+    ))
+    agent$end()
+    wait_until(asked$live$ended)
+    saved <- store_get_agent_run(store, reader, asked$run$run_id)
+    testthat::expect_no_match(saved$response_text, "database|81|free")
+    testthat::expect_match(saved$response_text, "Rill is a feed reader.")
+    testthat::expect_match(saved$response_text, "couldn't verify")
+    testthat::expect_identical(vapply(saved$evidence, \(x) x$id, 0L), 1L)
+    shown <- answer_message(saved, document)
+    testthat::expect_match(shown, "rill-passage")
+    testthat::expect_no_match(shown, "database|costs|free")
+    feedback <- feedback_target(store, reader, "question", saved)
+    testthat::expect_identical(
+      feedback$snapshot$output$response,
+      saved$response_text
+    )
+    testthat::expect_identical(
+      feedback$snapshot$output$evidence,
+      canonicalize_json_value(saved$evidence)
+    )
+    followup <- ask("follow-up")
+    testthat::expect_identical(
+      fakes$latest()$turns[[2L]]@text,
+      answer_plain_text(saved$response_text)
+    )
+    fakes$latest()$fail()
+    wait_until(followup$live$ended)
+  }
+})
+
 testthat::test_that("a question continues the conversation about its Document", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
