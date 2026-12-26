@@ -34,7 +34,7 @@ feedback_question_runs <- function(store, reader_id) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM agent_runs WHERE reader_id = $1 AND kind = 'question'",
+        "SELECT * FROM agent_run_outputs WHERE reader_id = $1 AND kind = 'question'",
         "AND status IN ('completed', 'failed', 'interrupted', 'cancelled')",
         "ORDER BY requested_at DESC, run_id LIMIT 50"
       ),
@@ -53,7 +53,7 @@ feedback_question_runs <- function(store, reader_id) {
         identical(run$kind, "question") &&
         feedback_question_ready(run)
     },
-    store$memory$agent_runs
+    memory_run_outputs(store)
   )
   requested <- vapply(
     runs,
