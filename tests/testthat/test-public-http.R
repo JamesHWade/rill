@@ -241,6 +241,27 @@ testthat::test_that("internationalized hosts use the same spelling at every hop"
   )
 })
 
+testthat::test_that("a refused request cannot shift other Feed identities", {
+  local_web(
+    \(req) httr2::response(200L, req$url, body = charToRaw(req$url)),
+    addresses = \(host) {
+      if (host == "private.example") "10.0.0.1" else "93.184.216.34"
+    }
+  )
+  refused <- "https://private.example/feed"
+  unicode <- "https://b\u00fccher.example/feed"
+  ascii <- "https://xn--bcher-kva.example/feed"
+  other <- "https://site.example/feed"
+  for (before in list(refused, c(refused, other))) {
+    results <- fetch_public(c(before, unicode, ascii))
+    testthat::expect_s3_class(results[[1L]], "rill_url_invalid")
+    testthat::expect_identical(
+      vapply(results[-1L], `[[`, "", "url"),
+      c(before[-1L], ascii, ascii)
+    )
+  }
+})
+
 testthat::test_that("IDNA conversion precedes local address and DNS checks", {
   local_web(\(req) stop("No connection should be made"), addresses = \(host) {
     c("93.184.216.34", "10.0.0.1")

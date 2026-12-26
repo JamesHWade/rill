@@ -279,7 +279,8 @@ fetch_public <- function(
     })
     refused <- vapply(requests, inherits, logical(1), "error")
     results[pending[refused]] <- requests[refused]
-    responses <- perform_public(requests[!refused])
+    requests <- requests[!refused]
+    responses <- perform_public(requests)
     requested <- pending[!refused]
     pending <- integer()
     for (position in seq_along(requested)) {
