@@ -458,7 +458,8 @@ verified_passages <- function(run, document) {
         return(FALSE)
       }
       location <- locate(passage$quote)
-      legacy <- is.null(passage$start) &&
+      legacy <- !isTRUE(run$has_positions) &&
+        is.null(passage$start) &&
         is.null(passage$end) &&
         !identical(run$pinned_inputs$policy_version, question_policy_version())
       identical(location$quote, passage$quote) &&

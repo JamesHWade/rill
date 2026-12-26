@@ -208,13 +208,16 @@ store_get_latest_agent_run <- function(
   store,
   reader_id,
   kind,
-  status = NULL
+  status = NULL,
+  history = FALSE
 ) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM agent_runs WHERE reader_id = $1 AND kind = $2",
+        "SELECT * FROM",
+        if (history) "reader_question_history" else "agent_run_outputs",
+        "WHERE reader_id = $1 AND kind = $2",
         "AND ($3::text IS NULL OR status = $3)",
         "ORDER BY requested_at DESC LIMIT 1"
       ),
@@ -229,7 +232,7 @@ store_get_latest_agent_run <- function(
         identical(run$kind, kind) &&
         (is.null(status) || identical(run$status, status))
     },
-    store$memory$agent_runs
+    memory_run_outputs(store, history)
   )
   if (!length(runs)) {
     return(NULL)
@@ -247,13 +250,15 @@ store_list_question_agent_runs <- function(
   store,
   reader_id,
   document_id,
-  limit = 10L
+  limit = 10L,
+  history = FALSE
 ) {
   if (identical(store$mode, "postgres")) {
     runs <- agent_runs_from_rows(DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM agent_runs",
+        "SELECT * FROM",
+        if (history) "reader_question_history" else "agent_run_outputs",
         "WHERE reader_id = $1 AND kind = 'question'",
         "AND pinned_inputs->>'document_id' = $2",
         "ORDER BY requested_at DESC, run_id LIMIT $3"
@@ -268,7 +273,7 @@ store_list_question_agent_runs <- function(
         identical(run$kind, "question") &&
         identical(run$pinned_inputs$document_id, document_id)
     },
-    store$memory$agent_runs
+    memory_run_outputs(store, history)
   ))
   requested_at <- vapply(
     runs,
@@ -278,12 +283,13 @@ store_list_question_agent_runs <- function(
   utils::tail(runs[order(requested_at)], limit)
 }
 
-store_get_agent_run <- function(store, reader_id, run_id) {
+store_get_agent_run <- function(store, reader_id, run_id, history = FALSE) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
-        "SELECT * FROM agent_runs",
+        "SELECT * FROM",
+        if (history) "reader_question_history" else "agent_run_outputs",
         "WHERE reader_id = $1 AND run_id = $2"
       ),
       params = list(reader_id, run_id)
@@ -291,7 +297,10 @@ store_get_agent_run <- function(store, reader_id, run_id) {
     return(agent_run_from_rows(rows))
   }
 
-  run <- store$memory$agent_runs[[run_id]]
+  run <- memory_run_output(store, store$memory$agent_runs[[run_id]])
+  if (history && is.null(run)) {
+    run <- store$memory$exchanges[[run_id]]
+  }
   if (is.null(run) || !identical(run$reader_id, reader_id)) {
     return(NULL)
   }

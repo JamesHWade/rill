@@ -140,7 +140,8 @@ ask_rill_server <- function(
     store,
     reader_id,
     "question",
-    status = "completed"
+    status = "completed",
+    history = TRUE
   ))
   if (!is.null(newest_answer) && !is.null(document_for(newest_answer))) {
     last_answer(newest_answer)
@@ -232,7 +233,12 @@ ask_rill_server <- function(
     live <- live_question()
     asked <- if (!is.null(document)) {
       read_ledger(
-        store_list_question_agent_runs(store, reader_id, document$document_id),
+        store_list_question_agent_runs(
+          store,
+          reader_id,
+          document$document_id,
+          history = TRUE
+        ),
         list()
       )
     }

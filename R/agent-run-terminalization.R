@@ -137,6 +137,23 @@ store_finish_agent_run <- function(
   evidence = NULL,
   finished_at = utc_now()
 ) {
+  if (identical(store$mode, "postgres") && inherits(store$pool, "Pool")) {
+    return(store_with_agent_run_reader_lock(store, reader_id, function(tx) {
+      store_finish_agent_run(
+        tx,
+        reader_id,
+        run_id,
+        worker_id,
+        status,
+        usage,
+        terminal_reason,
+        deputy_run_id,
+        response_text,
+        evidence,
+        finished_at
+      )
+    }))
+  }
   if (!status %in% c("completed", "failed", "cancelled")) {
     cli::cli_abort(
       "{.arg status} must be completed, failed, or cancelled.",
@@ -176,7 +193,9 @@ store_finish_agent_run <- function(
         if (length(evidence)) agent_run_json(evidence) else NA_character_
       )
     )
-    return(agent_run_from_rows(rows))
+    run <- agent_run_from_rows(rows)
+    store_record_exchange(store, run)
+    return(run)
   }
 
   run <- store_get_agent_run(store, reader_id, run_id)
@@ -200,6 +219,7 @@ store_finish_agent_run <- function(
   run$terminal_at <- finished_at
   run$updated_at <- finished_at
   store$memory$agent_runs[[run_id]] <- run
+  store_record_exchange(store, run)
   run
 }
 

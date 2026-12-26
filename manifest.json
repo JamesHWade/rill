@@ -2902,7 +2902,7 @@
       "checksum": "44d9368fe028d40cd29a131b67dca8c8"
     },
     "R/agent-runs.R": {
-      "checksum": "67caa83b6476783b01c398b937c3d078"
+      "checksum": "8e71696d22753197db0fe4a0841b8a14"
     },
     "R/agent.R": {
       "checksum": "8fb31b3885a45767ca8b1cdc15cd3317"
@@ -2920,7 +2920,7 @@
       "checksum": "2a595d45c2cb17ca471df2a410c39599"
     },
     "R/db.R": {
-      "checksum": "7c885a4c0855d5d5b7ae418285da81e9"
+      "checksum": "182fb7ecd0e67ec852f6fe0a7744f91a"
     },
     "R/defuddle.R": {
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
@@ -2983,7 +2983,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "cac5d3d3d87a4f4e8e7a9ad1adb72a05"
+      "checksum": "ec991ec4a81548f693bf7bf9c365046a"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3001,16 +3001,16 @@
       "checksum": "9580f921e03d0dffd46d0863fa803fee"
     },
     "R/agent-run-storage.R": {
-      "checksum": "7fd88f70fff88400ac4d6903b23e2962"
+      "checksum": "4ad5f7bc483c49b3cc9db99691c3ec9e"
     },
     "R/agent-run-terminalization.R": {
-      "checksum": "0a057c0b5c187249397a290cbb51fc8a"
+      "checksum": "47acc1fe8ec19e11815621de2642282d"
     },
     "R/db-documents.R": {
-      "checksum": "3349d7e0d0513f72eaafa5fb83e55091"
+      "checksum": "5692a90cf340bb6357aab7d24b43e910"
     },
     "R/db-entries.R": {
-      "checksum": "bec549845fa1766f4883478933441d90"
+      "checksum": "de75cabd72a4fabc702ce53547f43a49"
     },
     "R/db-feeds.R": {
       "checksum": "7427fa1fc0868da7f87272b5e84b08b5"
@@ -3106,13 +3106,13 @@
       "checksum": "bbb55788ec61fbf917348ec6a511c3ab"
     },
     "R/server-ask-rill.R": {
-      "checksum": "e296d2290dd5c973e25edeb1292b4dba"
+      "checksum": "944e641ef1538b454c97ce17024ac084"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "2a5ab7eebb757f882f490767a4ab9a28"
+      "checksum": "8442d20a843e087187040f4359f1a7fe"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
@@ -3134,6 +3134,12 @@
     },
     "R/server-feed-search.R": {
       "checksum": "c57038fc5c7defa431f32537f264316a"
+    },
+    "R/conversation-exchanges.R": {
+      "checksum": "6f4c9c3b17b10e0001eced6ff47d4b66"
+    },
+    "inst/sql/023_conversation_exchanges.sql": {
+      "checksum": "bb73dad36d00982107171ee48df4b39e"
     }
   },
   "users": null

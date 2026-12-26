@@ -49,6 +49,10 @@ agent_run_from_row <- function(row) {
     requested_at = value("requested_at")
   )
 
+  if (isTRUE(value("archived"))) {
+    run$archived <- TRUE
+    run$has_positions <- value("has_positions")
+  }
   optional_fields <- c(
     "started_at",
     "worker_id",

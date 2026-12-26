@@ -62,7 +62,16 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
     },
     logical(1)
   ))
-  agent_run_pin || orientation_pin
+  agent_run_pin ||
+    orientation_pin ||
+    any(vapply(
+      store$memory$exchanges,
+      function(x) {
+        identical(x$reader_id, reader_id) &&
+          identical(x$pinned_inputs$document_id, document_id)
+      },
+      logical(1)
+    ))
 }
 
 memory_follows_entry <- function(store, reader_id, entry_id) {
@@ -90,6 +99,8 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
           "OR COALESCE(ar.pinned_inputs -> 'document_ids', '[]'::jsonb)",
           "? d.document_id))"
         ),
+        "OR EXISTS (SELECT 1 FROM conversation_exchanges x WHERE x.reader_id = $1",
+        "AND x.display_inputs->>'document_id' = d.document_id)",
         "OR EXISTS (SELECT 1 FROM orientations o WHERE o.reader_id = $1",
         paste(
           "AND o.payload -> 'cards' @> jsonb_build_array(",
