@@ -62,42 +62,51 @@ history_index <- function(store, reader) {
   stats::setNames(lapply(seq_len(nrow(rows)), \(i) as.list(rows[i, ])), rows$id)
 }
 
-history_index_put <- function(store, reader, item) {
+history_index_put <- function(store, reader, item, previous = NULL) {
   if (store$mode == "memory") {
     old <- history_index(store, reader)
-    if (is.null(old[[item$id]])) {
-      if (item$run_id %in% vapply(old, `[[`, "", "run_id")) {
-        return(invisible(NULL))
+    if (is.null(previous)) {
+      if (
+        !is.null(old[[item$id]]) ||
+          item$run_id %in% vapply(old, `[[`, "", "run_id")
+      ) {
+        return(FALSE)
       }
     } else if (
-      is.na(old[[item$id]]$title) ||
+      !identical(old[[item$id]]$title, previous) ||
         !identical(old[[item$id]]$run_id, item$run_id)
     ) {
-      return(invisible(NULL))
+      return(FALSE)
     }
     store$memory$history[[reader]][[item$id]] <- item
-    return(invisible(NULL))
+    return(TRUE)
   }
-  # Both statements are safe across a concurrent delete. An existing row
-  # can only be renamed while it still has a title.
+  # An implicit save can only insert. A rename must still see the title
+  # that this tab opened. A deleted title cannot match.
   params <- list(reader, item$id, item$run_id, item$title, item$updated_at)
-  DBI::dbExecute(
-    store$pool,
-    paste(
-      "INSERT INTO prototype_history",
-      "(reader_id, id, run_id, title, updated_at, created_at)",
-      "VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING"
-    ),
-    params = c(params, list(item$created_at))
-  )
+  if (is.null(previous)) {
+    return(
+      DBI::dbExecute(
+        store$pool,
+        paste(
+          "INSERT INTO prototype_history",
+          "(reader_id, id, run_id, title, updated_at, created_at)",
+          "VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING"
+        ),
+        params = c(params, list(item$created_at))
+      ) ==
+        1L
+    )
+  }
   DBI::dbExecute(
     store$pool,
     paste(
       "UPDATE prototype_history SET title = $4, updated_at = $5",
-      "WHERE reader_id = $1 AND id = $2 AND run_id = $3 AND title IS NOT NULL"
+      "WHERE reader_id = $1 AND id = $2 AND run_id = $3 AND title = $6"
     ),
-    params = params
-  )
+    params = c(params, list(previous))
+  ) ==
+    1L
 }
 
 history_index_delete <- function(store, reader, id) {
@@ -150,6 +159,8 @@ history_record <- function(store, reader, item) {
 history_backend <- function(store, reader) {
   stopifnot(store_scalar_string(reader))
   authorized <- function(partition) identical(partition$scope, reader)
+  # Each session gets its own backend. Listing titles does not reopen them.
+  seen <- new.env(parent = emptyenv())
   R6::R6Class(
     inherit = shinychat::ConversationStore,
     public = list(
@@ -177,7 +188,15 @@ history_backend <- function(store, reader) {
       },
       get = function(partition, id) {
         if (authorized(partition)) {
-          history_record(store, reader, history_index(store, reader)[[id]])
+          record <- history_record(
+            store,
+            reader,
+            history_index(store, reader)[[id]]
+          )
+          if (!is.null(record)) {
+            seen[[id]] <- record$title
+          }
+          record
         }
       },
       put = function(partition, record) {
@@ -191,7 +210,15 @@ history_backend <- function(store, reader) {
         ) {
           return(invisible(NULL))
         }
-        store_with_agent_run_reader_lock(store, reader, function(tx) {
+        previous <- seen[[record$id]]
+        if (
+          !is.null(previous) &&
+            (!identical(record$title_source, "user") ||
+              identical(previous, record$title))
+        ) {
+          return(invisible(NULL))
+        }
+        saved <- store_with_agent_run_reader_lock(store, reader, function(tx) {
           turns <- history_exchange(tx, reader, run_id)
           actual <- unlist(
             lapply(record$nodes, `[[`, "turns"),
@@ -210,10 +237,14 @@ history_backend <- function(store, reader) {
                 title = record$title,
                 created_at = record$created_at,
                 updated_at = record$updated_at
-              )
+              ),
+              previous
             )
           }
         })
+        if (isTRUE(saved)) {
+          seen[[record$id]] <- record$title
+        }
         invisible(NULL)
       },
       delete = function(partition, id) {
