@@ -1,12 +1,13 @@
 # Each Reader decides where Rill may send their stories, once for Orientation
 # and once for questions. A choice holds for one exact destination.
-data_destination_record <- function(store, reader_id, purpose) {
+data_destination_record <- function(store, reader_id, purpose, lock = FALSE) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
       paste(
         "SELECT * FROM data_destination_settings",
-        "WHERE reader_id = $1 AND purpose = $2"
+        "WHERE reader_id = $1 AND purpose = $2",
+        if (lock) "FOR SHARE"
       ),
       params = list(reader_id, purpose)
     )

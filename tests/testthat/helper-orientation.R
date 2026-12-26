@@ -764,3 +764,22 @@ expect_orientation_unread_total_contract <- function(store, reader_id) {
     506L
   )
 }
+
+# A newly prepared story for session-free Orientation checks.
+orientation_arrival <- function(store, key, published_at = utc_now()) {
+  sample <- sample_rill_data()
+  entry <- sample$entries[1L, ]
+  entry$entry_id <- entry$external_id <- key
+  entry$url <- entry$canonical_url <- paste0("https://example.com/", key)
+  entry$published_at <- published_at
+  store_upsert_entries(store, entry)
+  document <- new_rill_document(
+    entry_id = key,
+    source_url = entry$url,
+    markdown = sample$documents[[1L]]$markdown,
+    acquisition_method = "sample",
+    producer = "orientation-fixture"
+  )
+  store_save_document(store, document)
+  document
+}

@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Turning off Orientation or changing its destination now prevents a pending result from replacing the previous picks, even after you close the browser (#126).
+
 * Add a feed using an internationalized host name. Its Unicode and ASCII spellings now lead to the same Subscription (#176).
 
 * Ask Rill checks each cited passage against the original copy and the text the model received. It flags missing or ambiguous passages when you reopen an answer (#122).
