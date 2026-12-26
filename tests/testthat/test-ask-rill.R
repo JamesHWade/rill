@@ -338,6 +338,66 @@ testthat::test_that("a question continues the conversation about its Document", 
   testthat::expect_identical(moved$new_conversation, TRUE)
 })
 
+testthat::test_that("Retry requires every original exchange in order", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  reader <- config$actor_id
+  fakes <- local_fake_reader_agents()
+  documents <- sample_rill_data()$documents
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, reader)
+    allow_test_questions(store, config)
+    ask <- function(key, document = documents[[1L]], retry = NULL) {
+      asked <- ask_rill(
+        store,
+        config,
+        reader,
+        "session",
+        document,
+        "Why?",
+        key,
+        retry_of = retry
+      )
+      if (key == "failed") {
+        fakes$latest()$fail()
+      } else {
+        fakes$latest()$say(key)
+        fakes$latest()$end()
+      }
+      wait_until(asked$live$ended)
+      store_get_agent_run(store, reader, asked$run$run_id)
+    }
+    first <- ask("first")
+    second <- ask("second")
+    testthat::expect_identical(
+      second$pinned_inputs$history_run_ids,
+      list(first$run_id)
+    )
+    other <- ask("other", documents[[2L]])
+    failed <- ask("failed")
+    testthat::expect_identical(
+      unlist(failed$pinned_inputs$history_run_ids),
+      c(first$run_id, second$run_id)
+    )
+    agents <- length(fakes$agents)
+    for (id in c("unavailable", other$run_id, failed$run_id, first$run_id)) {
+      changed <- failed
+      changed$pinned_inputs$history_run_ids[[2L]] <- id
+      testthat::expect_error(
+        ask(paste0("retry-", id), retry = changed),
+        class = "rill_agent_history_changed"
+      )
+    }
+    testthat::expect_length(fakes$agents, agents)
+    retried <- ask("retry", retry = failed)
+    testthat::expect_identical(retried$retry_of_run_id, failed$run_id)
+    testthat::expect_identical(
+      vapply(fakes$latest()$turns, \(turn) turn@text, ""),
+      c("Why?", "first", "Why?", "second")
+    )
+  }
+})
+
 testthat::test_that("a long conversation sends only its latest part", {
   exchange <- function(run_id, bytes, destination = "here") {
     list(
