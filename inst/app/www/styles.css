@@ -3530,9 +3530,10 @@ div.story-list.shiny-html-output {
     transition-duration: 0.01ms !important;
   }
 
-  /* Even 0.01ms puts a new size on the next frame, after Rill has restored the
-     reading place. The article has to take its new shape at once. */
-  .reader-scroll * {
+  /* Even 0.01ms delays inherited visibility and size by a frame. A pane must
+     be visible when it receives focus and the article gets its place back. */
+  .rill-skip-link,
+  :is(.nav-sidebar, .story-pane, .reader-pane) * {
     transition-property: none !important;
   }
 }
