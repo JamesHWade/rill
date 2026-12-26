@@ -139,6 +139,11 @@ cite_passages_tool <- function(evidence) {
   ellmer::tool(
     \(quotes) evidence$cite(quotes),
     name = "cite_passages",
+    annotations = ellmer::tool_annotations(
+      read_only_hint = TRUE,
+      open_world_hint = FALSE,
+      destructive_hint = FALSE
+    ),
     description = paste(
       "Look up unique quotations in the supplied text. Include enough",
       "surrounding words to distinguish repeated text. Each match gets a marker,",

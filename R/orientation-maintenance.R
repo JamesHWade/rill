@@ -228,7 +228,11 @@ maintain_orientation_async <- function(
     policy_version = policy_version,
     source_tool_format = "json-v1",
     limits = rill_orientation_run_limits(
-      agent$usage_limits %||% rill_orientation_usage_limits()
+      if (is.null(agent$usage_limits)) {
+        rill_orientation_usage_limits()
+      } else {
+        agent$usage_limits
+      }
     )
   )
 
@@ -293,7 +297,7 @@ maintain_orientation_async <- function(
   publish <- function(result, error) {
     output <- orientation_submitted_output(agent)
     if (is.null(output)) {
-      reason <- result$stop_reason %||% "no_result"
+      reason <- agent_result_reason(result) %||% "no_result"
       stop(
         error %||%
           orientation_stop_error(
@@ -322,7 +326,7 @@ maintain_orientation_async <- function(
       orientation,
       worker_id = worker_id,
       usage = agent_result_usage(result),
-      terminal_reason = result$stop_reason,
+      terminal_reason = agent_result_reason(result),
       deputy_run_id = result$run_id
     ) %||%
       cli::cli_abort(
@@ -352,7 +356,7 @@ maintain_orientation_async <- function(
     } else {
       live$finish(
         if (is.null(live$error)) {
-          result$stop_reason
+          agent_result_reason(result)
         } else {
           orientation_failure_reason(live$error)
         },

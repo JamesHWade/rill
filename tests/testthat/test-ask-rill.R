@@ -23,6 +23,8 @@ testthat::test_that("an answer that finished before a limit tripped counts", {
   cases <- list(
     list("complete", "success", "Yes.", "complete", TRUE),
     list("complete", "max_tokens", "Yes.", "max_tokens", TRUE),
+    list("complete", "content_filter", "Half", "content_filter", FALSE),
+    list("complete", "context_window", "Half", "context_window", FALSE),
     list("complete", "success", " ", "empty_answer", FALSE),
     list("total_token_limit", "success", "Yes.", "total_token_limit", TRUE),
     list("total_token_limit", "tool_use", "Yes.", "total_token_limit", FALSE),
@@ -36,11 +38,50 @@ testthat::test_that("an answer that finished before a limit tripped counts", {
   }
 })
 
+testthat::test_that("a settled ending takes precedence over the stop string", {
+  ending <- function(kind, ...) {
+    name <- paste0("RunEnding", kind)
+    if (name %in% getNamespaceExports("deputy")) {
+      return(getExportedValue("deputy", name)(...))
+    }
+    structure(list(...), class = paste0("deputy::", c(name, "RunEnding")))
+  }
+  check <- function(value, reason, finished) {
+    result <- list(stop_reason = "complete", ending = value)
+    testthat::expect_identical(
+      answer_ending(result, NULL, "Visible text."),
+      list(reason = reason, finished = finished)
+    )
+  }
+  check(ending("Answered"), "complete", TRUE)
+  check(ending("CutOff", finish_reason = "max_tokens"), "max_tokens", TRUE)
+  for (reason in c("context_window", "content_filter")) {
+    check(ending("CutOff", finish_reason = reason), reason, FALSE)
+  }
+  check(
+    ending("Stopped", by = "caller", reason = "complete"),
+    "complete",
+    FALSE
+  )
+  check(ending("Failed", reason = "provider_error"), "provider_error", FALSE)
+  for (wrapped in c(TRUE, FALSE)) {
+    check(
+      ending("Limit", reason = "request_limit", wrapped_up = wrapped),
+      "request_limit",
+      wrapped
+    )
+  }
+})
+
 testthat::test_that("a failed answer keeps the class of the error behind it", {
   error <- rlang::error_cnd("httr2_http_401", message = "HTTP 401.")
   testthat::expect_identical(
     answer_ending(list(stop_reason = "error"), error, "Half")$reason,
     "provider_error:httr2_http_401"
+  )
+  testthat::expect_identical(
+    answer_ending(list(stop_reason = "complete"), error, "Half"),
+    list(reason = "provider_error:httr2_http_401", finished = FALSE)
   )
   testthat::expect_identical(
     answer_ending(NULL, NULL, "")$reason,

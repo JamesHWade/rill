@@ -1,3 +1,23 @@
+check_agent_tool <- function(permissions, tool, input, context) {
+  if (!inherits(permissions, "deputy::Permissions")) {
+    return(permissions$check(tool, input, context = context))
+  }
+  check <- getExportedValue("deputy", "permissions_check")
+  result <- check(permissions, tool, input, context = context)
+  testthat::expect_s7_class(
+    result,
+    getExportedValue(
+      "deputy",
+      switch(
+        result$decision,
+        allow = "PermissionResultAllow",
+        deny = "PermissionResultDeny"
+      )
+    )
+  )
+  result
+}
+
 # Run callbacks until `condition()` holds. The limit only matters when a test
 # is about to fail, so it's generous enough for a busy machine.
 wait_until <- function(condition, session = NULL, timeout = 60) {
