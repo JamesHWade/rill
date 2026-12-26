@@ -237,6 +237,69 @@ answer_unavailable <- function() {
   "I couldn't verify this statement **[Passage unavailable]**."
 }
 
+# Include a separate key for a value with a recognizable unit. Matching
+# individual numbers alone lets a claim swap "120 people" and "18 minutes".
+# Keep quantities within one passage and do not infer unit conversions.
+answer_quantities <- function(text) {
+  number <- "[+\\-\u2212]?[\\p{Sc}]?\\p{Nd}+(?:[.,]\\p{Nd}+)*%?"
+  units <- c(
+    "second",
+    "minute",
+    "hour",
+    "day",
+    "week",
+    "month",
+    "year",
+    "person",
+    "passenger",
+    "seat",
+    "mile",
+    "kilometer",
+    "meter",
+    "centimeter",
+    "millimeter",
+    "gram",
+    "kilogram",
+    "liter",
+    "pound",
+    "dollar",
+    "cent",
+    "percent",
+    "million",
+    "billion",
+    "trillion"
+  )
+  aliases <- c(
+    people = "person",
+    sec = "second",
+    min = "minute",
+    hr = "hour",
+    km = "kilometer",
+    kg = "kilogram",
+    cm = "centimeter",
+    mm = "millimeter"
+  )
+  unit <- paste(c(units, names(aliases)), collapse = "|")
+  pattern <- paste0(
+    "(",
+    number,
+    ")(?:[-\u2010\u2011]|[\\s\\p{Zs}]*+)((?:",
+    unit,
+    ")s?)\\b"
+  )
+  text <- tolower(gsub("[*_`]", "", text))
+  values <- unlist(regmatches(text, gregexpr(number, text, perl = TRUE)))
+  pairs <- unlist(regmatches(text, gregexpr(pattern, text, perl = TRUE)))
+  if (!length(pairs)) {
+    return(values)
+  }
+  amounts <- sub(pattern, "\\1", pairs, perl = TRUE)
+  labels <- sub("s$", "", sub(pattern, "\\2", pairs, perl = TRUE))
+  short <- labels %in% names(aliases)
+  labels[short] <- aliases[labels[short]]
+  c(values, paste(amounts, labels))
+}
+
 # Check literal details only. A number or quotation elsewhere in the copy
 # cannot support this statement. Matching literals cannot prove a paraphrase.
 answer_literals_match <- function(statement, passages) {
@@ -258,11 +321,7 @@ answer_literals_match <- function(statement, passages) {
     "",
     answer_plain_text(answer_unwrap(statement))
   )
-  numbers <- function(text) {
-    pattern <- "[+\\-\u2212]?[\\p{Sc}]?\\p{Nd}+(?:[.,]\\p{Nd}+)*%?"
-    unlist(regmatches(text, gregexpr(pattern, text, perl = TRUE)))
-  }
-  if (!all(numbers(plain) %in% numbers(quotes))) {
+  if (!all(answer_quantities(plain) %in% answer_quantities(quotes))) {
     return(FALSE)
   }
   quoted <- answer_quotations(plain)
