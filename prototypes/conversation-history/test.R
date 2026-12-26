@@ -211,6 +211,10 @@ exercise_history <- function(mode) {
   )
   rename(c, "Ferry details")
   stopifnot(identical(b$backend$get(part, id)$title, "Ferry details"))
+  if ("--browser" %in% commandArgs(trailingOnly = TRUE)) {
+    source("prototypes/conversation-history/browser.R")
+    check_history_navigation(store, reader, first$pinned_inputs$document_id)
+  }
   b$session$setInputs(reader_chat_history_delete = list(id = id))
   rename(c, "Deleted ferry")
   c$session$setInputs(reader_chat_history_new = 3L)
