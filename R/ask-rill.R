@@ -15,6 +15,25 @@ question_reader_memory_key <- function(pinned_inputs) {
   }
 }
 
+question_same_context <- function(previous, current) {
+  identical(previous$data_destination_id, current$data_destination_id) &&
+    identical(
+      question_reader_memory_key(previous),
+      question_reader_memory_key(current)
+    )
+}
+
+# Even a partial answer can establish that the Reader has already seen the
+# change notice. An empty history alone can also mean the byte limit was hit.
+question_context_changed <- function(runs, pinned_inputs) {
+  for (run in rev(runs)) {
+    if (store_scalar_string(run$response_text)) {
+      return(!question_same_context(run$pinned_inputs, pinned_inputs))
+    }
+  }
+  FALSE
+}
+
 # The finished exchanges that go back to the model, oldest first. A change of
 # Reader Memory or provider starts a new conversation (ADR 0011), so only the
 # latest unbroken stretch counts.
@@ -25,15 +44,7 @@ question_history <- function(runs, pinned_inputs) {
     \(run) store_scalar_string(run$response_text),
     runs
   ))) {
-    same_context <- identical(
-      run$pinned_inputs$data_destination_id,
-      pinned_inputs$data_destination_id
-    ) &&
-      identical(
-        question_reader_memory_key(run$pinned_inputs),
-        question_reader_memory_key(pinned_inputs)
-      )
-    if (!same_context) {
+    if (!question_same_context(run$pinned_inputs, pinned_inputs)) {
       break
     }
     # A token-truncated answer stays visible for the Reader to rate.
@@ -332,8 +343,8 @@ ask_rill <- function(
   list(
     run = run,
     live = live,
-    new_conversation = !length(history) &&
-      any(vapply(earlier, \(run) !is.null(run$response_text), logical(1)))
+    new_conversation = is.null(retry_of) &&
+      question_context_changed(earlier, pinned)
   )
 }
 

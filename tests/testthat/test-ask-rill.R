@@ -387,6 +387,37 @@ testthat::test_that("a question continues the conversation about its Document", 
   testthat::expect_identical(moved$new_conversation, TRUE)
 })
 
+testthat::test_that("truncated replies alone do not signal a provider change", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  reader <- config$actor_id
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  fakes <- local_fake_reader_agents()
+  ask <- function(key) {
+    asked <- ask_rill(
+      store,
+      config,
+      reader,
+      "session",
+      store$memory$documents[[1L]],
+      "Why?",
+      key
+    )
+    testthat::expect_length(asked$run$pinned_inputs$history_run_ids, 0L)
+    fakes$latest()$say("Because")
+    fakes$latest()$end(finish_reason = "max_tokens")
+    wait_until(asked$live$ended)
+    asked$new_conversation
+  }
+  testthat::expect_identical(ask("first"), FALSE)
+  testthat::expect_identical(ask("second"), FALSE)
+  config$agent_model <- "anthropic/another-model"
+  allow_test_questions(store, config)
+  testthat::expect_identical(ask("moved"), TRUE)
+  testthat::expect_identical(ask("same"), FALSE)
+})
+
 testthat::test_that("Retry requires every original exchange in order", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
@@ -486,6 +517,13 @@ testthat::test_that("a long conversation sends only its latest part", {
     "c"
   )
   testthat::expect_identical(ids(list(exchange("a", 50000))), character())
+  testthat::expect_identical(
+    question_context_changed(list(exchange("a", 50000)), now),
+    FALSE
+  )
+  memory <- exchange("a", 1)
+  memory$pinned_inputs$reader_memory <- list("fact")
+  testthat::expect_identical(question_context_changed(list(memory), now), TRUE)
   cut <- exchange("cut", 50000)
   cut$terminal_reason <- "max_tokens"
   testthat::expect_identical(ids(list(exchange("a", 1), cut)), "a")
