@@ -189,14 +189,36 @@ exercise_history <- function(mode) {
     "private-marker"
   )))
   forged$title <- "private-marker"
+  forged$title_source <- "user"
   b$backend$put(part, forged)
   stopifnot(identical(b$backend$get(part, id), stale))
   b$session$setInputs(
     reader_chat_history_rename = list(id = id, title = "Ferry details")
   )
   stopifnot(length(b$backend$search(part, "ferry details")) == 1L)
-  b$session$setInputs(reader_chat_history_delete = list(id = id))
+  # Switching away saves the old tab's copy. It cannot undo the rename.
   c$session$setInputs(reader_chat_history_new = 1L)
+  stopifnot(
+    identical(b$backend$get(part, id)$title, "Ferry details"),
+    length(c$select(id)) == 2L
+  )
+  rename <- function(tab, title) {
+    tab$session$setInputs(
+      reader_chat_history_rename = list(id = id, title = title)
+    )
+  }
+  rename(b, "Ferry update")
+  rename(c, "Older tab")
+  c$session$setInputs(reader_chat_history_new = 2L)
+  stopifnot(
+    identical(b$backend$get(part, id)$title, "Ferry update"),
+    length(c$select(id)) == 2L
+  )
+  rename(c, "Ferry details")
+  stopifnot(identical(b$backend$get(part, id)$title, "Ferry details"))
+  b$session$setInputs(reader_chat_history_delete = list(id = id))
+  rename(c, "Deleted ferry")
+  c$session$setInputs(reader_chat_history_new = 3L)
   c$backend$put(part, stale)
   stale$id <- "late"
   c$backend$put(part, stale)
@@ -209,7 +231,7 @@ exercise_history <- function(mode) {
     !length(after$backend$search(part, "Ferry")),
     length(after$select(id_for(second))) == 2L,
     !grepl(
-      "credential-marker|private-marker|cite_passages|18 minutes|Ferry details",
+      "credential-marker|private-marker|cite_passages|18 minutes|Ferry details|Deleted ferry",
       bytes
     ),
     length(provider$requests("first")) == 2L,
