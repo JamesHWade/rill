@@ -305,7 +305,32 @@ history_backend <- function(store, reader) {
       },
       delete = function(partition, id) {
         if (authorized(partition)) {
-          history_index_delete(store, reader, id)
+          store_with_agent_run_reader_lock(store, reader, function(tx) {
+            item <- history_index(tx, reader)[[id]]
+            previous <- seen[[id]]
+            if (
+              is.null(previous) ||
+                !identical(item$title, previous$title) ||
+                !identical(item$run_ids, previous$run_ids) ||
+                is.null(history_turns(tx, reader, item$run_ids))
+            ) {
+              return(invisible(NULL))
+            }
+            first <- store_get_agent_run(
+              tx,
+              reader,
+              item$run_ids[[1L]],
+              history = TRUE
+            )
+            store_delete_questions(
+              tx,
+              reader,
+              first$pinned_inputs$document_id,
+              item$run_ids,
+              entire_copy = FALSE
+            )
+            history_index_delete(tx, reader, id)
+          })
         }
         invisible(NULL)
       }

@@ -68,6 +68,14 @@ store_start_agent_run <- function(
     validate_agent_run_replay(existing, kind, pinned_inputs, retry_of_run_id)
     return(existing)
   }
+  if (identical(kind, "question")) {
+    check_question_request(
+      store,
+      reader_id,
+      run_id,
+      c(retry_of_run_id, unlist(pinned_inputs$history_run_ids))
+    )
+  }
   lease_expires_at <- as.POSIXct(lease_at, tz = "UTC") +
     agent_run_pending_lease_seconds()
 

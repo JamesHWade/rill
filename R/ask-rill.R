@@ -66,22 +66,13 @@ question_history <- function(runs, pinned_inputs) {
 # Failed attempts can push the original exchanges out of the recent list.
 # Read those exact IDs again. Retry must never send a shorter conversation.
 question_retry_history <- function(store, reader_id, pinned, document) {
-  unavailable <- function() {
-    cli::cli_abort(
-      c(
-        "The original conversation is no longer available.",
-        "i" = "Ask a new question about this copy."
-      ),
-      class = "rill_agent_history_changed"
-    )
-  }
   ids <- pinned$history_run_ids
   if (
     !(is.list(ids) || is.character(ids)) ||
       !all(vapply(ids, store_scalar_string, logical(1))) ||
       anyDuplicated(unlist(ids)) > 0L
   ) {
-    unavailable()
+    abort_question_history_changed()
   }
   history <- lapply(ids, function(id) {
     run <- store_get_agent_run(store, reader_id, id)
@@ -92,12 +83,12 @@ question_retry_history <- function(store, reader_id, pinned, document) {
         !store_scalar_string(run$response_text) ||
         !answer_copy_matches(run$pinned_inputs, document)
     ) {
-      unavailable()
+      abort_question_history_changed()
     }
     run
   })
   if (length(question_history(history, pinned)) != length(history)) {
-    unavailable()
+    abort_question_history_changed()
   }
   history
 }
@@ -210,6 +201,7 @@ ask_rill <- function(
   if (!is.null(existing)) {
     return(list(run = existing))
   }
+  check_question_request(store, reader_id, run_id, retry_of$run_id)
   assert_question_destination(store, reader_id, config)
 
   pinned <- retry_of$pinned_inputs

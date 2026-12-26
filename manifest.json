@@ -2902,7 +2902,7 @@
       "checksum": "44d9368fe028d40cd29a131b67dca8c8"
     },
     "R/agent-runs.R": {
-      "checksum": "8e71696d22753197db0fe4a0841b8a14"
+      "checksum": "3b255771ae4cc0fd9b8c2d8e9688c330"
     },
     "R/agent.R": {
       "checksum": "8fb31b3885a45767ca8b1cdc15cd3317"
@@ -2920,7 +2920,7 @@
       "checksum": "2a595d45c2cb17ca471df2a410c39599"
     },
     "R/db.R": {
-      "checksum": "182fb7ecd0e67ec852f6fe0a7744f91a"
+      "checksum": "267e22109456160b1ba6abdbecbf344e"
     },
     "R/defuddle.R": {
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
@@ -2983,7 +2983,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "ec991ec4a81548f693bf7bf9c365046a"
+      "checksum": "2ff6668ee01d18e10622e3fd3f4ea8ac"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3103,10 +3103,10 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "bbb55788ec61fbf917348ec6a511c3ab"
+      "checksum": "d1a65aec4a7629e46ba182574adab322"
     },
     "R/server-ask-rill.R": {
-      "checksum": "944e641ef1538b454c97ce17024ac084"
+      "checksum": "a4942880043f8aad05fecfe5a3306659"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
@@ -3140,6 +3140,9 @@
     },
     "inst/sql/023_conversation_exchanges.sql": {
       "checksum": "bb73dad36d00982107171ee48df4b39e"
+    },
+    "R/conversation-deletion.R": {
+      "checksum": "f844e7b28ff62ee1c0c24335ef77f3cf"
     }
   },
   "users": null
