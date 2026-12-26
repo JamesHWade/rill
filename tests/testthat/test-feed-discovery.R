@@ -149,3 +149,53 @@ testthat::test_that("Add feed says when it can't reach a site", {
 
   testthat::expect_snapshot(find_feed("example.com"), error = TRUE)
 })
+
+testthat::test_that("discovery resolves Unicode links and bases before deduplication", {
+  ascii <- "https://xn--bcher-kva.example/feed"
+  testthat::expect_identical(
+    discover_feed_url(
+      "https://site.example/",
+      paste0(
+        "<base href='https://b\u00fccher.example/'>",
+        "<link type='application/rss+xml' href='/feed' title='One'>",
+        "<link type='application/rss+xml' href='//b\u00fccher.example/feed' title='Two'>"
+      )
+    ),
+    ascii
+  )
+})
+
+testthat::test_that("either host spelling retains the Reader's Subscription", {
+  local_web(function(req) {
+    httr2::response(
+      200L,
+      req$url,
+      body = charToRaw(
+        "<rss><channel><title>Books</title><item><guid>one</guid><title>New</title></item></channel></rss>"
+      )
+    )
+  })
+  unicode <- find_feed("b\u00fccher.example/rss")
+  testthat::expect_identical(
+    find_feed("b\u00fccher\u3002example/rss")$feed$feed_id,
+    unicode$feed$feed_id
+  )
+  ascii <- find_feed("xn--bcher-kva.example/rss")
+  testthat::expect_identical(
+    unicode$feed$feed_url,
+    "https://xn--bcher-kva.example/rss"
+  )
+  testthat::expect_identical(unicode$feed$feed_id, ascii$feed$feed_id)
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    first <- add_found_feed(store, "reader", unicode)
+    store_rename_feed(store, "reader", first$feed_id, "My books")
+    second <- add_found_feed(store, "reader", ascii)
+    testthat::expect_identical(first$feed_id, second$feed_id)
+    saved <- store_list_feeds(store, "reader")
+    testthat::expect_identical(
+      saved$title[saved$feed_id == first$feed_id],
+      "My books"
+    )
+  }
+})

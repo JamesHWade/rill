@@ -56,7 +56,7 @@ feed_addresses <- function(address) {
   # An email address would otherwise look like a site with a user name.
   if (
     grepl("[[:space:]]|^([a-z]+://)?[^/]*@", address, ignore.case = TRUE) ||
-      !grepl(".", address, fixed = TRUE)
+      !grepl("[.\u3002\uff0e\uff61]", address)
   ) {
     cli::cli_abort(
       "Enter the address of a feed or website, such as {.val example.com}.",
@@ -72,11 +72,11 @@ advertised_feeds <- function(page_url, html) {
   }
   document <- read_markup(html, as_html = TRUE)
   base_url <- xml_first_attr(document, "//base[@href]", "href")
-  base_url <- xml2::url_absolute(base_url %||% page_url, page_url)
+  base_url <- public_absolute_url(base_url %||% page_url, page_url)
   links <- xml2::xml_find_all(document, "//link[@href and @type]")
   feeds <- data.frame(
     title = trimws(xml2::xml_attr(links, "title", default = "")),
-    url = xml2::url_absolute(trimws(xml2::xml_attr(links, "href")), base_url)
+    url = public_absolute_url(trimws(xml2::xml_attr(links, "href")), base_url)
   )
   type <- tolower(xml2::xml_attr(links, "type"))
   feeds <- feeds[
@@ -84,6 +84,7 @@ advertised_feeds <- function(page_url, html) {
       # WordPress also advertises its API as JSON.
       (grepl("application/json", type) & grepl("feed[^/]*[.]json", feeds$url)),
   ]
+  feeds <- feeds[!is.na(feeds$url), ]
   comments <- grepl(
     "comments? (feed|rss|atom)|/comments/|feed=comments",
     paste(feeds$title, feeds$url),

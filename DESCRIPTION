@@ -13,6 +13,7 @@ License: MIT + file LICENSE
 Depends:
     R (>= 4.3.0)
 Imports:
+    adaR (>= 0.4.0),
     brand.yml,
     bslib (>= 0.12.0),
     bsicons,

@@ -208,3 +208,80 @@ testthat::test_that("retries only honour short Retry-After waits", {
     FALSE
   )
 })
+
+testthat::test_that("internationalized hosts use the same spelling at every hop", {
+  target <- "https://xn--bcher-kva.example:8080/a%2Fb?x=%26&x=2"
+  unicode <- "https://B\u00dcCHER.example:8080/a%2Fb?x=%26&x=2"
+  local_web(
+    function(req) {
+      if (identical(req$url, "https://site.example/feed")) {
+        return(redirect(req, unicode))
+      }
+      testthat::expect_identical(req$url, target)
+      testthat::expect_identical(
+        req$options$resolve,
+        "xn--bcher-kva.example:8080:93.184.216.34"
+      )
+      testthat::expect_identical(req$options$proxy, "")
+      httr2::response(200L, req$url, body = charToRaw("feed"))
+    },
+    addresses = function(host) {
+      testthat::expect_contains(
+        c("site.example", "xn--bcher-kva.example"),
+        host
+      )
+      "93.184.216.34"
+    }
+  )
+  results <- fetch_public(c(unicode, target, "https://site.example/feed"))
+  testthat::expect_identical(vapply(results, `[[`, "", "url"), rep(target, 3L))
+  testthat::expect_identical(
+    results[[3L]]$moved_from,
+    "https://site.example/feed"
+  )
+})
+
+testthat::test_that("a refused request cannot shift other Feed identities", {
+  local_web(
+    \(req) httr2::response(200L, req$url, body = charToRaw(req$url)),
+    addresses = \(host) {
+      if (host == "private.example") "10.0.0.1" else "93.184.216.34"
+    }
+  )
+  refused <- "https://private.example/feed"
+  unicode <- "https://b\u00fccher.example/feed"
+  ascii <- "https://xn--bcher-kva.example/feed"
+  other <- "https://site.example/feed"
+  for (before in list(refused, c(refused, other))) {
+    results <- fetch_public(c(before, unicode, ascii))
+    testthat::expect_s3_class(results[[1L]], "rill_url_invalid")
+    testthat::expect_identical(
+      vapply(results[-1L], `[[`, "", "url"),
+      c(before[-1L], ascii, ascii)
+    )
+  }
+})
+
+testthat::test_that("IDNA conversion precedes local address and DNS checks", {
+  local_web(\(req) stop("No connection should be made"), addresses = \(host) {
+    c("93.184.216.34", "10.0.0.1")
+  })
+  for (address in c(
+    "https://\uff11\uff12\uff17.0.0.1/feed",
+    "https://abc.\uff4c\uff4f\uff43\uff41\uff4c/feed",
+    "https://b\u00fccher.localhost/feed",
+    "https://xn--a.example/feed",
+    "https://a\u200db.example/feed",
+    "https://b\u00fccher..example/feed",
+    paste0("https://", strrep("\u00fc", 70), ".example/")
+  )) {
+    testthat::expect_error(
+      validate_public_http_url(address),
+      class = "rill_url_invalid"
+    )
+  }
+  testthat::expect_error(
+    public_destination("https://b\u00fccher.example/feed"),
+    class = "rill_url_invalid"
+  )
+})

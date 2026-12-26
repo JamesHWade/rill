@@ -18,7 +18,12 @@ validate_public_http_url <- function(url) {
       class = "rill_url_invalid"
     )
   }
-  host <- tolower(parsed$hostname %||% "")
+  host <- parsed$hostname %||% ""
+  idn <- international_host(host)
+  if (idn) {
+    host <- ascii_host(host)
+  }
+  host <- tolower(host)
   scheme <- tolower(parsed$scheme %||% "")
 
   if (!scheme %in% c("http", "https") || !nzchar(host)) {
@@ -47,7 +52,72 @@ validate_public_http_url <- function(url) {
       class = "rill_url_invalid"
     )
   }
+  if (idn) {
+    # Rebuilding from decoded path/query fields would change escaped separators.
+    return(curl::curl_modify_url(trimws(url), host = host))
+  }
   httr2::url_build(parsed)
+}
+
+international_host <- function(host) {
+  grepl("[^[:ascii:]]|(^|\\.)xn--", host, ignore.case = TRUE, perl = TRUE)
+}
+
+# Give the IDNA implementation only the host that curl will connect to.
+# adaR's hostname getter decodes Punycode. Its href carries the ASCII spelling.
+ascii_host <- function(host) {
+  url <- paste0("https://", host, "/")
+  href <- adaR::ada_get_href(url, decode = FALSE)
+  valid <- !is.na(href) && grepl("^https://[a-z0-9.-]+/$", href)
+  if (valid) {
+    ascii <- sub("^https://(.+)/$", "\\1", href)
+    labels <- strsplit(ascii, ".", fixed = TRUE)[[1L]]
+    # Invalid A-labels may be returned unchanged by a URL parser.
+    decoded <- adaR::ada_get_hostname(href)
+    valid <- nchar(ascii) <= 253L &&
+      !endsWith(ascii, ".") &&
+      all(grepl("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", labels)) &&
+      !is.na(decoded) &&
+      !grepl("(^|\\.)xn--", decoded, ignore.case = TRUE)
+  }
+  if (!valid) {
+    cli::cli_abort(
+      "This internationalized host name is invalid.",
+      class = "rill_url_invalid"
+    )
+  }
+  ascii
+}
+
+# xml2 can't resolve a Unicode authority. Resolve it before discovery or a
+# redirect, then let the usual destination checks run on every new request.
+public_absolute_url <- function(url, base) {
+  vapply(
+    url,
+    function(value) {
+      if (is.na(value) || !grepl("[^[:ascii:]]", value, perl = TRUE)) {
+        return(xml2::url_absolute(value, base))
+      }
+      tryCatch(
+        {
+          target <- curl::curl_parse_url(
+            value,
+            baseurl = base,
+            decode = FALSE,
+            params = FALSE
+          )
+          if (international_host(target$host)) {
+            curl::curl_modify_url(target$url, host = ascii_host(target$host))
+          } else {
+            target$url
+          }
+        },
+        error = \(error) NA_character_
+      )
+    },
+    character(1),
+    USE.NAMES = FALSE
+  )
 }
 
 public_ipv4 <- function(address) {
@@ -209,12 +279,25 @@ fetch_public <- function(
     })
     refused <- vapply(requests, inherits, logical(1), "error")
     results[pending[refused]] <- requests[refused]
-    responses <- perform_public(requests[!refused])
+    requests <- requests[!refused]
+    responses <- perform_public(requests)
     requested <- pending[!refused]
     pending <- integer()
     for (position in seq_along(requested)) {
       index <- requested[[position]]
       response <- responses[[position]]
+      # Use the spelling that was checked for the Feed's identity and aliases,
+      # without renaming existing ASCII Feeds when curl adjusts the path.
+      sent <- requests[[position]]$url
+      if (
+        !settled[[index]] &&
+          !identical(sent, current[[index]]) &&
+          international_host(
+            httr2::url_parse(trimws(current[[index]]))$hostname
+          )
+      ) {
+        permanent[[index]][length(permanent[[index]])] <- sent
+      }
       location <- redirect_location(response)
       if (is.null(location)) {
         results[[index]] <- public_result(
@@ -257,7 +340,7 @@ redirect_location <- function(response) {
   if (is.null(location)) {
     return(NULL)
   }
-  xml2::url_absolute(location, httr2::resp_url(response))
+  public_absolute_url(location, httr2::resp_url(response))
 }
 
 public_result <- function(response, permanent, max_bytes) {
