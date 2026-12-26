@@ -387,6 +387,37 @@ testthat::test_that("a question continues the conversation about its Document", 
   testthat::expect_identical(moved$new_conversation, TRUE)
 })
 
+testthat::test_that("truncated replies alone do not signal a provider change", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  reader <- config$actor_id
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  fakes <- local_fake_reader_agents()
+  ask <- function(key) {
+    asked <- ask_rill(
+      store,
+      config,
+      reader,
+      "session",
+      store$memory$documents[[1L]],
+      "Why?",
+      key
+    )
+    testthat::expect_length(asked$run$pinned_inputs$history_run_ids, 0L)
+    fakes$latest()$say("Because")
+    fakes$latest()$end(finish_reason = "max_tokens")
+    wait_until(asked$live$ended)
+    asked$new_conversation
+  }
+  testthat::expect_identical(ask("first"), FALSE)
+  testthat::expect_identical(ask("second"), FALSE)
+  config$agent_model <- "anthropic/another-model"
+  allow_test_questions(store, config)
+  testthat::expect_identical(ask("moved"), TRUE)
+  testthat::expect_identical(ask("same"), FALSE)
+})
+
 testthat::test_that("Retry requires every original exchange in order", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
@@ -409,6 +440,9 @@ testthat::test_that("Retry requires every original exchange in order", {
       )
       if (key == "failed") {
         fakes$latest()$fail()
+      } else if (key == "cut-off") {
+        fakes$latest()$say("The missing number is")
+        fakes$latest()$end(finish_reason = "max_tokens")
       } else {
         fakes$latest()$say(key)
         fakes$latest()$end()
@@ -423,13 +457,29 @@ testthat::test_that("Retry requires every original exchange in order", {
       list(first$run_id)
     )
     other <- ask("other", documents[[2L]])
+    partial <- ask("cut-off")
+    testthat::expect_identical(partial$terminal_reason, "max_tokens")
+    testthat::expect_match(
+      answer_message(partial, documents[[1L]]),
+      "Partial answer"
+    )
     failed <- ask("failed")
+    testthat::expect_identical(
+      vapply(fakes$latest()$turns, \(turn) turn@text, ""),
+      c("Why?", "first", "Why?", "second")
+    )
     testthat::expect_identical(
       unlist(failed$pinned_inputs$history_run_ids),
       c(first$run_id, second$run_id)
     )
     agents <- length(fakes$agents)
-    for (id in c("unavailable", other$run_id, failed$run_id, first$run_id)) {
+    for (id in c(
+      "unavailable",
+      other$run_id,
+      failed$run_id,
+      first$run_id,
+      partial$run_id
+    )) {
       changed <- failed
       changed$pinned_inputs$history_run_ids[[2L]] <- id
       testthat::expect_error(
@@ -467,6 +517,18 @@ testthat::test_that("a long conversation sends only its latest part", {
     "c"
   )
   testthat::expect_identical(ids(list(exchange("a", 50000))), character())
+  testthat::expect_identical(
+    question_context_changed(list(exchange("a", 50000)), now),
+    FALSE
+  )
+  memory <- exchange("a", 1)
+  memory$pinned_inputs$reader_memory <- list("fact")
+  testthat::expect_identical(question_context_changed(list(memory), now), TRUE)
+  cut <- exchange("cut", 50000)
+  cut$terminal_reason <- "max_tokens"
+  testthat::expect_identical(ids(list(exchange("a", 1), cut)), "a")
+  cut$pinned_inputs$data_destination_id <- "there"
+  testthat::expect_identical(ids(list(exchange("a", 1), cut)), character())
 })
 
 testthat::test_that("an agent that can't be set up leaves a failed run behind", {

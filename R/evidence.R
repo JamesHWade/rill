@@ -483,18 +483,30 @@ verified_answer <- function(run, document) {
   run
 }
 
-# A finished answer as the chat shows it.
+answer_is_partial <- function(run) {
+  identical(run$terminal_reason, "max_tokens")
+}
+
+# Keep the warning with the text when a newer question replaces the status.
+answer_labeled_text <- function(run, text) {
+  if (answer_is_partial(run)) paste0("Partial answer\n\n", text) else text
+}
+
+# A saved answer as the chat shows it.
 answer_message <- function(run, document = NULL) {
   if (!store_scalar_string(run$response_text)) {
     return("*No answer.*")
   }
   run <- verified_answer(run, document)
   paste0(
-    answer_markdown(
-      run$response_text,
-      run$evidence,
-      document = document,
-      show_gaps = TRUE
+    answer_labeled_text(
+      run,
+      answer_markdown(
+        run$response_text,
+        run$evidence,
+        document = document,
+        show_gaps = TRUE
+      )
     ),
     if (!length(run$evidence)) "\n\n*No passage cited.*"
   )

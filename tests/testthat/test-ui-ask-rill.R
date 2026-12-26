@@ -27,3 +27,14 @@ testthat::test_that("a copied answer has no citation markers", {
     "It says so. It does."
   )
 })
+
+testthat::test_that("a copied partial answer keeps its warning", {
+  button <- copy_answer_ui(list(
+    terminal_reason = "max_tokens",
+    response_text = "It starts in"
+  ))
+  testthat::expect_identical(
+    button$attribs[["data-answer"]],
+    "Partial answer\n\nIt starts in"
+  )
+})
