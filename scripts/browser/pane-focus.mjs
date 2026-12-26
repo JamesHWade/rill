@@ -269,6 +269,19 @@ async function skipLinks(width) {
   await skip(stories, '.story-card');
   assert.equal(await article.getAttribute('data-document-id'), id);
   assert.equal(await page.locator('.tiptap').textContent(), 'An unsent draft');
+  if (width === 1440) {
+    const later = page.locator('.story-card').nth(22);
+    const selected = await later.getAttribute('data-entry-id');
+    await later.click();
+    await page.waitForFunction(entry =>
+      window.rillUiAudit().selectedEntryId === entry, selected);
+    await settled(page);
+    const list = page.locator('.story-list');
+    await list.evaluate(el => el.scrollTop = 0);
+    await skip(stories, '.story-card');
+    assert.equal(await list.evaluate(el => el.scrollTop), 0);
+    assert.equal(await article.getAttribute('data-entry-id'), selected);
+  }
   await page.goto(url);
   await page.locator('#rill-orientation').waitFor();
   await skip(stories, '.story-card');
