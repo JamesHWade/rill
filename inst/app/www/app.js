@@ -519,7 +519,7 @@
       let card =
         document.querySelector(selector) || document.querySelector(".story-card");
       const list = keepPlace && card?.closest(".story-list");
-      if (list && list.scrollTop > 0) {
+      if (list) {
         const bounds = list.getBoundingClientRect();
         const visible = element => {
           const box = element.getBoundingClientRect();
