@@ -315,7 +315,9 @@ rill_agent_system_prompt <- function(document, memory = FALSE) {
       ),
       paste(
         "- Keep what the story says apart from what you make of it. Say \"The",
-        "story says\" for the first and \"My reading\" for the second."
+        "story says\" for the first and \"My reading\" for the second.",
+        "Cite each sentence in either case. A quotation alone does not prove",
+        "your interpretation. If a passage repeats, quote more surrounding words."
       ),
       paste(
         "- If the story doesn't answer the question, say so. Don't fill the gap",

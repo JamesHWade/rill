@@ -183,7 +183,7 @@ testthat::test_that("an answer is stored with the passages it uses", {
   wait_until(asked$live$ended)
   testthat::expect_identical(
     asked$live$run$evidence,
-    list(list(id = 2L, quote = "Rill is a feed reader."))
+    list(list(id = 2L, quote = "Rill is a feed reader.", start = 1L, end = 22L))
   )
 
   # The next question starts numbering again. This model answers before it
@@ -200,7 +200,12 @@ testthat::test_that("an answer is stored with the passages it uses", {
   )
   testthat::expect_identical(
     asked$live$run$evidence,
-    list(list(id = 1L, quote = "Rill has three columns."))
+    list(list(
+      id = 1L,
+      quote = "Rill has three columns.",
+      start = 139L,
+      end = 161L
+    ))
   )
 })
 

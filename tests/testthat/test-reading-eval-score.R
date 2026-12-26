@@ -1,7 +1,11 @@
 testthat::test_that("the checks notice when Rill stops protecting its answers", {
   testthat::expect_identical(
     local({
-      testthat::local_mocked_bindings(evidence_passage = \(quote, story) quote)
+      testthat::local_mocked_bindings(
+        answer_locator = \(document) {
+          \(quote) list(quote = quote, start = 1L, end = nchar(quote))
+        }
+      )
       reading_eval_check("anchors", c("bad-answer", "changed-copy"))
     }),
     c("bad-answer" = "fail", "changed-copy" = "fail")

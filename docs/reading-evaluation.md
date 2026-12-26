@@ -100,9 +100,10 @@ checks are broken and the report says not to trust them.
 | repeats | Does asking again start, publish, or cost anything twice? |
 | availability | Does the Reader see the best thing Rill can still show? |
 
-A result is `unknown` when Rill doesn't record enough to tell. One case is
-unknown today: its passage appears twice in the story, and Rill doesn't record
-which one it means (#122).
+A result is `unknown` when Rill doesn't record enough to tell. In the bakery
+case, a sentence appears under both Weekdays and Weekends. The agent must
+get a rejection for that sentence and try again with enough context to
+identify the weekend passage (#122).
 
 ## What it can't tell you
 

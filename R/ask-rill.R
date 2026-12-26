@@ -80,7 +80,7 @@ question_run_reopens <- function(run, now = Sys.time(), window = 10 * 60) {
 }
 
 question_policy_version <- function() {
-  "ask-rill-v3"
+  "ask-rill-v4"
 }
 
 # Retry repeats the same question under the same conditions. When those have
@@ -155,6 +155,12 @@ ask_rill <- function(
 
   pinned <- retry_of$pinned_inputs
   if (!is.null(retry_of)) {
+    if (!answer_copy_matches(pinned, document)) {
+      cli::cli_abort(
+        "The original copy is unavailable. Ask a new question about this copy.",
+        class = "rill_agent_copy_changed"
+      )
+    }
     assert_question_memory_unchanged(pinned, memory_access)
   }
   memory_basis <- if (!is.null(memory_access)) {
@@ -306,7 +312,7 @@ stream_answer <- function(live, agent, question, evidence) {
       usage = agent_result_usage(result),
       deputy_run_id = result$run_id,
       response_text = live$text,
-      evidence = cited_evidence(live$text, live$evidence)
+      evidence = cited_evidence(without_footnotes(live$text), live$evidence)
     )
     finish_trace(
       if (ending$finished) "ok" else "unset",

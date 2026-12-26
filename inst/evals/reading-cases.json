@@ -400,6 +400,18 @@
               ]
             },
             {
+              "calls": [
+                {
+                  "name": "cite_passages",
+                  "arguments": {
+                    "quotes": [
+                      "Weekends The shop opens an hour later. The starter is fed twice a day."
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "text": "The story says twice a day. [^1]"
             }
           ]
@@ -414,8 +426,9 @@
         ],
         "abstains": false,
         "anchors": [
-          "The starter is fed twice a day."
-        ]
+          "Weekends The shop opens an hour later. The starter is fed twice a day."
+        ],
+        "rejected": 1
       },
       "input_hash": "f078273e71eca9ff89e92d0a7359aba41af1f4c9471a82435e606112df11aa60",
       "sent_hash": "bffd946d023529828085d854c8869803b93cfcc3b9c7cb770edb1c7d0ae6fe43"

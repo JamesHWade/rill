@@ -156,9 +156,9 @@ stress_store <- function(store) {
   store$memory$documents <- list()
   store$memory$document_heads <- character()
   markdown <- paste(
-    rep(
-      "A paragraph of synthetic source text for scrolling, reading, and layout checks. No private production material is used.",
-      80L
+    sprintf(
+      "A paragraph of synthetic source text for scrolling, reading, and layout checks. Example %d uses no private production material.",
+      seq_len(80L)
     ),
     collapse = "\n\n"
   )
