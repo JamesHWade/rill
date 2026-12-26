@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Feed copies with an audio or video player now say what you can play. About this copy explains where the recording comes from and what Ask Rill can read (#161).
+
 * Find out why an answer or an Orientation went wrong. Set `RILL_RUN_RECORDS_DAYS` on your own computer, and Rill keeps each step of a run there for that many days. It's off by default, and hosted apps refuse it.
 
 * A site that keeps answering "try again now" no longer holds up a feed check. Rill asks once more after a short pause, records the failure, and goes on to your other feeds.

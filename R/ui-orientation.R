@@ -586,7 +586,8 @@ orientation_card_ui <- function(card, candidate, index, orientation) {
   document <- candidate$document
   entry <- candidate$entry
   original_source_url <- rill_document_original_source_url(document)
-  copy <- reading_copy_label(document)
+  player <- feed_copy_player(document)
+  copy <- reading_copy_label(document, player)
   title <- document$title %||% entry$title
   select <- sprintf(
     "rillSelectEntry(%s, %d, 'orientation', %s)",
@@ -686,7 +687,7 @@ orientation_card_ui <- function(card, candidate, index, orientation) {
             )
           ),
           shiny::tags$dt("Limitations"),
-          shiny::tags$dd(rill_document_limitations(document))
+          shiny::tags$dd(rill_document_limitations(document, player))
         )
       )
     ),

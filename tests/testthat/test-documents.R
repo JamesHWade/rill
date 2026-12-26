@@ -40,6 +40,34 @@ testthat::test_that("Document limitations describe each acquisition method", {
   testthat::expect_identical(actual, expected)
 })
 
+testthat::test_that("only rendered players change a Feed copy's limitations", {
+  copy <- \(markdown) {
+    list(acquisition_method = "feed_fallback", markdown = markdown)
+  }
+  video <- "<video controls><source src='https://cdn.example/video.mp4'></video>"
+  audio <- "<audio controls src='https://cdn.example/episode.mp3'></audio>"
+  embed <- "<iframe src='https://www.youtube.com/embed/abcdefghijk'></iframe>"
+  testthat::expect_identical(feed_copy_player(copy(video)), "Video player")
+  testthat::expect_identical(feed_copy_player(copy(embed)), "Video player")
+  testthat::expect_identical(
+    feed_copy_player(copy(paste0(audio, video))),
+    "Audio and video players"
+  )
+  for (text in c(
+    "An ordinary excerpt.",
+    paste0("`", audio, "`"),
+    "<audio controls></audio>",
+    "<iframe src='https://example.com/unsupported'></iframe>"
+  )) {
+    testthat::expect_null(feed_copy_player(copy(text)))
+    testthat::expect_match(rill_document_limitations(copy(text)), "excerpt")
+  }
+  testthat::expect_null(feed_copy_player(list(
+    acquisition_method = "web_extraction",
+    markdown = video
+  )))
+})
+
 testthat::test_that("Document ownership matches its acquisition method", {
   testthat::expect_error(
     new_rill_document(

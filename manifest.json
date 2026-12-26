@@ -2895,7 +2895,7 @@
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
     },
     "R/documents.R": {
-      "checksum": "5dcf49da675db48e2493adc1bad1f409"
+      "checksum": "3ba2094fe2045b04e84ff87b013a5880"
     },
     "R/feed-refresh.R": {
       "checksum": "4b4e2de8a81e4737aaa7f9a2908590b5"
@@ -3006,13 +3006,13 @@
       "checksum": "0b3a46cdb3730c072f35b5034e563353"
     },
     "R/ui-orientation.R": {
-      "checksum": "d18dc997e11fbf463e378f5d6068c118"
+      "checksum": "46b904892478e4a542284ad3ef7a0437"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
     },
     "R/ui-reader.R": {
-      "checksum": "dcef565b92354e5a072918d04c15e9a3"
+      "checksum": "9406eb37ab6c1fd74bf8d55c6873286b"
     },
     "R/ui-shell.R": {
       "checksum": "05ec8d5a9ede3aef507ec72ac0e34181"
