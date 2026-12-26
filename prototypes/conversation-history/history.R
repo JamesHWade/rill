@@ -1,31 +1,60 @@
-# A single completed exchange per Conversation. The index never receives a
-# Deputy client. It holds a reference to an existing Run, not another transcript.
-history_exchange <- function(store, reader, run_id) {
-  if (!identical(store_resolve_reader(store, reader)$status, "active")) {
-    return(NULL)
-  }
-  run <- store_get_agent_run(store, reader, run_id)
+# The index holds ordered Run IDs. Rebuild the entire visible sequence or
+# refuse it. Never drop an inaccessible exchange and join the two sides.
+history_turns <- function(store, reader, ids) {
   if (
-    !identical(run$kind, "question") ||
-      !identical(run$status, "completed") ||
-      !identical(run$terminal_reason, "complete") ||
-      !store_scalar_string(run$pinned_inputs$question) ||
-      !store_scalar_string(run$response_text)
+    !is.character(ids) ||
+      !length(ids) ||
+      anyNA(ids) ||
+      anyDuplicated(ids) > 0L ||
+      !identical(store_resolve_reader(store, reader)$status, "active")
   ) {
     return(NULL)
   }
-  document <- store_get_document_by_id(
-    store,
-    reader,
-    run$pinned_inputs$document_id
-  )
-  if (!answer_copy_matches(run$pinned_inputs, document)) {
-    return(NULL)
+  document <- NULL
+  turns <- list()
+  previous <- list()
+  for (id in ids) {
+    run <- store_get_agent_run(store, reader, id)
+    pinned <- run$pinned_inputs
+    if (
+      !identical(run$kind, "question") ||
+        !identical(run$status, "completed") ||
+        !identical(run$terminal_reason, "complete") ||
+        !store_scalar_string(pinned$question) ||
+        !store_scalar_string(run$response_text) ||
+        !store_scalar_string(pinned$document_id) ||
+        !is.list(pinned$history_run_ids)
+    ) {
+      return(NULL)
+    }
+    if (is.null(document)) {
+      document <- store_get_document_by_id(store, reader, pinned$document_id)
+    }
+    # A long question can pin only a suffix. It must lead up to the
+    # previous answer, on this copy, with the same destination and memory.
+    prior <- as.character(unlist(pinned$history_run_ids))
+    expected <- question_history(previous, pinned)
+    if (
+      !answer_copy_matches(pinned, document) ||
+        (length(previous) > 0L && !length(prior)) ||
+        length(prior) > length(expected) ||
+        !identical(
+          prior,
+          utils::tail(vapply(expected, `[[`, "", "run_id"), length(prior))
+        )
+    ) {
+      return(NULL)
+    }
+    turns <- c(
+      turns,
+      list(
+        ellmer::UserTurn(pinned$question),
+        ellmer::AssistantTurn(answer_message(run, document))
+      )
+    )
+    previous <- c(previous, list(run))
   }
-  list(
-    ellmer::UserTurn(run$pinned_inputs$question),
-    ellmer::AssistantTurn(answer_message(run, document))
-  )
+  turns
 }
 
 # Only the disposable test schema has this table. Keep a unique key for both
@@ -37,9 +66,10 @@ history_index_init <- function(store) {
       store$pool,
       paste(
         "CREATE TABLE prototype_history (",
-        "reader_id text NOT NULL, id text NOT NULL, run_id text NOT NULL,",
+        "reader_id text NOT NULL, id text NOT NULL, run_ids jsonb NOT NULL,",
+        "root_id text GENERATED ALWAYS AS (run_ids->>0) STORED NOT NULL,",
         "title text, created_at text NOT NULL, updated_at text NOT NULL,",
-        "PRIMARY KEY (reader_id, id), UNIQUE (reader_id, run_id))"
+        "PRIMARY KEY (reader_id, id), UNIQUE (reader_id, root_id))"
       )
     )
   } else {
@@ -54,12 +84,19 @@ history_index <- function(store, reader) {
   rows <- DBI::dbGetQuery(
     store$pool,
     paste(
-      "SELECT id, run_id, title, created_at, updated_at FROM prototype_history",
+      "SELECT id, run_ids::text, title, created_at, updated_at FROM prototype_history",
       "WHERE reader_id = $1 ORDER BY created_at DESC"
     ),
     params = list(reader)
   )
-  stats::setNames(lapply(seq_len(nrow(rows)), \(i) as.list(rows[i, ])), rows$id)
+  stats::setNames(
+    lapply(seq_len(nrow(rows)), function(i) {
+      item <- as.list(rows[i, ])
+      item$run_ids <- jsonlite::fromJSON(item$run_ids)
+      item
+    }),
+    rows$id
+  )
 }
 
 history_index_put <- function(store, reader, item, previous = NULL) {
@@ -68,30 +105,35 @@ history_index_put <- function(store, reader, item, previous = NULL) {
     if (is.null(previous)) {
       if (
         !is.null(old[[item$id]]) ||
-          item$run_id %in% vapply(old, `[[`, "", "run_id")
+          item$run_ids[[1L]] %in% vapply(old, \(x) x$run_ids[[1L]], "")
       ) {
         return(FALSE)
       }
     } else if (
-      !identical(old[[item$id]]$title, previous) ||
-        !identical(old[[item$id]]$run_id, item$run_id)
+      !identical(old[[item$id]]$title, previous$title) ||
+        !identical(old[[item$id]]$run_ids, previous$run_ids)
     ) {
       return(FALSE)
     }
     store$memory$history[[reader]][[item$id]] <- item
     return(TRUE)
   }
-  # An implicit save can only insert. A rename must still see the title
-  # that this tab opened. A deleted title cannot match.
-  params <- list(reader, item$id, item$run_id, item$title, item$updated_at)
+  # Both the title and the ordered IDs must still match this tab's view.
+  params <- list(
+    reader,
+    item$id,
+    agent_run_json(as.list(item$run_ids)),
+    item$title,
+    item$updated_at
+  )
   if (is.null(previous)) {
     return(
       DBI::dbExecute(
         store$pool,
         paste(
           "INSERT INTO prototype_history",
-          "(reader_id, id, run_id, title, updated_at, created_at)",
-          "VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING"
+          "(reader_id, id, run_ids, title, updated_at, created_at)",
+          "VALUES ($1,$2,$3::jsonb,$4,$5,$6) ON CONFLICT DO NOTHING"
         ),
         params = c(params, list(item$created_at))
       ) ==
@@ -101,10 +143,13 @@ history_index_put <- function(store, reader, item, previous = NULL) {
   DBI::dbExecute(
     store$pool,
     paste(
-      "UPDATE prototype_history SET title = $4, updated_at = $5",
-      "WHERE reader_id = $1 AND id = $2 AND run_id = $3 AND title = $6"
+      "UPDATE prototype_history SET run_ids = $3::jsonb, title = $4, updated_at = $5",
+      "WHERE reader_id = $1 AND id = $2 AND run_ids = $6::jsonb AND title = $7"
     ),
-    params = c(params, list(previous))
+    params = c(
+      params,
+      list(agent_run_json(as.list(previous$run_ids)), previous$title)
+    )
   ) ==
     1L
 }
@@ -121,13 +166,13 @@ history_index_delete <- function(store, reader, id) {
   }
 }
 
-# Rebuild the two shinychat 0.5.1 nodes from authorized, visible text only.
+# Rebuild linear shinychat 0.5.1 nodes from authorized, visible text only.
 # Never replay an arbitrary serialized turn or saved UI payload.
 history_record <- function(store, reader, item) {
   if (is.null(item) || is.na(item$title)) {
     return(NULL)
   }
-  turns <- history_exchange(store, reader, item$run_id)
+  turns <- history_turns(store, reader, item$run_ids)
   if (is.null(turns)) {
     return(NULL)
   }
@@ -140,19 +185,24 @@ history_record <- function(store, reader, item) {
       ui = NULL
     )
   }
+  keys <- sprintf("n_%04d", seq_along(turns))
+  nodes <- lapply(seq_along(turns), function(i) {
+    node(
+      turns[[i]],
+      if (i > 1L) keys[[i - 1L]],
+      if (i < length(keys)) keys[[i + 1L]]
+    )
+  })
   list(
     schema_version = 1L,
     id = item$id,
     title = item$title,
-    response_count = 1L,
+    response_count = length(item$run_ids),
     created_at = item$created_at,
     updated_at = item$updated_at,
-    nodes = list(
-      n_0001 = node(turns[[1L]], child = "n_0002"),
-      n_0002 = node(turns[[2L]], parent = "n_0001")
-    ),
-    current_leaf = "n_0002",
-    values = list(run_id = item$run_id)
+    nodes = stats::setNames(nodes, keys),
+    current_leaf = utils::tail(keys, 1L),
+    values = list(run_ids = item$run_ids)
   )
 }
 
@@ -171,7 +221,7 @@ history_backend <- function(store, reader) {
         items <- Filter(
           function(item) {
             !is.na(item$title) &&
-              !is.null(history_exchange(store, reader, item$run_id))
+              !is.null(history_turns(store, reader, item$run_ids))
           },
           history_index(store, reader)
         )
@@ -181,7 +231,7 @@ history_backend <- function(store, reader) {
             title = item$title,
             created_at = item$created_at,
             updated_at = item$updated_at,
-            response_count = 1L,
+            response_count = length(item$run_ids),
             size_bytes = as.double(nchar(canonical_json(item), type = "bytes"))
           )
         }))
@@ -194,38 +244,44 @@ history_backend <- function(store, reader) {
             history_index(store, reader)[[id]]
           )
           if (!is.null(record)) {
-            seen[[id]] <- record$title
+            seen[[id]] <- list(
+              title = record$title,
+              run_ids = record$values$run_ids
+            )
           }
           record
         }
       },
       put = function(partition, record) {
-        run_id <- record$values$run_id
+        ids <- record$values$run_ids
         if (
           !authorized(partition) ||
             !identical(record$schema_version, 1L) ||
-            !store_scalar_string(run_id) ||
+            !is.character(ids) ||
+            !length(ids) ||
             !store_scalar_string(record$id) ||
             !store_scalar_string(record$title)
         ) {
           return(invisible(NULL))
         }
         previous <- seen[[record$id]]
-        if (
-          !is.null(previous) &&
-            (!identical(record$title_source, "user") ||
-              identical(previous, record$title))
-        ) {
+        adding <- length(ids) == length(previous$run_ids) + 1L &&
+          identical(utils::head(ids, -1L), previous$run_ids %||% character()) &&
+          (is.null(previous) || identical(record$title, previous$title))
+        renaming <- identical(record$title_source, "user") &&
+          identical(previous$run_ids, ids) &&
+          !identical(previous$title, record$title)
+        if (!adding && !renaming) {
           return(invisible(NULL))
         }
         saved <- store_with_agent_run_reader_lock(store, reader, function(tx) {
-          turns <- history_exchange(tx, reader, run_id)
+          turns <- history_turns(tx, reader, ids)
           actual <- unlist(
             lapply(record$nodes, `[[`, "turns"),
             recursive = FALSE
           )
           if (
-            length(turns) == 2L &&
+            length(turns) == 2L * length(ids) &&
               identical(unname(actual), lapply(turns, ellmer::contents_record))
           ) {
             history_index_put(
@@ -233,7 +289,7 @@ history_backend <- function(store, reader) {
               reader,
               list(
                 id = record$id,
-                run_id = run_id,
+                run_ids = ids,
                 title = record$title,
                 created_at = record$created_at,
                 updated_at = record$updated_at
@@ -243,7 +299,7 @@ history_backend <- function(store, reader) {
           }
         })
         if (isTRUE(saved)) {
-          seen[[record$id]] <- record$title
+          seen[[record$id]] <- list(title = record$title, run_ids = ids)
         }
         invisible(NULL)
       },
