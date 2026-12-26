@@ -253,6 +253,14 @@ reading_eval_ask <- function(case, index, earlier, store, config, watched) {
     run <- store_get_agent_run(store, reader_id, asked$run$run_id)
     answered <- identical(run$status, "completed")
     cut_short <- answered && !identical(run$terminal_reason, "complete")
+    # Evaluate the scripted reply and its original citations together, even
+    # if Rill removed a statement from the reader-visible answer.
+    output <- if (answered) asked$live$text %||% run$response_text
+    evidence <- if (answered && !is.null(asked$live$text)) {
+      cited_evidence(without_footnotes(output), asked$live$evidence)
+    } else {
+      run$evidence
+    }
     list(
       started = !is.null(asked$live),
       run = run,
@@ -264,11 +272,10 @@ reading_eval_ask <- function(case, index, earlier, store, config, watched) {
         "explanation"
       },
       explanation = if (cut_short || !answered) agent_run_explanation(run),
-      # Score the scripted model's own answer even when Rill has removed
-      # an unsupported statement before saving the reader-visible response.
-      output = if (answered) asked$live$text %||% run$response_text,
+      output = output,
+      evidence = evidence,
       passages = if (answered) {
-        lapply(run$evidence, function(passage) {
+        lapply(evidence, function(passage) {
           list(
             quote = passage$quote,
             document_id = run$pinned_inputs$document_id

@@ -220,6 +220,28 @@ testthat::test_that("literal checks use only the passages marked on this stateme
   }
 })
 
+testthat::test_that("one citation covers a complete multi-sentence quotation", {
+  passages <- list(list(
+    id = 1L,
+    quote = "It takes 18 minutes. Tickets cost $6.50."
+  ))
+  for (claim in c(
+    'The story says "It takes 18 minutes. Tickets cost $6.50." [^1]',
+    'The story says “It takes 18 minutes.\nTickets cost $6.50.” [^1]'
+  )) {
+    text <- paste(claim, "Ask at the dock.")
+    testthat::expect_identical(answer_checked_text(text, passages), text)
+    testthat::expect_identical(
+      answer_claim(answer_plain_text(claim)),
+      answer_unwrap(answer_plain_text(claim))
+    )
+    testthat::expect_identical(
+      answer_checked_text(sub("18", "81", text), passages),
+      paste(answer_unavailable(), "Ask at the dock.")
+    )
+  }
+})
+
 testthat::test_that("in a mixed answer, each statement stands on its own", {
   text <- paste(
     "The story says it opened. [^1] [^2] Tickets cost $6.50.",

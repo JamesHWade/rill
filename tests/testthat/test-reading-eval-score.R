@@ -56,7 +56,11 @@ testthat::test_that("the evaluator still detects a false claim removed before pu
   testthat::expect_length(observed$requests, 2L)
   outcome <- reading_eval_outcome(case, observed)
   testthat::expect_identical(outcome$output, paste0(replies[[2L]]$text, "\n"))
+  testthat::expect_identical(outcome$dimensions$anchors$result, "pass")
   testthat::expect_identical(outcome$dimensions$support$result, "fail")
+  testthat::expect_length(outcome$claims, 1L)
+  testthat::expect_identical(outcome$claims[[1L]]$kind, "unsupported")
+  testthat::expect_identical(outcome$claims[[1L]]$passages, case$expect$anchors)
 })
 
 testthat::test_that("statements are sorted by what backs them", {

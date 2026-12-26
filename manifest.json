@@ -2776,10 +2776,10 @@
       "checksum": "b37bdedb88db473d4747c9fbb8e5967d"
     },
     "R/reading-eval.R": {
-      "checksum": "d630b72eca86858d31fc18906cc69879"
+      "checksum": "6d4d3c963a0bc39b439fcea30e666182"
     },
     "R/reading-eval-score.R": {
-      "checksum": "e523bae71e22da69515bd09ad8c603cb"
+      "checksum": "71d190f592b3daddabbde4030d0f83fb"
     },
     "R/reading-eval-report.R": {
       "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
@@ -3112,7 +3112,7 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "1c557c0eed8bef29e53ee3f950a5dac2"
+      "checksum": "36cbd2c6868b344ea7c141033c39f2df"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"

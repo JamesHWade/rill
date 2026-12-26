@@ -175,9 +175,22 @@ answer_plain_text <- function(text) {
   trimws(gsub(" *\\[\\^[0-9]+\\]", "", without_footnotes(text), perl = TRUE))
 }
 
+answer_quotations <- function(text) {
+  gregexpr('"[^"]+"|\u201c[^\u201d]+\u201d', text, perl = TRUE)
+}
+
 # Keep trailing markers with their sentence, including "Point. [^1] [^2]".
 # Preserve the whitespace between statements so lists and paragraphs survive.
 answer_boundaries <- function(text) {
+  # Keep the spaces before markers such as “Point. [^1]” so the closing
+  # quote still ends the sentence. Mask other spaces without moving offsets.
+  quoted <- answer_quotations(text)
+  regmatches(text, quoted) <- list(gsub(
+    "\\s(?!\\s*[*_~]*\\[\\^)",
+    "x",
+    regmatches(text, quoted)[[1L]],
+    perl = TRUE
+  ))
   closing <- "[\"'\u2019\u201d)*_~]*+"
   marker <- "[ \t]*(?:\\r?\\n[ \t]*)?[*_~]*\\[\\^[0-9]+\\]"
   gregexpr(
@@ -252,7 +265,7 @@ answer_literals_match <- function(statement, passages) {
   if (!all(numbers(plain) %in% numbers(quotes))) {
     return(FALSE)
   }
-  quoted <- gregexpr('"[^"]+"|\u201c[^\u201d]+\u201d', plain, perl = TRUE)
+  quoted <- answer_quotations(plain)
   outside <- regmatches(plain, quoted, invert = TRUE)[[1L]]
   if (any(grepl('["\u201c\u201d]', outside))) {
     return(FALSE)
@@ -366,8 +379,7 @@ answer_claim <- function(text) {
   parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
   line <- answer_unwrap(utils::tail(parts, 1L))
   line <- sub("^\\s*([-+*>#]+|[0-9]+[.)])\\s+", "", line, perl = TRUE)
-  line <- trimws(gsub("[*_`]", "", line))
-  sub("^.*[.!?][\"'\u2019\u201d)]*\\s+(?=\\S)", "", line, perl = TRUE)
+  trimws(gsub("[*_`]", "", line))
 }
 
 # The chat treats an answer as untrusted and drops any button in it, so
