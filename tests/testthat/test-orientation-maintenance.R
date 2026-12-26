@@ -558,3 +558,188 @@ testthat::test_that("maintenance retains previous theme wording as untrusted dat
     fixed = TRUE
   )
 })
+
+testthat::test_that("one pre-entry check serves concurrent and later arrivals", {
+  reader <- "reader-1"
+  store <- local_orientation_backend_store("postgres", reader)
+  config <- orientation_destination_test_config()
+  confirm_orientation_destination(store, reader, config)
+  destination <- \() orientation_destination_state(store, reader, config)
+  seed_orientation_backend(store, reader, candidate_limit = 3L)
+  testthat::expect_null(shiny::getDefaultReactiveDomain())
+
+  calls <- new.env(parent = emptyenv())
+  calls$count <- 0L
+  check <- function(agent = orientation_test_working_agent()) {
+    run <- agent$run_async
+    agent$run_async <- function(...) {
+      calls$count <- calls$count + 1L
+      run(...)
+    }
+    maintain_test_orientation(store, agent, destination_check = destination)
+  }
+  testthat::expect_identical(check()$status, "current")
+  sample <- sample_rill_data()
+  store_upsert_entries(store, sample$entries)
+  orientation_arrival(store, "outside", "2000-01-01 00:00:00 UTC")
+  testthat::expect_identical(check()$status, "current")
+  testthat::expect_identical(calls$count, 0L)
+
+  for (key in c("first", "second", "third")) {
+    orientation_arrival(store, key)
+  }
+  question <- supervise_test_run(store)
+  agent <- orientation_test_working_agent()
+  pending <- check(agent)
+  testthat::expect_identical(pending$status, "running")
+  testthat::expect_identical(check()$status, "busy")
+  store_interrupt_expired_agent_runs(store)
+  testthat::expect_identical(
+    store_get_agent_run(store, reader, question$run$run_id)$status,
+    "running"
+  )
+  testthat::expect_identical(calls$count, 1L)
+  pick <- orientation_candidates(store, reader, limit = 3L)[[1L]]$document
+  agent$submit(orientation_test_output(pick))
+  agent$end()
+  ready <- await_orientation(pending)
+  testthat::expect_null(ready$error)
+  testthat::expect_identical(check()$status, "current")
+  testthat::expect_identical(
+    store_get_orientation(store, reader)$agent_run_id,
+    ready$run$run_id
+  )
+  testthat::expect_identical(calls$count, 1L)
+  question$finish("complete", finished = TRUE, response_text = "Done.")
+
+  store_mark_opened(store, reader, pick$entry_id)
+  working <- orientation_test_working_agent()
+  updating <- check(working)
+  obsolete <- orientation_candidates(store, reader, limit = 3L)[[1L]]$document
+  for (key in c("arrival-a", "arrival-b", "arrival-c")) {
+    orientation_arrival(
+      store,
+      key,
+      format(Sys.time() + 10, tz = "UTC", usetz = TRUE)
+    )
+    testthat::expect_identical(check()$status, "busy")
+  }
+  working$submit(orientation_test_output(obsolete))
+  working$end()
+  testthat::expect_null(await_orientation(updating)$error)
+  state <- orientation_status(store, reader, limit = 3L)
+  testthat::expect_length(state$orientation$cards, 0L)
+  testthat::expect_identical(state$due, TRUE)
+  testthat::expect_gt(orientation_cooldown(store, reader), 0)
+  # Drive the next eligible check directly without waiting for the timer.
+  follow <- await_orientation(check(orientation_test_agent(
+    orientation_test_output(state$candidates[[1L]]$document)
+  )))
+  testthat::expect_null(follow$error)
+  testthat::expect_identical(check()$status, "current")
+  testthat::expect_identical(calls$count, 3L)
+  testthat::expect_gt(nrow(store_list_entries(store, reader)), 0L)
+})
+
+testthat::test_that("a session-free check honors revocation and loses publication on restart", {
+  reader <- "reader-1"
+  store <- local_orientation_backend_store("postgres", reader)
+  config <- orientation_destination_test_config()
+  destination <- \() orientation_destination_state(store, reader, config)
+  check <- function(agent, ...) {
+    maintain_test_orientation(
+      store,
+      agent,
+      candidate_limit = 5L,
+      destination_check = destination,
+      ...
+    )
+  }
+  testthat::expect_error(
+    check(orientation_test_agent()),
+    class = "rill_orientation_destination_disabled"
+  )
+  confirm_orientation_destination(store, reader, config)
+  set_orientation_enabled(store, reader, FALSE, config)
+  testthat::expect_error(
+    check(orientation_test_agent()),
+    class = "rill_orientation_destination_disabled"
+  )
+  testthat::expect_identical(orientation_backend_run_count(store, reader), 0L)
+
+  set_orientation_enabled(store, reader, TRUE, config)
+  original <- seed_orientation_backend(store, reader, candidate_limit = 2L)
+  # Three newly included candidates make the existing picks due for review.
+  failing <- orientation_test_agent(run_async = \(...) {
+    promises::promise_reject(simpleError("Offline"))
+  })
+  failed <- await_orientation(check(failing))
+  testthat::expect_identical(failed$run$status, "failed")
+  testthat::expect_identical(check(failing)$status, "failed")
+  testthat::expect_identical(
+    store_get_orientation(store, reader)$revision_id,
+    original$revision_id
+  )
+  testthat::expect_length(
+    orientation_status(store, reader, limit = 5L)$orientation$cards,
+    2L
+  )
+  testthat::expect_gt(nrow(store_list_entries(store, reader)), 0L)
+  delayed <- orientation_test_working_agent()
+  retry <- check(delayed, retry_id = orientation_automatic_retry_id())
+  testthat::expect_identical(retry$run$retry_of_run_id, failed$run$run_id)
+  store_interrupt_agent_runs(store, recovery = "process_restart")
+  delayed$submit(list(status = "Too late.", cards = list()))
+  delayed$end()
+  lost <- await_orientation(retry)
+  testthat::expect_identical(lost$run$status, "interrupted")
+  testthat::expect_s3_class(lost$error, "rill_orientation_publication_rejected")
+  testthat::expect_identical(
+    store_get_orientation(store, reader)$revision_id,
+    original$revision_id
+  )
+  testthat::expect_identical(
+    check(failing, retry_id = orientation_automatic_retry_id())$status,
+    "interrupted"
+  )
+})
+
+testthat::test_that("a late Orientation cannot publish after the Reader withdraws consent", {
+  for (backend in c("memory", "postgres")) {
+    reader <- "reader-1"
+    store <- local_orientation_backend_store(backend, reader)
+    original <- seed_orientation_backend(store, reader, candidate_limit = 2L)
+    config <- orientation_destination_test_config()
+    confirm_orientation_destination(store, reader, config)
+    for (change in c("off", "different")) {
+      agent <- orientation_test_working_agent()
+      pending <- maintain_test_orientation(
+        store,
+        agent,
+        candidate_limit = 5L,
+        retry_id = change
+      )
+      if (change == "off") {
+        set_orientation_enabled(store, reader, FALSE, config)
+      } else {
+        other <- orientation_destination_test_config(
+          policy_url = "https://provider.example/new"
+        )
+        confirm_orientation_destination(store, reader, other)
+      }
+      agent$submit(list(status = "Too late.", cards = list()))
+      agent$end()
+      ended <- await_orientation(pending)
+      testthat::expect_s3_class(
+        ended$error,
+        "rill_orientation_destination_disabled"
+      )
+      testthat::expect_identical(ended$run$status, "failed")
+      testthat::expect_null(ended$orientation)
+      testthat::expect_identical(
+        store_get_orientation(store, reader)$revision_id,
+        original$revision_id
+      )
+    }
+  }
+})

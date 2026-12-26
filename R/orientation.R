@@ -1112,6 +1112,26 @@ store_complete_orientation_run <- function(
     ) {
       return(NULL)
     }
+    # The Reader can turn Orientation off or change destinations after the
+    # last browser closes. Serialize that choice with publication.
+    destination <- owned_run$pinned_inputs$data_destination_id
+    if (!is.null(destination)) {
+      setting <- data_destination_record(
+        target_store,
+        orientation$reader_id,
+        "orientation",
+        lock = TRUE
+      )
+      if (
+        !isTRUE(setting$enabled) ||
+          !identical(setting$destination_id, destination)
+      ) {
+        cli::cli_abort(
+          "Orientation was turned off or its destination changed during the check.",
+          class = "rill_orientation_destination_disabled"
+        )
+      }
+    }
     current <- store_get_orientation(
       target_store,
       orientation$reader_id,
