@@ -2799,7 +2799,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "f5e463a01eda2fd40bc30d2b30087542"
+      "checksum": "7fd385e0cce146c3c85ace159e2ca71b"
     },
     "inst/local/rill": {
       "checksum": "e1373c3728a3e700d70f030e91035b07"
@@ -2823,7 +2823,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "61fc716112864473ede7c34f8d024642"
+      "checksum": "82fa5d97bef8b116e4324cba5b4bba51"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"

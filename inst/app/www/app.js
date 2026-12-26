@@ -491,14 +491,25 @@
     return surface === "orientation" ? "orientation" : "story_list";
   }
 
-  function focusStory(entryId, { reveal = false } = {}) {
+  function focusStory(entryId, { reveal = false, keepPlace = false } = {}) {
     function applyFocus(onlyIfLost = false) {
       if (onlyIfLost && !focusWasLost()) return;
       const selector = entryId
         ? `.story-card[data-entry-id="${CSS.escape(entryId)}"]`
         : ".story-card";
-      const card =
+      let card =
         document.querySelector(selector) || document.querySelector(".story-card");
+      const list = keepPlace && card?.closest(".story-list");
+      if (list && list.scrollTop > 0) {
+        const bounds = list.getBoundingClientRect();
+        const visible = element => {
+          const box = element.getBoundingClientRect();
+          return box.top >= bounds.top && box.top < bounds.bottom;
+        };
+        if (!visible(card)) {
+          card = Array.from(list.querySelectorAll(".story-card")).find(visible) || card;
+        }
+      }
       if (!card) {
         const heading = document.querySelector(".story-pane .pane-header");
         if (!heading) return;
@@ -796,20 +807,29 @@
       navigation_sidebar: "library",
       story_sidebar: "queue"
     }[link.dataset.rillSkip] || "reader";
-    if (compactReaderMode.matches) {
-      showCompactSurface(destination, { remember: true });
+    if (destination === "queue") {
+      window.rillOpenQueue({ focus: false });
+      whenPaneSettles("story_sidebar", function () {
+        focusStory(activeEntryId, { keepPlace: true });
+      });
       return;
     }
-    if (destination !== "reader") {
+    if (destination === "library") {
+      if (compactReaderMode.matches) {
+        window.rillOpenLibrary();
+        return;
+      }
       if (savedPaneLayout) focusPane("restore");
-      setSidebarExpanded(
-        destination === "library" ? "navigation_sidebar" : "story_sidebar",
-        true
-      );
-      whenPaneSettles("navigation_sidebar", function () {
-        if (destination === "library") focusLibrary();
-        else focusStory(activeEntryId, { reveal: true });
-      });
+      setSidebarExpanded("navigation_sidebar", true);
+      whenPaneSettles("navigation_sidebar", focusLibrary);
+      return;
+    }
+    closeLibraryDrawer();
+    window.rillShowArticle();
+    if (compactReaderMode.matches) {
+      window.rillReturnToReading();
+    } else if (document.getElementById("rill-primary-surface")?.scrollTop > 0) {
+      document.getElementById("rill-primary-surface").focus({ preventScroll: true });
     } else if (activeEntryId) {
       focusReader();
     } else if (document.getElementById("rill-orientation")) {
@@ -1989,6 +2009,9 @@
       setSidebarExpanded("story_sidebar", false);
       setSidebarExpanded("reader_agent_sidebar", mode === "ask");
     }
+    // Focus mode alone can cover or uncover the article without changing
+    // any sidebar classes for the observer to see.
+    syncAskRillControls();
     syncPaneControls();
   }
 

@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Keyboard skip links now move focus into the visible pane, including with reduced motion, the Library drawer open, or Ask Rill covering the article (#102).
+
 * Feed copies with an audio or video player now say what you can play. About this copy explains where the recording comes from and what Ask Rill can read (#161).
 
 * Find out why an answer or an Orientation went wrong. Set `RILL_RUN_RECORDS_DAYS` on your own computer, and Rill keeps each step of a run there for that many days. It's off by default, and hosted apps refuse it.
