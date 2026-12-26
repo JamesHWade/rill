@@ -57,41 +57,74 @@ history_session <- function(store, reader, env = parent.frame()) {
   session$flushReact()
   display <- registered$display
   state <- registered$state
+
+  accept <- function(run) {
+    prior <- if (length(display$get_turns())) state$active else character()
+    ids <- c(prior, run$run_id)
+    turns <- history_turns(store, reader, ids)
+    stopifnot(length(turns) == 2L * length(ids))
+    state$active <- ids
+    display$set_turns(turns)
+    turns[[length(turns)]]@text
+  }
+  wait_for_append <- function(appended) {
+    state$done <- FALSE
+    state$error <- NULL
+    promises::then(
+      appended,
+      function(value) {
+        state$done <- TRUE
+      },
+      function(reason) {
+        state$error <- reason
+        state$done <- TRUE
+      }
+    )
+    wait_until(\() state$done, session)
+    if (!is.null(state$error)) {
+      stop(state$error)
+    }
+    session$flushReact()
+  }
   list(
     session = session,
     display = display,
     conflicts = \() notices$conflicts,
     backend = registered$backend,
     save = function(run) {
-      prior <- if (length(display$get_turns())) state$active else character()
-      ids <- c(prior, run$run_id)
-      turns <- history_turns(store, reader, ids)
-      stopifnot(length(turns) == 2L * length(ids))
-      state$active <- ids
-      display$set_turns(turns)
       shiny::withReactiveDomain(session, {
+        text <- accept(run)
+        wait_for_append(shinychat::chat_append(
+          "reader_chat",
+          text,
+          session = session
+        ))
+      })
+    },
+    stream = function(run) {
+      shiny::withReactiveDomain(session, {
+        # chat_append() owns the message boundary and history callback.
+        # Hold it open while Rill replaces the unchecked text in place.
+        gate <- new.env(parent = emptyenv())
+        pending <- promises::promise(function(resolve, reject) {
+          gate$finish <- resolve
+        })
         appended <- shinychat::chat_append(
           "reader_chat",
-          turns[[length(turns)]]@text,
+          coro::gen(yield(pending)),
           session = session
         )
-        state$done <- FALSE
-        state$error <- NULL
-        promises::then(
-          appended,
-          function(value) {
-            state$done <- TRUE
-          },
-          function(reason) {
-            state$error <- reason
-            state$done <- TRUE
-          }
-        )
-        wait_until(\() state$done, session)
-        if (!is.null(state$error)) {
-          stop(state$error)
+        append_chat_message(session, "draft-marker", TRUE)
+        # An interrupted reply never changes the display client's turns.
+        text <- if (is.null(run)) {
+          "Partial answer. Passages unchecked. interrupted-marker"
+        } else {
+          accept(run)
         }
-        session$flushReact()
+        append_chat_message(session, text, TRUE, "replace")
+        gate$finish(coro::exhausted())
+        wait_for_append(appended)
+        text
       })
     },
     select = function(id) {

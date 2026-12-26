@@ -33,6 +33,35 @@ check_restart <- function(store, reader, id, second) {
   )
 }
 
+check_stream <- function(tab, run) {
+  # Count actual messages sent to the widget. Saving a second copy of the
+  # answer with chat_append() would otherwise look identical on replay.
+  sent <- new.env(parent = emptyenv())
+  session <- tab$session
+  send <- session$sendCustomMessage
+  on.exit({
+    session$sendCustomMessage <- send
+  })
+  session$sendCustomMessage <- function(type, message) {
+    action <- message$action
+    if (!is.null(action) && action$type != "history_update") {
+      sent$actions <- c(sent$actions, list(action))
+    }
+    send(type, message)
+  }
+  text <- tab$stream(run)
+  actions <- sent$actions
+  stopifnot(
+    identical(
+      vapply(actions, `[[`, "", "type"),
+      c("chunk_start", "chunk", "chunk", "chunk_end")
+    ),
+    identical(actions[[2L]]$content, "draft-marker"),
+    identical(actions[[3L]]$operation, "replace"),
+    identical(actions[[3L]]$content, text)
+  )
+}
+
 exercise_history <- function(mode, expire = FALSE) {
   reader <- "reader-one"
   case <- reading_eval_suite()$cases[["direct-quote"]]
@@ -116,7 +145,12 @@ exercise_history <- function(mode, expire = FALSE) {
     is.null(history_turns(store, "reader-two", ids))
   )
   a <- history_session(store, reader)
-  a$save(first)
+  check_stream(a, NULL)
+  stopifnot(
+    !length(history_index(store, reader)),
+    !length(a$display$get_turns())
+  )
+  check_stream(a, first)
   id <- names(history_index(store, reader))[[1L]]
   a$session$close()
   a <- history_session(store, reader)
@@ -124,7 +158,12 @@ exercise_history <- function(mode, expire = FALSE) {
   older <- history_session(store, reader)
   stopifnot(length(older$select(id)) == 2L)
   original <- older$backend$get(part, id)
-  a$save(followup)
+  check_stream(a, NULL)
+  stopifnot(
+    length(a$display$get_turns()) == 2L,
+    identical(older$backend$get(part, id), original)
+  )
+  check_stream(a, followup)
   older$session$setInputs(
     reader_chat_history_rename = list(id = id, title = "Older")
   )
@@ -147,7 +186,10 @@ exercise_history <- function(mode, expire = FALSE) {
     store <- open()
   }
   index <- history_index(store, reader)
-  stopifnot(length(index) == 2L)
+  stopifnot(
+    length(index) == 2L,
+    !grepl("draft-marker|interrupted-marker", canonical_json(index))
+  )
   id_for <- function(run) {
     names(index)[vapply(
       index,
@@ -183,6 +225,10 @@ exercise_history <- function(mode, expire = FALSE) {
   restored <- b$select(id)
   stopifnot(
     length(restored) == 4L,
+    !any(grepl(
+      "draft-marker|interrupted-marker",
+      vapply(restored, \(x) x@text, "")
+    )),
     identical(restored[[3L]]@text, "How many passengers?"),
     grepl("120 people", restored[[4L]]@text, fixed = TRUE),
     grepl("data-document-id=", restored[[4L]]@text, fixed = TRUE),
