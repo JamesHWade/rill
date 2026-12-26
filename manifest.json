@@ -3097,13 +3097,13 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "3c885646687b104da95530965312ac07"
+      "checksum": "cdd4caefc234c5b380165ca44a4c499a"
     },
     "R/agent-run-live.R": {
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "d1a65aec4a7629e46ba182574adab322"
+      "checksum": "58188a6101cdfa467823db5b09e0df9d"
     },
     "R/server-ask-rill.R": {
       "checksum": "df8293ec2458678d07bd168973053e12"
@@ -3112,7 +3112,7 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "e7aa2ebff264dd0acedbe3ac4f11f341"
+      "checksum": "51bb01caf4e17c459d40d27da40b365a"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"

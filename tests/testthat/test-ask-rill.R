@@ -656,3 +656,27 @@ testthat::test_that("a question isn't sent before the Reader agrees", {
     "running"
   )
 })
+
+testthat::test_that("a follow-up keeps the gap beside the unsupported detail", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  ask <- function(key) {
+    ask_rill(store, config, config$actor_id, "session", document, "What?", key)
+  }
+  first <- ask("first")
+  fakes$latest()$cite("Rill is a feed reader.")
+  fakes$latest()$say("Rill is a feed reader. [^1] It costs $15.")
+  fakes$latest()$end()
+  wait_until(first$live$ended)
+  next_question <- ask("next")
+  testthat::expect_identical(
+    fakes$latest()$turns[[2L]]@text,
+    "Rill is a feed reader. It costs $15. [No passage cited]"
+  )
+  fakes$latest()$fail()
+  wait_until(next_question$live$ended)
+})

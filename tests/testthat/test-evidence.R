@@ -491,3 +491,31 @@ testthat::test_that("a citation survives a fresh PostgreSQL connection for its R
     document$document_id
   ))
 })
+
+testthat::test_that("plain text keeps gaps beside uncited statements in a mixed answer", {
+  text <- paste(
+    "The story says it opens in May. [^1]",
+    "It costs $15.",
+    "My reading is that it opens early.",
+    "This story does not mention a discount."
+  )
+  run <- list(
+    response_text = text,
+    evidence = list(list(id = 1L, quote = "May"))
+  )
+  expected <- paste(
+    "The story says it opens in May.",
+    "It costs $15. [No passage cited]",
+    "My reading is that it opens early.",
+    "This story does not mention a discount."
+  )
+  testthat::expect_identical(answer_reuse_text(run), expected)
+  testthat::expect_identical(
+    copy_answer_ui(run)$attribs[["data-answer"]],
+    expected
+  )
+  run$pinned_inputs <- list(
+    question = strrep("q", question_history_max_bytes() - nchar(text))
+  )
+  testthat::expect_length(question_history(list(run), run$pinned_inputs), 0L)
+})

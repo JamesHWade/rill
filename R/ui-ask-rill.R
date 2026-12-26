@@ -112,7 +112,7 @@ copy_answer_ui <- function(run) {
     onclick = "rillCopyAnswer(this)",
     `data-answer` = answer_labeled_text(
       run,
-      answer_plain_text(run$response_text)
+      answer_reuse_text(run)
     ),
     bsicons::bs_icon("copy"),
     shiny::tags$span(`aria-live` = "polite", "Copy answer")

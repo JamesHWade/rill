@@ -136,7 +136,7 @@ async function passages(width) {
   await page.getByRole('button', {name: 'Copy answer'}).click();
   await page.getByRole('button', {name: 'Copied'}).waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture.');
+  assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture. [No passage cited]');
 
   // The provider can borrow a genuine passage for an invented price.
   await page.locator(composer).fill('Check the fare');
