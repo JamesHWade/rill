@@ -8,7 +8,16 @@ testthat::test_that("expiry keeps history, ratings and current picks independent
     store <- local_orientation_backend_store(backend, reader)
     doc <- store_get_document(store, reader, entry)
     allow_test_questions(store, config)
-    picks <- seed_orientation_backend(store, reader)
+    original_start <- store_start_agent_run
+    picks <- testthat::with_mocked_bindings(
+      seed_orientation_backend(store, reader),
+      store_start_agent_run = function(..., pinned_inputs) {
+        pinned_inputs$model <- "test-model"
+        original_start(..., pinned_inputs = pinned_inputs)
+      }
+    )
+    rating <- feedback_target(store, reader, "orientation", picks)
+    feedback_save(store, reader, rating, "helpful")
     ask <- function(key) {
       ask_rill(store, config, reader, "session", doc, "What?", key)
     }
@@ -44,6 +53,26 @@ testthat::test_that("expiry keeps history, ratings and current picks independent
       answer_message(run, doc)
     )
     testthat::expect_null(latest$pinned_inputs$model)
+    again <- feedback_target(store, reader, "question", latest)
+    testthat::expect_identical(again$target_id, target$target_id)
+    reopened <- feedback_target(store, reader, "orientation", picks)
+    testthat::expect_identical(reopened$target_id, rating$target_id)
+    testthat::expect_identical(reopened$snapshot$provenance$model, "test-model")
+    changed <- picks
+    changed$introduction <- "An updated interpretation."
+    testthat::expect_identical(
+      identical(
+        feedback_target(store, reader, "orientation", changed)$target_id,
+        rating$target_id
+      ),
+      FALSE
+    )
+    feedback_save(store, reader, reopened, "not_helpful")
+    testthat::expect_length(store_list_reader_feedback(store, reader), 2L)
+    feedback_withdraw(store, reader, reopened$target_id)
+    testthat::expect_null(store_list_reader_feedback(store, reader)[[
+      rating$target_id
+    ]])
     testthat::expect_length(
       store_list_question_agent_runs(store, reader, doc$document_id),
       0L

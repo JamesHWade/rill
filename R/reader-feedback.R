@@ -149,6 +149,22 @@ feedback_target <- function(store, reader_id, kind, source) {
     orientation_json(snapshot),
     simplifyVector = FALSE
   ))
+  # A saved rating owns its original provenance. After execution expires,
+  # match only the same Reader, output, source revision and producing Run.
+  if (
+    isTRUE(run$archived) ||
+      identical(run$terminal_reason, "orientation_reference")
+  ) {
+    identity_fields <- c("reader_id", "kind", "source_id", "run_id", "output")
+    identity <- canonical_json(snapshot[identity_fields])
+    for (record in store_list_reader_feedback(store, reader_id)) {
+      if (
+        identical(canonical_json(record$snapshot[identity_fields]), identity)
+      ) {
+        return(record[c("target_id", "snapshot")])
+      }
+    }
+  }
   list(
     target_id = rill_id("feedback", canonical_json(snapshot)),
     snapshot = snapshot
