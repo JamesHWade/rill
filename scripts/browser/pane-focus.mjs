@@ -115,6 +115,19 @@ async function wide() {
   await focused(page, '#rill-primary-surface');
   assert.equal(await place(page), reading);
 
+  await page.locator('.reader-agent-trigger').click();
+  await focused(page, '#reader-agent-title');
+  await page.locator('.reader-agent-heading .pane-focus').click();
+  await settled(page);
+  await page.locator('.tiptap').fill('Keep this draft');
+  await page.locator('[data-rill-skip="rill-primary-surface"]').press('Enter');
+  await settled(page);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'rill-primary-surface');
+  assert.equal(await page.locator('.tiptap').textContent(), 'Keep this draft');
+  await page.keyboard.press('Escape');
+  await settled(page);
+  assert.equal(await place(page), reading);
+
   await page.locator('.library-hide').click();
   await focused(page, '.library-toggle');
   assert.equal((await panes(page)).library, false);
