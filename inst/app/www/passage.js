@@ -27,7 +27,7 @@
     if (!article() || !wanted) return null;
     const { text, places } = storyCharacters(article());
     const start = text.indexOf(wanted);
-    if (start < 0) return null;
+    if (start < 0 || text.indexOf(wanted, start + 1) >= 0) return null;
     const range = document.createRange();
     range.setStart(...places[start]);
     const [node, offset] = places[start + wanted.length - 1];
@@ -85,8 +85,14 @@
     // The chat reuses the element for the next passage, so ask it each time.
     const cited = event.target.closest?.(".evidence-show")?.closest("rill-passage");
     if (cited) {
+      const { documentId, quote } = cited.dataset;
+      if (!documentId || documentId !== article()?.dataset.documentId) return;
+      // The popover floats outside the panel and can cover the passage.
+      document.querySelector('#reader_chat .shiny-aside-pill[aria-expanded="true"]')?.click();
       window.rillShowArticle();
-      whenUncovered(() => showPassage(cited.dataset.quote));
+      whenUncovered(() => {
+        if (documentId === article()?.dataset.documentId) showPassage(quote);
+      });
     } else if (event.target.closest?.("#reader-document")) {
       window.CSS?.highlights?.delete("rill-passage");
     }

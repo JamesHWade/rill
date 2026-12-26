@@ -114,6 +114,7 @@ async function untrusted(width) {
   await safe('streaming answer');
   const checkAnswer = async stage => {
     await reply.getByText('The answer ends here.').waitFor();
+    await reply.locator('.shiny-aside-group').waitFor();
     await safe(stage);
     assert.equal(await reply.locator('img, rill-passage, .evidence-show').count(), 0, stage);
     for (const text of ['<script>', '<iframe', '<button', '<rill-passage', '<shiny-tool-result', 'After.']) {

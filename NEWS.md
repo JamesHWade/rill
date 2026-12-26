@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Ask Rill checks each cited passage against the original copy and the text the model received. It flags missing or ambiguous passages when you reopen an answer (#122).
+
 * Manage feeds lists feeds that need attention first. You can search by name, Group, or status, including “unsubscribed” to find a feed to restore (#99).
 
 * Keyboard skip links now move focus into the visible pane, including with reduced motion, the Library drawer open, or Ask Rill covering the article (#102).

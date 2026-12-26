@@ -155,7 +155,8 @@ ask_rill_server <- function(
   watch_here <- function(live) {
     answer <- reader_chat_stream(session)
     show <- function(text) {
-      answer$update(answer_markdown(text, live$evidence, streaming = TRUE))
+      # A draft can still be interrupted or replaced by a tool result.
+      answer$update(answer_markdown(text, NULL, streaming = TRUE))
     }
     close_answer <<- answer$close
     unwatch <<- live$watch(
@@ -167,7 +168,7 @@ ask_rill_server <- function(
         }
         if (identical(current$status, "completed")) {
           last_answer(current)
-          answer$update(answer_message(current))
+          answer$update(answer_message(current, document_for(current)))
         } else if (nzchar(live$text)) {
           partials[[current$run_id]] <<- answer_plain_text(live$text)
         } else {
@@ -243,7 +244,7 @@ ask_rill_server <- function(
       }
       reader_chat_say(session, past$pinned_inputs$question, role = "user")
       if (answered) {
-        reader_chat_say(session, answer_message(past))
+        reader_chat_say(session, answer_message(past, document))
       }
       if (newest) {
         if (identical(past$run_id, live$run$run_id)) {

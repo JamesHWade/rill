@@ -48,8 +48,8 @@ testthat::test_that("the agent gets a marker for each quotation in the story", {
   testthat::expect_identical(
     cited_evidence("Hot [^1], or \"hot\" [^3].", evidence$passages()),
     list(
-      list(id = 1L, quote = "Fire is hot."),
-      list(id = 3L, quote = "Fire is hot")
+      list(id = 1L, quote = "Fire is hot.", start = 15L, end = 26L),
+      list(id = 3L, quote = "Fire is hot", start = 15L, end = 25L)
     )
   )
 })
@@ -140,7 +140,7 @@ testthat::test_that("ellmer hands passages to the model just as Rill wrote them"
   testthat::expect_identical(as.character(sent[[1L]]$content), written)
   testthat::expect_identical(
     evidence$passages(),
-    list(list(id = 1L, quote = trimws(quote)))
+    list(list(id = 1L, quote = trimws(quote), start = 1L, end = 79L))
   )
 })
 
@@ -189,4 +189,126 @@ testthat::test_that("an answer without passages says so", {
     "Yes.\n\n*No passage cited.*"
   )
   testthat::expect_identical(answer_message(list()), "*No answer.*")
+})
+
+testthat::test_that("citations require one visible location in the supplied copy", {
+  evidence <- answer_evidence(list(
+    markdown = "Café 🌍 **water**. More water. Banana."
+  ))
+  testthat::expect_no_match(
+    evidence$cite(c("water", "ana")),
+    "[^",
+    fixed = TRUE
+  )
+  testthat::expect_match(evidence$cite("More water."), "[^1]", fixed = TRUE)
+  testthat::expect_identical(
+    evidence$passages(),
+    list(
+      list(id = 1L, quote = "More water.", start = 15L, end = 25L)
+    )
+  )
+
+  testthat::local_mocked_bindings(rill_agent_document_max_bytes = \() 20L)
+  evidence <- answer_evidence(list(
+    markdown = "Visible. Again. Some more. Again. Outside."
+  ))
+  testthat::expect_no_match(
+    evidence$cite(c("Outside.", "Again.")),
+    "[^",
+    fixed = TRUE
+  )
+  testthat::expect_match(evidence$cite("Visible."), "[^1]", fixed = TRUE)
+})
+
+testthat::test_that("replay checks the pinned copy, offsets and terminal result", {
+  doc <- sample_rill_data()$documents[[1L]]
+  tool <- answer_evidence(doc)
+  tool$cite("Rill is a feed reader.")
+  run <- list(
+    pinned_inputs = list(
+      document_id = doc$document_id,
+      document_content_hash = doc$content_hash,
+      document_record_hash = doc$record_hash,
+      policy_version = question_policy_version()
+    ),
+    status = "completed",
+    terminal_reason = "complete",
+    response_text = "A reader [^1]. Invented [^20].",
+    evidence = tool$passages()
+  )
+  shown <- answer_message(run, doc)
+  testthat::expect_match(shown, "data-document-id=", fixed = TRUE)
+  testthat::expect_match(shown, "[Passage unavailable]", fixed = TRUE)
+  testthat::expect_match(shown, "demo story", fixed = TRUE)
+  for (name in c("document_id", "content_hash", "record_hash", "markdown")) {
+    other <- doc
+    other[[name]] <- "replacement"
+    testthat::expect_length(verified_passages(run, other), 0L)
+  }
+  testthat::expect_length(verified_passages(run, NULL), 0L)
+  for (reason in c("max_tokens", "cancelled", "request_limit")) {
+    partial <- run
+    partial$terminal_reason <- reason
+    testthat::expect_length(verified_passages(partial, doc), 0L)
+  }
+  run$evidence[[1L]]$end <- 9999999L
+  testthat::expect_no_match(answer_message(run, doc), "rill-passage")
+})
+
+testthat::test_that("a citation survives a fresh PostgreSQL connection for its Reader", {
+  open_store <- local_reader_recovery_database()
+  store <- open_store()
+  store_apply_schema(store, "reader-one")
+  store_ensure_reader(store, "reader-one")
+  store_ensure_reader(store, "reader-two")
+  sample <- sample_rill_data()
+  document <- sample$documents[[1L]]
+  entry <- sample$entries[sample$entries$entry_id == document$entry_id, ]
+  store_upsert_feed(
+    store,
+    as.list(sample$feeds[sample$feeds$feed_id == entry$feed_id, ])
+  )
+  store_upsert_entries(store, entry)
+  store_save_document(store, document)
+  tool <- answer_evidence(document)
+  tool$cite("Rill is a feed reader.")
+  run <- store_begin_agent_run(
+    store,
+    "reader-one",
+    "question",
+    "citation",
+    list(
+      document_id = document$document_id,
+      document_record_hash = document$record_hash,
+      document_content_hash = document$content_hash,
+      policy_version = question_policy_version()
+    ),
+    "test",
+    60
+  )
+  store_finish_agent_run(
+    store,
+    "reader-one",
+    run$run_id,
+    "test",
+    "completed",
+    terminal_reason = "complete",
+    response_text = "A reader [^1].",
+    evidence = tool$passages()
+  )
+  rill_store_close(store)
+  fresh <- open_store()
+  saved <- store_get_agent_run(fresh, "reader-one", run$run_id)
+  original <- store_get_document_by_id(
+    fresh,
+    "reader-one",
+    document$document_id
+  )
+  testthat::expect_match(answer_message(saved, original), "data-document-id=")
+  testthat::expect_null(store_get_agent_run(fresh, "reader-two", run$run_id))
+  testthat::expect_null(store_get_document_by_id(
+    fresh,
+    "reader-two",
+    document$document_id
+  ))
 })

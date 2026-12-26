@@ -2742,7 +2742,7 @@
       "checksum": "f2d8d1f8ef49b85d113fcbf5a06a4c5a"
     },
     "inst/evals/reading-cases.json": {
-      "checksum": "07e532dce20ef11fac9bfd4487a775c9"
+      "checksum": "b37bdedb88db473d4747c9fbb8e5967d"
     },
     "R/reading-eval.R": {
       "checksum": "9b9254578023bb7455dc1164c2e4658c"
@@ -2874,7 +2874,7 @@
       "checksum": "67caa83b6476783b01c398b937c3d078"
     },
     "R/agent.R": {
-      "checksum": "36fe6bbe4f84826a424e1947f900a1d9"
+      "checksum": "adcc3252481d5379e4aceb1c7d17f6c9"
     },
     "R/app.R": {
       "checksum": "5027dc6b35d47eb9155ed5bc292a1f24"
@@ -3072,22 +3072,22 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "db47254025e3378649a4e2010cf71ea7"
+      "checksum": "0e8d345dc525ee32a4a5812428ff6c00"
     },
     "R/server-ask-rill.R": {
-      "checksum": "5e422e6196aedf7cf1b5afff5e581e28"
+      "checksum": "e296d2290dd5c973e25edeb1292b4dba"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "98312c1c5cb94cedced9e64feedf38e2"
+      "checksum": "10300fbd8ab119ff2f3a460e8b86c3ba"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
     },
     "inst/app/www/passage.js": {
-      "checksum": "16479a0c3ce76f84f35a191b6935c600"
+      "checksum": "401dbbfa4ed0edc15c807c951e5bdd0d"
     },
     "R/data-destination.R": {
       "checksum": "0ccdf1235f5bdf51eddd02bf71a313d5"

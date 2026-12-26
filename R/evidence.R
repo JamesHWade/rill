@@ -43,7 +43,17 @@ evidence_fold <- function(text) {
 # The passage of `story` that `quote` copies, exactly as the story has it, or
 # NULL. `story` comes from evidence_text().
 evidence_passage <- function(quote, story) {
-  folded <- evidence_fold(story)
+  evidence_location(quote, story)$quote
+}
+
+# One-based character positions in the visible text, inclusive at both ends.
+# Look again one character later so even overlapping matches count.
+evidence_location <- function(
+  quote,
+  story,
+  folded = evidence_fold(story),
+  unique_only = FALSE
+) {
   for (candidate in unique(c(quote, evidence_text(quote)))) {
     wanted <- evidence_fold(candidate)$text
     if (!nzchar(wanted)) {
@@ -51,10 +61,18 @@ evidence_passage <- function(quote, story) {
     }
     start <- regexpr(wanted, folded$text, fixed = TRUE)[[1L]]
     if (start > 0L) {
-      return(substr(
-        story,
-        folded$at[[start]],
-        folded$at[[start + nchar(wanted) - 1L]]
+      if (
+        unique_only &&
+          grepl(wanted, substring(folded$text, start + 1L), fixed = TRUE)
+      ) {
+        return(NULL)
+      }
+      first <- folded$at[[start]]
+      last <- folded$at[[start + nchar(wanted) - 1L]]
+      return(list(
+        quote = substr(story, first, last),
+        start = first,
+        end = last
       ))
     }
   }
@@ -65,33 +83,55 @@ evidence_quote_max_characters <- function() {
   600L
 }
 
-# The passages one answer cites. `cite()` looks quotations up in the story and
-# numbers the ones it finds.
-answer_evidence <- function(document) {
+# A quote must occur exactly once in the whole copy and be within the text
+# sent to the agent. Truncating Markdown can change what the last block shows.
+answer_locator <- function(document) {
+  source <- rill_agent_document_text(document$markdown)
   story <- evidence_text(document$markdown)
-  quotes <- character()
+  folded <- evidence_fold(story)
+  supplied <- if (source$share < 1) evidence_text(source$text) else story
+  function(quote) {
+    location <- evidence_location(quote, story, folded, unique_only = TRUE)
+    if (
+      is.null(location) ||
+        !identical(
+          substr(supplied, location$start, location$end),
+          location$quote
+        )
+    ) {
+      return(NULL)
+    }
+    location
+  }
+}
+
+answer_evidence <- function(document) {
+  locate <- answer_locator(document)
+  passages <- list()
   cite_one <- function(quote) {
     if (nchar(quote) > evidence_quote_max_characters()) {
       return("Too long. Quote one or two sentences.")
     }
-    passage <- evidence_passage(quote, story)
+    passage <- locate(quote)
     if (is.null(passage)) {
       return(paste(
         "Not in the story. Copy the words exactly, without skipping any, or",
         "leave the point out."
       ))
     }
-    quotes <<- union(quotes, passage)
-    paste0("[^", match(passage, quotes), "]")
+    id <- match(passage$quote, vapply(passages, `[[`, "", "quote"))
+    if (is.na(id)) {
+      id <- length(passages) + 1L
+      passages[[id]] <<- c(list(id = id), passage)
+    }
+    paste0("[^", id, "]")
   }
   list(
     cite = function(requested) {
       results <- vapply(as.character(requested), cite_one, character(1))
       paste0("Quotation ", seq_along(results), ": ", results, collapse = "\n")
     },
-    passages = function() {
-      lapply(seq_along(quotes), \(id) list(id = id, quote = quotes[[id]]))
-    }
+    passages = \() passages
   )
 }
 
@@ -100,7 +140,8 @@ cite_passages_tool <- function(evidence) {
     \(quotes) evidence$cite(quotes),
     name = "cite_passages",
     description = paste(
-      "Look up quotations in the story. Each one that is there gets a marker,",
+      "Look up unique quotations in the supplied text. Include enough",
+      "surrounding words to distinguish repeated text. Each match gets a marker,",
       "such as [^1], to put after the point it supports."
     ),
     arguments = list(
@@ -131,7 +172,13 @@ answer_plain_text <- function(text) {
 
 # The answer as Markdown for the chat, with each marker turned into a numbered
 # button that opens its passage. A marker without a passage disappears.
-answer_markdown <- function(text, passages, streaming = FALSE) {
+answer_markdown <- function(
+  text,
+  passages,
+  streaming = FALSE,
+  document = NULL,
+  show_gaps = FALSE
+) {
   # The story can talk a model into writing tags or images that call another
   # server, or that pass for a passage Rill checked.
   text <- gsub("<(?=[A-Za-z/!?])", "<\u2060", text, perl = TRUE)
@@ -142,17 +189,23 @@ answer_markdown <- function(text, passages, streaming = FALSE) {
     text <- sub("\\s*(\\[(\\^[0-9]*)?)?$", "", text, perl = TRUE)
   }
   markers <- gregexpr(" *\\[\\^[0-9]+\\]", text, perl = TRUE)
-  ids <- as.integer(gsub("[^0-9]", "", regmatches(text, markers)[[1L]]))
+  ids <- gsub("[^0-9]", "", regmatches(text, markers)[[1L]])
   written <- regmatches(text, markers, invert = TRUE)[[1L]]
   asides <- vapply(
     seq_along(written),
     function(index) {
-      passage <- Filter(\(passage) isTRUE(passage$id == ids[index]), passages)
+      passage <- Filter(
+        \(passage) identical(as.character(passage$id), ids[index]),
+        passages
+      )
       if (length(passage)) {
         evidence_aside(
           passage[[1L]]$quote,
-          answer_claim(paste(written[seq_len(index)], collapse = ""))
+          answer_claim(paste(written[seq_len(index)], collapse = "")),
+          document
         )
+      } else if (show_gaps && index <= length(ids)) {
+        " **[Passage unavailable]**"
       } else {
         ""
       }
@@ -173,7 +226,7 @@ answer_claim <- function(text) {
 
 # The chat treats an answer as untrusted and drops any button in it, so
 # passage.js puts the one that opens the passage inside <rill-passage>.
-evidence_aside <- function(quote, claim) {
+evidence_aside <- function(quote, claim, document = NULL) {
   quote <- evidence_encode(quote)
   paste0(
     "<shiny-aside display=\"compact\" label=\"Quoted from the story\"",
@@ -181,8 +234,21 @@ evidence_aside <- function(quote, claim) {
     evidence_encode(claim),
     "\"><q>",
     quote,
-    "</q> <rill-passage data-quote=\"",
+    "</q> ",
+    if (!is.null(document)) {
+      paste0(
+        evidence_encode(paste(
+          document$title,
+          rill_document_limitations(document)
+        )),
+        " "
+      )
+    },
+    "<rill-passage data-quote=\"",
     quote,
+    if (!is.null(document)) {
+      paste0("\" data-document-id=\"", evidence_encode(document$document_id))
+    },
     "\"></rill-passage></shiny-aside>"
   )
 }
@@ -198,14 +264,62 @@ evidence_encode <- function(text) {
   paste(characters, collapse = "")
 }
 
+answer_copy_matches <- function(pinned, document) {
+  !is.null(document) &&
+    store_scalar_string(document$document_id) &&
+    identical(pinned$document_id, document$document_id) &&
+    identical(pinned$document_record_hash, document$record_hash) &&
+    identical(pinned$document_content_hash, document$content_hash) &&
+    identical(
+      document$content_hash,
+      rill_id("document-content", document$markdown)
+    )
+}
+
+# Only restore markers against an authorized copy. Older answers have no
+# positions, so the same uniqueness and prompt-boundary checks still apply.
+verified_passages <- function(run, document) {
+  if (
+    !length(run$evidence) ||
+      !identical(run$status, "completed") ||
+      !identical(run$terminal_reason, "complete") ||
+      !answer_copy_matches(run$pinned_inputs, document)
+  ) {
+    return(list())
+  }
+  locate <- answer_locator(document)
+  Filter(
+    function(passage) {
+      if (!store_scalar_string(passage$quote)) {
+        return(FALSE)
+      }
+      location <- locate(passage$quote)
+      legacy <- is.null(passage$start) &&
+        is.null(passage$end) &&
+        !identical(run$pinned_inputs$policy_version, question_policy_version())
+      identical(location$quote, passage$quote) &&
+        (legacy ||
+          (identical(location$start, passage$start) &&
+            identical(location$end, passage$end)))
+    },
+    run$evidence
+  )
+}
+
 # A finished answer as the chat shows it.
-answer_message <- function(run) {
+answer_message <- function(run, document = NULL) {
   if (!store_scalar_string(run$response_text)) {
     return("*No answer.*")
   }
+  passages <- verified_passages(run, document)
   paste0(
-    answer_markdown(run$response_text, run$evidence),
-    if (!length(run$evidence)) "\n\n*No passage cited.*"
+    answer_markdown(
+      run$response_text,
+      passages,
+      document = document,
+      show_gaps = TRUE
+    ),
+    if (!length(passages)) "\n\n*No passage cited.*"
   )
 }
 

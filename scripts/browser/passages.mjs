@@ -76,6 +76,13 @@ async function passages(width) {
 
   // Show in story marks the exact words, where the Reader can see them.
   const cited = await page.locator('rill-passage').getAttribute('data-quote');
+  const copy = await page.locator('#reader-document').getAttribute('data-document-id');
+  assert.ok(copy);
+  assert.equal(await page.locator('rill-passage').getAttribute('data-document-id'), copy);
+  await page.locator('#reader-document').evaluate(node => node.dataset.documentId = 'replacement');
+  await show.click();
+  assert.equal(await page.evaluate(() => CSS.highlights.has('rill-passage')), false);
+  await page.locator('#reader-document').evaluate((node, id) => node.dataset.documentId = id, copy);
   await show.click();
   await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
   await page.waitForFunction(() => document.activeElement.closest('#reader-document'));
@@ -109,6 +116,9 @@ async function passages(width) {
   assert.equal(await page.locator(composer).innerText(), `> ${second}\n\nIs that all?`);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.shiny-chat-user-message').length === 2);
+  // Shiny can be idle between chunks. Wait for the final, verified citation
+  // before starting a new selection while the composer regains focus.
+  await answer.locator('.shiny-aside-pill').nth(1).waitFor();
   await quiet(page);
 
   // With no draft, the Reader's words start below the passage.
