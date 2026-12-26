@@ -1994,7 +1994,10 @@
       savedPaneLayout = null;
       delete app.dataset.paneFocus;
       previous.states.forEach(({ id, expanded }) => setSidebarExpanded(id, expanded));
+      const before = document.activeElement;
       window.requestAnimationFrame(function () {
+        // A skip link may already have moved focus into the restored layout.
+        if (document.activeElement !== before && !focusWasLost()) return;
         if (document.contains(previous.trigger)) {
           previous.trigger.focus({ preventScroll: true });
         }
