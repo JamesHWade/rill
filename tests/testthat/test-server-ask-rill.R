@@ -19,13 +19,17 @@ testthat::test_that("asking streams an answer into the panel", {
     ask("What changed?")
     testthat::expect_identical(panel$run()$status, "running")
     testthat::expect_match(chat$status, "Answering")
+    testthat::expect_match(chat$status, "Passages unchecked", fixed = TRUE)
     testthat::expect_identical(
       panel$run()$pinned_inputs$orientation_selection,
       list(card_id = "card")
     )
 
     fakes$latest()$say("Every")
-    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+    wait_until(
+      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      session
+    )
     fakes$latest()$say("thing.")
     fakes$latest()$end()
     wait_until(\() agent_run_ended(panel$run()), session)
@@ -80,7 +84,10 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     open(documents[[1L]])
     ask("What changed?")
     fakes$latest()$say("Every")
-    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+    wait_until(
+      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      session
+    )
 
     open(documents[[2L]])
     testthat::expect_identical(chat$messages, character())
@@ -96,7 +103,7 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     open(documents[[1L]])
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: Every")
+      c("user: What changed?", "assistant: **Draft**\n\nEvery")
     )
     testthat::expect_identical(panel$run()$status, "running")
 
@@ -168,7 +175,10 @@ testthat::test_that("stopping keeps what was said and offers to ask again", {
     open(store$memory$documents[[1L]])
     ask("What changed?")
     fakes$latest()$say("Every")
-    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+    wait_until(
+      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      session
+    )
     session$setInputs(reader_chat_cancel = 1L)
     testthat::expect_match(chat$status, "Stopping")
     fakes$latest()$end("reader_cancelled")
@@ -176,7 +186,10 @@ testthat::test_that("stopping keeps what was said and offers to ask again", {
 
     stopped <- panel$run()
     testthat::expect_identical(stopped$status, "cancelled")
-    testthat::expect_identical(chat$messages, "assistant: Every")
+    testthat::expect_identical(
+      chat$messages,
+      "assistant: **Partial answer. Passages unchecked.**\n\nEvery"
+    )
     testthat::expect_identical(panel$partial(stopped$run_id), "Every")
     testthat::expect_match(chat$status, "Ask again")
     testthat::expect_null(panel$last_answer())
@@ -273,7 +286,10 @@ testthat::test_that("a new session joins an answer that is on its way", {
     open(document)
     ask("What changed?")
     fakes$latest()$say("Every")
-    wait_until(\() identical(chat$messages, "assistant: Every"), session)
+    wait_until(
+      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      session
+    )
   })
   chat$messages <- character()
   testthat::expect_length(fakes$latest()$interrupts, 0L)
@@ -284,7 +300,7 @@ testthat::test_that("a new session joins an answer that is on its way", {
     open(resumed)
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: Every")
+      c("user: What changed?", "assistant: **Draft**\n\nEvery")
     )
     fakes$latest()$say("thing.")
     fakes$latest()$end()
@@ -433,7 +449,10 @@ testthat::test_that("an answer keeps the passages it cites", {
     fakes$latest()$say("Let me look.")
     fakes$latest()$cite("Rill is a **feed reader**.", "Not there.")
     fakes$latest()$say("A reader [^")
-    wait_until(\() identical(chat$messages, "assistant: A reader"), session)
+    wait_until(
+      \() identical(chat$messages, "assistant: **Draft**\n\nA reader"),
+      session
+    )
     fakes$latest()$say("1].")
     fakes$latest()$end()
     wait_until(\() agent_run_ended(panel$run()), session)

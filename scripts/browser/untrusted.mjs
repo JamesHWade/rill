@@ -85,11 +85,15 @@ async function untrusted(width) {
   const stop = page.locator('#reader_chat').getByRole('button', {name: /stop|cancel/i});
   await ask('Slowly');
   await reply.getByText(/Part 2\./).waitFor();
+  assert.match(await reply.innerText(), /^Draft\b/);
+  await page.locator('.reader-agent-run-status').filter({hasText: /Passages unchecked/}).waitFor();
+  assert.equal(await reply.locator('.shiny-aside-pill').count(), 0);
   await stop.click();
   await page.getByText('You stopped this answer.').waitFor();
   await page.waitForFunction(composer =>
     document.querySelector(composer) === document.activeElement, composer);
   assert.match(await reply.innerText(), /Part 1\./);
+  assert.match(await reply.innerText(), /^Partial answer\. Passages unchecked\./);
   await page.screenshot({path: new URL(`stopped-${width}.png`, output).pathname});
 
   // Asking again answers again. Escape closes Ask Rill, returns focus to its
@@ -97,6 +101,7 @@ async function untrusted(width) {
   await page.getByRole('button', {name: 'Ask again'}).click();
   await page.getByText('Answering…').waitFor();
   await reply.getByText(/Part 2\./).waitFor();
+  assert.equal(await messages.getByText('Partial answer. Passages unchecked.', {exact: true}).count(), 1);
   await page.locator(composer).fill('An unsent draft');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement.matches('.reader-agent-trigger'));
@@ -115,6 +120,7 @@ async function untrusted(width) {
   const checkAnswer = async stage => {
     await reply.getByText('The answer ends here.').waitFor();
     await reply.locator('.shiny-aside-group').waitFor();
+    assert.doesNotMatch(await reply.innerText(), /^Draft\b|Passages unchecked/);
     await safe(stage);
     assert.equal(await reply.locator('img, rill-passage, .evidence-show').count(), 0, stage);
     for (const text of ['<script>', '<iframe', '<button', '<rill-passage', '<shiny-tool-result', 'After.']) {

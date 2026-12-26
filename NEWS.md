@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Ask Rill labels drafts while they arrive and keeps a warning beside interrupted answers whose passages went unchecked (#122).
+
 * Closing Ask Rill with the keyboard returns focus to its button even if you moved back to the story while the panel was open (#122).
 
 * Copying an answer or asking a follow-up keeps the missing-passage warning beside uncited statements in a mixed reply (#122).

@@ -158,9 +158,12 @@ ask_rill_server <- function(
 
   watch_here <- function(live) {
     answer <- reader_chat_stream(session)
-    show <- function(text) {
-      # A draft can still be interrupted or replaced by a tool result.
-      answer$update(answer_markdown(text, NULL, streaming = TRUE))
+    show <- function(text, label = "Draft") {
+      # A tool can replace the draft. Only completion can add passages.
+      body <- answer_markdown(text, NULL, streaming = TRUE)
+      answer$update(
+        if (nzchar(body)) paste0("**", label, "**\n\n", body) else ""
+      )
     }
     close_answer <<- answer$close
     unwatch <<- live$watch(
@@ -174,6 +177,8 @@ ask_rill_server <- function(
           last_answer(current)
           answer$update(answer_message(current, document_for(current)))
         } else if (nzchar(live$text)) {
+          # A new question replaces the panel status, but this message stays.
+          show(live$text, "Partial answer. Passages unchecked.")
           partials[[current$run_id]] <<- answer_plain_text(live$text)
         } else {
           answer$update("*No answer.*")
