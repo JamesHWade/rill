@@ -231,6 +231,33 @@ testthat::test_that("in a mixed answer, each statement stands on its own", {
   )
 })
 
+testthat::test_that("a soft wrap keeps the whole cited sentence together", {
+  text <- paste(
+    "The story says it opens\r\nin May. [^1]",
+    "My reading is that\nit opens early.\n[^1]",
+    "Uncited paragraph\n\nNext paragraph [^1]",
+    "- Uncited item\n- Cited item [^1]",
+    "Another claim.\nA different one [^1]",
+    sep = "\n\n"
+  )
+  passages <- list(list(id = 1L, quote = "May"))
+  shown <- answer_markdown(text, passages, show_gaps = TRUE)
+  testthat::expect_match(
+    shown,
+    'grounded-span="The story says it opens in May&#46;"',
+    fixed = TRUE
+  )
+  testthat::expect_match(shown, 'label="Passage for this interpretation"')
+  testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 3L)
+  for (gap in c("Uncited paragraph", "Uncited item", "Another claim.")) {
+    testthat::expect_match(
+      shown,
+      paste(gap, "*[No passage cited]*"),
+      fixed = TRUE
+    )
+  }
+})
+
 testthat::test_that("citations require one visible location in the supplied copy", {
   evidence <- answer_evidence(list(
     markdown = "Café 🌍 **water**. More water. Banana."

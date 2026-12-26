@@ -282,9 +282,8 @@ reading_eval_tool_results <- function(agents) {
 reading_eval_statements <- function(answer, passages) {
   text <- without_footnotes(answer %||% "")
   text <- gsub("!?\\[[^]^]*\\]\\([^)]*\\)|<[^>]*>", " ", text, perl = TRUE)
-  sentences <- trimws(regmatches(text, answer_boundaries(text), invert = TRUE)[[
-    1L
-  ]])
+  parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
+  sentences <- trimws(answer_unwrap(parts))
   sentences <- sentences[grepl("[[:alnum:]]", sentences)]
   lapply(sentences, function(sentence) {
     cited <- lapply(cited_evidence(sentence, passages), `[[`, "quote")

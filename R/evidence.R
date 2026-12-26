@@ -180,12 +180,20 @@ answer_plain_text <- function(text) {
 answer_boundaries <- function(text) {
   gregexpr(
     paste0(
-      "[.!?][\"'\u2019\u201d)*_]*(?:[ \t]*\\[\\^[0-9]+\\])*+\\K[ \t]+",
-      "|\\r?\\n+"
+      "[.!?][\"'\u2019\u201d)*_]*",
+      "(?:[ \t]*(?:\\r?\\n[ \t]*)?\\[\\^[0-9]+\\])*+\\K\\s+",
+      # A soft wrap inside a paragraph is still the same sentence.
+      "|\\r?\\n[ \t]*\\r?\\n+",
+      "|\\r?\\n(?=[ \t]*(?:[-*+]|[0-9]+[.)]|#+|>)\\s)",
+      "|(?<=  )\\r?\\n"
     ),
     text,
     perl = TRUE
   )
+}
+
+answer_unwrap <- function(text) {
+  gsub("[ \t]*\\r?\\n[ \t]*", " ", text, perl = TRUE)
 }
 
 answer_is_reading <- function(text) {
@@ -210,7 +218,7 @@ answer_is_gap <- function(text) {
 answer_with_gaps <- function(text, passages, document) {
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", statements))
+  plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", answer_unwrap(statements)))
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
   missing <- !marked &
     grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) &
@@ -288,7 +296,9 @@ answer_markers <- function(text, passages, document, show_gaps) {
 # The sentence a marker follows, as the chat shows it. shinychat highlights it
 # while the passage is open.
 answer_claim <- function(text) {
-  line <- sub("(?s)^.*\\n", "", text, perl = TRUE)
+  text <- trimws(text)
+  parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
+  line <- answer_unwrap(utils::tail(parts, 1L))
   line <- sub("^\\s*([-+*>#]+|[0-9]+[.)])\\s+", "", line, perl = TRUE)
   line <- gsub("[*_`]", "", line)
   sub("^.*[.!?][\"'\u2019\u201d)]*\\s+(?=\\S)", "", line, perl = TRUE)
