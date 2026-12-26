@@ -67,6 +67,7 @@ async function passages(width) {
   assert.match(await page.locator('.shiny-chat-user-message').innerText(),
     new RegExp(`${passage.slice(0, 20)}[^]*What does this passage mean`));
   const citation = answer.locator('.shiny-aside-pill').first();
+  await answer.getByText('[No passage cited]', {exact: true}).first().waitFor();
   await citation.focus();
   await page.keyboard.press('Enter');
   const show = page.getByRole('button', {name: 'Show in story'});

@@ -51,6 +51,13 @@ testthat::test_that("statements are sorted by what backs them", {
     c("claim", "claim", "unsupported", "interpretation", "gap", "unsupported")
   )
   testthat::expect_identical(statements[[2L]]$text, "It opens in May.")
+  mixed <- reading_eval_statements(
+    "My reading is that it opens early. [^1] The story says no fee is due.",
+    passages
+  )
+  testthat::expect_identical(mixed[[1L]]$kind, "interpretation")
+  testthat::expect_identical(mixed[[1L]]$passages, list("It opens in May."))
+  testthat::expect_identical(mixed[[2L]]$kind, "unsupported")
   testthat::expect_length(reading_eval_statements(NULL, list()), 0L)
 })
 

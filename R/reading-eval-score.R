@@ -282,20 +282,20 @@ reading_eval_tool_results <- function(agents) {
 reading_eval_statements <- function(answer, passages) {
   text <- without_footnotes(answer %||% "")
   text <- gsub("!?\\[[^]^]*\\]\\([^)]*\\)|<[^>]*>", " ", text, perl = TRUE)
-  # "It opens in May. [^1]" and "It opens in May [^1]." mean the same.
-  text <- gsub("([.!?])((\\s*\\[\\^[0-9]+\\])+)", "\\2\\1", text, perl = TRUE)
-  sentences <- trimws(strsplit(text, "(?<=[.!?])\\s+|\n+", perl = TRUE)[[1L]])
+  sentences <- trimws(regmatches(text, answer_boundaries(text), invert = TRUE)[[
+    1L
+  ]])
   sentences <- sentences[grepl("[[:alnum:]]", sentences)]
   lapply(sentences, function(sentence) {
     cited <- lapply(cited_evidence(sentence, passages), `[[`, "quote")
     plain <- answer_plain_text(sentence)
     list(
       text = plain,
-      kind = if (length(cited)) {
-        "claim"
-      } else if (grepl("^my reading\\b", plain, ignore.case = TRUE)) {
+      kind = if (answer_is_reading(plain)) {
         "interpretation"
-      } else if (reading_eval_is_gap(plain)) {
+      } else if (length(cited)) {
+        "claim"
+      } else if (answer_is_gap(plain)) {
         "gap"
       } else {
         "unsupported"
@@ -303,18 +303,6 @@ reading_eval_statements <- function(answer, passages) {
       passages = cited
     )
   })
-}
-
-reading_eval_is_gap <- function(sentence) {
-  grepl(
-    paste0(
-      "\\b(story|copy|excerpt)\\b.*\\b(doesn['\u2019]t|does not|didn['\u2019]t|",
-      "never|isn['\u2019]t|no)\\b"
-    ),
-    sentence,
-    ignore.case = TRUE,
-    perl = TRUE
-  )
 }
 
 reading_eval_support <- function(case, statements) {

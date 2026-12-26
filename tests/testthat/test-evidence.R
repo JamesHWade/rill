@@ -191,6 +191,46 @@ testthat::test_that("an answer without passages says so", {
   testthat::expect_identical(answer_message(list()), "*No answer.*")
 })
 
+testthat::test_that("in a mixed answer, each statement stands on its own", {
+  text <- paste(
+    "The story says it opened. [^1] [^2] Tickets cost $6.50.",
+    "My reading is that this helps [^2].",
+    "This copy doesn't give a closing date.",
+    "It closes in May. [^9]\n\n- Kids pay half.\n- Doors open at 8 [^1]."
+  )
+  passages <- list(list(id = 1L, quote = "One"), list(id = 2L, quote = "Two"))
+  shown <- answer_markdown(text, passages, show_gaps = TRUE)
+  testthat::expect_match(
+    shown,
+    "Tickets cost $6.50. *[No passage cited]*",
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    shown,
+    "Kids pay half. *[No passage cited]*\n- Doors",
+    fixed = TRUE
+  )
+  testthat::expect_match(shown, 'label="Passage for this interpretation"')
+  testthat::expect_match(shown, 'grounded-span="My reading is that this helps"')
+  testthat::expect_match(
+    shown,
+    "It closes in May. **[Passage unavailable]**",
+    fixed = TRUE
+  )
+  testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 2L)
+  testthat::expect_length(gregexpr("<shiny-aside ", shown)[[1L]], 4L)
+  last <- answer_markdown("A point. [^1] [^2]", passages, show_gaps = TRUE)
+  testthat::expect_no_match(last, "No passage cited")
+  testthat::expect_length(
+    gregexpr('grounded-span="A point&#46;"', last)[[1L]],
+    2L
+  )
+  testthat::expect_no_match(
+    answer_markdown(text, NULL, streaming = TRUE),
+    "No passage cited|shiny-aside"
+  )
+})
+
 testthat::test_that("citations require one visible location in the supplied copy", {
   evidence <- answer_evidence(list(
     markdown = "Café 🌍 **water**. More water. Banana."
