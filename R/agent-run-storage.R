@@ -40,7 +40,9 @@ agent_run_from_row <- function(row) {
     status = value("status"),
     pinned_inputs = jsonlite::fromJSON(
       as.character(value("pinned_inputs")),
-      simplifyVector = TRUE,
+      # Question history is a JSON array even for a single exchange.
+      # Simplifying it to a scalar changes the inputs checked on replay.
+      simplifyVector = !identical(value("kind"), "question"),
       simplifyDataFrame = FALSE,
       simplifyMatrix = FALSE
     ),

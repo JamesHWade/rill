@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Ask Rill can continue a conversation after the first answer on PostgreSQL. Retry now tells you if an earlier exchange is unavailable instead of silently leaving it out (#124).
+
 * Ask Rill flags uncited sentences alongside cited ones and distinguishes passages used for an interpretation (#122).
 
 * Ask Rill now explains when a provider stops an answer because of a content filter or the conversation size limit. You can retry without saving the partial reply (#121).

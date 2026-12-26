@@ -44,6 +44,45 @@ question_history <- function(runs, pinned_inputs) {
   kept
 }
 
+# Failed attempts can push the original exchanges out of the recent list.
+# Read those exact IDs again. Retry must never send a shorter conversation.
+question_retry_history <- function(store, reader_id, pinned, document) {
+  unavailable <- function() {
+    cli::cli_abort(
+      c(
+        "The original conversation is no longer available.",
+        "i" = "Ask a new question about this copy."
+      ),
+      class = "rill_agent_history_changed"
+    )
+  }
+  ids <- pinned$history_run_ids
+  if (
+    !(is.list(ids) || is.character(ids)) ||
+      !all(vapply(ids, store_scalar_string, logical(1))) ||
+      anyDuplicated(unlist(ids)) > 0L
+  ) {
+    unavailable()
+  }
+  history <- lapply(ids, function(id) {
+    run <- store_get_agent_run(store, reader_id, id)
+    if (
+      !identical(run$kind, "question") ||
+        !identical(run$status, "completed") ||
+        !store_scalar_string(run$pinned_inputs$question) ||
+        !store_scalar_string(run$response_text) ||
+        !answer_copy_matches(run$pinned_inputs, document)
+    ) {
+      unavailable()
+    }
+    run
+  })
+  if (length(question_history(history, pinned)) != length(history)) {
+    unavailable()
+  }
+  history
+}
+
 question_history_turns <- function(history) {
   turns <- lapply(history, function(run) {
     list(
@@ -162,6 +201,7 @@ ask_rill <- function(
       )
     }
     assert_question_memory_unchanged(pinned, memory_access)
+    history <- question_retry_history(store, reader_id, pinned, document)
   }
   memory_basis <- if (!is.null(memory_access)) {
     pinned$reader_memory %||%
@@ -244,16 +284,6 @@ ask_rill <- function(
     }
     history <- question_history(earlier, pinned)
     pinned$history_run_ids <- as.list(vapply(history, `[[`, "", "run_id"))
-  } else {
-    # `earlier` holds only the latest questions, and failed attempts push the
-    # ones this question followed out of it.
-    history <- Filter(
-      Negate(is.null),
-      lapply(
-        unlist(pinned$history_run_ids),
-        \(run_id) store_get_agent_run(store, reader_id, run_id)
-      )
-    )
   }
 
   run <- store_begin_agent_run(
