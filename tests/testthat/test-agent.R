@@ -53,6 +53,20 @@ testthat::test_that("Agent destinations have stable consent identities", {
   testthat::expect_identical(loopback_spoof$kind, "external")
 })
 
+testthat::test_that("a ChatGPT plan needs its own consent", {
+  api <- rill_agent_data_destination_details("openai")
+  plan <- rill_agent_data_destination_details("chatgpt/gpt-6.1-terra")
+
+  testthat::expect_identical(plan$label, "ChatGPT at api.openai.com")
+  testthat::expect_identical(plan$kind, "external")
+  testthat::expect_identical(plan$endpoint, api$endpoint)
+  testthat::expect_identical(identical(plan$id, api$id), FALSE)
+  testthat::expect_error(
+    rill_agent_base_url("chatgpt", "https://gateway.example/v1"),
+    class = "rill_agent_url_invalid"
+  )
+})
+
 testthat::test_that("the prompt holds the whole Document and its source once", {
   document <- sample_rill_data()$documents[[1]]
   prompt <- rill_agent_system_prompt(document)

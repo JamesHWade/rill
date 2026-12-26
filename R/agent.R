@@ -73,6 +73,17 @@ rill_agent_http_url <- function(value, argument, allow_blank = FALSE) {
 rill_agent_base_url <- function(model, configured = "") {
   configured <- trimws(configured %||% "")
   if (nzchar(configured)) {
+    # ellmer sends plan requests only to OpenAI, so another address here would
+    # name a destination that never receives them.
+    if (identical(rill_agent_provider(model), "chatgpt")) {
+      cli::cli_abort(
+        c(
+          "A ChatGPT plan always uses OpenAI's own endpoint.",
+          "i" = "Unset {.envvar RILL_AGENT_BASE_URL}."
+        ),
+        class = "rill_agent_url_invalid"
+      )
+    }
     parsed <- httr2::url_parse(
       rill_agent_http_url(configured, "RILL_AGENT_BASE_URL")
     )
@@ -95,7 +106,8 @@ rill_agent_base_url <- function(model, configured = "") {
 
   switch(
     rill_agent_provider(model),
-    openai = "https://api.openai.com/v1",
+    openai = ,
+    chatgpt = "https://api.openai.com/v1",
     anthropic = "https://api.anthropic.com/v1",
     google_gemini = "https://generativelanguage.googleapis.com/v1beta",
     gemini = "https://generativelanguage.googleapis.com/v1beta",
@@ -131,6 +143,7 @@ rill_agent_data_destination_details <- function(
   name <- switch(
     id,
     openai = "OpenAI",
+    chatgpt = "ChatGPT",
     azure_openai = "Azure OpenAI",
     anthropic = "Anthropic",
     bedrock = "AWS Bedrock",
