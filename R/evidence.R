@@ -175,6 +175,78 @@ answer_plain_text <- function(text) {
   trimws(gsub(" *\\[\\^[0-9]+\\]", "", without_footnotes(text), perl = TRUE))
 }
 
+# Keep trailing markers with their sentence, including "Point. [^1] [^2]".
+# Preserve the whitespace between statements so lists and paragraphs survive.
+answer_boundaries <- function(text) {
+  closing <- "[\"'\u2019\u201d)*_~]*+"
+  marker <- "[ \t]*(?:\\r?\\n[ \t]*)?[*_~]*\\[\\^[0-9]+\\]"
+  gregexpr(
+    paste0(
+      "[.!?]",
+      closing,
+      "(?:",
+      marker,
+      closing,
+      ")*+\\K\\s+",
+      # A soft wrap inside a paragraph is still the same sentence.
+      "|\\r?\\n[ \t]*\\r?\\n+",
+      "|\\r?\\n(?=[ \t]*(?:[-*+]|[0-9]+[.)]|#+|>)\\s)",
+      "|(?<=  )\\r?\\n"
+    ),
+    text,
+    perl = TRUE
+  )
+}
+
+answer_unwrap <- function(text) {
+  gsub("[ \t]*\\r?\\n[ \t]*", " ", text, perl = TRUE)
+}
+
+answer_is_reading <- function(text) {
+  grepl("^my reading\\b", text, ignore.case = TRUE)
+}
+
+answer_is_gap <- function(text) {
+  grepl(
+    paste0(
+      "^(the|this) (story|copy|excerpt)\\b.*\\b(doesn['\u2019]t|does not|",
+      "didn['\u2019]t|never) (say|tell|mention|give|include|specify|provide|",
+      "answer|explain|state|report|show)\\b"
+    ),
+    text,
+    ignore.case = TRUE,
+    perl = TRUE
+  )
+}
+
+# In a mixed answer the footer for a wholly uncited reply isn't enough.
+# This identifies missing markers, not whether the prose follows from a quote.
+answer_with_gaps <- function(text, passages, document) {
+  boundaries <- answer_boundaries(text)
+  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
+  plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", answer_unwrap(statements)))
+  marked <- grepl("\\[\\^[0-9]+\\]", statements)
+  missing <- !marked &
+    grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) &
+    !answer_is_reading(plain) &
+    !answer_is_gap(plain) &
+    !grepl("^[0-9]+\\.$", plain)
+  if (any(missing)) {
+    statements[missing] <- paste0(statements[missing], " *[No passage cited]*")
+  }
+  statements[marked] <- vapply(
+    statements[marked],
+    answer_markers,
+    "",
+    passages = passages,
+    document = document,
+    show_gaps = TRUE,
+    USE.NAMES = FALSE
+  )
+  regmatches(text, boundaries, invert = TRUE) <- list(statements)
+  text
+}
+
 # The answer as Markdown for the chat, with each marker turned into a numbered
 # button that opens its passage. A marker without a passage disappears.
 answer_markdown <- function(
@@ -189,10 +261,17 @@ answer_markdown <- function(
   text <- gsub("<(?=[A-Za-z/!?])", "<\u2060", text, perl = TRUE)
   text <- gsub("!(?=\\[)", "", text, perl = TRUE)
   text <- without_footnotes(text)
+  if (show_gaps && !streaming && length(passages)) {
+    return(answer_with_gaps(text, passages, document))
+  }
   if (streaming) {
     # Hold back what could be the start of a marker.
     text <- sub("\\s*(\\[(\\^[0-9]*)?)?$", "", text, perl = TRUE)
   }
+  answer_markers(text, passages, document, show_gaps)
+}
+
+answer_markers <- function(text, passages, document, show_gaps) {
   markers <- gregexpr(" *\\[\\^[0-9]+\\]", text, perl = TRUE)
   ids <- gsub("[^0-9]", "", regmatches(text, markers)[[1L]])
   written <- regmatches(text, markers, invert = TRUE)[[1L]]
@@ -223,9 +302,11 @@ answer_markdown <- function(
 # The sentence a marker follows, as the chat shows it. shinychat highlights it
 # while the passage is open.
 answer_claim <- function(text) {
-  line <- sub("(?s)^.*\\n", "", text, perl = TRUE)
+  text <- trimws(text)
+  parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
+  line <- answer_unwrap(utils::tail(parts, 1L))
   line <- sub("^\\s*([-+*>#]+|[0-9]+[.)])\\s+", "", line, perl = TRUE)
-  line <- gsub("[*_`]", "", line)
+  line <- trimws(gsub("[*_`]", "", line))
   sub("^.*[.!?][\"'\u2019\u201d)]*\\s+(?=\\S)", "", line, perl = TRUE)
 }
 
@@ -234,7 +315,13 @@ answer_claim <- function(text) {
 evidence_aside <- function(quote, claim, document = NULL) {
   quote <- evidence_encode(quote)
   paste0(
-    "<shiny-aside display=\"compact\" label=\"Quoted from the story\"",
+    "<shiny-aside display=\"compact\" label=\"",
+    if (answer_is_reading(claim)) {
+      "Passage for this interpretation"
+    } else {
+      "Quoted from the story"
+    },
+    "\"",
     " grounded-span=\"",
     evidence_encode(claim),
     "\"><q>",

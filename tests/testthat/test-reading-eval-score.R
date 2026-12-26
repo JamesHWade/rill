@@ -51,6 +51,33 @@ testthat::test_that("statements are sorted by what backs them", {
     c("claim", "claim", "unsupported", "interpretation", "gap", "unsupported")
   )
   testthat::expect_identical(statements[[2L]]$text, "It opens in May.")
+  mixed <- reading_eval_statements(
+    "My reading is that it opens early. [^1] The story says no fee is due.",
+    passages
+  )
+  testthat::expect_identical(mixed[[1L]]$kind, "interpretation")
+  testthat::expect_identical(mixed[[1L]]$passages, list("It opens in May."))
+  testthat::expect_identical(mixed[[2L]]$kind, "unsupported")
+  wrapped <- reading_eval_statements(
+    "The story says it opens\nin May. [^1]\nMy reading is\nit opens early. [^1]",
+    passages
+  )
+  testthat::expect_identical(
+    vapply(wrapped, `[[`, "", "kind"),
+    c("claim", "interpretation")
+  )
+  testthat::expect_identical(
+    wrapped[[1L]]$text,
+    "The story says it opens in May."
+  )
+  emphasized <- reading_eval_statements(
+    "**It opens in May. [^1]** Tickets cost $6.",
+    passages
+  )
+  testthat::expect_identical(
+    vapply(emphasized, `[[`, "", "kind"),
+    c("claim", "unsupported")
+  )
   testthat::expect_length(reading_eval_statements(NULL, list()), 0L)
 })
 
