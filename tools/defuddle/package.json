@@ -8,5 +8,8 @@
   "dependencies": {
     "defuddle": "0.19.3",
     "esbuild": "0.25.12"
+  },
+  "overrides": {
+    "domutils": "4.1.2"
   }
 }
