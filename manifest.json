@@ -2830,7 +2830,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "e09a0b61d3ded8d05d3651d6b157f30f"
+      "checksum": "442f20720b1f2e236ccda0ade8871e56"
     },
     "inst/local/rill": {
       "checksum": "e1373c3728a3e700d70f030e91035b07"
@@ -2854,7 +2854,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "f78b7d6dfb3ca57f4f3f8747e3d56434"
+      "checksum": "c2f79f932e4da27500da0d4d45b4f26d"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"

@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Closing Ask Rill with the keyboard returns focus to its button even if you moved back to the story while the panel was open (#122).
+
 * Copying an answer or asking a follow-up keeps the missing-passage warning beside uncited statements in a mixed reply (#122).
 
 * Ask Rill flags a cited claim that pairs a number with the wrong common unit, such as using a ferry’s passenger count as its crossing time (#122).

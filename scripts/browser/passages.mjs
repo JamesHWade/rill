@@ -182,6 +182,34 @@ async function passages(width) {
   await page.waitForFunction(() => document.activeElement.id === 'reader-agent-title');
   await page.keyboard.press('a');
   await reading();
+
+  if (!touch) {
+    // The Reader can move focus back to the story while Ask Rill is open.
+    await page.locator('.reader-agent-trigger').click();
+    await page.waitForFunction(() => document.activeElement.id === 'reader-agent-title');
+    await page.locator('#rill-primary-surface').focus();
+    await page.keyboard.press('a');
+    await reading();
+  }
+
+  await page.locator('.reader-agent-trigger').click();
+  const clear = page.locator('#delete_questions');
+  await clear.click();
+  const dialog = page.locator('.modal.show');
+  await dialog.getByText('Delete questions for this copy?').waitFor();
+  assert.match(await dialog.innerText(), /4 attempts/);
+  assert.match(await dialog.innerText(), /saved ratings keep their own copies/);
+  await page.screenshot({path: new URL(`deletion-${width}.png`, output).pathname});
+  await dialog.getByRole('button', {name: 'Cancel'}).click();
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal(await answer.locator('.shiny-chat-user-message').count(), 4);
+  await clear.click();
+  await dialog.getByRole('button', {name: 'Delete questions', exact: true}).click();
+  await dialog.waitFor({state: 'hidden'});
+  await clear.waitFor({state: 'hidden'});
+  await page.waitForFunction(() => !document.querySelector('.shiny-chat-user-message'));
+  assert.doesNotMatch(await answer.innerText(), /fixture|missing number/);
+  assert.equal(await page.locator('#rate_response').count(), 0);
   await context.close();
 }
 
