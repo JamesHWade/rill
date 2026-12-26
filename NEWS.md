@@ -2,7 +2,7 @@
 
 * Ask Rill now explains when a provider stops an answer because of a content filter or the conversation size limit. You can retry without saving the partial reply (#121).
 
-* Turning off Orientation or changing its destination now prevents a pending result from replacing the previous picks, even after you close the browser (#126).
+* Turning off Orientation, changing its destination or disabling the Reader account now prevents a pending result from replacing the previous picks, even after you close the browser (#126).
 
 * Add a feed using an internationalized host name. Its Unicode and ASCII spellings now lead to the same Subscription (#176).
 

@@ -2950,10 +2950,10 @@
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "b5fcec8e093c83700bbe54b2bea03aea"
+      "checksum": "85dd2c80781054f8a30b674129f69e17"
     },
     "R/orientation.R": {
-      "checksum": "fb8f054cf2bd7e7456da3ec3cf569d37"
+      "checksum": "c77fe827e3c465e8224c61bf3f2337fc"
     },
     "R/polling.R": {
       "checksum": "90eed5097050e5370eae7c4ac0b76166"
@@ -3052,7 +3052,7 @@
       "checksum": "6bd019d4eb31546f6db211c4e3c41639"
     },
     "R/identity-readers.R": {
-      "checksum": "a7a99c8c8e1559df2c9a21d920deb620"
+      "checksum": "a322a443df4d7611b48649e0f3846872"
     },
     "R/db-feed-aliases.R": {
       "checksum": "e60f412355e3e3a2ee0f478de8d9f106"

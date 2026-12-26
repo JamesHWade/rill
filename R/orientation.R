@@ -1116,6 +1116,11 @@ store_complete_orientation_run <- function(
     # last browser closes. Serialize that choice with publication.
     destination <- owned_run$pinned_inputs$data_destination_id
     if (!is.null(destination)) {
+      assert_orientation_reader_active(
+        target_store,
+        orientation$reader_id,
+        lock = TRUE
+      )
       setting <- data_destination_record(
         target_store,
         orientation$reader_id,

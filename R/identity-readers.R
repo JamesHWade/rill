@@ -34,11 +34,14 @@ store_ensure_reader <- function(
   invisible(reader_id)
 }
 
-store_resolve_reader <- function(store, reader_id) {
+store_resolve_reader <- function(store, reader_id, lock = FALSE) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
       store$pool,
-      "SELECT status FROM readers WHERE reader_id = $1",
+      paste(
+        "SELECT status FROM readers WHERE reader_id = $1",
+        if (lock) "FOR SHARE"
+      ),
       params = list(reader_id)
     )
     if (!nrow(rows)) {
