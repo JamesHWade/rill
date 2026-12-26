@@ -43,7 +43,12 @@ normally cancel it had gone away. Publication now checks the Reader's
 current setting and pinned destination in the same transaction, holding
 a shared row lock through commit. Repeating the experiment rejected the
 result and kept the previous revision. Both stores also reject a change of
-destination. Withdrawal cannot retract data already sent.
+destination. Disabling the whole account during a Run also allowed late
+publication in the original experiment. The process now checks account
+status before starting and before sending. Publication locks the Reader
+row alongside the destination setting. Neither store allows a new attempt
+or a late result for a disabled account. Withdrawal cannot retract data
+already sent.
 
 Keep Feed polling separate. Opening another web app to prepare picks would
 run process-restart recovery against live Runs. Expired-lease recovery left

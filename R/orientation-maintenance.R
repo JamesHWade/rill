@@ -112,6 +112,16 @@ orientation_stop_error <- function(reason) {
   )
 }
 
+assert_orientation_reader_active <- function(store, reader_id, lock = FALSE) {
+  reader <- store_resolve_reader(store, reader_id, lock = lock)
+  if (!identical(reader$status, "active")) {
+    cli::cli_abort(
+      "This Reader no longer has access to Orientation.",
+      class = "rill_orientation_reader_inactive"
+    )
+  }
+}
+
 assert_orientation_destination_enabled <- function(
   destination_check,
   expected_destination_id = NULL
@@ -178,6 +188,7 @@ maintain_orientation_async <- function(
   }
 
   diagnostics$at("destination_check")
+  assert_orientation_reader_active(store, reader_id)
   destination <- assert_orientation_destination_enabled(
     destination_check
   )$destination
@@ -377,6 +388,7 @@ maintain_orientation_async <- function(
         destination_check,
         expected_destination_id = destination$id
       )
+      assert_orientation_reader_active(store, reader_id)
       if (inherits(agent, "error")) {
         stop(agent)
       }

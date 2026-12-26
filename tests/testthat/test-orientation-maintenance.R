@@ -704,6 +704,40 @@ testthat::test_that("a session-free check honors revocation and loses publicatio
   )
 })
 
+testthat::test_that("disabling a Reader prevents new and late Orientation work", {
+  for (backend in c("memory", "postgres")) {
+    reader <- "reader-1"
+    store <- local_orientation_backend_store(backend, reader)
+    original <- seed_orientation_backend(store, reader, candidate_limit = 2L)
+    agent <- orientation_test_working_agent()
+    pending <- maintain_test_orientation(store, agent, candidate_limit = 5L)
+    store_disable_reader(store, reader, "operator:test", "Account disabled")
+    agent$submit(list(status = "Too late.", cards = list()))
+    agent$end()
+    ended <- await_orientation(pending)
+    testthat::expect_s3_class(ended$error, "rill_orientation_reader_inactive")
+    testthat::expect_identical(ended$run$status, "failed")
+    testthat::expect_identical(
+      store_get_orientation(store, reader)$revision_id,
+      original$revision_id
+    )
+    count <- orientation_backend_run_count(store, reader)
+    testthat::expect_error(
+      maintain_test_orientation(
+        store,
+        agent,
+        candidate_limit = 5L,
+        retry_id = "retry"
+      ),
+      class = "rill_orientation_reader_inactive"
+    )
+    testthat::expect_identical(
+      orientation_backend_run_count(store, reader),
+      count
+    )
+  }
+})
+
 testthat::test_that("a late Orientation cannot publish after the Reader withdraws consent", {
   for (backend in c("memory", "postgres")) {
     reader <- "reader-1"
