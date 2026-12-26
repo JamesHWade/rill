@@ -25,9 +25,6 @@ question_history <- function(runs, pinned_inputs) {
     \(run) store_scalar_string(run$response_text),
     runs
   ))) {
-    bytes <- bytes +
-      nchar(run$pinned_inputs$question, type = "bytes") +
-      nchar(run$response_text, type = "bytes")
     same_context <- identical(
       run$pinned_inputs$data_destination_id,
       pinned_inputs$data_destination_id
@@ -36,7 +33,18 @@ question_history <- function(runs, pinned_inputs) {
         question_reader_memory_key(run$pinned_inputs),
         question_reader_memory_key(pinned_inputs)
       )
-    if (!same_context || bytes > question_history_max_bytes()) {
+    if (!same_context) {
+      break
+    }
+    # A token-truncated answer stays visible for the Reader to rate.
+    # It is not a finished exchange, even when the Run says completed.
+    if (answer_is_partial(run)) {
+      next
+    }
+    bytes <- bytes +
+      nchar(run$pinned_inputs$question, type = "bytes") +
+      nchar(run$response_text, type = "bytes")
+    if (bytes > question_history_max_bytes()) {
       break
     }
     kept <- c(list(run), kept)

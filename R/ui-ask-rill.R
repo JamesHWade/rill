@@ -71,7 +71,7 @@ reader_agent_status_ui <- function(run, elsewhere = NULL) {
     running = return(status("stars", "Answering\u2026")),
     cancelling = return(status("stop-circle", "Stopping\u2026")),
     completed = {
-      if (!identical(run$terminal_reason, "max_tokens")) {
+      if (!answer_is_partial(run)) {
         return(NULL)
       }
       return(status("scissors", agent_run_explanation(run)))
@@ -110,7 +110,10 @@ copy_answer_ui <- function(run) {
     type = "button",
     class = "btn",
     onclick = "rillCopyAnswer(this)",
-    `data-answer` = answer_plain_text(run$response_text),
+    `data-answer` = answer_labeled_text(
+      run,
+      answer_plain_text(run$response_text)
+    ),
     bsicons::bs_icon("copy"),
     shiny::tags$span(`aria-live` = "polite", "Copy answer")
   )

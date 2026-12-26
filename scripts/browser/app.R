@@ -24,7 +24,10 @@ assignInNamespace(
     agent$last_run <- function() {
       list(
         stop_reason = stopped %||% "complete",
-        turns = list(ellmer::AssistantTurn("", finish_reason = "success")),
+        turns = list(ellmer::AssistantTurn(
+          "",
+          finish_reason = agent$finish_reason %||% "success"
+        )),
         usage = deputy::AgentUsage(requests = 1L),
         run_id = "browser-fixture"
       )
@@ -56,6 +59,12 @@ assignInNamespace(
             ellmer::ContentText
           ),
           list(coro::exhausted())
+        )
+      } else if (identical(question, "Cut short")) {
+        agent$finish_reason <- "max_tokens"
+        chunks <- list(
+          ellmer::ContentText("The missing number is"),
+          coro::exhausted()
         )
       } else if (identical(question, "Check the fare")) {
         chunks <- list(

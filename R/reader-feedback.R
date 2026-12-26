@@ -103,7 +103,7 @@ feedback_target <- function(store, reader_id, kind, source) {
       } else if (store_scalar_string(run$partial_response)) {
         run$partial_response
       },
-      response_state = if (identical(run$terminal_reason, "max_tokens")) {
+      response_state = if (answer_is_partial(run)) {
         "partial"
       } else if (store_scalar_string(run$response_text)) {
         "complete"

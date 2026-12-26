@@ -155,6 +155,17 @@ async function passages(width) {
   assert.match(gap, /couldn't verify/);
   assert.doesNotMatch(gap, /83009/);
 
+  await page.locator(composer).fill('Cut short');
+  await page.keyboard.press('Enter');
+  await answer.getByText('Partial answer', {exact: true}).waitFor();
+  await page.waitForFunction(selector =>
+    document.activeElement === document.querySelector(selector), composer);
+  await quiet(page);
+  await page.getByRole('button', {name: 'Copy answer'}).click();
+  await page.getByRole('button', {name: 'Copied'}).waitFor();
+  const partial = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(partial, 'Partial answer\n\nThe missing number is');
+
   // Closing Ask Rill puts the keyboard back in the story, and A does too.
   const reading = () => page.waitForFunction(() =>
     document.activeElement.matches('.reader-agent-trigger'));
