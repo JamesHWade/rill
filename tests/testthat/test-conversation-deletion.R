@@ -90,6 +90,12 @@ testthat::test_that("deletion is scoped, serialized, and cannot redispatch a sta
       class = "rill_agent_history_changed"
     )
     testthat::expect_length(fakes$agents, agents)
+    testthat::expect_equal(
+      store_expire_agent_runs(store, Sys.time() + 31 * 86400),
+      2
+    )
+    testthat::expect_error(ask("first"), class = "rill_agent_history_changed")
+    testthat::expect_length(fakes$agents, agents)
     new <- ask("fresh")
     testthat::expect_length(new$run$pinned_inputs$history_run_ids, 0L)
     fakes$latest()$fail()

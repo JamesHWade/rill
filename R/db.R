@@ -176,6 +176,7 @@ rill_store <- function(config) {
     memory$feed_poll_locked <- FALSE
     memory$agent_runs <- list()
     memory$exchanges <- list()
+    memory$deleted_question_keys <- list()
     memory$reader_feedback <- list()
     memory$orientations <- list()
     memory$data_destination_settings <- list()

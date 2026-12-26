@@ -17,13 +17,17 @@ check_question_request <- function(store, reader_id, run_id, previous = NULL) {
       paste(
         "SELECT EXISTS (SELECT 1 FROM agent_runs WHERE reader_id = $1 AND run_id = $2",
         "UNION ALL SELECT 1 FROM conversation_exchanges",
-        "WHERE reader_id = $1 AND run_id = $2) AS used"
+        "WHERE reader_id = $1 AND run_id = $2",
+        "UNION ALL SELECT 1 FROM deleted_question_keys WHERE reader_id = $1",
+        "AND fingerprint = sha256(convert_to('deleted-question:' || $2, 'UTF8'))) AS used"
       ),
       params = list(reader_id, run_id)
     )$used
   } else {
     !is.null(store$memory$agent_runs[[run_id]]) ||
-      !is.null(store$memory$exchanges[[run_id]])
+      !is.null(store$memory$exchanges[[run_id]]) ||
+      rill_id("deleted-question", reader_id, run_id) %in%
+        store$memory$deleted_question_keys[[reader_id]]
   }
   if (used) {
     abort_question_history_changed()
@@ -103,6 +107,15 @@ store_delete_questions <- function(
       DBI::dbExecute(
         tx$pool,
         paste(
+          "INSERT INTO deleted_question_keys (reader_id, fingerprint)",
+          "SELECT $1, sha256(convert_to('deleted-question:' || id, 'UTF8'))",
+          "FROM jsonb_array_elements_text($2::jsonb) AS keys(id)"
+        ),
+        params = params
+      )
+      DBI::dbExecute(
+        tx$pool,
+        paste(
           "DELETE FROM conversation_exchanges WHERE reader_id = $1",
           "AND run_id IN (SELECT jsonb_array_elements_text($2::jsonb))"
         ),
@@ -120,6 +133,14 @@ store_delete_questions <- function(
         params = params
       )
     } else {
+      tx$memory$deleted_question_keys[[reader_id]] <- c(
+        tx$memory$deleted_question_keys[[reader_id]],
+        unname(vapply(
+          ids,
+          \(id) rill_id("deleted-question", reader_id, id),
+          ""
+        ))
+      )
       for (id in ids) {
         tx$memory$exchanges[[id]] <- NULL
         run <- tx$memory$agent_runs[[id]]

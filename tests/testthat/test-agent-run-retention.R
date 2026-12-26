@@ -75,6 +75,9 @@ testthat::test_that("expiry keeps history, ratings and current picks independent
       history = TRUE
     ))
     testthat::expect_length(store_list_reader_feedback(store, reader), 1L)
+    agents <- length(fakes$agents)
+    testthat::expect_error(ask("first"), class = "rill_agent_history_changed")
+    testthat::expect_length(fakes$agents, agents)
   }
 })
 
@@ -132,4 +135,37 @@ testthat::test_that("only terminal Runs beyond the cutoff and outside live Retry
       "Answer earlier"
     )
   }
+})
+
+testthat::test_that("a deletion before the retention upgrade still blocks replay", {
+  store <- local_reader_recovery_database()()
+  migrations <- schema_migration_files()
+  ids <- vapply(migrations, `[[`, character(1), "migration_id")
+  testthat::with_mocked_bindings(
+    store_apply_schema(store, "reader"),
+    schema_migration_files = \() migrations[ids < "024"]
+  )
+  store_ensure_reader(store, "reader")
+  DBI::dbExecute(
+    store$pool,
+    paste(
+      "INSERT INTO agent_runs (reader_id, run_id, kind, request_key, status,",
+      "pinned_inputs, requested_at, updated_at, terminal_at, terminal_reason)",
+      "VALUES ('reader', 'old', 'question', 'old-request', 'cancelled',",
+      "'{}'::jsonb, now(), now(), now(), 'conversation_deleted')"
+    )
+  )
+  store_apply_schema(store, "reader")
+  testthat::expect_equal(
+    store_expire_agent_runs(store, Sys.time() + 31 * 86400),
+    1
+  )
+  testthat::expect_error(
+    check_question_request(store, "reader", "old"),
+    class = "rill_agent_history_changed"
+  )
+  testthat::expect_null(check_question_request(store, "other", "old"))
+  keys <- DBI::dbGetQuery(store$pool, "SELECT * FROM deleted_question_keys")
+  testthat::expect_named(keys, c("reader_id", "fingerprint"))
+  testthat::expect_length(keys$fingerprint[[1L]], 32L)
 })
