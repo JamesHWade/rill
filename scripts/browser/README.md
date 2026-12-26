@@ -77,6 +77,12 @@ Run `node add-feed.mjs` to check that looking for a Feed can be stopped, survive
 closing the dialog, offers a choice, and never holds up another session.
 Screenshots go to `artifacts/add-feed/`.
 
+Run `node manage-feeds.mjs` to browse 116 Subscriptions by keyboard at 320,
+390 and 1440 CSS pixels and with doubled text at 320 pixels. The
+`?stress=management` fixture includes failed checks, overlapping Groups,
+Ungrouped and an inactive Subscription. Adding a synthetic Feed while searching
+or renaming another checks that focus, selection and unsaved edits survive.
+
 Run `node questions.mjs` to check that the first question waits for the Reader to
 agree, that it survives **Not now**, and that Settings turns questions off,
 using only the keyboard. `?questions=ask` starts the fixture without that

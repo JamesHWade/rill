@@ -330,6 +330,21 @@ app <- shiny::shinyApp(
     ) {
       store <- stress_store(store)
     }
+    if (identical(query$stress, "management")) {
+      reader <- config$actor_id
+      feeds <- store$memory$feeds
+      feeds$poll_status[115:116] <- c("failed", "gone")
+      store$memory$feeds <- feeds
+      store$memory$subscriptions$display_title[115L] <- "Zinnia field notes"
+      groups <- store_list_groups(store, reader)
+      store_update_group_memberships(
+        store,
+        reader,
+        feeds$feed_id[115L],
+        groups$group_id[1:2]
+      )
+      store_unsubscribe_feed(store, reader, feeds$feed_id[114L])
+    }
     if (identical(query$timeline, "fixture")) {
       store$memory$entries$preview_image_url[[
         1L

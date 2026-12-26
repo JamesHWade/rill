@@ -138,10 +138,12 @@ feed_management_server <- function(
     store_list_feeds(store, actor_id, active_only = FALSE)
   })
 
+  managed_feed_shown <- new.env(parent = emptyenv())
   shiny::observeEvent(
     input$manage_feeds,
     {
-      feed_management_tick(shiny::isolate(feed_management_tick()) + 1L)
+      managed_feed_shown$opened_at <- feed_management_tick() + 1L
+      feed_management_tick(managed_feed_shown$opened_at)
       shiny::showModal(feed_manager_ui(
         management_feeds(),
         management_feed_id(),
@@ -155,6 +157,11 @@ feed_management_server <- function(
     feed_management_tick(),
     {
       shiny::req(input$manage_feeds)
+      # The dialog already has these choices. Sending them again replaces
+      # the picker just as a Reader can start typing in it.
+      if (identical(feed_management_tick(), managed_feed_shown$opened_at)) {
+        return()
+      }
       rows <- management_feeds()
       shiny::updateSelectizeInput(
         session,
@@ -247,7 +254,6 @@ feed_management_server <- function(
 
   # The name and Groups the controls were last built with. A newer value
   # replaces a field only while the field still holds that value.
-  managed_feed_shown <- new.env(parent = emptyenv())
   output$feed_organization_control <- shiny::renderUI({
     input$manage_feeds
     if (is.null(managed_feed_fields())) {
