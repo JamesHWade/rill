@@ -1,6 +1,4 @@
-history_session <- function(store, reader, env = parent.frame()) {
-  session <- shiny::MockShinySession$new()
-  withr::defer(if (!session$isClosed()) session$close(), envir = env)
+history_display <- function(store, reader, session) {
   display <- ellmer::chat_openai(
     model = "display-only",
     credentials = \() "credential-marker"
@@ -24,12 +22,21 @@ history_session <- function(store, reader, env = parent.frame()) {
         restore_mode = "none"
       )
     )
-    session$flushReact()
   })
+  list(display = display, backend = backend, state = state)
+}
+
+history_session <- function(store, reader, env = parent.frame()) {
+  session <- shiny::MockShinySession$new()
+  withr::defer(if (!session$isClosed()) session$close(), envir = env)
+  registered <- history_display(store, reader, session)
+  session$flushReact()
+  display <- registered$display
+  state <- registered$state
   list(
     session = session,
     display = display,
-    backend = backend,
+    backend = registered$backend,
     save = function(run) {
       prior <- if (length(display$get_turns())) state$active else character()
       ids <- c(prior, run$run_id)

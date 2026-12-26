@@ -7,6 +7,13 @@ with `RILL_TEST_DATABASE_URL` pointing to a disposable PostgreSQL database.
 The test also runs in memory. The only HTTP requests go to a loopback
 fixture. Each PostgreSQL run creates and drops a fresh test schema.
 
+With Chrome installed, run `npm ci --prefix scripts/browser` once, then
+`Rscript prototypes/conversation-history/test.R --browser`. This also opens
+the display client in headless Chrome on loopback. The test uses touch at
+390 pixels and the keyboard at 1440 pixels. It searches, opens both passages,
+switches Conversations, reloads and starts a new chat against each store.
+These checks exercise the shinychat widget in isolation.
+
 The working Deputy client never registers for history. A display client
 receives fresh question and answer turns. Its store checks them against
 completed Runs and saves only a title, timestamps and ordered references.
@@ -30,5 +37,4 @@ directly. That ledger still holds the text, so deleting a prototype row
 does **not** erase a Reader's history. Before enabling deletion, migrate
 existing exchanges, remove the fallback that can reopen a deleted answer,
 protect feedback and Retry references, and enforce the 30-day retention
-contract. Phone and desktop verification remain open. No live migration
-or app setting is included.
+contract. No live migration or app setting is included.
