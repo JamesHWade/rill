@@ -178,10 +178,16 @@ answer_plain_text <- function(text) {
 # Keep trailing markers with their sentence, including "Point. [^1] [^2]".
 # Preserve the whitespace between statements so lists and paragraphs survive.
 answer_boundaries <- function(text) {
+  closing <- "[\"'\u2019\u201d)*_~]*+"
+  marker <- "[ \t]*(?:\\r?\\n[ \t]*)?[*_~]*\\[\\^[0-9]+\\]"
   gregexpr(
     paste0(
-      "[.!?][\"'\u2019\u201d)*_]*",
-      "(?:[ \t]*(?:\\r?\\n[ \t]*)?\\[\\^[0-9]+\\])*+\\K\\s+",
+      "[.!?]",
+      closing,
+      "(?:",
+      marker,
+      closing,
+      ")*+\\K\\s+",
       # A soft wrap inside a paragraph is still the same sentence.
       "|\\r?\\n[ \t]*\\r?\\n+",
       "|\\r?\\n(?=[ \t]*(?:[-*+]|[0-9]+[.)]|#+|>)\\s)",
@@ -300,7 +306,7 @@ answer_claim <- function(text) {
   parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
   line <- answer_unwrap(utils::tail(parts, 1L))
   line <- sub("^\\s*([-+*>#]+|[0-9]+[.)])\\s+", "", line, perl = TRUE)
-  line <- gsub("[*_`]", "", line)
+  line <- trimws(gsub("[*_`]", "", line))
   sub("^.*[.!?][\"'\u2019\u201d)]*\\s+(?=\\S)", "", line, perl = TRUE)
 }
 

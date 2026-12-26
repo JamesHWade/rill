@@ -231,6 +231,30 @@ testthat::test_that("in a mixed answer, each statement stands on its own", {
   )
 })
 
+testthat::test_that("closing emphasis cannot hide the next uncited claim", {
+  passages <- list(list(id = 1L, quote = "May"))
+  for (cited in c(
+    "**It opens in May. [^1]**",
+    "_It opens in May. [^1]_",
+    "“It opens in May. [^1]”",
+    "It opens in May. **[^1]**",
+    "It opens in May. [^1] [^1]"
+  )) {
+    shown <- answer_markdown(
+      paste(cited, "Tickets cost $6."),
+      passages,
+      show_gaps = TRUE
+    )
+    testthat::expect_match(
+      shown,
+      "Tickets cost $6. *[No passage cited]*",
+      fixed = TRUE
+    )
+    gaps <- regmatches(shown, gregexpr("No passage cited", shown))
+    testthat::expect_length(gaps[[1L]], 1L)
+  }
+})
+
 testthat::test_that("a soft wrap keeps the whole cited sentence together", {
   text <- paste(
     "The story says it opens\r\nin May. [^1]",

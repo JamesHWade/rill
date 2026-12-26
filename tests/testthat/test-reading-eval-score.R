@@ -70,6 +70,14 @@ testthat::test_that("statements are sorted by what backs them", {
     wrapped[[1L]]$text,
     "The story says it opens in May."
   )
+  emphasized <- reading_eval_statements(
+    "**It opens in May. [^1]** Tickets cost $6.",
+    passages
+  )
+  testthat::expect_identical(
+    vapply(emphasized, `[[`, "", "kind"),
+    c("claim", "unsupported")
+  )
   testthat::expect_length(reading_eval_statements(NULL, list()), 0L)
 })
 
