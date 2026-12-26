@@ -174,7 +174,7 @@ testthat::test_that("the Connect Cloud manifest uses its supported R runtime", {
     names(sources)[sources != "CRAN"],
     c("deputy", "graft")
   )
-  for (package in c("ellmer", "shinychat")) {
+  for (package in c("adaR", "ellmer", "shinychat")) {
     minimum <- sub(
       paste0("(?s)^.*\\b", package, " \\(>= ([0-9.]+)\\).*$"),
       "\\1",

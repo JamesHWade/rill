@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Add a feed using an internationalized host name. Its Unicode and ASCII spellings now lead to the same Subscription (#176).
+
 * Ask Rill checks each cited passage against the original copy and the text the model received. It flags missing or ambiguous passages when you reopen an answer (#122).
 
 * Manage feeds lists feeds that need attention first. You can search by name, Group, or status, including “unsubscribed” to find a feed to restore (#99).

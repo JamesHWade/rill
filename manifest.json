@@ -232,6 +232,37 @@
         "RemoteSha": "1.0.1"
       }
     },
+    "adaR": {
+      "Source": "CRAN",
+      "Repository": "https://cloud.r-project.org",
+      "description": {
+        "Package": "adaR",
+        "Title": "A Fast 'WHATWG' Compliant URL Parser",
+        "Version": "0.4.0",
+        "Authors@R": "\n    c(person(\"David\", \"Schoch\", , \"david@schochastics.net\", role = c(\"aut\", \"cre\"),\n           comment = c(ORCID = \"0000-0003-2952-4812\")),\n      person(\"Chung-hong\", \"Chan\", role = c(\"aut\"), email = \"chainsawtiney@gmail.com\",\n\t   comment = c(ORCID = \"0000-0002-6232-7530\")),\n      person(\"Yagiz\", \"Nizipli\", role = c(\"ctb\", \"cph\"),comment = \"author of ada-url : <https://github.com/ada-url/ada>\"),\n      person(\"Daniel\", \"Lemire\", role = c(\"ctb\", \"cph\"),comment = \"author of ada-url : <https://github.com/ada-url/ada>\") \n     )",
+        "Description": "A wrapper for 'ada-url', a 'WHATWG' compliant and fast URL parser written in modern 'C++'. Also contains auxiliary functions such as a public suffix extractor.",
+        "URL": "https://gesistsa.github.io/adaR/, https://github.com/gesistsa/adaR",
+        "BugReports": "https://github.com/gesistsa/adaR/issues",
+        "License": "MIT + file LICENSE",
+        "Encoding": "UTF-8",
+        "LinkingTo": "Rcpp",
+        "Imports": "Rcpp, triebeard",
+        "Suggests": "knitr, rmarkdown, testthat (>= 3.0.0)",
+        "Config/testthat/edition": "3",
+        "Depends": "R (>= 4.2)",
+        "VignetteBuilder": "knitr",
+        "SystemRequirements": "C++20, GNU make, GCC >= 12 (or Clang with\nequivalent C++20 support)",
+        "Config/roxygen2/version": "8.1.0",
+        "NeedsCompilation": "yes",
+        "Packaged": "2026-09-22 13:38:34 UTC; david",
+        "Author": "David Schoch [aut, cre] (ORCID:\n    <https://orcid.org/0000-0003-2952-4812>),\n  Chung-hong Chan [aut] (ORCID: <https://orcid.org/0000-0002-6232-7530>),\n  Yagiz Nizipli [ctb, cph] (author of ada-url :\n    <https://github.com/ada-url/ada>),\n  Daniel Lemire [ctb, cph] (author of ada-url :\n    <https://github.com/ada-url/ada>)",
+        "Maintainer": "David Schoch <david@schochastics.net>",
+        "Repository": "CRAN",
+        "Date/Publication": "2026-09-22 20:40:09 UTC",
+        "Built": "R 4.6.1; aarch64-apple-darwin23; 2026-09-23 04:17:48 UTC; unix",
+        "Archs": "adaR.so.dSYM"
+      }
+    },
     "askpass": {
       "Source": "CRAN",
       "Repository": "https://cloud.r-project.org",
@@ -2793,7 +2824,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "17b5fd2390a627c89accdcafc2f3e398"
+      "checksum": "79d47e4e1140a0e295ef066f552e1da6"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -3027,7 +3058,7 @@
       "checksum": "e60f412355e3e3a2ee0f478de8d9f106"
     },
     "R/public-http.R": {
-      "checksum": "e90bca734c0114665382f5a20574c241"
+      "checksum": "17c924a5568b5d35bfe8f672da5ea5bf"
     },
     "inst/sql/017_feed_url_aliases.sql": {
       "checksum": "afdac41a7a22f9f97ed9408ba8f9dc3b"
@@ -3039,7 +3070,7 @@
       "checksum": "2930d325dbd43ad5d572eda8604bff15"
     },
     "R/feed-discovery.R": {
-      "checksum": "5cb7ee5978751a9457ed2d1bb197d835"
+      "checksum": "83c23790f2cfa5396647a5db90a4d10b"
     },
     "inst/app/www/address.js": {
       "checksum": "9b93ebfa28eb555a9cd62b9ed1d8ab0e"
