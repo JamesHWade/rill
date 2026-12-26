@@ -1,6 +1,6 @@
 # The index holds ordered Run IDs. Rebuild the entire visible sequence or
 # refuse it. Never drop an inaccessible exchange and join the two sides.
-history_turns <- function(store, reader, ids) {
+history_turns <- function(store, reader, ids, indexed = FALSE) {
   if (
     !is.character(ids) ||
       !length(ids) ||
@@ -14,7 +14,7 @@ history_turns <- function(store, reader, ids) {
   turns <- list()
   previous <- list()
   for (id in ids) {
-    run <- store_get_agent_run(store, reader, id)
+    run <- store_get_agent_run(store, reader, id, history = indexed)
     pinned <- run$pinned_inputs
     if (
       !identical(run$kind, "question") ||
@@ -23,7 +23,7 @@ history_turns <- function(store, reader, ids) {
         !store_scalar_string(pinned$question) ||
         !store_scalar_string(run$response_text) ||
         !store_scalar_string(pinned$document_id) ||
-        !is.list(pinned$history_run_ids)
+        (!isTRUE(run$archived) && !is.list(pinned$history_run_ids))
     ) {
       return(NULL)
     }
@@ -33,15 +33,25 @@ history_turns <- function(store, reader, ids) {
     # A long question can pin only a suffix. It must lead up to the
     # previous answer, on this copy, with the same destination and memory.
     prior <- as.character(unlist(pinned$history_run_ids))
-    expected <- question_history(previous, pinned)
+    # Only replay the already validated index when the execution context has
+    # expired. Never accept an archived ID as a new exchange or continuation.
+    stored <- isTRUE(run$archived)
+    expected <- if (
+      indexed && any(vapply(previous, \(x) isTRUE(x$archived), TRUE))
+    ) {
+      previous
+    } else {
+      question_history(previous, pinned)
+    }
     if (
       !answer_copy_matches(pinned, document) ||
-        (length(previous) > 0L && !length(prior)) ||
-        length(prior) > length(expected) ||
-        !identical(
-          prior,
-          utils::tail(vapply(expected, `[[`, "", "run_id"), length(prior))
-        )
+        (!stored &&
+          ((length(previous) > 0L && !length(prior)) ||
+            length(prior) > length(expected) ||
+            !identical(
+              prior,
+              utils::tail(vapply(expected, `[[`, "", "run_id"), length(prior))
+            )))
     ) {
       return(NULL)
     }
@@ -172,7 +182,7 @@ history_record <- function(store, reader, item) {
   if (is.null(item) || is.na(item$title)) {
     return(NULL)
   }
-  turns <- history_turns(store, reader, item$run_ids)
+  turns <- history_turns(store, reader, item$run_ids, indexed = TRUE)
   if (is.null(turns)) {
     return(NULL)
   }
@@ -221,7 +231,12 @@ history_backend <- function(store, reader) {
         items <- Filter(
           function(item) {
             !is.na(item$title) &&
-              !is.null(history_turns(store, reader, item$run_ids))
+              !is.null(history_turns(
+                store,
+                reader,
+                item$run_ids,
+                indexed = TRUE
+              ))
           },
           history_index(store, reader)
         )
@@ -275,7 +290,7 @@ history_backend <- function(store, reader) {
           return(invisible(NULL))
         }
         saved <- store_with_agent_run_reader_lock(store, reader, function(tx) {
-          turns <- history_turns(tx, reader, ids)
+          turns <- history_turns(tx, reader, ids, indexed = renaming)
           actual <- unlist(
             lapply(record$nodes, `[[`, "turns"),
             recursive = FALSE
@@ -312,7 +327,7 @@ history_backend <- function(store, reader) {
               is.null(previous) ||
                 !identical(item$title, previous$title) ||
                 !identical(item$run_ids, previous$run_ids) ||
-                is.null(history_turns(tx, reader, item$run_ids))
+                is.null(history_turns(tx, reader, item$run_ids, indexed = TRUE))
             ) {
               return(invisible(NULL))
             }

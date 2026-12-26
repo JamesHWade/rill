@@ -2908,7 +2908,7 @@
       "checksum": "8fb31b3885a45767ca8b1cdc15cd3317"
     },
     "R/app.R": {
-      "checksum": "5027dc6b35d47eb9155ed5bc292a1f24"
+      "checksum": "537caa50389c3cbb1d9b319c077dc679"
     },
     "R/article-preparation.R": {
       "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
@@ -3143,6 +3143,12 @@
     },
     "R/conversation-deletion.R": {
       "checksum": "f844e7b28ff62ee1c0c24335ef77f3cf"
+    },
+    "R/agent-run-retention.R": {
+      "checksum": "32e6d45b71670dedac8c0baaaf9619b0"
+    },
+    "inst/sql/024_run_retention.sql": {
+      "checksum": "4be8afa0b8e7d26a275b55e941cc438d"
     }
   },
   "users": null

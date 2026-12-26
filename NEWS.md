@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Ask Rill keeps completed exchanges for reading after 30 days. Older attempts and execution details expire, so Retry and follow-up questions no longer use them (#124).
+
 * Ask Rill lets you delete all questions and answers for one reading copy after confirmation. Saved ratings keep their own copies (#124).
 
 * Ask Rill keeps the partial answer label when you copy or reopen a reply that hit the model’s length limit. Follow-up questions leave that unfinished exchange out (#122, #124).
