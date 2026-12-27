@@ -591,3 +591,24 @@ testthat::test_that("a citation cannot reverse the meaning of its passage", {
     paste(positive, "[^1]", answer_unavailable())
   )
 })
+
+testthat::test_that("introduced quotations keep their exact clause in a mixed passage", {
+  passages <- list(list(
+    id = 1L,
+    quote = "The ferry does not carry bicycles. It carries cars."
+  ))
+  for (answer in c(
+    'The story says "The ferry does not carry bicycles." [^1]',
+    "This excerpt says that \u201cThe ferry does not carry bicycles.\u201d [^1]",
+    'The story says "It carries cars." [^1]'
+  )) {
+    testthat::expect_identical(answer_checked_text(answer, passages), answer)
+  }
+  testthat::expect_identical(
+    answer_checked_text(
+      'The story says "The ferry carries bicycles." [^1]',
+      passages
+    ),
+    answer_unavailable()
+  )
+})

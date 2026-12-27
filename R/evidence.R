@@ -335,6 +335,7 @@ answer_negation_matches <- function(statement, quotes) {
     return(all(negated(claim) == any(negative)))
   }
   claim <- sub("^(the|this) (story|copy|excerpt) says (that )?", "", claim)
+  claim <- trimws(claim, whitespace = "[[:space:][:punct:]\u201c\u201d]")
   unmatched <- setdiff(claim, source)
   words <- function(text) {
     tokens <- unlist(strsplit(text, "[^[:alnum:]]+"), use.names = FALSE)
