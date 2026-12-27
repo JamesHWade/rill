@@ -23,6 +23,26 @@ testthat::test_that("problems that block an issue are explained to the editor", 
   })
 })
 
+testthat::test_that("a link can only be written one way", {
+  problems <- function(...) {
+    text <- paste0("# Goats\n\nA [goat](S1) met ", ...)
+    newsletter_check(text, newsletter_test_sources())$errors
+  }
+
+  testthat::expect_null(problems("[a cow](S2) and [the goat](S1)."))
+  for (link in c(
+    "[a cow][ref].\n\n[ref]: S2",
+    "[a goat][ref].\n\n[ref]: S1",
+    "[a cow][ref].\n\n[ref]: S9",
+    "[cow].\n\n[cow]: S2",
+    "[a cow][S2].",
+    "a cow [S2].",
+    "[a [big] cow](S2)."
+  )) {
+    testthat::expect_match(problems(link), "Write every link as", all = FALSE)
+  }
+})
+
 testthat::test_that("a quotation may differ only in marks and punctuation", {
   quotation <- function(words) {
     text <- paste0("# Goats\n\nThe [mayor](S1) said ", words)

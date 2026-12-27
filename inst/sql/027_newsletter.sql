@@ -13,7 +13,9 @@ CREATE TABLE newsletter_issues (
   skipped TEXT,
   story_count INTEGER NOT NULL,
   model TEXT NOT NULL,
+  -- The stories came in between these two. Writing takes a while after that.
   covers_from TIMESTAMPTZ NOT NULL,
+  covers_to TIMESTAMPTZ NOT NULL,
   written_at TIMESTAMPTZ NOT NULL,
   opened_at TIMESTAMPTZ,
   PRIMARY KEY (reader_id, issue_id),

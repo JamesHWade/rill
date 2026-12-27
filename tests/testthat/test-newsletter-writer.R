@@ -6,6 +6,31 @@ testthat::test_that("PostgreSQL publishes an issue from the picked stories", {
   expect_newsletter_run_contract(newsletter_test_store("postgres"))
 })
 
+testthat::test_that("the next issue starts where this one stopped looking", {
+  store <- newsletter_test_store()
+  now <- Sys.time() - 120
+  agents <- newsletter_test_agents(list(
+    "1",
+    newsletter_test_draft,
+    function() {
+      add_newsletter_test_story(store, 7L, now + 60)
+      promises::promise_resolve(newsletter_test_result(newsletter_test_draft))
+    }
+  ))
+  await_orientation(write_test_newsletter(store, agents, now = now))
+  issues <- store_list_newsletter_issues(store, "reader-1")
+  stories <- newsletter_stories(
+    store,
+    "reader-1",
+    newsletter_covers_from(issues, now + 86400)
+  )
+
+  testthat::expect_identical(
+    vapply(stories, `[[`, "", "entry_id"),
+    "story-7"
+  )
+})
+
 testthat::test_that("titles go out first, then only the picked stories' text", {
   agents <- newsletter_test_agents(
     c("2, 1, 99", newsletter_test_draft, newsletter_test_draft)

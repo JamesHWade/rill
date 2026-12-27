@@ -24,6 +24,7 @@ newsletter_check <- function(text, stories) {
       if (!length(cited)) {
         "It doesn't link to any of the stories."
       },
+      newsletter_link_problems(text),
       if (grepl("!\\[|<[A-Za-z/!]|https?://|www\\.", text)) {
         "Take out the images, HTML and web addresses."
       },
@@ -52,9 +53,27 @@ newsletter_parts <- function(text) {
 
 newsletter_link_pattern <- "\\[([^][]*)\\]\\(([^()]*)\\)"
 
-newsletter_link_targets <- function(text) {
+newsletter_link_targets <- function(text, all = FALSE) {
   links <- regmatches(text, gregexpr(newsletter_link_pattern, text))[[1L]]
-  unique(trimws(sub(newsletter_link_pattern, "\\2", links)))
+  targets <- trimws(sub(newsletter_link_pattern, "\\2", links))
+  if (all) targets else unique(targets)
+}
+
+# Markdown has other ways to write a link, and Rill would lose the story behind
+# one of those.
+newsletter_link_problems <- function(text) {
+  links <- xml2::xml_find_all(newsletter_tree(text), "//link | //image")
+  found <- sort(newsletter_link_targets(text, all = TRUE))
+  if (
+    !identical(sort(xml2::xml_attr(links, "destination")), found) ||
+      grepl("\\]\\[|\\[S[0-9]+\\]", newsletter_prose(text))
+  ) {
+    "Write every link as [words](S3), with only the story's ID in parentheses."
+  }
+}
+
+newsletter_tree <- function(text) {
+  xml2::xml_ns_strip(xml2::read_xml(commonmark::markdown_xml(text)))
 }
 
 newsletter_prose <- function(text) {
@@ -64,8 +83,7 @@ newsletter_prose <- function(text) {
 # The text of each paragraph, heading, and list item, as the page will show it. A
 # line that only wraps isn't a new paragraph.
 newsletter_paragraphs <- function(text) {
-  page <- xml2::read_xml(commonmark::markdown_xml(text))
-  page <- xml2::xml_ns_strip(page)
+  page <- newsletter_tree(text)
   breaks <- xml2::xml_find_all(page, "//softbreak | //linebreak")
   xml2::xml_text(breaks) <- " "
   xml2::xml_text(xml2::xml_find_all(

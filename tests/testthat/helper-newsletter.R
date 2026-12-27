@@ -16,7 +16,8 @@ add_newsletter_test_story <- function(
   store,
   index,
   published_at = Sys.time() - index * 3600,
-  words = 200L
+  words = 200L,
+  inserted_at = published_at
 ) {
   sample <- sample_rill_data()
   entry <- sample$entries[1L, , drop = FALSE]
@@ -24,6 +25,7 @@ add_newsletter_test_story <- function(
   entry$url <- entry$canonical_url <- paste0("https://example.com/", index)
   entry$title <- paste("Story", index)
   entry$published_at <- format(published_at, tz = "UTC", usetz = TRUE)
+  entry$inserted_at <- format(inserted_at, tz = "UTC", usetz = TRUE)
   store_upsert_entries(store, entry)
   store_save_document(
     store,
@@ -88,6 +90,7 @@ newsletter_test_issue <- function(
     story_count = 6L,
     model = "gpt-test",
     covers_from = written_at - 7 * 86400,
+    covers_to = written_at - 60,
     written_at = written_at
   )
   utils::modifyList(issue, list(...))
@@ -203,6 +206,7 @@ expect_newsletter_store_contract <- function(store) {
   testthat::expect_identical(issue$body, "A goat [ate 41 ledgers](S1).")
   testthat::expect_identical(issue$sources[[1L]]$entry_id, "story-1")
   testthat::expect_equal(issue$written_at, now)
+  testthat::expect_equal(issue$covers_to, now - 60)
   testthat::expect_null(issue$opened_at)
   testthat::expect_null(store_get_newsletter_issue(
     store,
@@ -222,13 +226,21 @@ expect_newsletter_stories_contract <- function(store) {
   add_newsletter_test_story(store, 2L, now - 9 * 86400)
   add_newsletter_test_story(store, 3L, now - 7200, words = 20L)
   add_newsletter_test_story(store, 4L, now - 1800)
+  # Rill found one a day late, and one with a new feed's old stories.
+  add_newsletter_test_story(
+    store,
+    5L,
+    now - 7.5 * 86400,
+    inserted_at = now - 6.5 * 86400
+  )
+  add_newsletter_test_story(store, 6L, now - 90 * 86400, inserted_at = now)
   store_mark_opened(store, "reader-1", "story-1")
 
   stories <- newsletter_stories(store, "reader-1", now - 7 * 86400)
 
   testthat::expect_identical(
     vapply(stories, `[[`, "", "entry_id"),
-    c("story-4", "story-1")
+    c("story-4", "story-1", "story-5")
   )
   testthat::expect_identical(stories[[1L]]$title, "Story 4")
   testthat::expect_identical(stories[[1L]]$url, "https://example.com/4")

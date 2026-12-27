@@ -127,7 +127,10 @@ testthat::test_that("styles take turns", {
 
 testthat::test_that("an issue covers the week, less what the last one covered", {
   now <- as.POSIXct("2026-12-27 05:00:00", tz = "UTC")
-  issue <- \(days, ...) list(written_at = now - days * 86400, ...)
+  issue <- function(days, ...) {
+    covers_to <- now - days * 86400
+    list(covers_to = covers_to, written_at = covers_to + 300, ...)
+  }
 
   testthat::expect_equal(newsletter_covers_from(list(), now), now - 7 * 86400)
   testthat::expect_equal(

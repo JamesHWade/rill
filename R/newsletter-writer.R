@@ -251,6 +251,7 @@ write_newsletter_async <- function(
     story_count = length(stories),
     model = model,
     covers_from = covers_from,
+    covers_to = now,
     written_at = now
   )
   if (length(stories) < newsletter_minimum_stories()) {

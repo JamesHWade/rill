@@ -135,11 +135,12 @@ newsletter_story_limit <- function() {
 newsletter_covers_from <- function(issues, now = Sys.time()) {
   written <- Filter(\(issue) is.null(issue$skipped), issues)
   week_ago <- now - 7 * 86400
-  if (length(written)) max(week_ago, written[[1L]]$written_at) else week_ago
+  if (length(written)) max(week_ago, written[[1L]]$covers_to) else week_ago
 }
 
-# What came in since then, newest first, without the text. A story of a few
-# lines has nothing to tell.
+# What came in since then, newest first, without the text. A feed can bring a
+# story hours after it was published, but the old stories of a new feed aren't
+# news. A story of a few lines has nothing to tell.
 newsletter_stories <- function(store, reader_id, since, min_words = 150L) {
   entries <- store_list_entries(
     store,
@@ -149,8 +150,9 @@ newsletter_stories <- function(store, reader_id, since, min_words = 150L) {
     sort = "newest",
     include_content = FALSE
   )
-  recent <- entry_effective_time(entries) >= since
-  entries <- entries[which(recent), , drop = FALSE]
+  arrived <- as.POSIXct(entries$inserted_at, tz = "UTC") >= since
+  recent <- entry_effective_time(entries) >= since - 2 * 86400
+  entries <- entries[which(arrived & recent), , drop = FALSE]
   documents <- store_list_documents(
     store,
     reader_id,
@@ -194,7 +196,7 @@ store_list_newsletter_issues <- function(store, reader_id, limit = 60L) {
       store$pool,
       paste(
         "SELECT reader_id, issue_id, style, title, skipped, story_count,",
-        "covers_from, written_at, opened_at FROM newsletter_issues",
+        "covers_from, covers_to, written_at, opened_at FROM newsletter_issues",
         "WHERE reader_id = $1 ORDER BY written_at DESC, issue_id LIMIT $2"
       ),
       params = list(reader_id, limit)
@@ -247,8 +249,9 @@ store_save_newsletter_issue <- function(store, issue) {
       store$pool,
       paste(
         "INSERT INTO newsletter_issues (reader_id, issue_id, style, title,",
-        "body, sources, skipped, story_count, model, covers_from, written_at)",
-        "VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11)"
+        "body, sources, skipped, story_count, model, covers_from, covers_to,",
+        "written_at)",
+        "VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12)"
       ),
       params = list(
         issue$reader_id,
@@ -261,6 +264,7 @@ store_save_newsletter_issue <- function(store, issue) {
         issue$story_count,
         issue$model,
         issue$covers_from,
+        issue$covers_to,
         issue$written_at
       )
     )
