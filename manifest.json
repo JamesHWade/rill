@@ -2933,7 +2933,7 @@
       "checksum": "a199bc68fd46eb5cae169c34e96c0ff9"
     },
     "R/agent.R": {
-      "checksum": "03db4f3e4f2ffe04a4be0c355dadcaf1"
+      "checksum": "4bd21d77d3199d37d1ba07ada1dc63e8"
     },
     "R/app.R": {
       "checksum": "b178b9e924802eed8fc95d23eab242b6"
@@ -3035,10 +3035,10 @@
       "checksum": "47acc1fe8ec19e11815621de2642282d"
     },
     "R/db-documents.R": {
-      "checksum": "5692a90cf340bb6357aab7d24b43e910"
+      "checksum": "2d359717a0b9b7cb68779db26300e1d5"
     },
     "R/db-entries.R": {
-      "checksum": "de75cabd72a4fabc702ce53547f43a49"
+      "checksum": "586fc8abbd73e2e2c79f5037d27efd82"
     },
     "R/db-feeds.R": {
       "checksum": "7427fa1fc0868da7f87272b5e84b08b5"
@@ -3149,7 +3149,7 @@
       "checksum": "78f66b4944421f5386cac37f40f9e693"
     },
     "R/data-destination.R": {
-      "checksum": "34dafe7f443dc4afa5ad4754ac26f490"
+      "checksum": "ab25aaf62b6cf91afe8862584065823c"
     },
     "R/ui-data-destination.R": {
       "checksum": "8624472e181f94ee931f32a17f5eea42"
@@ -3182,7 +3182,7 @@
       "checksum": "832831e1e081dea4cc483c503e2aae55"
     },
     "R/chatgpt-chat.R": {
-      "checksum": "4c316505e1f26cd3c10c5aed691f0735"
+      "checksum": "862d13f1fcc617e5b1481fa3670300b3"
     },
     "R/chatgpt-login.R": {
       "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
@@ -3207,6 +3207,45 @@
     },
     "inst/app/www/stream.js": {
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
+    },
+    "R/newsletter-check.R": {
+      "checksum": "a5bf83e68fe5949344f2ebd1d681442e"
+    },
+    "R/newsletter-writer.R": {
+      "checksum": "367770729b6cc11e7a74ff34b0ad883a"
+    },
+    "R/newsletter.R": {
+      "checksum": "4d77710dfa707b00c338dac1b4a223e2"
+    },
+    "inst/newsletter/collison.md": {
+      "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"
+    },
+    "inst/newsletter/cowen.md": {
+      "checksum": "5fd89463c6e06e64cd932a79948db28f"
+    },
+    "inst/newsletter/edit.md": {
+      "checksum": "581e5111cd50498ccdffecc5c69c2dd1"
+    },
+    "inst/newsletter/hankgreen.md": {
+      "checksum": "8abc89ba65be25767dc0bf977a1e4604"
+    },
+    "inst/newsletter/house.md": {
+      "checksum": "ae5ec4043b98a6fa768e5cf7ecc739fc"
+    },
+    "inst/newsletter/johngreen.md": {
+      "checksum": "6c47f8a2fc4c260d29d5a8c30b68dedb"
+    },
+    "inst/newsletter/levine.md": {
+      "checksum": "29a45fde21ecca6485304e771d788e44"
+    },
+    "inst/newsletter/pick.md": {
+      "checksum": "0a31ad2907a6d5d81663c3bdb368e313"
+    },
+    "inst/newsletter/thompson.md": {
+      "checksum": "49f56d996c771a7da4582b6ea3609b31"
+    },
+    "inst/sql/027_newsletter.sql": {
+      "checksum": "0706cf66aee4b6fb6d0134f431ac9c78"
     }
   },
   "users": null

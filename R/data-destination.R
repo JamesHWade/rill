@@ -1,5 +1,6 @@
-# Each Reader decides where Rill may send their stories, once for Orientation
-# and once for questions. A choice holds for one exact destination.
+# Each Reader decides where Rill may send their stories, separately for
+# Orientation, questions and the newsletter. A choice holds for one exact
+# destination.
 data_destination_record <- function(store, reader_id, purpose, lock = FALSE) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
@@ -62,7 +63,7 @@ validate_data_destination_setting <- function(setting) {
   if (
     !valid_scalar_string(setting$reader_id) ||
       !valid_scalar_string(setting$purpose) ||
-      !setting$purpose %in% c("orientation", "questions") ||
+      !setting$purpose %in% c("orientation", "questions", "newsletter") ||
       !valid_scalar_string(setting$destination_id) ||
       !valid_scalar_string(setting$destination_name) ||
       !is.logical(setting$enabled) ||
@@ -321,11 +322,7 @@ question_destination_state <- function(store, reader_id, config) {
   )
   record <- data_destination_record(store, reader_id, "questions")
   internal <- identical(destination$kind, "installation")
-  missing <- if (!isTRUE(destination$endpoint_ready)) {
-    "RILL_AGENT_BASE_URL"
-  } else if (!internal && is.na(destination$policy_url)) {
-    "RILL_AGENT_POLICY_URL"
-  }
+  missing <- data_destination_missing_setting(destination)
   confirmed <- identical(record$destination_id, destination$id)
   list(
     destination = destination,
@@ -361,13 +358,42 @@ set_questions_enabled <- function(store, reader_id, enabled, config) {
       class = "rill_question_destination_unconfigured"
     )
   }
-  destination <- state$destination
+  save_destination_choice(
+    store,
+    reader_id,
+    "questions",
+    enabled,
+    state$destination
+  )
+  question_destination_state(store, reader_id, config)
+}
+
+# The setting Rill needs before it can say where text would go and which policy
+# applies there, or NULL.
+data_destination_missing_setting <- function(destination) {
+  if (!isTRUE(destination$endpoint_ready)) {
+    "RILL_AGENT_BASE_URL"
+  } else if (
+    !identical(destination$kind, "installation") &&
+      is.na(destination$policy_url)
+  ) {
+    "RILL_AGENT_POLICY_URL"
+  }
+}
+
+save_destination_choice <- function(
+  store,
+  reader_id,
+  purpose,
+  enabled,
+  destination
+) {
   now <- as.POSIXct(Sys.time(), tz = "UTC")
   store_save_data_destination(
     store,
     list(
       reader_id = reader_id,
-      purpose = "questions",
+      purpose = purpose,
       enabled = enabled,
       destination_id = destination$id,
       destination_name = destination$name,
@@ -377,5 +403,4 @@ set_questions_enabled <- function(store, reader_id, enabled, config) {
       updated_at = now
     )
   )
-  question_destination_state(store, reader_id, config)
 }

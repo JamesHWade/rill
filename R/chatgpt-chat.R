@@ -6,10 +6,18 @@
 
 chatgpt_default_model <- "gpt-6.1-terra"
 
-chatgpt_chat <- function(model = NULL, system_prompt = NULL, echo = "none") {
+chatgpt_chat <- function(
+  model = NULL,
+  system_prompt = NULL,
+  echo = "none",
+  reasoning_effort = NULL
+) {
   ChatGPTChat$new(
     provider = chatgpt_provider(),
-    model = ellmer::Model(name = model %||% chatgpt_default_model),
+    model = ellmer::Model(
+      name = model %||% chatgpt_default_model,
+      params = ellmer::params(reasoning_effort = reasoning_effort)
+    ),
     system_prompt = system_prompt,
     echo = echo
   )

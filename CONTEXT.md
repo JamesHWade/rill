@@ -51,6 +51,13 @@ Reader's attention and gives an inspectable reason for each. It changes only
 when available evidence or reading state materially changes.
 _Avoid_: Ranking, recommendation feed, daily summary
 
+**Newsletter**:
+A weekly Issue that an agent writes for one Reader about what came into their
+Library, in the manner of a named writer. An Issue links each fact to the Feed
+Entry it came from. It is the agent's writing, never a Document or Source
+Evidence, and a week without good material has none.
+_Avoid_: Digest, summary, Feed Entry
+
 **User Engagement**:
 An explicit conversation, request, or acceptance from the reader. Opening,
 saving, revisiting, or scrolling through a story does not count by itself.

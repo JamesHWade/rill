@@ -195,10 +195,21 @@ rill_agent_data_destination <- function(model, base_url = "") {
   rill_agent_data_destination_details(model, base_url = base_url)$label
 }
 
-rill_agent_chat <- function(model, base_url = "", echo = "none") {
+# `reasoning_effort` applies only to a ChatGPT plan, where every model takes it.
+# Another provider's model may refuse a request that has it.
+rill_agent_chat <- function(
+  model,
+  base_url = "",
+  echo = "none",
+  reasoning_effort = NULL
+) {
   if (identical(rill_agent_provider(model), "chatgpt")) {
     named <- sub("^[^/]*/?", "", model)
-    return(chatgpt_chat(if (nzchar(named)) named, echo = echo))
+    return(chatgpt_chat(
+      if (nzchar(named)) named,
+      echo = echo,
+      reasoning_effort = reasoning_effort
+    ))
   }
   arguments <- list(name = model, echo = echo)
   configured <- trimws(base_url %||% "")
