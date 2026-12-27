@@ -1095,7 +1095,9 @@ rill_server <- function(
         document,
         can_prepare = is.null(selected_document_id()) &&
           isTRUE(has_article_page(entry, entry$site_url)),
-        preparation = state
+        preparation = state,
+        newsletter_copy = selected_from_newsletter() &&
+          !is.null(selected_document_id())
       )
     })
 
@@ -1458,6 +1460,25 @@ rill_server <- function(
           pinned_document_id <- selection$document_id
           position <- selection$position
           provenance <- selection$provenance
+        }
+        if (identical(surface, "newsletter")) {
+          copy <- attempt_reader_action(
+            \() {
+              list(
+                pinned = newsletter_pinned_copy(
+                  store,
+                  actor_id,
+                  entry_id,
+                  request$document_id
+                )
+              )
+            },
+            "Rill couldn't open that story. Try again."
+          )
+          if (is.null(copy)) {
+            return()
+          }
+          pinned_document_id <- copy$pinned
         }
         was_unread <- TRUE
         if (!identical(surface, "orientation")) {
@@ -1948,6 +1969,15 @@ rill_server <- function(
         shiny::req(isTRUE(entry$library_access))
         article_preparer$request(entry$entry_id, retry = TRUE)
         preparation_tick(preparation_tick() + 1L)
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$read_current_copy,
+      {
+        shiny::req(selected_from_newsletter())
+        selected_document_id(NULL)
       },
       ignoreInit = TRUE
     )

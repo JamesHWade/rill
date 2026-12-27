@@ -380,6 +380,23 @@ app <- shiny::shinyApp(
       )
       store_save_newsletter_issue(store, older)
       store_save_newsletter_issue(store, issue)
+      # The first story has changed since.
+      read <- store_get_document(
+        store,
+        config$actor_id,
+        issue$sources[[1L]]$entry_id
+      )
+      store_save_document(
+        store,
+        new_rill_document(
+          entry_id = read$entry_id,
+          source_url = read$source_url,
+          markdown = paste0(read$markdown, "\n\nCorrected on Monday."),
+          title = read$title,
+          acquisition_method = "sample",
+          producer = "browser-fixture"
+        )
+      )
     }
     if (identical(query$timeline, "fixture")) {
       store$memory$entries$preview_image_url[[

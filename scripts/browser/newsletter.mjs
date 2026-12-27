@@ -77,8 +77,16 @@ async function check(width) {
   await page.getByRole('button', {name: /The week before/}).click();
   await page.locator('#rill-newsletter[data-issue-id="older-issue"]').waitFor();
   await page.waitForFunction(() => document.querySelector('.reader-scroll').scrollTop === 0);
-  await page.locator('.newsletter-body a').first().click();
-  await story.waitFor();
+  const changed = page.locator('.newsletter-body a').first();
+  const used = await changed.getAttribute('data-document-id');
+  await changed.click();
+  await page.locator(`#reader-document[data-document-id="${used}"]`).waitFor();
+  assert.equal(await story.getByText('Corrected on Monday.').count(), 0);
+  await audit(page, `${width}-older-copy`);
+  await page.getByRole('button', {name: 'Read the current copy'}).click();
+  await story.getByText('Corrected on Monday.').waitFor();
+  await page.getByText('The copy the newsletter used').waitFor({state: 'detached'});
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
   await page.locator('.path-return').click();
   await page.locator('#rill-newsletter[data-issue-id="older-issue"]').waitFor();
 

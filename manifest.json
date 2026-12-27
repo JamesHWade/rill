@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "c0c13f4e5ab423b57fca923bccbaecaa"
+      "checksum": "ff040445046bcfd772267fabf55f9671"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "a3f9e71b0a49decb4c6d66b90dd10ce4"
+      "checksum": "2228dafd9133c1eb630a200e583802b0"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2993,10 +2993,10 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "61773b8aeb7707e2877bf4e9a9eb4d4f"
+      "checksum": "81ebe5c8ca0894a0839db6f2fbd0ff97"
     },
     "R/server.R": {
-      "checksum": "141d8c04f61f38a5b29aa6433ca25689"
+      "checksum": "313c03e98ef5e48522dbde88dc403d37"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3071,7 +3071,7 @@
       "checksum": "8fb1103bb85917ea49198f5ff83c5364"
     },
     "R/ui-reader.R": {
-      "checksum": "090af7727918e3327382e9fb3cc0bc8e"
+      "checksum": "d3aa97136cfb893768bc58634ccef827"
     },
     "R/ui-shell.R": {
       "checksum": "ebb39efda458c628273408de563de3dd"
@@ -3248,10 +3248,10 @@
       "checksum": "0706cf66aee4b6fb6d0134f431ac9c78"
     },
     "R/server-newsletter.R": {
-      "checksum": "a96671d502025f1b69baceea676a75a1"
+      "checksum": "ad846268b955b917a4784f8e08e160fe"
     },
     "R/ui-newsletter.R": {
-      "checksum": "cc7183b08bd00f5e2833786fc7725ea2"
+      "checksum": "032274d53a7f45656bc1719d3a6dc321"
     }
   },
   "users": null

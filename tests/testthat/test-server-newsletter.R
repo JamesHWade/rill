@@ -155,6 +155,92 @@ testthat::test_that("a story opened from an issue leads back to it", {
   })
 })
 
+testthat::test_that("a link opens the copy the newsletter was written from", {
+  config <- newsletter_server_config()
+  store <- newsletter_test_store(count = 1L)
+  set_newsletter_enabled(store, "reader-1", FALSE, config)
+  older <- replace_newsletter_test_copy(store, 1L)
+  newer <- store_get_document(store, "reader-1", "story-1")
+  issue <- newsletter_test_issue()
+  issue$sources[[1L]]$document_id <- older$document_id
+  store_save_newsletter_issue(store, issue)
+  shown <- function(output) {
+    html <- as.character(output$reader_body$html)
+    sub('.*?data-document-id="([^"]+)".*', "\\1", html)
+  }
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_newsletter(session)
+    testthat::expect_match(newsletter_page_html(output), older$document_id)
+
+    session$setInputs(
+      select_entry = list(
+        id = "story-1",
+        surface = "newsletter",
+        document_id = older$document_id
+      )
+    )
+    testthat::expect_identical(shown(output), older$document_id)
+    testthat::expect_match(
+      newsletter_page_html(output),
+      "The copy the newsletter used"
+    )
+
+    session$setInputs(read_current_copy = 1)
+    testthat::expect_identical(shown(output), newer$document_id)
+    testthat::expect_no_match(
+      newsletter_page_html(output),
+      "the newsletter used"
+    )
+  })
+})
+
+testthat::test_that("only another copy of the same story is pinned", {
+  for (backend in c("memory", "postgres")) {
+    store <- newsletter_test_store(backend, count = 2L)
+    other <- store_get_document(store, "reader-1", "story-2")
+    older <- replace_newsletter_test_copy(store, 1L)
+    newer <- store_get_document(store, "reader-1", "story-1")
+    pinned <- function(document_id, reader_id = "reader-1") {
+      newsletter_pinned_copy(store, reader_id, "story-1", document_id)
+    }
+
+    testthat::expect_identical(pinned(older$document_id), older$document_id)
+    testthat::expect_null(pinned(newer$document_id))
+    testthat::expect_null(pinned(other$document_id))
+    testthat::expect_null(pinned("document-1"))
+    testthat::expect_null(pinned(NULL))
+    testthat::expect_null(pinned(older$document_id, "reader-2"))
+  }
+})
+
+testthat::test_that("an issue that can't be marked as opened is tried once", {
+  config <- newsletter_server_config()
+  store <- newsletter_test_store(count = 0L)
+  set_newsletter_enabled(store, "reader-1", FALSE, config)
+  store_save_newsletter_issue(store, newsletter_test_issue())
+  tries <- 0L
+  open_issue <- store_open_newsletter_issue
+  testthat::local_mocked_bindings(
+    store_open_newsletter_issue = function(...) {
+      tries <<- tries + 1L
+      if (tries > 5L) {
+        return(open_issue(...))
+      }
+      stop("The database is read-only.")
+    }
+  )
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_newsletter(session)
+    session$flushReact()
+    testthat::expect_identical(tries, 1L)
+    testthat::expect_match(newsletter_page_html(output), "had receipts</h1>")
+  })
+})
+
 testthat::test_that("the demo shows its sample and never writes", {
   config <- rill_config()
   store <- rill_store(config)

@@ -1441,7 +1441,9 @@
     if (!link || event.button || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
     event.preventDefault();
-    window.rillSelectEntry(link.dataset.entryId, null, "newsletter");
+    window.rillSelectEntry(link.dataset.entryId, null, "newsletter", {
+      document_id: link.dataset.documentId || null
+    });
     newsletterPlace = {
       top: document.querySelector(".reader-scroll")?.scrollTop || 0,
       link: Array.from(

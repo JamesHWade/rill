@@ -138,7 +138,9 @@ newsletter_link_attributes <- function(source, available) {
     target = "_blank",
     rel = "noopener noreferrer",
     title = paste(c(source$title, source$site), collapse = " \u00b7 "),
-    if (!is.null(entry_id)) c(`data-entry-id` = entry_id)
+    if (!is.null(entry_id)) {
+      c(`data-entry-id` = entry_id, `data-document-id` = source$document_id)
+    }
   )
 }
 

@@ -7,7 +7,11 @@ testthat::test_that("an issue's links open its stories, and only those", {
   )
   html <- as.character(newsletter_body_html(issue, available = "story-1"))
 
-  testthat::expect_match(html, 'data-entry-id="story-1"', fixed = TRUE)
+  testthat::expect_match(
+    html,
+    'data-entry-id="story-1" data-document-id="document-1"',
+    fixed = TRUE
+  )
   testthat::expect_match(html, 'href="https://example.com/1"', fixed = TRUE)
   testthat::expect_match(html, "ate 41 <em>ledgers</em></a>", fixed = TRUE)
   testthat::expect_match(html, "<span>a stranger</span>", fixed = TRUE)

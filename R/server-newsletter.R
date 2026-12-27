@@ -191,13 +191,25 @@ newsletter_server <- function(
     ignoreInit = TRUE
   )
 
-  # Having an issue on screen counts as opening it.
+  # Having an issue on screen counts as opening it. If that can't be saved, the
+  # next visit to the page tries again.
   shiny::observe({
     shiny::req(on_page(), is.null(selected_id()))
     issue <- state()$issue
     if (!is.null(issue) && is.null(issue$opened_at)) {
-      try(store_open_newsletter_issue(store, actor_id, issue$issue_id))
-      bump()
+      tryCatch(
+        {
+          store_open_newsletter_issue(store, actor_id, issue$issue_id)
+          bump()
+        },
+        error = \(error) {
+          telemetry_log(
+            "warn",
+            "newsletter.open_failed",
+            list("error.type" = class(error)[[1L]])
+          )
+        }
+      )
     }
   })
 
@@ -252,6 +264,20 @@ newsletter_server <- function(
     },
     close = \() unwatch()
   )
+}
+
+# The copy an issue was written from, when the Reader would otherwise see
+# another one. The Reader must still have access to it.
+newsletter_pinned_copy <- function(store, reader_id, entry_id, document_id) {
+  recorded <- if (store_scalar_string(document_id)) {
+    store_get_document_by_id(store, reader_id, document_id)
+  }
+  entry <- store_get_entry(store, reader_id, entry_id)
+  if (is.null(entry) || !identical(recorded$entry_id, entry_id)) {
+    return(NULL)
+  }
+  current <- reading_document(store, reader_id, entry)
+  if (!identical(current$document_id, document_id)) document_id
 }
 
 # Which of these stories the Reader can still open in Rill.

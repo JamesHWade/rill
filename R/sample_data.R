@@ -417,7 +417,7 @@ sample_newsletter_issue <- function(store, reader_id) {
           source <- sources[[id]] %||%
             list(title = "A demo story", site = "Rill")
           source$id <- id
-          source[c("id", "entry_id", "title", "site", "url")]
+          source[c("id", "entry_id", "document_id", "title", "site", "url")]
         }
       ),
       story_count = 6L,
