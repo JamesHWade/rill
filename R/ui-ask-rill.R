@@ -38,7 +38,7 @@ reader_agent_document_note_ui <- function(document) {
 }
 
 # `run` is the newest question about the open Document. `elsewhere` names the
-# story of an answer that is still on its way for another Document.
+# story of an answer still on its way in another Conversation.
 reader_agent_status_ui <- function(run, elsewhere = NULL) {
   status <- function(icon, ...) {
     shiny::tags$p(
@@ -59,6 +59,13 @@ reader_agent_status_ui <- function(run, elsewhere = NULL) {
           "\u201d"
         )
       ),
+      if (isTRUE(elsewhere$same_copy)) {
+        shiny::actionButton(
+          "return_to_answer",
+          "Return to answer",
+          class = "btn-sm"
+        )
+      },
       shiny::actionButton("stop_other_answer", "Stop", class = "btn-sm")
     ))
   }

@@ -1608,6 +1608,7 @@ rill_server <- function(
         selected_id(document$entry_id)
         selected_document_id(document$document_id)
         selected_position(NA_integer_)
+        ask_rill_session$reopen(document, saved)
         session$onFlushed(
           function() {
             session$sendCustomMessage(

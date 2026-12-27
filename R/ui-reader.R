@@ -74,6 +74,7 @@ reader_pane_ui <- function(config) {
         height = "100%",
         fill = TRUE,
         enable_cancel = TRUE,
+        allow_attachments = FALSE,
         footer = shiny::tags$span(
           paste0(
             if (isTRUE(config$reader_memory_enabled)) {

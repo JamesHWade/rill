@@ -163,9 +163,14 @@ store_delete_questions <- function(
       }
     }
   })
+  notify_history_change(store, reader_id)
+  invisible(length(ids))
+}
+
+notify_history_change <- function(store, reader_id) {
   changed <- store$history_changes[[reader_id]]
   if (!is.null(changed)) {
     changed(shiny::isolate(changed()) + 1)
   }
-  invisible(length(ids))
+  invisible(NULL)
 }

@@ -15,17 +15,25 @@ store_record_exchange <- function(store, run) {
       store$pool,
       paste(
         "WITH saved AS (INSERT INTO conversation_exchanges",
-        "SELECT * FROM finished_exchanges WHERE reader_id = $1 AND run_id = $2",
+        "SELECT reader_id, run_id, requested_at, display_inputs ||",
+        "jsonb_strip_nulls(jsonb_build_object('conversation_id', $3::text)),",
+        "response_text, evidence, has_positions, can_cite",
+        "FROM finished_exchanges WHERE reader_id = $1 AND run_id = $2",
         "RETURNING reader_id, run_id)",
         "UPDATE agent_runs a SET pinned_inputs = a.pinned_inputs - 'question',",
         "response_text = NULL, evidence = NULL FROM saved s",
         "WHERE a.reader_id = s.reader_id AND a.run_id = s.run_id"
       ),
-      params = list(run$reader_id, id)
+      params = list(
+        run$reader_id,
+        id,
+        run$pinned_inputs$conversation_id %||% NA_character_
+      )
     )
   } else {
     fields <- c(
       "question",
+      "conversation_id",
       "entry_id",
       "document_id",
       "document_content_hash",

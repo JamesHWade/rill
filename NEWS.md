@@ -8,6 +8,8 @@
 
 * Ask Rill flags a cited claim that pairs a number with the wrong common unit, such as using a ferry’s passenger count as its crossing time (#122).
 
+* Ask Rill lets you start, search, rename and delete conversations on the same reading copy. You can keep an answer running in the background while you read another conversation (#124).
+
 * Ask Rill keeps completed exchanges for reading after 30 days. Older attempts and execution details expire, so Retry and follow-up questions no longer use them (#124).
 
 * Ask Rill lets you delete all questions and answers for one reading copy after confirmation. Saved ratings keep their own copies (#124).

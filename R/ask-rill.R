@@ -81,6 +81,8 @@ question_retry_history <- function(store, reader_id, pinned, document) {
     run <- store_get_agent_run(store, reader_id, id)
     if (
       !identical(run$kind, "question") ||
+        (!is.null(pinned$conversation_id) &&
+          !identical(conversation_id(run), pinned$conversation_id)) ||
         !identical(run$status, "completed") ||
         !store_scalar_string(run$pinned_inputs$question) ||
         !store_scalar_string(run$response_text) ||
@@ -197,7 +199,8 @@ ask_rill <- function(
   retry_of = NULL,
   memory_access = NULL,
   orientation_selection = NULL,
-  agent_factory = rill_reader_agent
+  agent_factory = rill_reader_agent,
+  previous = latest_question(store, reader_id, document$document_id)
 ) {
   run_id <- rill_id("agent-run", reader_id, request_key)
   existing <- store_get_agent_run(store, reader_id, run_id)
@@ -262,12 +265,33 @@ ask_rill <- function(
     assert_question_runtime_unchanged(pinned, runtime)
   }
 
-  earlier <- store_list_question_agent_runs(
-    store,
-    reader_id,
-    document$document_id
-  )
+  new_context <- FALSE
   if (is.null(pinned)) {
+    if (
+      !is.null(previous) &&
+        !answer_copy_matches(previous$pinned_inputs, document)
+    ) {
+      abort_question_history_changed()
+    }
+    earlier <- if (is.null(previous)) {
+      list()
+    } else {
+      store_list_question_agent_runs(
+        store,
+        reader_id,
+        document$document_id,
+        conversation = conversation_id(previous)
+      )
+    }
+    if (
+      !all(vapply(
+        earlier,
+        \(run) answer_copy_matches(run$pinned_inputs, document),
+        TRUE
+      ))
+    ) {
+      abort_question_history_changed()
+    }
     pinned <- c(
       list(
         submission_id = request_key,
@@ -297,6 +321,12 @@ ask_rill <- function(
     if (!is.null(memory_access)) {
       pinned$reader_memory <- memory_basis
     }
+    new_context <- question_context_changed(earlier, pinned)
+    if (new_context) {
+      previous <- NULL
+    }
+    pinned$conversation_id <- conversation_id(previous) %||% run_id
+    pinned$conversation_parent <- previous$run_id
     history <- question_history(earlier, pinned)
     pinned$history_run_ids <- as.list(vapply(history, `[[`, "", "run_id"))
   }
@@ -338,8 +368,7 @@ ask_rill <- function(
   list(
     run = run,
     live = live,
-    new_conversation = is.null(retry_of) &&
-      question_context_changed(earlier, pinned)
+    new_conversation = new_context
   )
 }
 
@@ -347,12 +376,13 @@ stream_answer <- function(live, agent, question, evidence) {
   if (live$ended()) {
     return(invisible(NULL))
   }
-  draft <- ""
+  fallback <- new.env(parent = emptyenv())
+  fallback$draft <- ""
   finish_trace <- telemetry_finalizer(telemetry_start("ask_rill.answer"))
   end <- function(error = NULL) {
     result <- tryCatch(agent$last_run(), error = \(error) NULL)
     if (!nzchar(trimws(live$text))) {
-      live$say(draft)
+      live$say(fallback$draft)
     }
     ending <- answer_ending(result, error, live$text)
     response <- if (ending$finished && identical(ending$reason, "complete")) {
@@ -392,7 +422,7 @@ stream_answer <- function(live, agent, question, evidence) {
         live$evidence <- evidence$passages()
         # Some models write the whole answer before they look anything up.
         if (nzchar(trimws(live$text))) {
-          draft <<- live$text
+          fallback$draft <- live$text
         }
       }
       live$say(answer_text_with(live$text, chunk))
