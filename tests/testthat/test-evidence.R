@@ -220,6 +220,35 @@ testthat::test_that("literal checks use only the passages marked on this stateme
   }
 })
 
+testthat::test_that("a value and its unit must occur together in a cited passage", {
+  passages <- list(
+    list(id = 1L, quote = "It carries 120 people and crosses in 18 minutes."),
+    list(id = 2L, quote = "It runs 12 hours and travels 8 km.")
+  )
+  for (claim in c(
+    "It takes 120 minutes. [^1]",
+    "It takes **120** minutes. [^1]",
+    "It carries 18 people. [^1]",
+    "It has an 18-hour crossing. [^1] [^2]",
+    "It travels 8 miles. [^2]",
+    "It travels 18 km. [^1] [^2]"
+  )) {
+    testthat::expect_identical(
+      answer_checked_text(claim, passages),
+      answer_unavailable()
+    )
+  }
+  for (claim in c(
+    "It carries 120 people. [^1]",
+    "An 18-minute crossing. [^1]",
+    "It takes 18 min. [^1]",
+    "It takes **18** minutes. [^1]",
+    "It travels 8 kilometers in 18 minutes. [^1] [^2]"
+  )) {
+    testthat::expect_identical(answer_checked_text(claim, passages), claim)
+  }
+})
+
 testthat::test_that("one citation covers a complete multi-sentence quotation", {
   passages <- list(list(
     id = 1L,
