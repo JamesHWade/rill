@@ -100,14 +100,14 @@ testthat::test_that("the Orientation Agent receives only bounded candidate Docum
   testthat::expect_identical(permissions$install_packages, FALSE)
   testthat::expect_identical(
     permissions$tool_allowlist,
-    c("read_orientation_candidates", "submit_orientation")
+    c("read_orientation_candidates", "read_stories", "submit_orientation")
   )
-  testthat::expect_identical(limits$max_requests, 6L)
-  testthat::expect_identical(limits$max_tool_calls, 8L)
-  testthat::expect_identical(limits$max_total_tokens, 160000L)
+  testthat::expect_identical(limits$max_requests, 8L)
+  testthat::expect_identical(limits$max_tool_calls, 10L)
+  testthat::expect_identical(limits$max_total_tokens, 240000L)
   testthat::expect_identical(limits$max_output_tokens, 16000L)
   testthat::expect_identical(limits$max_cost_usd, 0.5)
-  testthat::expect_identical(rill_orientation_wall_time_seconds(), 3 * 60)
+  testthat::expect_identical(rill_orientation_wall_time_seconds(), 5 * 60)
 })
 
 testthat::test_that("Orientation submission is typed, ordered, and singular", {
@@ -215,6 +215,127 @@ testthat::test_that("Source Evidence must be inside the inspected text boundary"
     ),
     class = "rill_orientation_invalid"
   )
+})
+
+testthat::test_that("the agent can read finalists in full and quote all of them", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidates <- orientation_candidates(store, "reader-1", limit = 3L)
+  tail <- "The last line changes the argument."
+  candidates[[1L]]$document$markdown <- paste0(
+    strrep("Opening text. ", 1000L),
+    "One site flooded in May. ",
+    tail
+  )
+  candidates[[2L]]$dismissed <- TRUE
+  ids <- vapply(
+    candidates,
+    \(candidate) candidate$document$document_id,
+    character(1)
+  )
+  state <- rill_orientation_tool_state()
+  rill_orientation_source_tool(candidates, state)()
+  read_stories <- rill_orientation_story_tool(candidates, state)
+  output <- list(
+    status = "One story deserves attention.",
+    question = "What changed?",
+    cards = list(list(
+      document_id = ids[[1L]],
+      interpretation = "The ending turns the story around.",
+      why_now = "It is new.",
+      evidence = tail,
+      notes = list(list(
+        kind = "check",
+        passage = "One site flooded in May.",
+        note = "The story never says whether anyone went back."
+      ))
+    ))
+  )
+  complete <- function() {
+    rill_orientation_from_output(
+      output,
+      reader_id = "reader-1",
+      boundary = orientation_boundary(candidates),
+      candidates = candidates,
+      agent_run_id = "orientation-run-1",
+      read = state$read
+    )
+  }
+
+  testthat::expect_identical(
+    rill_orientation_unread(state$source_payload, state$read),
+    ids[[1L]]
+  )
+  testthat::expect_error(complete(), class = "rill_orientation_invalid")
+  testthat::expect_error(
+    read_stories(ids[[2L]]),
+    class = "rill_orientation_invalid"
+  )
+  testthat::expect_error(
+    read_stories(as.list(paste0("document-", 1:5))),
+    class = "rill_orientation_invalid"
+  )
+
+  supplied <- jsonlite::fromJSON(read_stories(list(ids[[1L]], ids[[3L]])))
+
+  testthat::expect_identical(supplied$document_id, ids[c(1L, 3L)])
+  testthat::expect_match(supplied$markdown[[1L]], tail, fixed = TRUE)
+  testthat::expect_length(
+    rill_orientation_unread(state$source_payload, state$read),
+    0L
+  )
+  card <- complete()$cards[[1L]]
+  testthat::expect_identical(card$evidence, tail)
+  testthat::expect_identical(card$notes, output$cards[[1L]]$notes)
+})
+
+testthat::test_that("four long stories stay below Deputy's offload limit", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidate <- orientation_candidates(store, "reader-1", limit = 1L)[[1L]]
+  candidates <- lapply(seq_len(4L), function(index) {
+    candidate$document$document_id <- paste0("document-", index)
+    candidate$document$markdown <- strrep("\u017a \\\" source\n", 9000L)
+    candidate
+  })
+  state <- rill_orientation_tool_state()
+  read_stories <- rill_orientation_story_tool(candidates, state)
+  alone <- read_stories("document-1")
+  kept <- state$read[["document-1"]]
+  together <- read_stories(paste0("document-", 1:4))
+
+  testthat::expect_lt(length(serialize(together, NULL, version = 3L)), 65536L)
+  testthat::expect_lt(nchar(alone), nchar(together))
+  testthat::expect_identical(state$read[["document-1"]], kept)
+})
+
+testthat::test_that("Rill sends back a first draft that skims or uses stock phrases", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidates <- orientation_candidates(store, "reader-1", limit = 1L)
+  document <- candidates[[1L]]$document
+  candidates[[1L]]$document$markdown <- paste(
+    "It is out.",
+    strrep("More of the same. ", 1000L)
+  )
+  submit <- function(state) {
+    rill_orientation_submit_tool(state)(
+      status = "One story deserves attention.",
+      question = "What changed?",
+      cards = list(list(
+        document_id = document$document_id,
+        interpretation = "This pivotal story sheds light on the release.",
+        why_now = "It is new.",
+        evidence = "It is out."
+      ))
+    )
+  }
+  state <- rill_orientation_tool_state()
+  rill_orientation_source_tool(candidates, state)()
+
+  testthat::expect_snapshot(
+    submit(state),
+    error = TRUE,
+    transform = \(lines) gsub(document$document_id, "<id>", lines)
+  )
+  testthat::expect_identical(submit(state), "Orientation accepted.")
 })
 
 testthat::test_that("Source Evidence cannot quote Rill's truncation marker", {
@@ -351,7 +472,7 @@ testthat::test_that("Orientation uses Deputy's governed asynchronous path", {
   testthat::expect_r6_class(agent, "Agent")
   testthat::expect_identical(
     names(rill_agent_chat_call(agent, "get_tools", list())),
-    c("read_orientation_candidates", "submit_orientation")
+    c("read_orientation_candidates", "read_stories", "submit_orientation")
   )
   testthat::expect_identical(
     rill_agent_chat_call(agent, "get_system_prompt"),

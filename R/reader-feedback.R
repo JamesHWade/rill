@@ -558,7 +558,19 @@ feedback_output_ui <- function(output) {
             shiny::tags$p(shiny::tags$strong("Source evidence")),
             shiny::tags$blockquote(card$evidence)
           )
-        }
+        },
+        lapply(card$notes, function(note) {
+          shiny::tagList(
+            shiny::tags$blockquote(note$passage),
+            shiny::tags$p(
+              shiny::tags$strong(paste0(
+                orientation_note_kinds()[[note$kind]],
+                " (Rill): "
+              )),
+              note$note
+            )
+          )
+        })
       )
     }),
     lapply(output$themes, function(theme) {

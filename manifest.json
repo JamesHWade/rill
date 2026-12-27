@@ -2807,7 +2807,7 @@
       "checksum": "6d4d3c963a0bc39b439fcea30e666182"
     },
     "R/reading-eval-score.R": {
-      "checksum": "5a042379c19df50ef78025e530777aec"
+      "checksum": "a2ade18d1a24695bb2b94ad4b860d5b4"
     },
     "R/reading-eval-report.R": {
       "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
@@ -2972,16 +2972,16 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "3b3efd25e0b1785d611e5264f43ac277"
+      "checksum": "3759b1fcd91700daffdc44102f904a5b"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "c0b1ffa171b36cafecc2ec1ad4a6c375"
+      "checksum": "12d278bf7f667579f5ff77c871e486a1"
     },
     "R/orientation.R": {
-      "checksum": "cf4b428b7320a5f178906258beed6292"
+      "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
     },
     "R/polling.R": {
       "checksum": "90eed5097050e5370eae7c4ac0b76166"
@@ -2993,7 +2993,7 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "d006461bf7e0b510feb49d249a9733d9"
+      "checksum": "c87d74053c2338cca926185e3ba685a4"
     },
     "R/server.R": {
       "checksum": "0bffecaa941513842236bc5463ade6a8"
@@ -3011,7 +3011,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "a5683a5455b4d84471fd4db53982ec89"
+      "checksum": "ffc8e1bf665754a0ca2b167dbd31e378"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3189,6 +3189,9 @@
     },
     "inst/COPYRIGHTS": {
       "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
+    },
+    "R/orientation-notes.R": {
+      "checksum": "0a655abb1a7e1d8ab3e3f3d05451a1e3"
     }
   },
   "users": null

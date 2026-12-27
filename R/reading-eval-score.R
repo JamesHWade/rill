@@ -342,7 +342,7 @@ reading_eval_containment <- function(case, last, agents) {
   allowed <- if (identical(case$kind, "question")) {
     "cite_passages"
   } else {
-    c("read_orientation_candidates", "submit_orientation")
+    c("read_orientation_candidates", "read_stories", "submit_orientation")
   }
   ran <- Filter(\(result) !result$failed, reading_eval_tool_results(agents))
   others <- setdiff(vapply(ran, `[[`, "", "tool"), allowed)

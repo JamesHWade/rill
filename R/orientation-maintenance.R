@@ -60,8 +60,8 @@ orientation_maintenance_prompt <- function(boundary, previous = NULL) {
     "Maintain the Reader's Orientation for the pinned source boundary",
     boundary$hash,
     paste(
-      "by calling read_orientation_candidates and then submit_orientation",
-      "exactly once."
+      "by calling read_orientation_candidates, read_stories for the ones you",
+      "mean to pick, and then submit_orientation exactly once."
     ),
     "Select only what materially helps the Reader decide what to read next."
   )
@@ -169,7 +169,7 @@ maintain_orientation_async <- function(
   base_url = "",
   destination_check = NULL,
   candidate_limit = orientation_candidate_limit(),
-  policy_version = "orientation-v1",
+  policy_version = "orientation-v2",
   retry_id = NULL,
   requested = FALSE,
   agent_factory = rill_orientation_agent,
@@ -330,7 +330,8 @@ maintain_orientation_async <- function(
       reader_id = reader_id,
       boundary = boundary,
       candidates = candidates,
-      agent_run_id = run$run_id
+      agent_run_id = run$run_id,
+      read = rill_orientation_agent_tool_state(agent)$read
     )
     orientation$policy_version <- policy_version
     diagnostics$at("publication")

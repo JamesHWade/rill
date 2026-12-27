@@ -164,11 +164,12 @@ provider.
 When it updates, Orientation sends the stored text of up to 36 of the newest
 unread stories. That reveals which of those stories are unread. It does not
 send the rest of your Library, your reading history, Reader Memory, or
-credentials.
+credentials. It skims the openings first, then reads the stories it means to
+pick in full. Only very long ones are cut short.
 
 Rill checks every quoted passage against the text it supplied and returns
-mismatches to the agent to correct. An update gets 6 model requests, 8 tool
-calls, 160,000 tokens, US$0.50, and three minutes. A typical update uses 3
+mismatches to the agent to correct. An update gets 8 model requests, 10 tool
+calls, 240,000 tokens, US$0.50, and five minutes. A typical update uses 4
 requests; the rest leaves room to correct quotes. You can keep reading and
 asking questions during an update. Stories you read in the meantime drop out of
 the result.
