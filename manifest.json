@@ -2933,7 +2933,7 @@
       "checksum": "a199bc68fd46eb5cae169c34e96c0ff9"
     },
     "R/agent.R": {
-      "checksum": "03db4f3e4f2ffe04a4be0c355dadcaf1"
+      "checksum": "4bd21d77d3199d37d1ba07ada1dc63e8"
     },
     "R/app.R": {
       "checksum": "b178b9e924802eed8fc95d23eab242b6"
@@ -3149,7 +3149,7 @@
       "checksum": "78f66b4944421f5386cac37f40f9e693"
     },
     "R/data-destination.R": {
-      "checksum": "34dafe7f443dc4afa5ad4754ac26f490"
+      "checksum": "ab25aaf62b6cf91afe8862584065823c"
     },
     "R/ui-data-destination.R": {
       "checksum": "8624472e181f94ee931f32a17f5eea42"
@@ -3182,7 +3182,7 @@
       "checksum": "832831e1e081dea4cc483c503e2aae55"
     },
     "R/chatgpt-chat.R": {
-      "checksum": "4c316505e1f26cd3c10c5aed691f0735"
+      "checksum": "862d13f1fcc617e5b1481fa3670300b3"
     },
     "R/chatgpt-login.R": {
       "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
@@ -3207,6 +3207,45 @@
     },
     "inst/app/www/stream.js": {
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
+    },
+    "R/newsletter-check.R": {
+      "checksum": "4dd20d91c129fc93d1427111a3c66050"
+    },
+    "R/newsletter-writer.R": {
+      "checksum": "79ba22ed2dd3fe647001d0edecf796ac"
+    },
+    "R/newsletter.R": {
+      "checksum": "089b971d7a30b62e51c572bf855cf554"
+    },
+    "inst/newsletter/collison.md": {
+      "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"
+    },
+    "inst/newsletter/cowen.md": {
+      "checksum": "5fd89463c6e06e64cd932a79948db28f"
+    },
+    "inst/newsletter/edit.md": {
+      "checksum": "581e5111cd50498ccdffecc5c69c2dd1"
+    },
+    "inst/newsletter/hankgreen.md": {
+      "checksum": "8abc89ba65be25767dc0bf977a1e4604"
+    },
+    "inst/newsletter/house.md": {
+      "checksum": "5204bbc48df3839f36bb66df02a74cdf"
+    },
+    "inst/newsletter/johngreen.md": {
+      "checksum": "6c47f8a2fc4c260d29d5a8c30b68dedb"
+    },
+    "inst/newsletter/levine.md": {
+      "checksum": "29a45fde21ecca6485304e771d788e44"
+    },
+    "inst/newsletter/pick.md": {
+      "checksum": "0a31ad2907a6d5d81663c3bdb368e313"
+    },
+    "inst/newsletter/thompson.md": {
+      "checksum": "49f56d996c771a7da4582b6ea3609b31"
+    },
+    "inst/sql/027_newsletter.sql": {
+      "checksum": "9d9d75f970da54f40dd1350bef388cf4"
     }
   },
   "users": null

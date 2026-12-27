@@ -1,0 +1,361 @@
+# The newsletter: one issue a week about what came in, written by an agent in
+# the manner of a writer the Reader likes. An issue is Rill's own writing, never
+# a source, so it is kept apart from the Library. See ADR 0017.
+
+# In the order Rill first tries them. After that, the one it used longest ago
+# comes next.
+newsletter_styles <- function() {
+  c(
+    levine = "Matt Levine",
+    cowen = "Tyler Cowen",
+    hankgreen = "Hank Green",
+    collison = "Patrick Collison",
+    johngreen = "John Green",
+    thompson = "Ben Thompson"
+  )
+}
+
+newsletter_next_style <- function(issues) {
+  styles <- names(newsletter_styles())
+  used <- vapply(issues, `[[`, "", "style")
+  # Issues come newest first, so a style that never appears sorts last.
+  last_used <- match(styles, used, nomatch = length(used) + 1L)
+  styles[[which.max(last_used)]]
+}
+
+# Consent ---------------------------------------------------------------------
+
+# Whether Rill may write a newsletter for this Reader: "on", "off",
+# "unconfirmed" before they agree to this exact provider, "unconfigured" when a
+# setting is missing, or "unavailable" in the demo. It sends stories without
+# being asked, so even a model inside the installation waits for a yes.
+newsletter_destination_state <- function(store, reader_id, config) {
+  destination <- rill_agent_data_destination_details(
+    config$agent_model,
+    base_url = config$agent_base_url %||% "",
+    policy_url = config$agent_policy_url %||% ""
+  )
+  record <- data_destination_record(store, reader_id, "newsletter")
+  missing <- data_destination_missing_setting(destination)
+  list(
+    destination = destination,
+    missing = missing,
+    status = if (isTRUE(config$demo_mode)) {
+      "unavailable"
+    } else if (!is.null(missing)) {
+      "unconfigured"
+    } else if (is.null(record)) {
+      "unconfirmed"
+    } else if (!isTRUE(record$enabled)) {
+      "off"
+    } else if (!identical(record$destination_id, destination$id)) {
+      "unconfirmed"
+    } else {
+      "on"
+    }
+  )
+}
+
+assert_newsletter_destination <- function(state, destination_id = NULL) {
+  if (
+    !identical(state$status, "on") ||
+      !(is.null(destination_id) ||
+        identical(state$destination$id, destination_id))
+  ) {
+    cli::cli_abort(
+      "The newsletter is off, or its model provider changed.",
+      class = "rill_newsletter_destination_disabled"
+    )
+  }
+  state$destination
+}
+
+set_newsletter_enabled <- function(store, reader_id, enabled, config) {
+  state <- newsletter_destination_state(store, reader_id, config)
+  if (enabled && identical(state$status, "unavailable")) {
+    cli::cli_abort(
+      "The demo doesn't write newsletters.",
+      class = "rill_newsletter_unavailable"
+    )
+  }
+  if (enabled && !is.null(state$missing)) {
+    cli::cli_abort(
+      "Set {.envvar {state$missing}} before turning on the newsletter.",
+      class = "rill_newsletter_unconfigured"
+    )
+  }
+  save_destination_choice(
+    store,
+    reader_id,
+    "newsletter",
+    enabled,
+    state$destination
+  )
+  newsletter_destination_state(store, reader_id, config)
+}
+
+# Schedule --------------------------------------------------------------------
+
+# A new edition is due on Sunday at 5 in the morning where the Reader is, but
+# never within three days of the last one.
+newsletter_next_edition <- function(written_at, timezone = Sys.timezone()) {
+  earliest <- as.POSIXlt(written_at + 3 * 86400, tz = timezone)
+  edition <- function(day) as.POSIXct(paste(day, "05:00:00"), tz = timezone)
+  sunday <- as.Date(earliest) + (7 - earliest$wday) %% 7
+  if (edition(sunday) < as.POSIXct(earliest)) {
+    sunday <- sunday + 7
+  }
+  edition(sunday)
+}
+
+# When Rill should next write without being asked. A run that failed is tried
+# again later the same day.
+newsletter_due_at <- function(store, reader_id, timezone = Sys.timezone()) {
+  latest <- store_list_newsletter_issues(store, reader_id, limit = 1L)
+  due <- if (length(latest)) {
+    newsletter_next_edition(latest[[1L]]$written_at, timezone)
+  } else {
+    .POSIXct(0, tz = "UTC")
+  }
+  run <- store_get_latest_agent_run(store, reader_id, "newsletter")
+  if (isTRUE(run$status %in% c("failed", "interrupted"))) {
+    ended_at <- as.POSIXct(run$terminal_at %||% run$requested_at, tz = "UTC")
+    due <- max(due, ended_at + 6 * 3600)
+  }
+  due
+}
+
+# Stories ---------------------------------------------------------------------
+
+newsletter_story_limit <- function() {
+  600L
+}
+
+# An issue covers the last seven days, less anything the last one covered.
+newsletter_covers_from <- function(issues, now = Sys.time()) {
+  written <- Filter(\(issue) is.null(issue$skipped), issues)
+  week_ago <- now - 7 * 86400
+  if (length(written)) max(week_ago, written[[1L]]$written_at) else week_ago
+}
+
+# What came in since then, newest first, without the text. A story of a few
+# lines has nothing to tell.
+newsletter_stories <- function(store, reader_id, since, min_words = 150L) {
+  entries <- store_list_entries(
+    store,
+    reader_id,
+    view = "all",
+    limit = newsletter_story_limit(),
+    sort = "newest",
+    include_content = FALSE
+  )
+  recent <- entry_effective_time(entries) >= since
+  entries <- entries[which(recent), , drop = FALSE]
+  documents <- store_list_documents(
+    store,
+    reader_id,
+    entry_ids = entries$entry_id,
+    include_text = FALSE
+  )
+  stories <- lapply(seq_len(nrow(entries)), function(index) {
+    entry <- entries[index, , drop = FALSE]
+    document <- documents[[entry$entry_id]]
+    if (!isTRUE(document$word_count >= min_words)) {
+      return(NULL)
+    }
+    list(
+      entry_id = entry$entry_id,
+      document_id = document$document_id,
+      title = newsletter_label(entry$title, document$title, "Untitled"),
+      site = newsletter_label(entry$feed_title, document$site),
+      url = newsletter_label(
+        entry$canonical_url,
+        entry$url,
+        document$source_url
+      ),
+      words = document$word_count
+    )
+  })
+  Filter(Negate(is.null), stories)
+}
+
+# The first of these that says something, on one line.
+newsletter_label <- function(...) {
+  text <- c(unlist(Filter(store_scalar_string, list(...))), "")[[1L]]
+  trimws(gsub("[\\s\\p{Z}\\p{C}]+", " ", text, perl = TRUE))
+}
+
+# Storage ---------------------------------------------------------------------
+
+# Newest first. The list leaves out the text.
+store_list_newsletter_issues <- function(store, reader_id, limit = 60L) {
+  if (identical(store$mode, "postgres")) {
+    rows <- DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "SELECT reader_id, issue_id, style, title, skipped, story_count,",
+        "covers_from, written_at, opened_at FROM newsletter_issues",
+        "WHERE reader_id = $1 ORDER BY written_at DESC, issue_id LIMIT $2"
+      ),
+      params = list(reader_id, limit)
+    )
+    return(lapply(seq_len(nrow(rows)), \(index) {
+      newsletter_issue_from_row(rows[index, , drop = FALSE])
+    }))
+  }
+  issues <- memory_newsletter_issues(store, reader_id)
+  lapply(utils::head(issues, limit), function(issue) {
+    issue[setdiff(names(issue), c("body", "sources", "model"))]
+  })
+}
+
+store_get_newsletter_issue <- function(store, reader_id, issue_id) {
+  if (identical(store$mode, "postgres")) {
+    rows <- DBI::dbGetQuery(
+      store$pool,
+      "SELECT * FROM newsletter_issues WHERE reader_id = $1 AND issue_id = $2",
+      params = list(reader_id, issue_id)
+    )
+    return(if (nrow(rows)) newsletter_issue_from_row(rows))
+  }
+  Find(
+    \(issue) identical(issue$issue_id, issue_id),
+    memory_newsletter_issues(store, reader_id)
+  )
+}
+
+memory_newsletter_issues <- function(store, reader_id) {
+  issues <- unname(store$memory$newsletter_issues[[reader_id]] %||% list())
+  written <- vapply(issues, \(issue) as.numeric(issue$written_at), numeric(1))
+  issues[order(-written)]
+}
+
+newsletter_issue_from_row <- function(row) {
+  issue <- lapply(row, `[[`, 1L)
+  if (!is.null(issue$sources)) {
+    issue$sources <- jsonlite::fromJSON(
+      as.character(issue$sources),
+      simplifyVector = FALSE
+    )
+  }
+  Filter(\(value) length(value) != 1L || is.list(value) || !is.na(value), issue)
+}
+
+store_save_newsletter_issue <- function(store, issue) {
+  if (identical(store$mode, "postgres")) {
+    DBI::dbExecute(
+      store$pool,
+      paste(
+        "INSERT INTO newsletter_issues (reader_id, issue_id, style, title,",
+        "body, sources, skipped, story_count, model, covers_from, written_at)",
+        "VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11)"
+      ),
+      params = list(
+        issue$reader_id,
+        issue$issue_id,
+        issue$style,
+        issue$title %||% NA_character_,
+        issue$body %||% NA_character_,
+        agent_run_json(issue$sources %||% list()),
+        issue$skipped %||% NA_character_,
+        issue$story_count,
+        issue$model,
+        issue$covers_from,
+        issue$written_at
+      )
+    )
+    return(invisible(issue))
+  }
+  store$memory$newsletter_issues[[issue$reader_id]][[issue$issue_id]] <- issue
+  invisible(issue)
+}
+
+store_open_newsletter_issue <- function(
+  store,
+  reader_id,
+  issue_id,
+  opened_at = Sys.time()
+) {
+  if (identical(store$mode, "postgres")) {
+    DBI::dbExecute(
+      store$pool,
+      paste(
+        "UPDATE newsletter_issues SET opened_at = $3",
+        "WHERE reader_id = $1 AND issue_id = $2 AND opened_at IS NULL"
+      ),
+      params = list(reader_id, issue_id, opened_at)
+    )
+    return(invisible(NULL))
+  }
+  issue <- store$memory$newsletter_issues[[reader_id]][[issue_id]]
+  if (!is.null(issue) && is.null(issue$opened_at)) {
+    issue$opened_at <- opened_at
+    store$memory$newsletter_issues[[reader_id]][[issue_id]] <- issue
+  }
+  invisible(NULL)
+}
+
+# Save an issue and end the run that wrote it, or neither. The Reader can turn
+# the newsletter off or change its provider while Rill writes, so check their
+# choice again here.
+store_complete_newsletter_run <- function(
+  store,
+  issue,
+  worker_id,
+  usage = list(),
+  terminal_reason = "complete"
+) {
+  complete <- function(target_store) {
+    run <- store_get_agent_run(target_store, issue$reader_id, issue$issue_id)
+    if (
+      !identical(run$kind, "newsletter") ||
+        !identical(run$status, "running") ||
+        !identical(run$worker_id, worker_id)
+    ) {
+      cli::cli_abort(
+        "This run no longer writes the newsletter.",
+        class = "rill_newsletter_publication_rejected"
+      )
+    }
+    reader <- store_resolve_reader(target_store, issue$reader_id, lock = TRUE)
+    setting <- data_destination_record(
+      target_store,
+      issue$reader_id,
+      "newsletter",
+      lock = TRUE
+    )
+    if (
+      !identical(reader$status, "active") ||
+        !isTRUE(setting$enabled) ||
+        !identical(
+          setting$destination_id,
+          run$pinned_inputs$data_destination_id
+        )
+    ) {
+      cli::cli_abort(
+        "The newsletter is off, or its model provider changed.",
+        class = "rill_newsletter_destination_disabled"
+      )
+    }
+    ended <- store_finish_agent_run(
+      target_store,
+      reader_id = issue$reader_id,
+      run_id = issue$issue_id,
+      worker_id = worker_id,
+      status = "completed",
+      usage = usage,
+      terminal_reason = terminal_reason
+    )
+    store_save_newsletter_issue(target_store, issue)
+    ended
+  }
+  if (identical(store$mode, "postgres")) {
+    return(pool::poolWithTransaction(store$pool, function(connection) {
+      complete(structure(
+        list(mode = "postgres", pool = connection),
+        class = "rill_store"
+      ))
+    }))
+  }
+  complete(store)
+}

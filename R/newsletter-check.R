@@ -1,0 +1,139 @@
+# What code can check about an issue before anyone reads it. A model edits the
+# draft too, but only these checks decide whether it may be published.
+
+# `errors` keep an issue from being published. `warnings` are for the editor,
+# who can tell a sum or an apt "quietly" from a mistake. `stories` are what the
+# writer was given, named by ID.
+newsletter_check <- function(text, stories) {
+  targets <- newsletter_link_targets(text)
+  unknown <- setdiff(targets, names(stories))
+  cited <- stories[intersect(names(stories), targets)]
+  prose <- newsletter_prose(text)
+  list(
+    errors = c(
+      if (is.null(newsletter_parts(text))) {
+        "It needs a title on the first line, after a single #, and then text."
+      },
+      if (length(unknown)) {
+        paste0(
+          "These links don't go to one of the stories: ",
+          paste(unknown, collapse = ", "),
+          ". Link to a story by its ID, such as [words](S3)."
+        )
+      },
+      if (!length(cited)) {
+        "It doesn't link to any of the stories."
+      },
+      if (grepl("!\\[|<[A-Za-z/!]|https?://|www\\.", text)) {
+        "Take out the images, HTML and web addresses."
+      },
+      newsletter_quote_problems(prose, stories)
+    ),
+    warnings = c(
+      newsletter_number_problems(prose, cited),
+      newsletter_tells(prose)
+    )
+  )
+}
+
+# The title, and the text below it. NULL when either is missing.
+newsletter_parts <- function(text) {
+  parts <- regmatches(
+    text,
+    regexec("^\\s*#[ \t]+([^\n]+)\n(.*)$", text)
+  )[[1L]]
+  if (length(parts) != 3L) {
+    return(NULL)
+  }
+  title <- newsletter_label(evidence_text(newsletter_prose(parts[[2L]])))
+  body <- trimws(parts[[3L]])
+  if (nzchar(title) && nzchar(body)) list(title = title, body = body)
+}
+
+newsletter_link_pattern <- "\\[([^][]*)\\]\\(([^()]*)\\)"
+
+newsletter_link_targets <- function(text) {
+  links <- regmatches(text, gregexpr(newsletter_link_pattern, text))[[1L]]
+  unique(trimws(sub(newsletter_link_pattern, "\\2", links)))
+}
+
+newsletter_prose <- function(text) {
+  gsub(newsletter_link_pattern, "\\1", text)
+}
+
+newsletter_quote_problems <- function(prose, stories) {
+  # A quotation never runs over a paragraph, so one stray mark can't pair up
+  # with the next one down the page.
+  lines <- strsplit(prose, "\n", fixed = TRUE)[[1L]]
+  quotes <- unlist(regmatches(
+    lines,
+    gregexpr("\u201c[^\u201d]+\u201d|\"[^\"]+\"", lines)
+  ))
+  quotes <- unique(substr(quotes, 2L, nchar(quotes) - 1L))
+  sources <- paste(
+    vapply(stories, \(story) paste(story$title, story$text), ""),
+    collapse = " | "
+  )
+  folded <- evidence_fold(sources)
+  copied <- vapply(
+    quotes,
+    function(quote) {
+      # American style puts a comma or a period inside the closing mark.
+      words <- sub("[\\s.,;:!?]+$", "", quote, perl = TRUE)
+      !is.null(evidence_location(words, sources, folded))
+    },
+    logical(1)
+  )
+  if (!all(copied)) {
+    paste0(
+      "These words have quotation marks but aren't in any story exactly: ",
+      paste0("\u201c", quotes[!copied], "\u201d", collapse = ", "),
+      ". Copy the exact words, or drop the marks."
+    )
+  }
+}
+
+newsletter_number_problems <- function(prose, cited) {
+  # The numbers that a list or a footnote starts with aren't facts.
+  prose <- gsub("(?m)^\\s*[0-9]+[.)]\\s|\\^[0-9]+\\^", " ", prose, perl = TRUE)
+  numbers <- function(text) {
+    found <- gregexpr("[0-9][0-9,]*(\\.[0-9]+)?", text)
+    unique(gsub(",", "", unlist(regmatches(text, found))))
+  }
+  known <- numbers(vapply(cited, \(story) paste(story$title, story$text), ""))
+  missing <- setdiff(numbers(prose), known)
+  if (length(missing)) {
+    paste0(
+      "These numbers aren't in the stories it links: ",
+      paste(missing, collapse = ", "),
+      ". Keep one only if it follows from numbers that are."
+    )
+  }
+}
+
+newsletter_tells <- function(prose) {
+  tells <- c(
+    "\u2014",
+    "\\bquietly\\b",
+    "\\bturns out\\b",
+    "\\bworth noting\\b",
+    "\\bhere['\u2019]s the thing\\b",
+    "\\breminder that\\b",
+    "\\bin other words\\b",
+    "\\bthe real question\\b",
+    "\\bnot just\\b",
+    "\\btestament to\\b",
+    "\\bunderscores?\\b",
+    "\\bisn['\u2019]t (just )?[^.,;]+[.,;] it['\u2019]s\\b"
+  )
+  found <- unlist(lapply(tells, function(tell) {
+    regmatches(prose, regexpr(tell, prose, ignore.case = TRUE, perl = TRUE))
+  }))
+  if (length(found)) {
+    paste0(
+      "These read as machine-written: ",
+      paste0("\u201c", found, "\u201d", collapse = ", "),
+      ". Rewrite them unless they're part of a quotation."
+    )
+  }
+}
