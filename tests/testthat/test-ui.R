@@ -728,7 +728,7 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
   )
 
   rendered <- orientation_ui(
-    orientation,
+    with_test_picks(orientation, candidates),
     candidates,
     processing_note = paste(
       "Produced from bounded reading copies sent to OpenAI."
@@ -816,6 +816,61 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
   testthat::expect_identical(
     evaluated_changes[[1L]]$children[[1L]],
     "Nothing has changed since then."
+  )
+})
+
+testthat::test_that("finished picks fold in place and offer another look", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  orientation <- seed_orientation_backend(store, "reader-1")
+  render <- function(...) {
+    state <- orientation_status(store, "reader-1")
+    xml2::read_html(as.character(orientation_ui(
+      state$orientation,
+      state$candidates,
+      ...
+    )))
+  }
+  texts <- function(page, class) {
+    path <- sprintf(
+      "//*[contains(concat(' ', normalize-space(@class), ' '), ' %s ')]",
+      class
+    )
+    trimws(xml2::xml_text(xml2::xml_find_all(page, path)))
+  }
+  store_mark_opened(store, "reader-1", orientation$cards[[1L]]$entry_id)
+
+  page <- render(can_look_again = TRUE)
+  testthat::expect_identical(texts(page, "orientation-step-state"), "Read")
+  testthat::expect_length(texts(page, "orientation-read"), 2L)
+  testthat::expect_length(texts(page, "orientation-dismiss"), 1L)
+  testthat::expect_length(texts(page, "orientation-finish"), 0L)
+
+  second <- orientation$cards[[2L]]
+  store_dismiss_orientation_card(
+    store,
+    "reader-1",
+    second$card_id,
+    orientation$revision_id,
+    second$rationale_hash
+  )
+  page <- render(can_look_again = TRUE)
+  testthat::expect_identical(
+    texts(page, "orientation-step-state"),
+    c("Read", "Not for me")
+  )
+  testthat::expect_identical(texts(page, "orientation-restore"), "Undo")
+  testthat::expect_match(
+    texts(page, "orientation-finish"),
+    "through these picks",
+    fixed = TRUE
+  )
+  testthat::expect_length(
+    xml2::xml_find_all(page, "//button[@id='look_again']"),
+    1L
+  )
+  testthat::expect_length(
+    xml2::xml_find_all(render(), "//button[@id='look_again']"),
+    0L
   )
 })
 
@@ -1318,7 +1373,10 @@ testthat::test_that("Orientation folds the unpicked queue into themes", {
     agent_run_id = "run-1"
   )
 
-  rendered <- orientation_ui(orientation, candidates)
+  rendered <- orientation_ui(
+    with_test_picks(orientation, candidates),
+    candidates
+  )
   html <- htmltools::renderTags(rendered)$html
   query <- htmltools::tagQuery(rendered)
 

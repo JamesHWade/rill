@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "442f20720b1f2e236ccda0ade8871e56"
+      "checksum": "7bd4d31fb8aec0e22e96bd515d0fa55c"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "6aeccb642e374342abbd832135637f99"
+      "checksum": "e9ed4798ee803ab6fcddea5be76fb92c"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2978,10 +2978,10 @@
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "12ae67dec2c3cf977dd56f1f236ae0c4"
+      "checksum": "c0b1ffa171b36cafecc2ec1ad4a6c375"
     },
     "R/orientation.R": {
-      "checksum": "011ea03e76c123b01a5662739cfa4b43"
+      "checksum": "53316ed753df716c5ba4a97c61a9d216"
     },
     "R/polling.R": {
       "checksum": "90eed5097050e5370eae7c4ac0b76166"
@@ -2996,7 +2996,7 @@
       "checksum": "d006461bf7e0b510feb49d249a9733d9"
     },
     "R/server.R": {
-      "checksum": "dc2fc3f7c621837ad6f12d274201b2e9"
+      "checksum": "0bffecaa941513842236bc5463ade6a8"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3011,7 +3011,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "ed6299f1e0f878647830a0b9561264cf"
+      "checksum": "a595b42b26701c80856326092d055bad"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3056,7 +3056,7 @@
       "checksum": "7dc736a4712db88be1cd102e3d5383e3"
     },
     "R/server-orientation.R": {
-      "checksum": "782daae4d737d952a71548195123d87b"
+      "checksum": "15d217c448c1743624fba7b9bff9ed82"
     },
     "R/ui-groups.R": {
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
@@ -3065,7 +3065,7 @@
       "checksum": "6ccc5fd4b0dcd7074d895c39c42c998d"
     },
     "R/ui-orientation.R": {
-      "checksum": "46b904892478e4a542284ad3ef7a0437"
+      "checksum": "d4db6a536ed0917fa4c72f378424a923"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"

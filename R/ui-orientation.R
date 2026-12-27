@@ -143,7 +143,8 @@ orientation_ui <- function(
   processing_note = NULL,
   failure = NULL,
   feedback_token = NULL,
-  unread_total = NULL
+  unread_total = NULL,
+  can_look_again = FALSE
 ) {
   unread_total <- as.integer(
     unread_total %||% orientation_unread_total(candidates)
@@ -167,24 +168,15 @@ orientation_ui <- function(
     ))
   }
 
-  cards <- lapply(orientation$cards, function(card) {
-    matches <- Filter(
-      function(candidate) {
-        !is.null(candidate$document) &&
-          identical(candidate$document$document_id, card$document_id)
-      },
-      candidates
-    )
-    if (!length(matches)) NULL else list(card = card, candidate = matches[[1L]])
-  })
-  cards <- Filter(Negate(is.null), cards)
+  picks <- orientation$picks %||% list()
+  open <- orientation_open_picks(picks)
   themes <- orientation_live_themes(
     orientation$themes %||% list(),
     candidates,
-    lapply(cards, `[[`, "card")
+    open
   )
 
-  if (!length(cards)) {
+  if (!length(picks)) {
     return(shiny::tags$section(
       id = if (length(themes)) "rill-orientation",
       class = "orientation-canvas orientation-quiet",
@@ -205,6 +197,7 @@ orientation_ui <- function(
       orientation_failure_ui(failure),
       orientation_retry_button(failure, "retry_orientation"),
       orientation_processing_ui(processing_note),
+      if (can_look_again) orientation_look_again_button(preparing),
       orientation_browse_button("Browse unread stories"),
       orientation_themes_ui(themes, candidates),
       if (length(themes) && store_scalar_string(feedback_token)) {
@@ -268,22 +261,114 @@ orientation_ui <- function(
     ),
     shiny::tags$div(
       class = "orientation-picks",
-      lapply(seq_along(cards), function(index) {
-        pair <- cards[[index]]
-        orientation_card_ui(
-          pair$card,
-          pair$candidate,
-          index,
-          orientation
-        )
+      lapply(seq_along(picks), function(index) {
+        pick <- picks[[index]]
+        if (identical(pick$state, "open")) {
+          orientation_card_ui(pick, index, orientation)
+        } else {
+          orientation_finished_pick_ui(pick, index, orientation)
+        }
       })
     ),
+    if (!length(open)) {
+      orientation_finish_ui(can_look_again, preparing)
+    },
     orientation_themes_ui(themes, candidates),
     orientation_totals_ui(
       unread_total,
-      picked = length(cards),
+      picked = length(open),
       themes = themes,
       evaluated = length(candidates)
+    )
+  )
+}
+
+orientation_look_again_button <- function(preparing = FALSE) {
+  shiny::actionButton(
+    "look_again",
+    if (preparing) "Looking\u2026" else "Look again",
+    class = "btn-outline-secondary",
+    disabled = preparing
+  )
+}
+
+orientation_finish_ui <- function(can_look_again, preparing = FALSE) {
+  shiny::tags$div(
+    class = "orientation-finish",
+    shiny::tags$p(shiny::tags$strong(orientation_progress(list()))),
+    if (can_look_again) {
+      shiny::tagList(
+        shiny::tags$p(paste(
+          "Rill picks again after",
+          orientation_arrival_limit(),
+          "new stories arrive, or when you ask."
+        )),
+        orientation_look_again_button(preparing)
+      )
+    }
+  )
+}
+
+# One line for a pick the Reader has finished with, in the same place.
+orientation_finished_pick_ui <- function(pick, index, orientation) {
+  dismissed <- identical(pick$state, "dismissed")
+  title <- pick$document$title %||% pick$entry$title
+  shiny::tags$article(
+    class = "orientation-step is-finished",
+    `data-card-id` = pick$card_id,
+    `data-revision-id` = orientation$revision_id,
+    `data-state` = pick$state,
+    shiny::tags$span(
+      class = "orientation-step-state",
+      if (dismissed) "Not for me" else "Read"
+    ),
+    if (dismissed) {
+      shiny::tags$span(class = "orientation-step-title", title)
+    } else {
+      shiny::tags$button(
+        type = "button",
+        class = "orientation-read",
+        onclick = orientation_select_action(pick, index, orientation),
+        title
+      )
+    },
+    if (dismissed && isTRUE(pick$current)) {
+      shiny::tags$button(
+        type = "button",
+        class = "orientation-restore",
+        onclick = sprintf(
+          "rillRestoreOrientation(%s, %s)",
+          jsonlite::toJSON(pick$card_id, auto_unbox = TRUE),
+          jsonlite::toJSON(orientation$revision_id, auto_unbox = TRUE)
+        ),
+        `aria-label` = paste("Undo not for me:", title),
+        "Undo"
+      )
+    }
+  )
+}
+
+# Opens a pick with its provenance. A pick whose copy was replaced after it was
+# read opens as an ordinary story, in the copy the Reader has now.
+orientation_select_action <- function(card, index, orientation) {
+  entry_id <- jsonlite::toJSON(card$entry_id, auto_unbox = TRUE)
+  if (identical(card$current, FALSE)) {
+    return(sprintf("rillSelectEntry(%s, %d)", entry_id, as.integer(index)))
+  }
+  sprintf(
+    "rillSelectEntry(%s, %d, 'orientation', %s)",
+    entry_id,
+    as.integer(index),
+    jsonlite::toJSON(
+      list(
+        orientation_id = orientation$orientation_id,
+        revision_id = orientation$revision_id,
+        card_id = card$card_id,
+        document_id = card$document_id,
+        basis_hash = card$basis_hash,
+        rationale_hash = card$rationale_hash
+      ),
+      auto_unbox = TRUE
     )
   )
 }
@@ -408,21 +493,8 @@ orientation_queue_status_ui <- function(
   processing_note = NULL,
   failure = NULL
 ) {
-  if (!is.null(orientation)) {
-    current_ids <- vapply(
-      Filter(\(candidate) !is.null(candidate$document), candidates),
-      \(candidate) candidate$document$document_id,
-      character(1)
-    )
-    card_ids <- vapply(
-      orientation$cards %||% list(),
-      `[[`,
-      character(1),
-      "document_id"
-    )
-    if (any(card_ids %in% current_ids)) {
-      return(NULL)
-    }
+  if (length(orientation$cards)) {
+    return(NULL)
   }
 
   status <- if (is.null(orientation)) {
@@ -582,29 +654,14 @@ orientation_evaluated_basis <- function(
   )
 }
 
-orientation_card_ui <- function(card, candidate, index, orientation) {
-  document <- candidate$document
-  entry <- candidate$entry
+orientation_card_ui <- function(card, index, orientation) {
+  document <- card$document
+  entry <- card$entry
   original_source_url <- rill_document_original_source_url(document)
   player <- feed_copy_player(document)
   copy <- reading_copy_label(document, player)
   title <- document$title %||% entry$title
-  select <- sprintf(
-    "rillSelectEntry(%s, %d, 'orientation', %s)",
-    jsonlite::toJSON(document$entry_id, auto_unbox = TRUE),
-    as.integer(index),
-    jsonlite::toJSON(
-      list(
-        orientation_id = orientation$orientation_id,
-        revision_id = orientation$revision_id,
-        card_id = card$card_id,
-        document_id = card$document_id,
-        basis_hash = card$basis_hash,
-        rationale_hash = card$rationale_hash
-      ),
-      auto_unbox = TRUE
-    )
-  )
+  select <- orientation_select_action(card, index, orientation)
   dismiss <- sprintf(
     "rillDismissOrientation(%s, %s, %s)",
     jsonlite::toJSON(card$card_id, auto_unbox = TRUE),

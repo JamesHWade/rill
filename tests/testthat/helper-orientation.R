@@ -34,6 +34,25 @@ orientation_destination_test_config <- function(
   )
 }
 
+# Show an Orientation's cards the way `orientation_status()` does.
+with_test_picks <- function(orientation, candidates, state = "open") {
+  ids <- vapply(candidates, \(item) item$document$document_id, character(1))
+  shown <- Filter(\(card) card$document_id %in% ids, orientation$cards)
+  orientation$picks <- lapply(shown, function(card) {
+    candidate <- candidates[[match(card$document_id, ids)]]
+    c(
+      card,
+      list(
+        state = state,
+        current = TRUE,
+        entry = candidate$entry,
+        document = candidate$document
+      )
+    )
+  })
+  orientation
+}
+
 confirm_test_orientation_destination <- function(store, config) {
   confirm_orientation_destination(store, config$actor_id, config)
 }
@@ -687,7 +706,7 @@ expect_orientation_backend_contract <- function(store, reader_id) {
   testthat::expect_identical(nrow(events), 1L)
   testthat::expect_identical(events$entry_id[[1L]], visible_card$entry_id)
   testthat::expect_identical(events$surface[[1L]], "orientation")
-  testthat::expect_identical(events$position[[1L]], 1L)
+  testthat::expect_identical(events$position[[1L]], 2L)
   payload <- jsonlite::fromJSON(events$payload[[1L]], simplifyVector = FALSE)
   testthat::expect_identical(
     payload$orientation_id,
@@ -783,4 +802,79 @@ orientation_arrival <- function(store, key, published_at = utc_now()) {
   )
   store_save_document(store, document)
   document
+}
+
+expect_orientation_finished_picks_contract <- function(store, reader_id) {
+  orientation <- seed_orientation_backend(store, reader_id)
+  read <- orientation$cards[[1L]]
+  dismissed <- orientation$cards[[2L]]
+  states <- function() {
+    vapply(
+      orientation_status(store, reader_id)$orientation$picks,
+      `[[`,
+      character(1),
+      "state"
+    )
+  }
+  event <- function(id, type) {
+    list(
+      event_id = id,
+      actor_id = reader_id,
+      session_id = "picks-session",
+      event_type = type,
+      surface = "orientation"
+    )
+  }
+  dismiss <- function(id = "dismissed") {
+    store_dismiss_orientation_card(
+      store,
+      reader_id,
+      dismissed$card_id,
+      orientation$revision_id,
+      dismissed$rationale_hash,
+      event = event(id, "orientation_card_dismissed")
+    )
+  }
+
+  testthat::expect_identical(states(), c("open", "open"))
+  store_mark_opened(store, reader_id, read$entry_id)
+  token <- store_orientation_poll_token(store, reader_id)
+  dismiss()
+  state <- orientation_status(store, reader_id)
+  testthat::expect_identical(states(), c("read", "dismissed"))
+  testthat::expect_identical(state$orientation$question, orientation$question)
+  testthat::expect_identical(
+    state$orientation$status,
+    "You're through these picks."
+  )
+  # The Reader finished every pick, so Rill waits for more to read.
+  testthat::expect_identical(state$due, FALSE)
+  testthat::expect_identical(
+    identical(store_orientation_poll_token(store, reader_id), token),
+    FALSE
+  )
+
+  store_restore_orientation_card(
+    store,
+    reader_id,
+    dismissed$card_id,
+    orientation$revision_id,
+    event = event("restored", "orientation_card_restored")
+  )
+  testthat::expect_identical(states(), c("read", "open"))
+  testthat::expect_null(store_restore_orientation_card(
+    store,
+    reader_id,
+    dismissed$card_id,
+    orientation$revision_id
+  ))
+  testthat::expect_error(
+    store_restore_orientation_card(
+      store,
+      reader_id,
+      dismissed$card_id,
+      "an-earlier-revision"
+    ),
+    class = "rill_orientation_invalid"
+  )
 }

@@ -888,25 +888,14 @@ reader_feedback_server <- function(
     set_orientation = function(orientation, candidates) {
       feedback_visible_orientation <<- orientation
       if (!is.null(feedback_visible_orientation)) {
-        visible_ids <- vapply(
-          candidates,
-          function(candidate) {
-            candidate$document$document_id %||% ""
-          },
-          character(1)
-        )
-        feedback_visible_orientation$cards <<- Filter(
-          function(card) {
-            card$document_id %in% visible_ids
-          },
-          feedback_visible_orientation$cards
-        )
+        feedback_visible_orientation$picks <<- NULL
         feedback_visible_orientation$cards <<- lapply(
-          feedback_visible_orientation$cards,
-          function(card) {
-            candidate <- candidates[[match(card$document_id, visible_ids)]]
-            card$source <- feedback_source_metadata(candidate)
-            card
+          orientation$picks,
+          function(pick) {
+            c(
+              orientation_card(pick),
+              list(source = feedback_source_metadata(pick))
+            )
           }
         )
         feedback_visible_orientation$introduction <<- NULL

@@ -77,7 +77,12 @@ testthat::test_that("Orientation browser actions preserve their source surface",
   )
   testthat::expect_match(
     javascript,
-    'nextCard.querySelector(".orientation-read")',
+    'querySelector(".orientation-restore")',
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    javascript,
+    '"restore_orientation_card"',
     fixed = TRUE
   )
   testthat::expect_match(

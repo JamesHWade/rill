@@ -133,9 +133,10 @@ It's off unless you turn it on.
 With no story open, or when you choose **Orientation** in the Library, Rill
 shows up to three unread stories worth reading now, each with a short
 explanation and the passage it is based on.
-**Not for me** removes a pick. The rest of the unread queue is grouped into up
-to five topics, and each topic opens a filtered queue. Opening a pick does not
-mark it as endorsed.
+**Not for me** sets a pick aside, and **Undo** brings it back. Picks you have
+read stay on the page, so you can open them again. The rest of the unread queue
+is grouped into up to five topics, and each topic opens a filtered queue.
+Opening a pick does not mark it as endorsed.
 
 Orientation is off by default because it sends article text to the provider
 without you asking a question. To make it available:
@@ -154,10 +155,11 @@ Rill remembers the confirmation for that exact endpoint. Changing the endpoint
 turns Orientation off until the Reader confirms again. Upgrading the model at
 the same endpoint does not.
 
-Rill updates Orientation when you have read or dismissed every pick, or when at
-least three new stories have arrived since the last update. It waits at least
-30 minutes between updates, unless you press **Retry**. With nothing unread, it
-doesn't contact the provider.
+Rill updates Orientation when at least three new stories have arrived since the
+last update. Finishing the picks doesn't start an update; choose **Look again**
+if you want more. Rill waits at least 30 minutes between updates, unless you
+press **Retry** or **Look again**. With nothing unread, it doesn't contact the
+provider.
 
 When it updates, Orientation sends the stored text of up to 36 of the newest
 unread stories. That reveals which of those stories are unread. It does not

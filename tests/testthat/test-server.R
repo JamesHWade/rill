@@ -678,7 +678,6 @@ testthat::test_that("Orientation actions revalidate current reading state", {
   shiny::testServer(rill_server(config, store), {
     session$setInputs(select_entry = NULL, dismiss_orientation_card = NULL)
     session$flushReact()
-    initial_tick <- refresh_tick()
 
     store_mark_opened(store, config$actor_id, card$entry_id)
     session$setInputs(
@@ -697,8 +696,12 @@ testthat::test_that("Orientation actions revalidate current reading state", {
     )
     session$flushReact()
 
-    testthat::expect_null(selected_id())
-    testthat::expect_gt(refresh_tick(), initial_tick)
+    # A pick the Reader finished can be read again, with what Rill said of it.
+    testthat::expect_identical(selected_id(), card$entry_id)
+    testthat::expect_identical(
+      selected_orientation_provenance()$card_id,
+      card$card_id
+    )
 
     before_dismissal <- refresh_tick()
     session$setInputs(
@@ -717,6 +720,52 @@ testthat::test_that("Orientation actions revalidate current reading state", {
       0L
     )
   })
+})
+
+testthat::test_that("a dismissed pick comes back with Undo", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  orientation <- store_get_orientation(store, config$actor_id)
+  card <- orientation$cards[[1L]]
+  dismissed <- function() {
+    length(store_get_orientation(store, config$actor_id)$dismissals)
+  }
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(select_entry = NULL)
+    for (nonce in 1:2) {
+      session$setInputs(
+        dismiss_orientation_card = list(
+          card_id = card$card_id,
+          revision_id = orientation$revision_id,
+          rationale_hash = card$rationale_hash,
+          nonce = nonce
+        )
+      )
+      testthat::expect_identical(dismissed(), 1L)
+      session$setInputs(
+        restore_orientation_card = list(
+          card_id = card$card_id,
+          revision_id = orientation$revision_id,
+          nonce = nonce
+        )
+      )
+      testthat::expect_identical(dismissed(), 0L)
+    }
+    session$setInputs(
+      restore_orientation_card = list(
+        card_id = card$card_id,
+        revision_id = "an-earlier-revision",
+        nonce = 3
+      )
+    )
+    testthat::expect_identical(dismissed(), 0L)
+  })
+  testthat::expect_identical(
+    unique(store$memory$events$event_type),
+    c("orientation_card_dismissed", "orientation_card_restored")
+  )
 })
 
 testthat::test_that("Orientation queue escape resets the unread scope", {

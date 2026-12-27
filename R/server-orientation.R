@@ -125,7 +125,8 @@ orientation_server <- function(
 
   start_orientation_maintenance <- function(
     retry_id = orientation_automatic_retry_id(),
-    asked = reader_asked
+    asked = reader_asked,
+    requested = FALSE
   ) {
     destination <- tryCatch(
       orientation_destination_state(store, actor_id, config),
@@ -156,7 +157,7 @@ orientation_server <- function(
       return(invisible(NULL))
     }
     state <- orientation_status(store, actor_id)
-    if (!state$due) {
+    if (!state$due && !(requested && length(state$candidates))) {
       orientation_failure(NULL)
       return(invisible(NULL))
     }
@@ -197,6 +198,7 @@ orientation_server <- function(
           orientation_destination_state(store, actor_id, config)
         },
         retry_id = retry_id,
+        requested = requested,
         diagnostics = diagnostics,
         run_records = config$run_records
       ),
@@ -265,19 +267,29 @@ orientation_server <- function(
     invisible(control)
   }
 
+  ask_for_orientation <- function(requested = FALSE) {
+    start_orientation_maintenance(
+      retry_id = rill_id(
+        "orientation-reader-retry",
+        session_id,
+        utc_now(),
+        stats::runif(1)
+      ),
+      asked = TRUE,
+      requested = requested
+    )
+  }
   retry_orientation <- function() {
     if (!is.null(orientation_failure())) {
-      start_orientation_maintenance(
-        retry_id = rill_id(
-          "orientation-reader-retry",
-          session_id,
-          utc_now(),
-          stats::runif(1)
-        ),
-        asked = TRUE
-      )
+      # A failed Look again has nothing new to be due for.
+      ask_for_orientation(requested = TRUE)
     }
   }
+  shiny::observeEvent(
+    input$look_again,
+    ask_for_orientation(requested = TRUE),
+    ignoreInit = TRUE
+  )
   shiny::observeEvent(
     input$retry_orientation,
     retry_orientation(),

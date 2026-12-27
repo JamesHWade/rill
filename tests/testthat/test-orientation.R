@@ -386,8 +386,19 @@ testthat::test_that("invalid Orientation cards disappear without discarding vali
   )
   testthat::expect_identical(
     changed$orientation$question,
-    "What still deserves attention?"
+    "What deserves attention?"
   )
+  testthat::expect_identical(changed$orientation$status, "1 pick left.")
+  testthat::expect_identical(
+    vapply(changed$orientation$picks, `[[`, character(1), "state"),
+    c("read", "open")
+  )
+})
+
+testthat::test_that("finished picks keep their place until new stories arrive", {
+  reader_id <- "reader-1"
+  store <- local_orientation_backend_store("memory", reader_id)
+  expect_orientation_finished_picks_contract(store, reader_id)
 })
 
 testthat::test_that("active processing names the current model destination", {
@@ -876,7 +887,7 @@ testthat::test_that("publication keeps to the boundary its run was given", {
   )
 })
 
-testthat::test_that("Rill checks again for used-up picks or new stories only", {
+testthat::test_that("Rill checks again for missing picks or new stories only", {
   evaluated_at <- as.POSIXct("2026-09-02 12:00:00", tz = "UTC")
   candidate <- function(id, minutes = -60) {
     list(

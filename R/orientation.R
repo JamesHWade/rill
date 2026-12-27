@@ -324,11 +324,10 @@ orientation_boundary <- function(candidates) {
 }
 
 orientation_state_token <- function(state) {
-  cards <- vapply(
-    state$orientation$cards %||% list(),
-    `[[`,
-    character(1),
-    "basis_hash"
+  picks <- vapply(
+    state$orientation$picks %||% list(),
+    \(pick) paste(pick$basis_hash, pick$state),
+    character(1)
   )
   themes <- vapply(
     state$orientation$themes %||% list(),
@@ -340,7 +339,7 @@ orientation_state_token <- function(state) {
     state$orientation$revision_id %||% "",
     state$boundary$hash,
     state$unread_total %||% 0L,
-    paste(cards, collapse = "\u241f"),
+    paste(picks, collapse = "\u241f"),
     paste(themes, collapse = "\u241f")
   )
 }
@@ -404,6 +403,82 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
   rows$poll_token[[1L]]
 }
 
+# Every pick the Reader can still see, and what became of it: `open`, `read`, or
+# `dismissed`. A pick keeps its place once it is finished with, so the page
+# doesn't change under the Reader. One whose story left the Library, or whose
+# copy was replaced before it was read, is dropped.
+orientation_picks <- function(store, reader_id, orientation) {
+  cards <- orientation$cards %||% list()
+  if (!length(cards)) {
+    return(list())
+  }
+  entry_ids <- vapply(cards, `[[`, character(1), "entry_id")
+  entries <- store_list_entries(
+    store,
+    reader_id,
+    view = "all",
+    limit = length(cards),
+    include_content = FALSE,
+    entry_ids = entry_ids
+  )
+  documents <- store_list_documents(
+    store,
+    reader_id,
+    entry_ids,
+    include_text = FALSE
+  )
+  dismissed <- vapply(
+    orientation$dismissals %||% list(),
+    `[[`,
+    character(1),
+    "basis_hash"
+  )
+  picks <- lapply(cards, function(card) {
+    entry <- as.list(entries[entries$entry_id == card$entry_id, , drop = FALSE])
+    document <- documents[[card$entry_id]]
+    if (length(entry$entry_id) != 1L || is.null(document)) {
+      return(NULL)
+    }
+    current <- identical(document$document_id, card$document_id)
+    state <- if (card$basis_hash %in% dismissed) {
+      "dismissed"
+    } else if (store_scalar_string(as.character(entry$read_at))) {
+      "read"
+    } else if (current) {
+      "open"
+    } else {
+      return(NULL)
+    }
+    c(
+      card,
+      list(
+        state = state,
+        current = current,
+        entry = entry,
+        document = document
+      )
+    )
+  })
+  Filter(Negate(is.null), picks)
+}
+
+# The agent's part of a pick, without what Rill looked up to show it.
+orientation_card <- function(pick) {
+  pick[setdiff(names(pick), c("state", "current", "entry", "document"))]
+}
+
+orientation_open_picks <- function(picks) {
+  Filter(\(pick) identical(pick$state, "open"), picks)
+}
+
+orientation_progress <- function(picks) {
+  open <- length(orientation_open_picks(picks))
+  if (open) {
+    return(paste(open, if (open == 1L) "pick left." else "picks left."))
+  }
+  "You're through these picks."
+}
+
 orientation_status <- function(
   store,
   reader_id,
@@ -431,49 +506,14 @@ orientation_status <- function(
     ))
   }
 
-  card_document_ids <- vapply(
-    orientation$cards,
-    `[[`,
-    character(1),
-    "document_id"
-  )
-  active_basis <- vapply(
-    Filter(
-      \(candidate) !is.null(candidate$document) && !isTRUE(candidate$dismissed),
-      candidates
-    ),
-    `[[`,
-    character(1),
-    "basis_hash"
-  )
-  card_basis <- vapply(
-    orientation$cards,
-    `[[`,
-    character(1),
-    "basis_hash"
-  )
-  valid <- card_document_ids %in%
-    boundary$document_ids &
-    card_basis %in% active_basis
-  due <- orientation_is_due(orientation, orientation$cards[valid], candidates)
-  orientation$cards <- orientation$cards[valid]
-  if (any(!valid)) {
-    count <- length(orientation$cards)
-    orientation$status <- if (count) {
-      paste(
-        count,
-        if (count == 1L) {
-          "pick is still current."
-        } else {
-          "picks are still current."
-        }
-      )
-    } else {
-      "None of the picks are current anymore."
-    }
-    if (count) {
-      orientation$question <- "What still deserves attention?"
-    }
+  document_ids <- \(cards) vapply(cards, `[[`, character(1), "document_id")
+  picked <- document_ids(orientation$cards)
+  picks <- orientation_picks(store, reader_id, orientation)
+  due <- orientation_is_due(orientation, picks, candidates)
+  orientation$picks <- picks
+  orientation$cards <- lapply(orientation_open_picks(picks), orientation_card)
+  if (length(picks) && length(orientation$cards) < length(picked)) {
+    orientation$status <- orientation_progress(picks)
   }
   orientation$themes <- orientation_live_themes(
     orientation$themes %||% list(),
@@ -487,21 +527,22 @@ orientation_status <- function(
     boundary = boundary,
     unread_total = unread_total,
     due = due,
-    invalid_document_ids = unname(card_document_ids[!valid])
+    invalid_document_ids = unname(setdiff(
+      picked,
+      document_ids(orientation$cards)
+    ))
   )
 }
 
 # Each check costs the Reader money, so it takes more than a different set of
-# unread stories: reading one changes that set too. Rill checks again when
-# every pick is used up, or when enough stories have arrived.
-orientation_is_due <- function(orientation, current_cards, candidates) {
+# unread stories: reading one changes that set too. Finishing the picks isn't a
+# reason either, because the Reader can ask for more. Rill checks again when
+# enough stories have arrived, or when none of its picks can be shown.
+orientation_is_due <- function(orientation, picks, candidates) {
   if (!length(candidates)) {
     return(FALSE)
   }
-  if (
-    is.null(orientation) ||
-      (length(orientation$cards) && !length(current_cards))
-  ) {
+  if (is.null(orientation) || (length(orientation$cards) && !length(picks))) {
     return(TRUE)
   }
   checked <- vapply(
@@ -518,7 +559,11 @@ orientation_is_due <- function(orientation, current_cards, candidates) {
     },
     candidates
   )
-  length(arrived) >= if (length(current_cards)) 3L else 1L
+  length(arrived) >= if (length(picks)) orientation_arrival_limit() else 1L
+}
+
+orientation_arrival_limit <- function() {
+  3L
 }
 
 # Seconds until Rill may check again without being asked.
@@ -867,25 +912,18 @@ store_select_orientation_card <- function(
     )
   }
 
-  orientation <- orientation_status(
-    store,
-    reader_id,
-    limit = orientation_candidate_limit()
-  )$orientation
-  cards <- Filter(
-    function(card) {
-      identical(card$card_id, card_id) &&
-        identical(card$entry_id, entry_id) &&
-        identical(card$document_id, document_id) &&
-        identical(card$basis_hash, basis_hash) &&
-        identical(card$rationale_hash, rationale_hash)
-    },
-    orientation$cards %||% list()
+  # A finished pick can be opened again; a dismissed one has to be restored.
+  picks <- Filter(
+    \(pick) identical(pick$card_id, card_id),
+    orientation_picks(store, reader_id, orientation)
   )
-  if (length(cards) != 1L) {
+  if (
+    length(picks) != 1L ||
+      !isTRUE(picks[[1L]]$current) ||
+      !picks[[1L]]$state %in% c("open", "read")
+  ) {
     orientation_abort("That Orientation card is no longer current.")
   }
-  card <- cards[[1L]]
 
   position <- match(
     card$card_id,
@@ -1015,22 +1053,15 @@ store_dismiss_orientation_card <- function(
     orientation$dismissals
   )
   if (length(existing)) {
-    if (!is.null(event)) {
-      store_record_event(
-        store,
-        orientation_dismissal_event(event, existing[[1L]])
-      )
-    }
     return(existing[[1L]])
   }
 
-  active_basis <- vapply(
-    orientation_candidates(store, reader_id, include_text = FALSE),
-    `[[`,
-    character(1),
-    "basis_hash"
-  )
-  if (!card$basis_hash %in% active_basis) {
+  open <- orientation_open_picks(orientation_picks(
+    store,
+    reader_id,
+    orientation
+  ))
+  if (!card$basis_hash %in% vapply(open, `[[`, character(1), "basis_hash")) {
     orientation_abort("That Orientation card is no longer current.")
   }
 
@@ -1074,6 +1105,71 @@ store_dismiss_orientation_card <- function(
   dismissal
 }
 
+# Take back a dismissal from the current Orientation.
+store_restore_orientation_card <- function(
+  store,
+  reader_id,
+  card_id,
+  revision_id,
+  restored_at = Sys.time(),
+  event = NULL
+) {
+  if (identical(store$mode, "postgres") && inherits(store$pool, "Pool")) {
+    return(pool::poolWithTransaction(store$pool, function(connection) {
+      store_restore_orientation_card(
+        structure(
+          list(mode = "postgres", pool = connection),
+          class = "rill_store"
+        ),
+        reader_id,
+        card_id,
+        revision_id,
+        restored_at = restored_at,
+        event = event
+      )
+    }))
+  }
+
+  orientation <- store_get_orientation(store, reader_id, lock = TRUE)
+  if (!identical(orientation$revision_id, revision_id)) {
+    orientation_abort("That Orientation revision is no longer current.")
+  }
+  card <- Filter(\(card) identical(card$card_id, card_id), orientation$cards)
+  if (length(card) != 1L) {
+    orientation_abort("That Orientation card is no longer current.")
+  }
+  restored <- vapply(
+    orientation$dismissals,
+    \(dismissal) identical(dismissal$basis_hash, card[[1L]]$basis_hash),
+    logical(1)
+  )
+  if (!any(restored)) {
+    return(invisible(NULL))
+  }
+  dismissal <- orientation$dismissals[restored][[1L]]
+  previous <- orientation
+  previous_events <- store$memory$events
+  orientation$dismissals <- orientation$dismissals[!restored]
+  orientation$updated_at <- as.POSIXct(restored_at, tz = "UTC")
+  tryCatch(
+    {
+      store_save_orientation(store, orientation)
+      if (!is.null(event)) {
+        dismissal$dismissed_at <- orientation$updated_at
+        store_record_event(store, orientation_dismissal_event(event, dismissal))
+      }
+    },
+    error = function(error) {
+      if (identical(store$mode, "memory")) {
+        store$memory$orientations[[reader_id]] <- previous
+        store$memory$events <- previous_events
+      }
+      stop(error)
+    }
+  )
+  invisible(dismissal)
+}
+
 orientation_dismissal_event <- function(event, dismissal) {
   event$entry_id <- dismissal$entry_id
   event$happened_at <- dismissal$dismissed_at
@@ -1089,8 +1185,8 @@ orientation_dismissal_event <- function(event, dismissal) {
   event
 }
 
-# Publish against the stories the run looked at. Reading one of them in the
-# meantime only retires that pick (see `orientation_status()`).
+# Publish against the stories the run looked at. One that the Reader opened in
+# the meantime shows as read (see `orientation_picks()`).
 store_complete_orientation_run <- function(
   store,
   orientation,

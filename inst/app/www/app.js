@@ -66,6 +66,7 @@
   let pendingEntrySurface = null;
   let pendingReaderFocus = false;
   let pendingOrientationDismissal = null;
+  let pendingOrientationRestore = null;
   let pendingOrientationSelectionCardId = null;
   let pendingOrientationReturnFocus = null;
   let openedAt = 0;
@@ -636,36 +637,19 @@
   }
 
   function restoreOrientationDismissFocus() {
-    const pending = pendingOrientationDismissal;
-    if (!pending) return;
-
-    const dismissed = document.querySelector(
-      `.orientation-step[data-card-id="${CSS.escape(pending.cardId)}"]`
+    // A dismissed pick folds in place, so keep the Reader there, on Undo.
+    const step = id => document.querySelector(
+      `.orientation-step[data-card-id="${CSS.escape(id)}"]`
     );
-    if (dismissed) return;
-
-    pendingOrientationDismissal = null;
-    const nextCard = pending.fallbackCardIds
-      .map(function (cardId) {
-        return document.querySelector(
-          `.orientation-step[data-card-id="${CSS.escape(cardId)}"]`
-        );
-      })
-      .find(Boolean);
-    const nextAction =
-      nextCard &&
-      (nextCard.querySelector(".orientation-read") ||
-        nextCard.querySelector(".orientation-dismiss"));
-    if (nextAction) {
-      window.requestAnimationFrame(function () {
-        nextAction.focus({ preventScroll: true });
-      });
-      return;
-    }
-
-    focusStory(null, {
-      reveal: compactReaderMode.matches
-    });
+    const dismissed = pendingOrientationDismissal &&
+      step(pendingOrientationDismissal)?.querySelector(".orientation-restore");
+    const restored = pendingOrientationRestore &&
+      step(pendingOrientationRestore)?.querySelector(".orientation-dismiss");
+    const target = dismissed || restored;
+    if (!target) return;
+    if (dismissed) pendingOrientationDismissal = null;
+    else pendingOrientationRestore = null;
+    window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
   }
 
   function focusDestinationSettings(purpose) {
@@ -1256,20 +1240,9 @@
     rationaleHash
   ) {
     if (!window.Shiny || !cardId) return;
-    const cards = Array.from(document.querySelectorAll(".orientation-step"));
-    const dismissed = cards.find(function (card) {
-      return card.dataset.cardId === cardId;
-    });
-    const index = cards.indexOf(dismissed);
-    const fallbackCardIds = [];
-    if (index >= 0 && cards[index + 1]) {
-      fallbackCardIds.push(cards[index + 1].dataset.cardId);
-    }
-    if (index > 0) fallbackCardIds.push(cards[index - 1].dataset.cardId);
-    const pending = { cardId, fallbackCardIds };
-    pendingOrientationDismissal = pending;
+    pendingOrientationDismissal = cardId;
     window.setTimeout(function () {
-      if (pendingOrientationDismissal === pending) {
+      if (pendingOrientationDismissal === cardId) {
         pendingOrientationDismissal = null;
       }
     }, 5000);
@@ -1281,6 +1254,16 @@
         rationale_hash: rationaleHash,
         nonce: Math.random()
       },
+      { priority: "event" }
+    );
+  };
+
+  window.rillRestoreOrientation = function (cardId, revisionId) {
+    if (!window.Shiny || !cardId) return;
+    pendingOrientationRestore = cardId;
+    window.Shiny.setInputValue(
+      "restore_orientation_card",
+      { card_id: cardId, revision_id: revisionId, nonce: Math.random() },
       { priority: "event" }
     );
   };
@@ -1856,10 +1839,9 @@
     window.Shiny.addCustomMessageHandler(
       "rill-orientation-action-rejected",
       function (message) {
-        const dismissal = pendingOrientationDismissal;
         const cardId =
           message.action === "dismiss"
-            ? dismissal && dismissal.cardId
+            ? pendingOrientationDismissal
             : pendingOrientationSelectionCardId;
         pendingOrientationDismissal = null;
         pendingOrientationSelectionCardId = null;

@@ -412,7 +412,7 @@ testthat::test_that("reading a story during a check doesn't waste the check", {
   testthat::expect_identical(state$due, FALSE)
 })
 
-testthat::test_that("a pick the Reader opened during a check is not offered", {
+testthat::test_that("a pick the Reader opened during a check shows as read", {
   store <- local_orientation_backend_store("memory", "reader-1")
   candidates <- orientation_candidates(store, "reader-1", limit = 3L)
   agent <- orientation_test_working_agent()
@@ -425,7 +425,44 @@ testthat::test_that("a pick the Reader opened during a check is not offered", {
   testthat::expect_identical(ended$run$status, "completed")
   state <- orientation_status(store, "reader-1", limit = 3L)
   testthat::expect_length(state$orientation$cards, 0L)
-  testthat::expect_identical(state$due, TRUE)
+  testthat::expect_identical(state$orientation$picks[[1L]]$state, "read")
+  testthat::expect_identical(state$due, FALSE)
+})
+
+testthat::test_that("a requested check goes ahead with nothing new to see", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidates <- orientation_candidates(store, "reader-1", limit = 3L)
+  submit <- function(index) {
+    orientation_test_agent(orientation_test_output(
+      candidates[[index]]$document
+    ))
+  }
+  first <- await_orientation(maintain_test_orientation(store, submit(1L)))
+  testthat::expect_identical(
+    maintain_test_orientation(store, submit(2L)),
+    list(status = "current")
+  )
+
+  again <- await_orientation(maintain_test_orientation(
+    store,
+    submit(2L),
+    requested = TRUE,
+    retry_id = "look-again-1"
+  ))
+
+  testthat::expect_null(again$error)
+  testthat::expect_identical(again$run$retry_of_run_id, first$run$run_id)
+  testthat::expect_identical(
+    again$orientation$cards[[1L]]$document_id,
+    candidates[[2L]]$document$document_id
+  )
+  for (entry in store_list_entries(store, "reader-1")$entry_id) {
+    store_mark_opened(store, "reader-1", entry)
+  }
+  testthat::expect_identical(
+    maintain_test_orientation(store, submit(1L), requested = TRUE),
+    list(status = "current")
+  )
 })
 
 testthat::test_that("turning Orientation off stops a check and drops its result", {
@@ -570,13 +607,18 @@ testthat::test_that("one pre-entry check serves concurrent and later arrivals", 
 
   calls <- new.env(parent = emptyenv())
   calls$count <- 0L
-  check <- function(agent = orientation_test_working_agent()) {
+  check <- function(agent = orientation_test_working_agent(), ...) {
     run <- agent$run_async
     agent$run_async <- function(...) {
       calls$count <- calls$count + 1L
       run(...)
     }
-    maintain_test_orientation(store, agent, destination_check = destination)
+    maintain_test_orientation(
+      store,
+      agent,
+      destination_check = destination,
+      ...
+    )
   }
   testthat::expect_identical(check()$status, "current")
   sample <- sample_rill_data()
@@ -614,7 +656,7 @@ testthat::test_that("one pre-entry check serves concurrent and later arrivals", 
 
   store_mark_opened(store, reader, pick$entry_id)
   working <- orientation_test_working_agent()
-  updating <- check(working)
+  updating <- check(working, requested = TRUE)
   obsolete <- orientation_candidates(store, reader, limit = 3L)[[1L]]$document
   for (key in c("arrival-a", "arrival-b", "arrival-c")) {
     orientation_arrival(
@@ -622,13 +664,14 @@ testthat::test_that("one pre-entry check serves concurrent and later arrivals", 
       key,
       format(Sys.time() + 10, tz = "UTC", usetz = TRUE)
     )
-    testthat::expect_identical(check()$status, "busy")
   }
+  testthat::expect_identical(check()$status, "busy")
   working$submit(orientation_test_output(obsolete))
   working$end()
   testthat::expect_null(await_orientation(updating)$error)
+  # Newer stories fill the next check, but the unread pick stays on the page.
   state <- orientation_status(store, reader, limit = 3L)
-  testthat::expect_length(state$orientation$cards, 0L)
+  testthat::expect_length(state$orientation$cards, 1L)
   testthat::expect_identical(state$due, TRUE)
   testthat::expect_gt(orientation_cooldown(store, reader), 0)
   # Drive the next eligible check directly without waiting for the timer.

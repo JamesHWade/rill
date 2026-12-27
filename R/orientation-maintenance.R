@@ -152,6 +152,7 @@ assert_orientation_destination_enabled <- function(
 }
 
 # Check the Reader's unread stories, and publish the Orientation that results.
+# A `requested` check goes ahead even when nothing new has arrived.
 #
 # The `status` of the result says what happened:
 # * `current`: nothing worth checking has changed.
@@ -170,6 +171,7 @@ maintain_orientation_async <- function(
   candidate_limit = orientation_candidate_limit(),
   policy_version = "orientation-v1",
   retry_id = NULL,
+  requested = FALSE,
   agent_factory = rill_orientation_agent,
   diagnostics = orientation_diagnostics(),
   run_records = NULL
@@ -180,7 +182,7 @@ maintain_orientation_async <- function(
     limit = candidate_limit,
     include_text = TRUE
   )
-  if (!state$due) {
+  if (!state$due && !(requested && length(state$candidates))) {
     return(list(status = "current"))
   }
   if (!is.null(live_agent_run(store, reader_id, "orientation"))) {

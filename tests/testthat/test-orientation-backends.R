@@ -12,6 +12,12 @@ testthat::test_that("PostgreSQL satisfies the shared Orientation behavior contra
   expect_orientation_backend_contract(store, reader_id)
 })
 
+testthat::test_that("PostgreSQL keeps finished Orientation picks in place", {
+  store <- local_orientation_backend_store("postgres", "finished-picks-reader")
+
+  expect_orientation_finished_picks_contract(store, "finished-picks-reader")
+})
+
 testthat::test_that("memory rolls back a failed Orientation selection event", {
   reader_id <- "memory-selection-rollback-reader"
   store <- local_orientation_backend_store("memory", reader_id)
