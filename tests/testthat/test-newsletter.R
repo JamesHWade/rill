@@ -133,26 +133,22 @@ testthat::test_that("styles take turns", {
   )
 })
 
-testthat::test_that("an issue covers the week, less what the last one covered", {
+testthat::test_that("an issue covers what came in since the last one", {
   now <- as.POSIXct("2026-12-27 05:00:00", tz = "UTC")
   issue <- function(days, ...) {
     covers_to <- now - days * 86400
     list(covers_to = covers_to, written_at = covers_to + 300, ...)
   }
+  days <- function(...) {
+    from <- newsletter_covers_from(list(...), now)
+    as.numeric(difftime(now, from, units = "days"))
+  }
 
-  testthat::expect_equal(newsletter_covers_from(list(), now), now - 7 * 86400)
-  testthat::expect_equal(
-    newsletter_covers_from(list(issue(4)), now),
-    now - 4 * 86400
-  )
-  testthat::expect_equal(
-    newsletter_covers_from(list(issue(20)), now),
-    now - 7 * 86400
-  )
-  testthat::expect_equal(
-    newsletter_covers_from(list(issue(1, skipped = "Weak."), issue(5)), now),
-    now - 5 * 86400
-  )
+  testthat::expect_equal(days(), 7)
+  testthat::expect_equal(days(issue(4)), 4)
+  testthat::expect_equal(days(issue(7.2)), 7.2)
+  testthat::expect_equal(days(issue(20)), 14)
+  testthat::expect_equal(days(issue(1, skipped = "Weak."), issue(5)), 5)
 })
 
 testthat::test_that("memory finds the week's stories, read or not", {

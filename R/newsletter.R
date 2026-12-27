@@ -131,11 +131,15 @@ newsletter_story_limit <- function() {
   600L
 }
 
-# An issue covers the last seven days, less anything the last one covered.
+# An issue covers what came in since the last one, and the first covers a week.
+# Rill writes only while it's open, so an issue can be days late. After a longer
+# break it covers two weeks.
 newsletter_covers_from <- function(issues, now = Sys.time()) {
   written <- Filter(\(issue) is.null(issue$skipped), issues)
-  week_ago <- now - 7 * 86400
-  if (length(written)) max(week_ago, written[[1L]]$covers_to) else week_ago
+  if (!length(written)) {
+    return(now - 7 * 86400)
+  }
+  max(now - 14 * 86400, written[[1L]]$covers_to)
 }
 
 # What came in since then, newest first, without the text. A feed can bring a
