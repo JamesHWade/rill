@@ -262,8 +262,8 @@ shortcut_help_ui <- function() {
     ),
     group(
       "Moving around",
-      c("Next story", "J"),
-      c("Previous story", "K"),
+      c("Next story or pick", "J"),
+      c("Previous story or pick", "K"),
       c("Search stories", "/"),
       c("Close what's open, one step at a time", "Esc"),
       c("Show this list", "?")
@@ -273,6 +273,7 @@ shortcut_help_ui <- function() {
       c("Star or unstar", "F"),
       c("Save or unsave", "S"),
       c("Mark read or unread", "M"),
+      c("Go to Rill's next note", "N"),
       c("Open the original in a new tab", "O"),
       c("Open or close Ask Rill, or ask about selected text", "A")
     ),

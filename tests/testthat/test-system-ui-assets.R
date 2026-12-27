@@ -170,7 +170,14 @@ testthat::test_that("type never drops below 12px and scales with the Reader's se
 testthat::test_that("every action in the page has a script behind it", {
   scripts <- paste(
     unlist(lapply(
-      c("app.js", "comfort.js", "queue.js", "search.js", "passage.js"),
+      c(
+        "app.js",
+        "comfort.js",
+        "queue.js",
+        "search.js",
+        "passage.js",
+        "notes.js"
+      ),
       function(name) {
         readLines(rill_package_file("app", "www", name), warn = FALSE)
       }
@@ -345,7 +352,7 @@ testthat::test_that("Escape preserves compact Reading before leaving it", {
     shortcut,
     fixed = TRUE
   )[[1]]
-  queue_open <- regexpr("window.rillOpenQueue()", shortcut, fixed = TRUE)[[1]]
+  queue_open <- regexpr("leaveCompactStory()", shortcut, fixed = TRUE)[[1]]
   reader_close <- regexpr("window.rillCloseReader\\(\\)", shortcut)[[1]]
 
   testthat::expect_match(

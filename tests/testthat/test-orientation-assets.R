@@ -258,7 +258,7 @@ testthat::test_that("compact surfaces retain reader state across navigation", {
   )
   testthat::expect_match(
     javascript,
-    '".compact-navigation, .reader-return, .queue-return"',
+    '".compact-navigation, .reader-return, .queue-return, .path-return"',
     fixed = TRUE
   )
   testthat::expect_match(

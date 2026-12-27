@@ -42,6 +42,12 @@
   --notice-ink: #fffdf7;
   --notice-action: #ffcf7a;
   --mark: #fbe6b0;
+  --mark-faint: #fdf2d3;
+  --bank: #e6f1ef;
+  --water: #b7dad6;
+  --current: #4a9d98;
+  --stone: #f4eedc;
+  --stone-ink: #0f2e30;
   --shadow: 0 16px 40px rgba(36, 57, 54, 0.12);
   --ui-font: "Atkinson Hyperlegible", Aptos, "Segoe UI", sans-serif;
   --reading-font: Literata, Georgia, serif;
@@ -109,6 +115,12 @@
   --agent-background: #11140f;
   --agent-user-message: #252d21;
   --mark: #5c4a1a;
+  --mark-faint: #33290f;
+  --bank: #14201d;
+  --water: #1f3b38;
+  --current: #4f9b93;
+  --stone: #37392f;
+  --stone-ink: #c9c1ab;
   --notice-background: #2b3329;
   --notice-ink: #f2e7d8;
   --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
@@ -1736,6 +1748,20 @@ div.story-list.shiny-html-output {
   }
 }
 
+/* The stream needs the room that the labels would take. */
+@container reader (max-width: 63.99rem) {
+  .reader-toolbar:has(.reader-path)
+    .reader-action:not(.reader-agent-trigger, .path-return)
+    .tool-label {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .reader-scroll {
   position: relative;
   min-height: 0;
@@ -1935,6 +1961,148 @@ div.story-list.shiny-html-output {
   color: var(--green-deep);
   text-decoration-color: var(--link-underline);
   text-underline-offset: 3px;
+}
+
+/* Rill's notes on a story it picked. The story is set in the reading face on
+   paper, and a note in the interface face beside the otter, so nobody takes
+   one for the other. */
+.story-note {
+  margin: 0 0 1.4em;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--water);
+  color: var(--reader-copy);
+  background: var(--bank);
+  font-family: var(--ui-font);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.story-note:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.story-note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-note .story-note-now {
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+.story-note-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: var(--green);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.reader-document .story-note-label img {
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+}
+
+[data-story-notes="hidden"] .story-note {
+  display: none;
+}
+
+.notes-beside {
+  padding-right: 17rem;
+}
+
+.notes-beside .reader-document {
+  position: relative;
+}
+
+.notes-beside .story-note {
+  position: absolute;
+  left: calc(100% + 1.5rem);
+  width: 15.5rem;
+  margin: 0;
+  padding: 0 0 0 1rem;
+  background: none;
+  font-size: 0.875rem;
+}
+
+.story-notes-toggle[aria-pressed="true"] {
+  color: var(--green-deep);
+}
+
+
+/* The way between picks: a stretch of the stream with a stone for each. */
+.reader-path {
+  position: relative;
+  width: min(230px, 30cqi);
+  height: 32px;
+  flex: 0 1 auto;
+  margin-inline: auto;
+}
+
+.reader-path svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.reader-path path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 6;
+}
+
+.path-water {
+  stroke: var(--water);
+}
+
+.path-filled {
+  stroke: var(--current);
+  stroke-dasharray: 0 999;
+}
+
+.path-stone {
+  position: absolute;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+}
+
+.path-stone::before {
+  display: block;
+  width: 15px;
+  height: 13px;
+  margin: auto;
+  border: 2px solid var(--stone-ink);
+  border-radius: 48% 52% 50% 50% / 56% 54% 46% 44%;
+  background: var(--stone);
+  content: "";
+}
+
+.path-stone.is-read::before {
+  background: var(--current);
+}
+
+.path-stone:hover::before {
+  background: var(--amber);
+}
+
+.path-otter {
+  position: absolute;
+  width: 40px;
+  pointer-events: none;
+  transform: translate(-50%, -54%);
 }
 
 .article-footer {
@@ -2294,6 +2462,14 @@ div.story-list.shiny-html-output {
   background-color: color-mix(in srgb, var(--green) 30%, transparent);
 }
 
+::highlight(rill-note) {
+  background-color: var(--mark-faint);
+}
+
+::highlight(rill-note-active) {
+  background-color: var(--mark);
+}
+
 ::highlight(rill-passage) {
   color: var(--ink);
   background-color: var(--mark);
@@ -2532,6 +2708,25 @@ div.story-list.shiny-html-output {
 
 .orientation-evidence-lead.is-truncated::after {
   content: "\2026";
+}
+
+.orientation-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0.375rem 0 0.75rem;
+  padding: 0;
+  border: 0;
+  color: var(--green-deep);
+  background: none;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+.orientation-start:hover {
+  text-decoration-color: currentcolor;
 }
 
 .orientation-evidence {
@@ -3396,6 +3591,26 @@ div.story-list.shiny-html-output {
 
   .queue-return {
     display: inline-flex !important;
+  }
+
+  /* The buttons keep their row, and the stream takes the next one. */
+  .reader-toolbar:has(.reader-path) {
+    position: relative;
+    padding-bottom: 44px;
+  }
+
+  .reader-path {
+    position: absolute;
+    right: 56px;
+    bottom: 6px;
+    left: 12px;
+    width: auto;
+  }
+
+  .story-notes-toggle {
+    position: absolute;
+    right: 4px;
+    bottom: 0;
   }
 
   .reader-action,

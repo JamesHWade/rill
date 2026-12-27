@@ -4,7 +4,8 @@
   const longestPassage = 2000;
   const invisible = /[\s\p{Z}\p{Cf}]/u;
   const article = () => document.getElementById("reader-document");
-  const outsideStory = node => node.parentElement?.closest(".article-footer");
+  const outsideStory = node =>
+    node.parentElement?.closest(".article-footer, .story-note");
 
   // The story's characters without spacing, and where each one stands.
   function storyCharacters(root) {
@@ -37,7 +38,9 @@
 
   function markPassage(range) {
     if (window.CSS?.highlights) {
-      CSS.highlights.set("rill-passage", new Highlight(range));
+      const highlight = new Highlight(range);
+      highlight.priority = 1;
+      CSS.highlights.set("rill-passage", highlight);
     } else {
       window.getSelection().removeAllRanges();
       window.getSelection().addRange(range);
@@ -54,13 +57,7 @@
     const range = findPassage(quote);
     if (!range) return;
     markPassage(range);
-    const pane = document.querySelector(".reader-scroll");
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    pane.scrollBy({
-      top: range.getBoundingClientRect().top - pane.getBoundingClientRect().top -
-        pane.clientHeight / 3,
-      behavior: calm ? "auto" : "smooth"
-    });
+    scrollToRange(range);
     // A screen reader carries on from the passage.
     const block = range.startContainer.parentElement.closest(
       "p, li, h2, h3, h4, h5, h6, pre, blockquote, td, th, figcaption, #reader-document"
@@ -68,6 +65,20 @@
     if (!block.hasAttribute("tabindex")) block.tabIndex = -1;
     block.focus({ preventScroll: true });
   }
+
+  function scrollToRange(range) {
+    const pane = document.querySelector(".reader-scroll");
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    pane.scrollBy({
+      top: range.getBoundingClientRect().top - pane.getBoundingClientRect().top -
+        pane.clientHeight / 3,
+      behavior: calm ? "auto" : "smooth"
+    });
+  }
+
+  window.rillFindPassage = findPassage;
+  window.rillShowPassage = showPassage;
+  window.rillScrollToRange = scrollToRange;
 
   // An answer can only name a passage. This page supplies the button.
   customElements.define("rill-passage", class extends HTMLElement {
@@ -98,12 +109,21 @@
     }
   });
 
+  // The selected words of the story, without any note of Rill's among them.
+  function storySelection(selection, range) {
+    const copy = range.cloneContents();
+    const notes = copy.querySelectorAll(".story-note");
+    if (!notes.length) return selection.toString().trim();
+    notes.forEach(note => note.replaceWith(" "));
+    return copy.textContent.trim();
+  }
+
   // What the Reader has selected in the story, or null.
   function selectedPassage() {
     const selection = window.getSelection();
     if (!article() || selection.isCollapsed || !selection.rangeCount) return null;
     const range = selection.getRangeAt(0);
-    const quote = selection.toString().trim();
+    const quote = storySelection(selection, range);
     if (
       quote.length < 3 || quote.length > longestPassage ||
       ![range.startContainer, range.endContainer].every(node =>

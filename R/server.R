@@ -968,10 +968,31 @@ rill_server <- function(
     })
 
     output$reader_toolbar <- shiny::renderUI({
-      if (!is.null(selected_id())) {
-        reader_toolbar_ui(selected_entry(), selected_document())
+      if (is.null(selected_id())) {
+        return(NULL)
       }
+      provenance <- selected_orientation_provenance()
+      reader_toolbar_ui(
+        selected_entry(),
+        selected_document(),
+        path = if (!is.null(provenance)) {
+          orientation_path(orientation_session$state()$orientation, provenance)
+        }
+      )
     })
+
+    # Apart from the article, so a change here never redraws the story.
+    output$story_notes <- shiny::renderUI({
+      provenance <- selected_orientation_provenance()
+      if (is.null(selected_id()) || is.null(provenance)) {
+        return(NULL)
+      }
+      story_notes_ui(
+        provenance,
+        orientation_author(store, actor_id, provenance$agent_run_id)
+      )
+    })
+    shiny::outputOptions(output, "story_notes", suspendWhenHidden = FALSE)
 
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")

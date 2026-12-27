@@ -39,6 +39,7 @@ reader_pane_ui <- function(config) {
         tabindex = "-1",
         shiny::uiOutput("reader_header", container = shiny::tags$div),
         shiny::uiOutput("reader_body", container = shiny::tags$div),
+        shiny::uiOutput("story_notes", container = shiny::tags$div),
         passage_actions_ui()
       )
     ),
@@ -140,7 +141,7 @@ entry_source_url <- function(entry, document) {
   if (is.na(source_url)) entry$url else source_url
 }
 
-reader_toolbar_ui <- function(entry, document) {
+reader_toolbar_ui <- function(entry, document, path = NULL) {
   action <- function(label, icon, class = NULL, key = NULL, ...) {
     shiny::tags$button(
       type = "button",
@@ -183,13 +184,23 @@ reader_toolbar_ui <- function(entry, document) {
     class = "reader-toolbar",
     role = "group",
     `aria-label` = "Story actions",
-    action(
-      "Queue",
-      "arrow-left",
-      class = "queue-return",
-      key = "Escape",
-      onclick = "rillOpenQueue()"
-    ),
+    if (is.null(path)) {
+      action(
+        "Queue",
+        "arrow-left",
+        class = "queue-return",
+        key = "Escape",
+        onclick = "rillOpenQueue()"
+      )
+    } else {
+      action(
+        "Orientation",
+        "arrow-left",
+        class = "path-return",
+        key = "Escape",
+        onclick = "rillShowOrientation()"
+      )
+    },
     pane_focus_button("reading", "Focus Reading"),
     action(
       "Previous",
@@ -205,7 +216,12 @@ reader_toolbar_ui <- function(entry, document) {
       key = "j",
       onclick = "rillMoveStory(1)"
     ),
-    shiny::tags$span(class = "toolbar-gap"),
+    if (length(path$picks)) {
+      orientation_path_ui(path)
+    } else {
+      shiny::tags$span(class = "toolbar-gap")
+    },
+    if (!is.null(path)) story_notes_toggle_ui(),
     if (isTRUE(entry$library_access)) {
       shiny::tagList(
         state_action(
@@ -401,7 +417,7 @@ reader_document_ui <- function(
       shiny::tags$button(
         type = "button",
         class = "next-story",
-        onclick = "rillMoveStory(1)",
+        onclick = "rillNextStory()",
         hidden = NA,
         shiny::tags$small("Next story"),
         shiny::tags$strong(class = "next-story-title"),
