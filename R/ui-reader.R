@@ -141,7 +141,12 @@ entry_source_url <- function(entry, document) {
   if (is.na(source_url)) entry$url else source_url
 }
 
-reader_toolbar_ui <- function(entry, document, path = NULL) {
+reader_toolbar_ui <- function(
+  entry,
+  document,
+  path = NULL,
+  from_newsletter = FALSE
+) {
   action <- function(label, icon, class = NULL, key = NULL, ...) {
     shiny::tags$button(
       type = "button",
@@ -184,7 +189,15 @@ reader_toolbar_ui <- function(entry, document, path = NULL) {
     class = "reader-toolbar",
     role = "group",
     `aria-label` = "Story actions",
-    if (is.null(path)) {
+    if (from_newsletter) {
+      action(
+        "Newsletter",
+        "arrow-left",
+        class = "path-return",
+        key = "Escape",
+        onclick = "rillShowNewsletter()"
+      )
+    } else if (is.null(path)) {
       action(
         "Queue",
         "arrow-left",

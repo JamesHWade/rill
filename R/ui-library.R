@@ -150,9 +150,19 @@ navigation_sidebar_ui <- function(config) {
       shiny::tags$button(
         type = "button",
         class = "feed-link",
+        `data-rill-page` = "orientation",
         onclick = "rillShowOrientation()",
         bsicons::bs_icon("compass"),
         shiny::tags$span("Orientation")
+      ),
+      shiny::tags$button(
+        type = "button",
+        class = "feed-link",
+        `data-rill-page` = "newsletter",
+        onclick = "rillShowNewsletter()",
+        bsicons::bs_icon("envelope-paper"),
+        shiny::tags$span("Newsletter"),
+        shiny::uiOutput("newsletter_badge", inline = TRUE)
       ),
       shiny::radioButtons(
         "view",
@@ -230,6 +240,10 @@ settings_menu_ui <- function(config) {
     shiny::tags$section(
       shiny::tags$h3("Orientation"),
       shiny::uiOutput("orientation_destination_settings")
+    ),
+    shiny::tags$section(
+      shiny::tags$h3("Newsletter"),
+      shiny::uiOutput("newsletter_destination_settings")
     ),
     if (isTRUE(config$reader_memory_enabled)) {
       shiny::tags$section(

@@ -316,3 +316,60 @@ expect_newsletter_run_contract <- function(store) {
   testthat::expect_identical(source$title, "Story 1")
   testthat::expect_null(source$text)
 }
+
+# The page as HTML on one line.
+render_newsletter <- function(state, ...) {
+  html <- htmltools::renderTags(newsletter_ui(state, ...))$html
+  gsub("\\s+", " ", as.character(html))
+}
+
+newsletter_test_state <- function(
+  status = "on",
+  issue = NULL,
+  issues = list(),
+  problem = NULL,
+  missing = NULL
+) {
+  config <- newsletter_test_config()
+  store <- newsletter_test_store(count = 0L)
+  consent <- newsletter_destination_state(store, "reader-1", config)
+  consent$status <- status
+  consent["missing"] <- list(missing)
+  list(
+    destination = consent,
+    issues = issues,
+    issue = issue,
+    problem = problem
+  )
+}
+
+# Run the app for a Reader with a week of stories and a fake writer.
+newsletter_server_config <- function() {
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- FALSE
+  config$refresh_on_start <- FALSE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  config$actor_id <- "reader-1"
+  config
+}
+
+local_newsletter_agents <- function(agents, env = parent.frame()) {
+  testthat::local_mocked_bindings(
+    newsletter_agent = agents$factory,
+    .env = env
+  )
+}
+
+newsletter_page_html <- function(output) {
+  as.character(output$reader_header$html)
+}
+
+show_newsletter <- function(session, issue_id = NULL) {
+  session$setInputs(
+    show_newsletter = list(
+      request_id = rill_id(stats::runif(1)),
+      issue_id = issue_id
+    )
+  )
+}

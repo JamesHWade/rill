@@ -18,6 +18,8 @@
 
 * Orientation waits for three new stories after you finish your picks instead of checking again right away. **Look again** asks for more when you want it (#118).
 
+* The newsletter writes to you once a week about the stories that came in, each time in the manner of a different writer you might like: Matt Levine, Tyler Cowen, Hank Green, Patrick Collison, John Green or Ben Thompson. Rill checks every quotation and link against the stories first, and a week without good stories gets no issue. It is off until you turn it on from its page (#118).
+
 * Wide tables scroll inside the article so short words stay whole on narrow screens (#165).
 
 * Ask Rill flags simple contradictions such as “The ferry does not carry bicycles” when the cited passage says it does (#122).

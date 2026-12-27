@@ -84,6 +84,11 @@ Screenshots go to `artifacts/add-feed/`.
 Run `node orientation-motion.mjs` to check that Orientation's animations end by
 themselves, never hold up focus or text, and don't run with reduced motion.
 
+Run `node newsletter.mjs` to check the newsletter at phone and desktop widths: the
+invitation, a new issue's badge, opening a story from an issue and coming back to
+the same place, an older issue, and axe in both color schemes. Screenshots go to
+`artifacts/newsletter/`.
+
 Run `node manage-feeds.mjs` to browse 116 Subscriptions by keyboard at 320,
 390 and 1440 CSS pixels and with doubled text at 320 pixels. The
 `?stress=management` fixture includes failed checks, overlapping Groups,

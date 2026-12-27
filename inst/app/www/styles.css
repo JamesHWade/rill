@@ -539,7 +539,7 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   margin: 0 !important;
 }
 
-.library-views > .feed-link {
+.library-views > .feed-link:nth-of-type(2) {
   margin-bottom: 6px;
 }
 
@@ -603,9 +603,12 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   font-weight: 700;
 }
 
-/* On Orientation, the Library marks Orientation and not a view of the queue
-   that isn't showing. */
-.on-orientation .library-views > .feed-link {
+/* On Orientation or the newsletter, the Library marks that page and not a view
+   of the queue that isn't showing. */
+.on-orientation:not([data-page="newsletter"])
+  .feed-link[data-rill-page="orientation"],
+.on-orientation[data-page="newsletter"]
+  .feed-link[data-rill-page="newsletter"] {
   color: var(--green-deep);
   background: var(--sidebar-active);
   font-weight: 700;
@@ -3579,6 +3582,273 @@ div.story-list.shiny-html-output {
 
 .orientation-invite .orientation-actions {
   margin-top: 1.25rem;
+}
+
+/* Newsletter -------------------------------------------------------------- */
+
+.newsletter-badge {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+#newsletter_badge {
+  margin-left: auto;
+}
+
+.app-shell:has(.newsletter-badge) [data-rill-nav="newsletter"] {
+  position: relative;
+}
+
+.app-shell:has(.newsletter-badge) [data-rill-nav="newsletter"]::after {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 10px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  content: "";
+}
+
+.newsletter {
+  min-height: 100%;
+  padding-bottom: 4rem;
+}
+
+.newsletter > :not(.orientation-canvas) {
+  width: min(var(--measure) * var(--text-scale), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.newsletter-masthead {
+  padding: clamp(1.75rem, 6cqi, 3.5rem) 0 1.5rem;
+  border-bottom: 3px double var(--quote-border);
+  text-align: center;
+}
+
+.newsletter-date,
+.newsletter-manner {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.newsletter-manner {
+  font-family: var(--reading-font);
+  font-size: 1.0625rem;
+  font-style: italic;
+}
+
+.newsletter-masthead h1 {
+  margin: 0.625rem 0 0.75rem;
+  font-family: var(--reading-font);
+  font-size: clamp(1.875rem, 6cqi, 2.875rem);
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.newsletter-body {
+  width: 100%;
+  padding-bottom: 2rem;
+}
+
+.newsletter-body > :first-child {
+  margin-top: 0;
+}
+
+.newsletter-body ol > li + li {
+  margin-top: 0.85em;
+}
+
+.newsletter-body hr {
+  width: 5rem;
+  margin: 2rem 0 1rem;
+}
+
+.newsletter-body hr ~ * {
+  color: var(--muted);
+  font-size: 0.875em;
+  line-height: 1.55;
+}
+
+.newsletter-foot,
+.newsletter-archive {
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+}
+
+.newsletter :is(.newsletter-sources, .newsletter-archive) h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.newsletter :is(.newsletter-sources, .newsletter-archive) ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.newsletter-sources li,
+.newsletter-archive button {
+  padding: 7px 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.newsletter-sources a {
+  color: var(--green-deep);
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+.newsletter :is(.newsletter-sources, .newsletter-archive) small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.newsletter-colophon {
+  margin: 1.5rem 0 2rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.newsletter-colophon p {
+  margin: 0 0 0.5rem;
+}
+
+.newsletter-archive button {
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+}
+
+.newsletter-archive button:hover span {
+  color: var(--green-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.newsletter-notice {
+  display: flex;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--bank);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.newsletter-notice > div {
+  flex: 1 1 14rem;
+}
+
+.newsletter-notice p {
+  margin: 0;
+}
+
+.newsletter-notice .btn,
+.newsletter-message .btn-outline-secondary {
+  border-color: var(--green);
+  color: var(--green-deep);
+}
+
+.newsletter-message {
+  padding-top: clamp(3rem, 14cqi, 8rem);
+  color: var(--reader-copy);
+  text-align: center;
+}
+
+.newsletter-message h1 {
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+  font-family: var(--reading-font);
+  font-size: clamp(1.75rem, 5cqi, 2.5rem);
+  font-weight: 500;
+}
+
+.newsletter-message p {
+  margin: 0 auto 1rem;
+  max-width: 34rem;
+}
+
+.newsletter-pen {
+  width: 3.75rem;
+  height: auto;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--current);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.newsletter-message .newsletter-pen {
+  width: 8.5rem;
+  margin-bottom: 1.5rem;
+  stroke-width: 2.25;
+}
+
+.newsletter-pen path {
+  stroke-dasharray: 130;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .newsletter-pen path {
+    animation: newsletter-write 4.8s var(--drift) infinite;
+    stroke-dashoffset: 130;
+  }
+
+  .newsletter-pen path:nth-child(2) {
+    animation-delay: 0.9s;
+  }
+
+  .newsletter-pen path:nth-child(3) {
+    animation-delay: 1.8s;
+  }
+
+  .newsletter-badge {
+    animation: newsletter-arrive 0.9s var(--drift);
+  }
+}
+
+@keyframes newsletter-write {
+  30%,
+  75% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  92%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes newsletter-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+
+  60% {
+    transform: scale(1.7);
+  }
 }
 
 /* Looking ----------------------------------------------------------------- */

@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "30c3321d6ecd129deb7dd9d133ad8af9"
+      "checksum": "c0c13f4e5ab423b57fca923bccbaecaa"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "61f8cb28cf13ca5f06826db1b078062d"
+      "checksum": "a3f9e71b0a49decb4c6d66b90dd10ce4"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2993,10 +2993,10 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "c87d74053c2338cca926185e3ba685a4"
+      "checksum": "61773b8aeb7707e2877bf4e9a9eb4d4f"
     },
     "R/server.R": {
-      "checksum": "dde7abd9d44fa1fb4adb67f6d1f9adff"
+      "checksum": "141d8c04f61f38a5b29aa6433ca25689"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3062,16 +3062,16 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "6ccc5fd4b0dcd7074d895c39c42c998d"
+      "checksum": "ca1f91290deffaf6449403253a308059"
     },
     "R/ui-orientation.R": {
       "checksum": "4aa6bbdb317e56d6ca0f06bba2789b64"
     },
     "R/ui-queue.R": {
-      "checksum": "ebb83775d48c9e1a50545efda1c86f35"
+      "checksum": "8fb1103bb85917ea49198f5ff83c5364"
     },
     "R/ui-reader.R": {
-      "checksum": "439e806a04cca82f576077b265e838d9"
+      "checksum": "090af7727918e3327382e9fb3cc0bc8e"
     },
     "R/ui-shell.R": {
       "checksum": "ebb39efda458c628273408de563de3dd"
@@ -3212,10 +3212,10 @@
       "checksum": "a5bf83e68fe5949344f2ebd1d681442e"
     },
     "R/newsletter-writer.R": {
-      "checksum": "367770729b6cc11e7a74ff34b0ad883a"
+      "checksum": "ab13aeaabcc3f64215b141fcdcf696bb"
     },
     "R/newsletter.R": {
-      "checksum": "4d77710dfa707b00c338dac1b4a223e2"
+      "checksum": "326d10967e4d037b4787deaa7958f0ae"
     },
     "inst/newsletter/collison.md": {
       "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"
@@ -3246,6 +3246,12 @@
     },
     "inst/sql/027_newsletter.sql": {
       "checksum": "0706cf66aee4b6fb6d0134f431ac9c78"
+    },
+    "R/server-newsletter.R": {
+      "checksum": "a96671d502025f1b69baceea676a75a1"
+    },
+    "R/ui-newsletter.R": {
+      "checksum": "cc7183b08bd00f5e2833786fc7725ea2"
     }
   },
   "users": null

@@ -360,6 +360,27 @@ app <- shiny::shinyApp(
       )
       store_unsubscribe_feed(store, reader, feeds$feed_id[114L])
     }
+    # Outside the demo, the newsletter offers itself or shows saved issues.
+    if (!is.null(query$newsletter)) {
+      config$demo_mode <- FALSE
+    }
+    if (identical(query$newsletter, "issues")) {
+      set_newsletter_enabled(store, config$actor_id, TRUE, config)
+      issue <- sample_newsletter_issue(store, config$actor_id)
+      issue$written_at <- Sys.time()
+      issue$opened_at <- NULL
+      older <- utils::modifyList(
+        issue,
+        list(
+          issue_id = "older-issue",
+          title = "The week before",
+          style = "collison",
+          written_at = issue$written_at - 7 * 86400
+        )
+      )
+      store_save_newsletter_issue(store, older)
+      store_save_newsletter_issue(store, issue)
+    }
     if (identical(query$timeline, "fixture")) {
       store$memory$entries$preview_image_url[[
         1L
