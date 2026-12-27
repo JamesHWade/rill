@@ -361,29 +361,43 @@ orientation_server <- function(
     ignoreInit = TRUE
   )
 
+  confirm_orientation <- function() {
+    confirmed <- tryCatch(
+      confirm_orientation_destination(store, actor_id, config),
+      error = function(error) {
+        shiny::showNotification(
+          conditionMessage(error),
+          type = "error",
+          duration = 8
+        )
+        NULL
+      }
+    )
+    if (is.null(confirmed)) {
+      return(FALSE)
+    }
+    orientation_destination_tick(orientation_destination_tick() + 1L)
+    reader_asked <<- TRUE
+    bump_refresh()
+    TRUE
+  }
+
   shiny::observeEvent(
     input$orientation_confirm,
     {
-      confirmed <- tryCatch(
-        confirm_orientation_destination(store, actor_id, config),
-        error = function(error) {
-          shiny::showNotification(
-            conditionMessage(error),
-            type = "error",
-            duration = 8
-          )
-          NULL
-        }
-      )
-      if (is.null(confirmed)) {
-        return()
+      if (confirm_orientation()) {
+        shiny::removeModal()
+        focus_orientation_destination()
       }
-      shiny::removeModal()
-      orientation_destination_tick(orientation_destination_tick() + 1L)
-      reader_asked <<- TRUE
-      bump_refresh()
-      focus_orientation_destination()
     },
+    ignoreInit = TRUE
+  )
+
+  # The Orientation page says everything the dialog does, so its button is the
+  # confirmation.
+  shiny::observeEvent(
+    input$orientation_start,
+    confirm_orientation(),
     ignoreInit = TRUE
   )
 

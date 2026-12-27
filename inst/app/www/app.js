@@ -92,6 +92,11 @@
   let agentSidebarExpanded = false;
   let paneObserver = null;
   let panesFoldedForAsk = [];
+  let queueFolded = false;
+  let readerEmpty = false;
+  let readerEmptyTimer = null;
+  let readerActed = false;
+  let usingQueue = false;
   let readingPlace = null;
   let shownStoryId = null;
   let agentFocusPending = false;
@@ -569,7 +574,7 @@
       if (!orientation) return;
 
       const target =
-        orientation.querySelector("h1") ||
+        Array.from(orientation.querySelectorAll("h1")).find(h1 => h1.getClientRects().length) ||
         orientation.querySelector(".orientation-browse") ||
         orientation;
 
@@ -1029,6 +1034,69 @@
   function syncReader() {
     syncReaderState();
     announceShownStory();
+    syncOrientationRoom();
+  }
+
+  ["pointerdown", "keydown", "wheel"].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      readerActed = true;
+      usingQueue = Boolean(event.target.closest?.(".story-pane"));
+    }, { capture: true, passive: true });
+  });
+
+  // One page leaves before the next arrives, so a gap between them only counts
+  // once it lasts.
+  function watchForEmptyReader(empty) {
+    if (!empty) {
+      window.clearTimeout(readerEmptyTimer);
+      readerEmptyTimer = null;
+      readerEmpty = false;
+    } else if (!readerEmpty && readerEmptyTimer === null) {
+      readerEmptyTimer = window.setTimeout(function () {
+        readerEmptyTimer = null;
+        if (document.documentElement.classList.contains("shiny-busy")) {
+          watchForEmptyReader(true);
+          return;
+        }
+        readerEmpty = true;
+        document.querySelector(".app-shell")?.classList
+          .remove("orientation-queue-visible");
+        syncOrientationRoom();
+      }, 800);
+    }
+  }
+
+  // Orientation, and a pick opened from it, get the whole width. The queue
+  // folds away until the Reader asks for it.
+  function orientationWantsRoom() {
+    const shell = document.querySelector(".app-shell");
+    if (
+      !desktopReaderMode.matches ||
+      !shell ||
+      shell.classList.contains("orientation-queue-visible")
+    ) return false;
+    if (activeEntryId) return activeEntrySurface === "orientation";
+    if (document.getElementById("rill-orientation")) return true;
+    return readerEmpty ? false : queueFolded;
+  }
+
+  function syncOrientationRoom() {
+    const wanted = orientationWantsRoom();
+    if (wanted === queueFolded || !paneLayout("story_sidebar")) return;
+    queueFolded = wanted;
+    const shell = document.querySelector(".app-shell");
+    shell.classList.toggle("on-orientation", wanted);
+    const saved = savedPaneLayout?.states.find(({ id }) => id === "story_sidebar");
+    if (saved) {
+      saved.expanded = !wanted;
+      return;
+    }
+    panesFoldedForAsk = panesFoldedForAsk.filter(id => id !== "story_sidebar");
+    // Nothing should slide about while the page is still loading.
+    shell.classList.toggle("is-arriving", !readerActed);
+    setSidebarExpanded("story_sidebar", !wanted);
+    whenPaneSettles("story_sidebar", () => shell.classList.remove("is-arriving"));
+    if (!wanted && paneExpanded("reader_agent_sidebar")) foldPanesForAsk();
   }
 
   // On a phone, a story can stay open behind the queue. Only one on screen
@@ -1062,13 +1130,18 @@
           nextSurface !== activeEntrySurface)
     );
     localizeOrientationTimes();
+    syncInvitation();
     syncDestinationModalFocus();
     if (shell) {
+      // Orientation arriving on its own doesn't take the queue from a Reader who
+      // is using it.
+      if (hasOrientation && !shell.classList.contains("has-orientation") &&
+          !hasReader && usingQueue && !activeEntryId) {
+        shell.classList.add("orientation-queue-visible");
+      }
       shell.classList.toggle("has-reader", hasReader);
       shell.classList.toggle("has-orientation", hasOrientation);
-      if (!hasOrientation && !hasReader) {
-        shell.classList.remove("orientation-queue-visible");
-      }
+      watchForEmptyReader(!hasOrientation && !hasReader);
     }
     if (compactReaderMode.matches && selectionChanged && !pendingCompactQueue) {
       compactSurface = "reader";
@@ -1295,6 +1368,7 @@
     }
     syncReader();
     if (movedOn) return;
+    if (desktopReaderMode.matches) showQueuePane();
     const reveal = compactReaderMode.matches;
     focusStory(null, { reveal });
     window.setTimeout(function () {
@@ -1328,6 +1402,54 @@
       { theme_id: themeId, nonce: Math.random() },
       { priority: "event" }
     );
+  };
+
+  // The page that offers Orientation, when it's available but off.
+  const invitationKey = "rill-orientation-declined";
+
+  function syncInvitation() {
+    const page = document.querySelector(".orientation-invitation");
+    if (!page) return;
+    let declined = null;
+    try {
+      declined = window.localStorage.getItem(invitationKey);
+    } catch (_error) {
+      // Without storage, the offer comes back on the next visit.
+    }
+    page.classList.toggle(
+      "is-declined",
+      page.classList.contains("is-declined") || declined === page.dataset.destination
+    );
+  }
+
+  function answerInvitation(declined) {
+    const page = document.querySelector(".orientation-invitation");
+    if (!page) return;
+    try {
+      if (declined) window.localStorage.setItem(invitationKey, page.dataset.destination);
+      else window.localStorage.removeItem(invitationKey);
+    } catch (_error) {
+      // The answer still holds for this visit.
+    }
+    page.classList.toggle("is-declined", declined);
+    const heading = page.querySelector(declined ? ".orientation-quiet h1" : ".orientation-invite h1");
+    heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+  }
+
+  window.rillDeclineOrientation = () => answerInvitation(true);
+  window.rillInviteOrientation = () => answerInvitation(false);
+
+  window.rillTurnOnOrientation = function (button) {
+    if (!window.Shiny) return;
+    button.disabled = true;
+    document.querySelector(".app-shell")?.classList.remove("orientation-queue-visible");
+    pendingOrientationReturnFocus = "";
+    window.setTimeout(function () {
+      if (pendingOrientationReturnFocus === "") pendingOrientationReturnFocus = null;
+      button.disabled = false;
+    }, 5000);
+    window.Shiny.setInputValue("orientation_start", Math.random(), { priority: "event" });
   };
 
   function revealOrientation() {
@@ -1378,7 +1500,10 @@
     pendingReaderDestination = null;
     window.rillCancelQueueNavigation?.();
     const shell = document.querySelector(".app-shell");
-    if (shell && document.getElementById("rill-orientation")) {
+    if (
+      shell &&
+      (desktopReaderMode.matches || document.getElementById("rill-orientation"))
+    ) {
       shell.classList.add("orientation-queue-visible");
     }
     if (compactReaderMode.matches) {
@@ -1386,6 +1511,7 @@
     } else {
       closeLibraryDrawer();
       showQueuePane();
+      syncOrientationRoom();
     }
   };
 
@@ -1412,11 +1538,18 @@
   function showQueueForLibrary() {
     const shell = document.querySelector(".app-shell");
     if (compactReaderMode.matches) pendingCompactQueue = true;
-    if (shell && document.getElementById("rill-orientation")) {
+    if (
+      shell &&
+      (desktopReaderMode.matches || document.getElementById("rill-orientation"))
+    ) {
       shell.classList.add("orientation-queue-visible");
     }
     showCompactSurface("queue", { focus: false });
     closeLibraryDrawer();
+    if (queueFolded) {
+      showQueuePane();
+      syncOrientationRoom();
+    }
   }
 
   window.rillSelectFeed = id => selectInLibrary("select_feed", id);
@@ -1514,13 +1647,15 @@
     const stones = pickStones();
     if (stones.length) return movePick(stones, direction);
     if (
-      compactReaderMode.matches &&
       shell &&
       shell.classList.contains("has-orientation") &&
       !shell.classList.contains("orientation-queue-visible") &&
       !activeEntryId
     ) {
-      return false;
+      const pick = document.querySelector(".orientation-step.is-next .orientation-read");
+      if (direction < 0 || !pick) return false;
+      pick.click();
+      return true;
     }
 
     const cards = Array.from(document.querySelectorAll(".story-card"));
@@ -2351,7 +2486,8 @@
     if (savedPaneLayout || !desktopReaderMode.matches) return;
     panesFoldedForAsk = [];
     setSidebarExpanded("navigation_sidebar", wideReaderMode.matches);
-    setSidebarExpanded("story_sidebar", true);
+    syncOrientationRoom();
+    setSidebarExpanded("story_sidebar", !queueFolded);
     if (paneExpanded("reader_agent_sidebar")) foldPanesForAsk();
   }
 

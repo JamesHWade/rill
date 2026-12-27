@@ -741,8 +741,13 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
   testthat::expect_match(html, "What must stay separate?", fixed = TRUE)
   testthat::expect_match(html, "Interpretation 1", fixed = TRUE)
   testthat::expect_match(html, "Why now 1", fixed = TRUE)
-  testthat::expect_match(html, "Source passage and details", fixed = TRUE)
-  testthat::expect_match(html, "Rill's interpretation", fixed = TRUE)
+  testthat::expect_match(html, "About this copy", fixed = TRUE)
+  testthat::expect_match(html, "Rill's note", fixed = TRUE)
+  testthat::expect_match(
+    html,
+    "The notes and topics are Rill's interpretation.",
+    fixed = TRUE
+  )
   testthat::expect_match(
     html,
     "This story comes with Rill's demo",
@@ -782,7 +787,7 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
     "This demo story ships with Rill",
     fixed = TRUE
   )
-  testthat::expect_match(html, "Browse unread stories", fixed = TRUE)
+  testthat::expect_match(html, "Browse all 6 unread", fixed = TRUE)
   testthat::expect_match(html, "rillSelectEntry", fixed = TRUE)
   testthat::expect_match(html, "orientation", fixed = TRUE)
   testthat::expect_match(html, "rillDismissOrientation", fixed = TRUE)
@@ -800,22 +805,24 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
     fixed = TRUE
   )
   testthat::expect_match(html, "Nothing has changed since then.", fixed = TRUE)
-  evaluated_summaries <- query$find(
-    ".orientation-evaluated summary"
-  )$selectedTags()
-  evaluated_changes <- query$find(
-    ".orientation-evaluated p"
-  )$selectedTags()
-  testthat::expect_length(evaluated_summaries, 1L)
+  page <- xml2::read_html(html)
   testthat::expect_match(
-    evaluated_summaries[[1L]]$children[[1L]],
-    "Checked ",
-    fixed = TRUE
+    xml2::xml_text(
+      xml2::xml_find_all(page, "//details/summary[time]"),
+      trim = TRUE
+    ),
+    "(?s)^Checked .+ 3 unread stories$",
+    perl = TRUE
   )
-  testthat::expect_length(evaluated_changes, 1L)
+  # The otter waits at the first open pick, whose button is the main one.
+  steps <- xml2::xml_find_all(page, "//article[@data-card-id]")
   testthat::expect_identical(
-    evaluated_changes[[1L]]$children[[1L]],
-    "Nothing has changed since then."
+    xml2::xml_attr(steps, "class"),
+    c("orientation-step is-next", "orientation-step")
+  )
+  testthat::expect_length(
+    xml2::xml_find_all(steps, ".//button[contains(@class, 'btn-primary')]"),
+    1L
   )
 })
 
@@ -843,7 +850,7 @@ testthat::test_that("finished picks fold in place and offer another look", {
   testthat::expect_identical(texts(page, "orientation-step-state"), "Read")
   testthat::expect_length(texts(page, "orientation-read"), 2L)
   testthat::expect_length(texts(page, "orientation-dismiss"), 1L)
-  testthat::expect_length(texts(page, "orientation-finish"), 0L)
+  testthat::expect_length(texts(page, "orientation-rest"), 0L)
 
   second <- orientation$cards[[2L]]
   store_dismiss_orientation_card(
@@ -860,10 +867,11 @@ testthat::test_that("finished picks fold in place and offer another look", {
   )
   testthat::expect_identical(texts(page, "orientation-restore"), "Undo")
   testthat::expect_match(
-    texts(page, "orientation-finish"),
-    "through these picks",
+    texts(page, "orientation-rest"),
+    "You read one and passed on one.",
     fixed = TRUE
   )
+  testthat::expect_length(texts(page, "stream"), 0L)
   testthat::expect_length(
     xml2::xml_find_all(page, "//button[@id='look_again']"),
     1L
@@ -945,8 +953,13 @@ testthat::test_that("Orientation keeps the last evaluation visible", {
     orientation_evaluated_basis(orientation, current, preparing = TRUE)
   )$html
 
-  testthat::expect_match(due, "Out of date · checked", fixed = TRUE)
-  testthat::expect_match(reevaluating, "Updating · last checked", fixed = TRUE)
+  testthat::expect_match(due, "Checked", fixed = TRUE)
+  testthat::expect_no_match(due, "new since", fixed = TRUE)
+  testthat::expect_match(
+    reevaluating,
+    "Looking again · last checked",
+    fixed = TRUE
+  )
   testthat::expect_match(
     due,
     'datetime="2026-09-02T16:00:00Z"',
@@ -977,28 +990,14 @@ testthat::test_that("a quiet Orientation leaves the ordinary queue primary", {
   )
 
   html <- htmltools::renderTags(orientation_ui(orientation, list()))$html
-  preparing_html <- htmltools::renderTags(
-    orientation_ui(NULL, list(), preparing = TRUE)
-  )$html
 
   testthat::expect_match(
     html,
     "Nothing material has cleared the threshold",
     fixed = TRUE
   )
-  testthat::expect_match(html, "No picks right now", fixed = TRUE)
-  testthat::expect_match(html, "Browse unread stories", fixed = TRUE)
-  testthat::expect_match(
-    preparing_html,
-    "Browse unread stories",
-    fixed = TRUE
-  )
+  testthat::expect_match(html, "Nothing stands out", fixed = TRUE)
   testthat::expect_no_match(html, 'id="rill-orientation"', fixed = TRUE)
-  testthat::expect_no_match(
-    preparing_html,
-    'id="rill-orientation"',
-    fixed = TRUE
-  )
   testthat::expect_no_match(html, "orientation-step", fixed = TRUE)
 
   queue_html <- htmltools::renderTags(
@@ -1018,8 +1017,91 @@ testthat::test_that("a quiet Orientation leaves the ordinary queue primary", {
     "Nothing material has cleared the threshold",
     fixed = TRUE
   )
-  testthat::expect_match(queue_html, "checked ", fixed = TRUE)
+  testthat::expect_match(queue_html, "Checked", fixed = TRUE)
   testthat::expect_no_match(queue_html, "orientation-step", fixed = TRUE)
+})
+
+testthat::test_that("Orientation shows what it's looking through", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  orientation <- seed_orientation_backend(store, "reader-1")
+  state <- orientation_status(store, "reader-1")
+
+  html <- as.character(orientation_ui(NULL, state$candidates, preparing = TRUE))
+  testthat::expect_match(
+    html,
+    paste("Looking through", length(state$candidates), "unread stories"),
+    fixed = TRUE
+  )
+  testthat::expect_match(html, 'id="rill-orientation"', fixed = TRUE)
+  testthat::expect_match(html, "Browse unread stories", fixed = TRUE)
+  testthat::expect_match(
+    html,
+    state$candidates[[1L]]$document$title,
+    fixed = TRUE
+  )
+
+  # Open picks stay on the page while Rill looks again.
+  html <- as.character(orientation_ui(
+    state$orientation,
+    state$candidates,
+    preparing = TRUE
+  ))
+  testthat::expect_match(html, "Looking again", fixed = TRUE)
+  testthat::expect_match(html, "orientation-step is-next", fixed = TRUE)
+})
+
+testthat::test_that("the offer to turn Orientation on says what the dialog says", {
+  state <- list(
+    needs_confirmation = TRUE,
+    policy_ready = TRUE,
+    destination = rill_agent_data_destination_details(
+      "openai/gpt-5",
+      policy_url = "https://provider.example/privacy"
+    )
+  )
+  text <- \(ui) {
+    gsub("\\s+", " ", xml2::xml_text(xml2::read_html(as.character(ui))))
+  }
+  page <- orientation_ui(NULL, list(), destination = state)
+  dialog <- text(orientation_destination_confirmation_ui(state))
+
+  for (disclosure in orientation_disclosure(state$destination)) {
+    testthat::expect_match(text(page), disclosure, fixed = TRUE)
+    testthat::expect_match(dialog, disclosure, fixed = TRUE)
+  }
+  testthat::expect_match(
+    as.character(page),
+    "https://provider.example/privacy",
+    fixed = TRUE
+  )
+  testthat::expect_match(text(page), "Turn on with OpenAI", fixed = TRUE)
+
+  # A Reader who turned Orientation off isn't asked again.
+  state$needs_confirmation <- FALSE
+  testthat::expect_no_match(
+    text(orientation_ui(NULL, list(), destination = state)),
+    "Turn on with",
+    fixed = TRUE
+  )
+})
+
+testthat::test_that("the end of the picks says what the Reader did", {
+  testthat::expect_identical(
+    orientation_finished_sentence(1L, 1L),
+    "You read it."
+  )
+  testthat::expect_identical(
+    orientation_finished_sentence(3L, 3L),
+    "You read all three."
+  )
+  testthat::expect_identical(
+    orientation_finished_sentence(0L, 2L),
+    "You passed on both."
+  )
+  testthat::expect_identical(
+    orientation_finished_sentence(2L, 3L),
+    "You read two and passed on one."
+  )
 })
 
 testthat::test_that("the application shell uses accessible Rill otter branding", {
@@ -1093,7 +1175,8 @@ testthat::test_that("scripts and styles change address with their contents", {
     "queue.js",
     "search.js",
     "passage.js",
-    "notes.js"
+    "notes.js",
+    "stream.js"
   )) {
     testthat::expect_match(html, rill_asset(name), fixed = TRUE)
     testthat::expect_match(
@@ -1200,7 +1283,11 @@ testthat::test_that("Orientation failure retains current cards and evidence", {
     fixed = TRUE
   )
   testthat::expect_match(html, "Its API key may be missing", fixed = TRUE)
-  testthat::expect_match(html, "Browse unread stories", fixed = TRUE)
+  testthat::expect_match(
+    html,
+    "These are the picks from last time.",
+    fixed = TRUE
+  )
   testthat::expect_length(query$find("#retry_orientation")$selectedTags(), 1L)
 })
 
@@ -1386,18 +1473,15 @@ testthat::test_that("Orientation folds the unpicked queue into themes", {
   testthat::expect_match(html, "Two Shiny pieces.", fixed = TRUE)
   testthat::expect_match(html, "rillBrowseOrientationTheme", fixed = TRUE)
   testthat::expect_match(html, orientation$themes[[1L]]$theme_id, fixed = TRUE)
-  testthat::expect_match(html, "6 unread", fixed = TRUE)
-  testthat::expect_match(html, "1 picked", fixed = TRUE)
-  testthat::expect_match(html, "2 in topics", fixed = TRUE)
-  testthat::expect_match(html, "2 not checked", fixed = TRUE)
+  testthat::expect_match(html, "Browse all 6 unread", fixed = TRUE)
+  testthat::expect_match(
+    html,
+    "1 more fits no topic, and 2 weren't checked.",
+    fixed = TRUE
+  )
   counts <- query$find(".orientation-theme-count")$selectedTags()
   testthat::expect_length(counts, 1L)
   testthat::expect_identical(counts[[1L]]$children[[1L]], 2L)
-  leads <- query$find(".orientation-evidence-lead")$selectedTags()
-  testthat::expect_identical(
-    leads[[1L]]$children[[1L]],
-    "Rill keeps the source feed."
-  )
   testthat::expect_no_match(html, "orientation-connector", fixed = TRUE)
   reads <- query$find(".orientation-read")$selectedTags()
   testthat::expect_identical(
@@ -1406,21 +1490,24 @@ testthat::test_that("Orientation folds the unpicked queue into themes", {
   )
 })
 
-testthat::test_that("long inline Source Evidence stays a verbatim substring", {
-  evidence <- paste0(
-    paste(rep("Exact source words", 20L), collapse = " "),
-    ". Next sentence."
+testthat::test_that("a long passage is shortened to what the source says", {
+  short <- "First sentence. Second sentence."
+  testthat::expect_identical(orientation_passage_shown(short), short)
+
+  sentence <- paste0(
+    "It said \u201c",
+    paste(rep("words", 20L), collapse = " "),
+    ".\u201d"
   )
-  lead <- orientation_evidence_lead(evidence)
-  testthat::expect_identical(
-    lead,
-    paste(c(rep("Exact source words", 10L), "Exact"), collapse = " ")
-  )
-  testthat::expect_match(evidence, lead, fixed = TRUE)
-  testthat::expect_identical(
-    orientation_evidence_lead("First sentence. Second sentence."),
-    "First sentence."
-  )
+  long <- paste(rep(sentence, 5L), collapse = " ")
+  shown <- orientation_passage_shown(long)
+  testthat::expect_identical(shown, paste(rep(sentence, 3L), collapse = " "))
+  testthat::expect_identical(startsWith(long, shown), TRUE)
+
+  unbroken <- paste(rep("words", 200L), collapse = " ")
+  shown <- orientation_passage_shown(unbroken)
+  testthat::expect_match(shown, "words$")
+  testthat::expect_lte(nchar(shown), 420L)
 })
 
 testthat::test_that("enabled memory is disclosed to the named model destination", {

@@ -81,9 +81,11 @@ try {
     async function leaveArticle() {
       if (width < 768) await page.locator('.queue-return').click();
     }
-    // Beside the queue, Orientation doesn't need a button that opens it.
+    // Orientation has the whole width until the Reader asks for the queue, which
+    // stays beside a story opened from it.
     async function openQueue() {
-      if (width < 768) await page.locator('.orientation-browse').click();
+      await page.locator('.story-pane').waitFor({state: 'hidden'});
+      await page.locator('.orientation-browse').click();
       await page.locator('.story-pane').waitFor();
       await page.waitForTimeout(300);
     }

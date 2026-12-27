@@ -18,10 +18,10 @@ try {
     assert.equal(await page.locator('.orientation-step').count(), 3);
     assert.match(await page.locator('.orientation-totals').innerText(), /\b6 unread\b/);
     const excerpts = await page.locator('.orientation-step').evaluateAll(cards => cards.map(card => ({
-      lead: card.querySelector('.orientation-evidence-lead').textContent,
-      full: card.querySelector('.orientation-evidence blockquote').textContent
+      shown: card.querySelector('.orientation-passage').textContent.trim(),
+      full: card.querySelector('.orientation-start').dataset.quote
     })));
-    assert.ok(excerpts.every(({lead, full}) => full.includes(lead)));
+    assert.ok(excerpts.every(({shown, full}) => full.startsWith(shown)));
     await page.addScriptTag({path: new URL('./node_modules/axe-core/axe.min.js', import.meta.url).pathname});
     const audit = await page.evaluate(() => axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa']}));
     if (audit.violations.length) console.log(JSON.stringify(audit.violations.map(v => ({id: v.id, nodes: v.nodes.map(n => ({target: n.target, summary: n.failureSummary}))}))));

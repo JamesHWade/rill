@@ -1043,6 +1043,7 @@ rill_server <- function(
           failure = orientation_session$display_failure(),
           can_look_again = isTRUE(orientation_session$destination()$enabled) &&
             length(state$candidates) > 0L,
+          destination = orientation_session$destination(),
           processing_note = orientation_processing_note(
             store,
             state$orientation,

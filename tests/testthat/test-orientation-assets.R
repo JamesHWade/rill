@@ -330,3 +330,45 @@ testthat::test_that("Ask Rill sits beside the story and folds other panes to fit
     info = paste(readLines(log, warn = FALSE), collapse = "\n")
   )
 })
+
+testthat::test_that("the queue folds for Orientation until the Reader asks for it", {
+  javascript <- paste(
+    readLines(rill_package_file("app", "www", "app.js"), warn = FALSE),
+    collapse = "\n"
+  )
+  testthat::expect_match(
+    javascript,
+    'setSidebarExpanded("story_sidebar", !queueFolded);',
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    javascript,
+    'if (activeEntryId) return activeEntrySurface === "orientation";',
+    fixed = TRUE
+  )
+  testthat::expect_match(javascript, '"orientation_start"', fixed = TRUE)
+})
+
+testthat::test_that("the stream finds the page's own parts", {
+  javascript <- paste(
+    readLines(rill_package_file("app", "www", "stream.js"), warn = FALSE),
+    collapse = "\n"
+  )
+  store <- local_orientation_backend_store("memory", "reader-1")
+  seed_orientation_backend(store, "reader-1")
+  state <- orientation_status(store, "reader-1")
+  html <- as.character(orientation_ui(state$orientation, state$candidates))
+
+  for (class in c(
+    "stream-spring",
+    "stream-mouth",
+    "stream-otter",
+    "orientation-step",
+    "river",
+    "stone"
+  )) {
+    testthat::expect_match(javascript, paste0(".", class), fixed = TRUE)
+    testthat::expect_match(html, class, fixed = TRUE)
+  }
+  testthat::expect_match(html, "data-stream", fixed = TRUE)
+})

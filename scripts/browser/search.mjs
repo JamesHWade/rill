@@ -127,6 +127,7 @@ async function foldedQueue(width) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
   await quiet(page);
+  await page.evaluate(() => window.rillOpenQueue());
   await page.locator('.story-card').first().click();
   await page.waitForFunction(() => document.getElementById('reader-document')?.checkVisibility());
   await quiet(page);
