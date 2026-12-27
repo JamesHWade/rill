@@ -76,6 +76,35 @@ testthat::test_that("the reason names the stories", {
   )))
 })
 
+testthat::test_that("links count in copies that keep their Feed's HTML", {
+  local_three_feed_demo()
+  entries <- sample_rill_data()$entries[1:2, ]
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    for (index in 1:2) {
+      entry <- as.list(entries[index, ])
+      entry$feed_content <- paste0(
+        "<p>See <a class=\"out\" title=\"Go\" href=\"https://notes.example/",
+        index,
+        "?a=1&amp;b=2\">this <em>note</em></a>.</p>",
+        "<p><img src=\"https://pictures.example/a.png\"></p>"
+      )
+      document <- document_fallback(entry)
+      testthat::expect_match(document$markdown, "<a [^>]*href=")
+      store_save_document(store, document)
+      store_mark_opened(store, "reader", entry$entry_id)
+    }
+    testthat::expect_setequal(
+      sub("[?].*", "", store_opened_links(store, "reader")$url),
+      paste0("https://notes.example/", 1:2)
+    )
+    testthat::expect_identical(
+      suggested_sites(store, "reader")$host,
+      "notes.example"
+    )
+  }
+})
+
 testthat::test_that("suggestions come from what this Reader opened", {
   local_three_feed_demo()
   entries <- sample_rill_data()$entries

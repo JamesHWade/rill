@@ -88,6 +88,12 @@ same_site <- function(hosts, sites) {
   )
 }
 
+# A Markdown link, or one in a reading copy that keeps its Feed's HTML.
+document_link_pattern <- paste0(
+  "(?:\\]\\(|<a [^>]*href=\")",
+  "(https?://[^[:space:])\"]+)"
+)
+
 # One row for each link in the stories a Reader opened, starred, or saved.
 store_opened_links <- function(store, reader_id, now = Sys.time()) {
   since <- as.POSIXct(now, tz = "UTC") - feed_suggestion_window * 86400
@@ -104,15 +110,15 @@ store_opened_links <- function(store, reader_id, now = Sys.time()) {
         library_document_joins_sql(),
         "JOIN documents d ON d.document_id =",
         library_document_sql(),
-        "CROSS JOIN LATERAL regexp_matches(d.markdown,",
-        "'\\]\\((https?://[^[:space:])]+)', 'gi') link",
+        "CROSS JOIN LATERAL regexp_matches(d.markdown, $4, 'gi') link",
         "WHERE e.entry_id IN (SELECT entry_id FROM read) AND",
         library_visible_sql()
       ),
       params = list(
         reader_id,
         format(since, tz = "UTC", usetz = TRUE),
-        feed_suggestion_stories
+        feed_suggestion_stories,
+        document_link_pattern
       )
     ))
   }
@@ -131,7 +137,12 @@ store_opened_links <- function(store, reader_id, now = Sys.time()) {
   links <- lapply(documents, function(document) {
     found <- regmatches(
       document$markdown,
-      gregexpr("\\]\\(https?://[^[:space:])]+", document$markdown)
+      gregexpr(
+        document_link_pattern,
+        document$markdown,
+        ignore.case = TRUE,
+        perl = TRUE
+      )
     )[[1L]]
     if (!length(found)) {
       return(NULL)
@@ -142,7 +153,13 @@ store_opened_links <- function(store, reader_id, now = Sys.time()) {
       feed_id = entry$feed_id,
       title = entry$title,
       story_url = entry$url,
-      url = sub("^\\]\\(", "", found)
+      url = sub(
+        document_link_pattern,
+        "\\1",
+        found,
+        ignore.case = TRUE,
+        perl = TRUE
+      )
     ))
   })
   do.call(rbind, unname(links)) %||%
