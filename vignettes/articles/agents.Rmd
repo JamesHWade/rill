@@ -7,7 +7,8 @@ story you are reading. Orientation suggests what to read next. Both work from
 Rill's stored copies of articles and keep the article's own words apart from
 the agent's commentary.
 
-Both use the model named by `RILL_AGENT_MODEL`, through
+Both use the model named by `RILL_AGENT_MODEL`, or for Orientation
+`RILL_ORIENTATION_MODEL`, through
 [ellmer](https://ellmer.tidyverse.org) and a
 [deputy](https://github.com/JamesHWade/deputy) agent. The agent can read only
 what Rill hands it. It cannot browse the web, read or write files, run shell
@@ -49,6 +50,15 @@ of ellmer with `chat_chatgpt()`, which is
    ```
 
 Rill treats this as a new destination and asks before it sends anything.
+
+Ask Rill then uses ellmer's default model for the plan, and Orientation uses
+GPT-6.3 Astra, the plan's strongest model. Which models you can use depends on
+your account; `ellmer::models_chatgpt()` lists them. If yours doesn't include
+Astra, Orientation shows the error. Name one it does include:
+
+```text
+RILL_ORIENTATION_MODEL=chatgpt/gpt-6.1-terra
+```
 
 - **Training:** OpenAI may train on what you send from a personal plan unless you
   turn off **Improve the model for everyone** in ChatGPT's data controls. It

@@ -26,6 +26,7 @@ orientation_destination_test_config <- function(
 ) {
   list(
     agent_model = model,
+    orientation_model = model,
     agent_base_url = base_url,
     agent_policy_url = policy_url,
     orientation_enabled = enabled,

@@ -208,6 +208,37 @@ rill_default_agent_model <- function() {
   "openai/gpt-6.1-terra"
 }
 
+# Orientation decides what the Reader sees first, so on a ChatGPT plan it uses
+# the plan's strongest model. An API key pays by the token, so there it shares
+# the Ask Rill model. One provider serves both: the Reader agrees to a
+# destination and its policy, not to a model.
+rill_orientation_model <- function(agent_model, configured = "") {
+  configured <- trimws(configured %||% "")
+  provider <- rill_agent_provider(agent_model)
+  if (!nzchar(configured)) {
+    return(
+      if (identical(provider, "chatgpt")) {
+        "chatgpt/gpt-6.3-astra"
+      } else {
+        agent_model
+      }
+    )
+  }
+  if (!identical(rill_agent_provider(configured), provider)) {
+    cli::cli_abort(
+      c(
+        paste(
+          "{.envvar RILL_ORIENTATION_MODEL} must use the same provider as",
+          "{.envvar RILL_AGENT_MODEL}."
+        ),
+        "i" = "Use a model from {.val {provider}}, or unset it."
+      ),
+      class = "rill_orientation_model_invalid"
+    )
+  }
+  configured
+}
+
 rill_config <- function() {
   if (env_flag("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", FALSE)) {
     cli::cli_abort(
@@ -378,6 +409,10 @@ rill_config <- function() {
       unset = "hosted"
     )),
     agent_model = agent_model,
+    orientation_model = rill_orientation_model(
+      agent_model,
+      Sys.getenv("RILL_ORIENTATION_MODEL", unset = "")
+    ),
     agent_base_url = agent_base_url,
     agent_policy_url = agent_policy_url,
     defuddle_api_key = trimws(Sys.getenv("DEFUDDLE_API_KEY", unset = "")),

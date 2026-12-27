@@ -413,6 +413,17 @@ testthat::test_that("active processing names the current model destination", {
 
   testthat::expect_match(note, "Anthropic", fixed = TRUE)
   testthat::expect_no_match(note, "OpenAI", fixed = TRUE)
+  testthat::expect_identical(
+    orientation_processing_note(store, orientation, config),
+    "Picked by OpenAI."
+  )
+
+  id <- orientation$agent_run_id
+  store$memory$agent_runs[[id]]$pinned_inputs$model <- "gpt-6.3-astra"
+  testthat::expect_identical(
+    orientation_processing_note(store, orientation, config),
+    "Picked by gpt-6.3-astra through OpenAI."
+  )
 })
 
 testthat::test_that("Orientation cards require exact evidence from their Document", {

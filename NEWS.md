@@ -46,6 +46,8 @@
 
 * Ask Rill and Orientation can use your ChatGPT plan instead of an API key. Set `RILL_AGENT_MODEL=chatgpt`. This needs a version of ellmer with `chat_chatgpt()`, which is not released yet.
 
+* Orientation uses GPT-6.3 Astra when Rill is connected to a ChatGPT plan. `RILL_ORIENTATION_MODEL` chooses another model from the same provider, and the page now names the model that picked your stories (#118).
+
 * Run Rill on your own Mac and read on your phone. `bash inst/local/rill install` starts Rill when you log in, checks feeds hourly, saves a backup each night, and shares the app with your own devices through Tailscale. The new `RILL_IDENTITY_MODE=tailscale` opens Rill only for your Tailscale account and for browsers on the Mac itself (#119).
 
 * Ask Rill and Orientation use OpenAI's `gpt-6.1-terra` unless `RILL_AGENT_MODEL` names another model. Before, an update to ellmer could change the model. Rill now needs ellmer 0.5.1 or later, which knows this model's price and so can keep each run’s cost limit (#165).
