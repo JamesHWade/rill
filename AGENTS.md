@@ -130,7 +130,16 @@ desirability:
 - If the user asks you to commit, use Markdown in the commit message and do not
   line wrap.
 - If a commit fixes an issue, include `Fixes #num.` on its own line.
-- Only push when the user explicitly requests it.
+- Follow the user's standing instructions for pushes and pull requests.
+  If they authorize publishing by default, push the tested branch and open
+  a ready PR without asking again.
+- For dependent changes, build a native GitHub stack locally with `gh stack`.
+  Submit the tested layers together with `gh stack submit --auto --open`.
+  Batch fixes before pushing. Keep independent work on separate branches
+  based on the default branch.
+- Keep Air and the PostgreSQL suite on every PR. The lowest open PR and the
+  top PR also run the full R matrix and container checks. Confirm those
+  checks passed on the intended stack tip before merging the stack.
 
 ## Writing
 
