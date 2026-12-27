@@ -2,6 +2,10 @@
 
 * Orientation keeps the picks you finish on the page. Read ones open again, **Undo** takes back **Not for me**, and the question at the top no longer changes as you go (#118).
 
+* Orientation marks up to three more passages in each story it picks, with a short note beside each one: a key claim, something to check, or a limit. Press N for the next note, or hide them all with the marker button. Notes that restate the story or pad it out are left off (#118).
+
+* Orientation moves you between picks. Next, Previous, J and K go to the other picks instead of the unread queue, the stream in the toolbar shows where you are, and **Start from this passage** opens a story at the passage behind the pick (#118).
+
 * Orientation reads the stories it picks in full instead of judging long ones by their opening, and sends back its own first draft if it leans on stock phrases. Updates get more room: 8 model requests, 240,000 tokens, and five minutes (#118).
 
 * Orientation waits for three new stories after you finish your picks instead of checking again right away. **Look again** asks for more when you want it (#118).

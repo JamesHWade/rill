@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "7bd4d31fb8aec0e22e96bd515d0fa55c"
+      "checksum": "0cb0b0d8e460856f7f6a367540a901c6"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "e9ed4798ee803ab6fcddea5be76fb92c"
+      "checksum": "6636ecfea3e5dc2be52c36576bb3b25e"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2996,13 +2996,13 @@
       "checksum": "c87d74053c2338cca926185e3ba685a4"
     },
     "R/server.R": {
-      "checksum": "0bffecaa941513842236bc5463ade6a8"
+      "checksum": "0c7908d7f5cc1477515c888e1d78078f"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "ec6081988dc8833509c498701c510007"
+      "checksum": "e61f8cb763bc921cf78f032112b01987"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -3065,16 +3065,16 @@
       "checksum": "6ccc5fd4b0dcd7074d895c39c42c998d"
     },
     "R/ui-orientation.R": {
-      "checksum": "d4db6a536ed0917fa4c72f378424a923"
+      "checksum": "fa9df4f5cd7189c01cebb4615cb1232d"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
     },
     "R/ui-reader.R": {
-      "checksum": "f80ff06ca1b863a2fbbfcbae67762ea0"
+      "checksum": "aa361092b9a45489793b241c1bfaba87"
     },
     "R/ui-shell.R": {
-      "checksum": "05ec8d5a9ede3aef507ec72ac0e34181"
+      "checksum": "ebb39efda458c628273408de563de3dd"
     },
     "R/identity-admissions.R": {
       "checksum": "6bd019d4eb31546f6db211c4e3c41639"
@@ -3146,7 +3146,7 @@
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
     },
     "inst/app/www/passage.js": {
-      "checksum": "401dbbfa4ed0edc15c807c951e5bdd0d"
+      "checksum": "78f66b4944421f5386cac37f40f9e693"
     },
     "R/data-destination.R": {
       "checksum": "34dafe7f443dc4afa5ad4754ac26f490"
@@ -3192,6 +3192,12 @@
     },
     "R/orientation-notes.R": {
       "checksum": "0a655abb1a7e1d8ab3e3f3d05451a1e3"
+    },
+    "R/ui-orientation-reading.R": {
+      "checksum": "97e0e4a55b146475c59df642999176d1"
+    },
+    "inst/app/www/notes.js": {
+      "checksum": "2989c67f6cf537f11a885bb7fac2ce6a"
     }
   },
   "users": null

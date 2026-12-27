@@ -1092,7 +1092,8 @@ testthat::test_that("scripts and styles change address with their contents", {
     "app.js",
     "queue.js",
     "search.js",
-    "passage.js"
+    "passage.js",
+    "notes.js"
   )) {
     testthat::expect_match(html, rill_asset(name), fixed = TRUE)
     testthat::expect_match(

@@ -581,8 +581,12 @@
     window.requestAnimationFrame(function () {
       // A closing dialog may have returned focus to its button meanwhile.
       if (onlyIfLost && !focusWasLost()) return;
+      if (window.rillOpensAtPassage?.()) {
+        pendingReaderFocus = false;
+        return;
+      }
       const heading = document.querySelector(".article-header h1");
-      const close = document.querySelector(".queue-return");
+      const close = document.querySelector(":is(.queue-return, .path-return)");
       const target = desktopReaderMode.matches
         ? heading || close
         : close || heading;
@@ -927,7 +931,7 @@
     if (
       !(active instanceof Element) ||
       !active.closest(
-        ".compact-navigation, .reader-return, .queue-return"
+        ".compact-navigation, .reader-return, .queue-return, .path-return"
       )
     ) {
       return;
@@ -1419,8 +1423,14 @@
     );
   };
 
+  // Back to where the story was opened from.
+  function leaveCompactStory() {
+    if (activeEntrySurface === "orientation") window.rillShowOrientation();
+    else window.rillOpenQueue();
+  }
+
   window.rillLeaveStory = function () {
-    if (compactReaderMode.matches) window.rillOpenQueue();
+    if (compactReaderMode.matches) leaveCompactStory();
     else window.rillCloseReader();
   };
 
@@ -1446,11 +1456,53 @@
     );
   }
 
+  // The other picks, while one of them is on screen. The queue has its own
+  // order, so a Reader who came from Orientation moves between picks instead.
+  function pickStones() {
+    if (
+      activeEntrySurface !== "orientation" ||
+      (compactReaderMode.matches && compactSurface !== "reader")
+    ) return [];
+    return Array.from(document.querySelectorAll(".reader-path .path-stone"));
+  }
+
+  function currentStone(stones) {
+    return stones.findIndex(stone => stone.getAttribute("aria-current") === "true");
+  }
+
+  // The next pick the Reader hasn't opened, starting from this one.
+  function nextUnreadStone(stones) {
+    const current = currentStone(stones);
+    return [...stones.slice(current + 1), ...stones.slice(0, Math.max(0, current))]
+      .find(stone => !stone.classList.contains("is-read"));
+  }
+
+  function movePick(stones, direction) {
+    const index = currentStone(stones) + direction;
+    if (index < 0) return false;
+    const next = stones[index] || nextUnreadStone(stones);
+    if (next) next.click();
+    else window.rillShowOrientation();
+    return true;
+  }
+
+  // The card at the end of a story.
+  window.rillNextStory = function () {
+    const stones = pickStones();
+    if (!stones.length) return moveStory(1);
+    const next = nextUnreadStone(stones);
+    if (next) next.click();
+    else window.rillShowOrientation();
+    return true;
+  };
+
   function moveStory(direction) {
     const shell = document.querySelector(".app-shell");
     if (compactReaderMode.matches && compactSurface === "library") {
       return false;
     }
+    const stones = pickStones();
+    if (stones.length) return movePick(stones, direction);
     if (
       compactReaderMode.matches &&
       shell &&
@@ -1539,7 +1591,8 @@
     const available = !next || document.querySelector(".reader-next")?.disabled === false;
     readerSwipe.available = available;
     readerSwipe.surface.dataset.swipeDirection = next ? "next" : "queue";
-    readerSwipe.surface.dataset.swipeLabel = available ? (next ? "Next article" : "Back to queue") : "End of queue";
+    const back = activeEntrySurface === "orientation" ? "Back to Orientation" : "Back to queue";
+    readerSwipe.surface.dataset.swipeLabel = available ? (next ? "Next article" : back) : "End of queue";
     readerSwipe.surface.classList.toggle("is-reader-swipe-armed",
       available && Math.abs(dx) >= readerSwipe.threshold);
     const distance = Math.max(-90, Math.min(90, dx * (available ? 0.4 : 0.15)));
@@ -1558,7 +1611,7 @@
     resetReaderSwipe();
     if (finished.horizontal) suppressReaderClickUntil = performance.now() + 350;
     if (!commit) return;
-    if (finished.dx > 0) window.rillOpenQueue();
+    if (finished.dx > 0) leaveCompactStory();
     else moveStory(1);
     if (event.cancelable) event.preventDefault();
   });
@@ -1694,6 +1747,7 @@
     let handled = false;
     if (key === "j") handled = moveStory(1);
     if (key === "k") handled = moveStory(-1);
+    if (key === "n") handled = Boolean(window.rillNextNote?.());
     if (key === "o") handled = openOriginal();
     if (key === "s") handled = toggleReaderAction("toggle_save");
     if (key === "f") handled = toggleReaderAction("toggle_star");
@@ -1727,7 +1781,7 @@
         compactSurface === "reader" &&
         activeEntryId
       ) {
-        window.rillOpenQueue();
+        leaveCompactStory();
         handled = true;
       } else if (activeEntryId) {
         window.rillCloseReader();
@@ -2334,6 +2388,20 @@
     const index = cards.findIndex(card => card.classList.contains("is-selected"));
     const previous = document.querySelector(".reader-previous");
     const next = document.querySelector(".reader-next");
+    const stones = Array.from(document.querySelectorAll(".reader-path .path-stone"));
+    if (stones.length) {
+      if (previous) previous.disabled = currentStone(stones) <= 0;
+      if (next) next.disabled = false;
+      const pick = nextUnreadStone(stones);
+      document.querySelectorAll(".next-story").forEach(function (button) {
+        labelNextStory(
+          button,
+          pick ? "Next pick" : "That was the last pick",
+          pick ? pick.dataset.title : "Back to Orientation"
+        );
+      });
+      return;
+    }
     if (previous) previous.disabled = index <= 0;
     if (next) next.disabled = index < 0 ||
       (index >= cards.length - 1 && !document.querySelector("#queue_more"));
@@ -2342,10 +2410,22 @@
       const more = !next || next.disabled ? null : upcoming
         ? upcoming.querySelector("h3")?.textContent
         : "More stories in this queue";
-      const title = button.querySelector(".next-story-title");
-      if (button.hidden === Boolean(more)) button.hidden = !more;
-      if (more && title.textContent !== more) title.textContent = more;
+      labelNextStory(button, "Next story", more);
     });
+  }
+
+  function labelNextStory(button, label, title) {
+    const parts = [
+      [button.querySelector("small"), label],
+      [button.querySelector(".next-story-title"), title]
+    ];
+    if (button.hidden === Boolean(title)) button.hidden = !title;
+    parts.forEach(function ([element, text]) {
+      if (text && element.textContent !== text) element.textContent = text;
+    });
+  }
+
+  function watchSidebars() {
     document.querySelectorAll(".bslib-sidebar-layout > .sidebar").forEach(function (sidebar) {
       if (observedSidebars.has(sidebar)) return;
       observedSidebars.add(sidebar);
@@ -2367,6 +2447,7 @@
   function syncReaderSurfaces() {
     syncSelectizeControls();
     syncStoryNavigation();
+    watchSidebars();
     syncReader();
     syncAskRillControls();
   }

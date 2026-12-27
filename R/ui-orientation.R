@@ -712,6 +712,15 @@ orientation_card_ui <- function(card, index, orientation) {
         ),
         lead
       ),
+      shiny::tags$button(
+        type = "button",
+        class = "orientation-start",
+        `data-document-id` = card$document_id,
+        `data-quote` = card$evidence,
+        onclick = sprintf("rillStartAtPassage(this, () => %s)", select),
+        "Start from this passage",
+        bsicons::bs_icon("arrow-right")
+      ),
       shiny::tags$details(
         class = "orientation-evidence",
         shiny::tags$summary("Source passage and details"),

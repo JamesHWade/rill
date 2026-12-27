@@ -138,6 +138,18 @@ read stay on the page, so you can open them again. The rest of the unread queue
 is grouped into up to five topics, and each topic opens a filtered queue.
 Opening a pick does not mark it as endorsed.
 
+A pick opens with Rill's notes beside the passages they are about: why Rill
+picked it, and up to three more that mark a key claim, something to check, or
+where the story says its claim stops. Rill checks that every marked passage is
+in the story, and drops notes that only restate it or use stock phrases, so some
+stories have none. The notes are Rill's interpretation, and never part of the
+saved copy. Press <kbd>N</kbd> for the next note, or hide them all with the
+marker button in the toolbar.
+
+While you read a pick, **Next** and **Previous** move between picks. The small
+stream in the toolbar has a stone for each one. After the last pick, **Next**
+goes back to Orientation.
+
 Orientation is off by default because it sends article text to the provider
 without you asking a question. To make it available:
 

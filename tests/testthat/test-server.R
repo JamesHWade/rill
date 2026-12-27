@@ -521,6 +521,12 @@ testthat::test_that("Orientation opens and dismisses Documents with provenance",
       opened_payload$policy_version,
       orientation$policy_version
     )
+    testthat::expect_match(
+      output$story_notes$html,
+      first$notes[[1L]]$note,
+      fixed = TRUE
+    )
+    testthat::expect_match(output$reader_toolbar$html, "reader-path")
 
     second <- orientation$cards[[2L]]
     session$setInputs(
