@@ -310,7 +310,14 @@ answer_negation_matches <- function(statement, quotes) {
     text <- gsub("[\\s\\p{Z}]+", " ", text, perl = TRUE)
     parts <- strsplit(
       text,
-      "[.!?;] +| +(?:but|whereas|however) +",
+      paste0(
+        "[.!?;] +| +(?:but|whereas|however) +",
+        # Split before a new subject or auxiliary, not a list of objects
+        # such as "does not carry bicycles and cars".
+        "| +and +(?=(?:i|you|he|she|it|we|they|there|no|not|never|",
+        "do(?:es)?|did|is|are|was|were|has|have|had|can|cannot|could|",
+        "will|would|should|must|[a-z]+n['\u2019]t)\\b)"
+      ),
       perl = TRUE
     )
     trimws(

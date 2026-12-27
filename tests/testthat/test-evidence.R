@@ -612,3 +612,33 @@ testthat::test_that("introduced quotations keep their exact clause in a mixed pa
     answer_unavailable()
   )
 })
+
+testthat::test_that("negation in a coordinated clause stays with that clause", {
+  for (quote in c(
+    "The ferry carries bicycles and does not carry cars.",
+    "The ferry carries bicycles, and it doesn't carry cars.",
+    "The ferry carries bicycles but no cars."
+  )) {
+    cited <- function(text) {
+      answer_checked_text(text, list(list(id = 1L, quote = quote)))
+    }
+    text <- 'The story says "The ferry carries bicycles" [^1]'
+    testthat::expect_identical(cited(text), text)
+    testthat::expect_identical(
+      cited("The ferry does not carry bicycles. [^1]"),
+      answer_unavailable()
+    )
+    testthat::expect_identical(
+      cited("The ferry carries cars. [^1]"),
+      answer_unavailable()
+    )
+  }
+  text <- "The ferry does not carry bicycles and cars. [^1]"
+  testthat::expect_identical(
+    answer_checked_text(
+      text,
+      list(list(id = 1L, quote = "The ferry does not carry bicycles and cars."))
+    ),
+    text
+  )
+})
