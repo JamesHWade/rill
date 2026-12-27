@@ -2908,7 +2908,7 @@
       "checksum": "8fb31b3885a45767ca8b1cdc15cd3317"
     },
     "R/app.R": {
-      "checksum": "5027dc6b35d47eb9155ed5bc292a1f24"
+      "checksum": "537caa50389c3cbb1d9b319c077dc679"
     },
     "R/article-preparation.R": {
       "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
@@ -2920,7 +2920,7 @@
       "checksum": "2a595d45c2cb17ca471df2a410c39599"
     },
     "R/db.R": {
-      "checksum": "267e22109456160b1ba6abdbecbf344e"
+      "checksum": "ef908dc88bd0fb79afe0cb7ffcdae449"
     },
     "R/defuddle.R": {
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
@@ -2983,7 +2983,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "2ff6668ee01d18e10622e3fd3f4ea8ac"
+      "checksum": "ed6299f1e0f878647830a0b9561264cf"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3142,7 +3142,13 @@
       "checksum": "bb73dad36d00982107171ee48df4b39e"
     },
     "R/conversation-deletion.R": {
-      "checksum": "f844e7b28ff62ee1c0c24335ef77f3cf"
+      "checksum": "cc36ef166c74602d5b7efd560a955bd5"
+    },
+    "R/agent-run-retention.R": {
+      "checksum": "32e6d45b71670dedac8c0baaaf9619b0"
+    },
+    "inst/sql/024_run_retention.sql": {
+      "checksum": "832831e1e081dea4cc483c503e2aae55"
     }
   },
   "users": null

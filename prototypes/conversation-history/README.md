@@ -36,3 +36,8 @@ The app and the prototype share the exchange store. The app groups questions
 by reading copy. The prototype can also delete one indexed Conversation while
 preserving another on the same copy. Deletion tests check both the latest
 answer and the reading copy, as well as the separate saved rating.
+
+The fixture repeats navigation and deletion after advancing the retention
+clock by 31 days. Only an already validated, ordered index can reopen an
+archived exchange. An archived exchange cannot start a new Conversation,
+supply model context or authorize a Retry.

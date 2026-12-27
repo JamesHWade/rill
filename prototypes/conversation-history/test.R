@@ -33,7 +33,7 @@ check_restart <- function(store, reader, id, second) {
   )
 }
 
-exercise_history <- function(mode) {
+exercise_history <- function(mode, expire = FALSE) {
   reader <- "reader-one"
   case <- reading_eval_suite()$cases[["direct-quote"]]
   script <- list(replies = case$attempts[[1L]]$replies, repeats = FALSE)
@@ -153,6 +153,18 @@ exercise_history <- function(mode) {
   stopifnot(identical(id, id_for(first)))
   if (mode == "postgres") {
     stopifnot(check_restart(store, reader, id, id_for(second)))
+  }
+  if (expire) {
+    # Drop the structural ledger and reopen the same display records. A
+    # caller without the trusted index cannot build a new chat from these IDs.
+    stopifnot(
+      store_expire_agent_runs(store, Sys.time() + 31 * 86400) == 3L,
+      is.null(history_turns(store, reader, ids)),
+      is.null(store_get_agent_run(store, reader, first$run_id))
+    )
+    if (mode == "postgres") {
+      stopifnot(check_restart(store, reader, id, id_for(second)))
+    }
   }
   b <- history_session(store, reader)
   c <- history_session(store, reader)
@@ -288,9 +300,12 @@ exercise_history <- function(mode) {
   )
   cat(
     mode,
+    if (expire) "after expiry" else "before expiry",
     "passed with three exchanges in two Conversations, two explicit deletions and no replay requests\n"
   )
 }
 
 exercise_history("memory")
 exercise_history("postgres")
+exercise_history("memory", expire = TRUE)
+exercise_history("postgres", expire = TRUE)

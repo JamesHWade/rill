@@ -68,7 +68,9 @@ rill_app <- function() {
   app$httpHandler <- identity_http_handler(app$httpHandler, identity)
   app$httpHandler <- capture_http_handler(app$httpHandler, store, config)
   previous_options <- rill_agent_limit_requests()
+  stop_retention <- schedule_run_retention(store)
   shiny::onStop(function() {
+    stop_retention()
     options(previous_options)
     rill_store_close(store)
   })
