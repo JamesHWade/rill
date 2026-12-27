@@ -203,6 +203,40 @@
     sync();
   };
 
+  function sendRating(name, cardId, details) {
+    window.Shiny?.setInputValue(
+      name,
+      { card_id: cardId, ...details, nonce: Math.random() },
+      { priority: "event" }
+    );
+  }
+
+  // One tap saves. Pressing the same choice again, or Undo, takes it back.
+  window.rillRatePick = function (button) {
+    const section = button.closest(".pick-rating");
+    const value = button.dataset.value;
+    const rating = value && value !== section.dataset.rating ? value : "";
+    section.dataset.rating = rating;
+    section.querySelectorAll(".pick-rating-choice").forEach(choice => {
+      choice.setAttribute("aria-pressed", String(choice.dataset.value === rating));
+    });
+    // Undo disappears with the choice, so focus goes back to the buttons.
+    if (!value) section.querySelector(".pick-rating-choice").focus({ preventScroll: true });
+    sendRating("rate_pick", section.dataset.cardId, { rating: rating || null });
+  };
+
+  window.rillRateNote = function (button) {
+    const note = button.closest(".story-note");
+    const dropped = note.classList.toggle("is-dropped");
+    arrange();
+    note.querySelector(dropped ? ".story-note-undo" : ".story-note-drop")
+      .focus({ preventScroll: true });
+    sendRating("rate_note", document.getElementById("story-notes")?.dataset.cardId, {
+      passage: note.dataset.passage,
+      rating: dropped ? "not_helpful" : null
+    });
+  };
+
   // The first note below the top of the page, or the first of all.
   window.rillNextNote = function () {
     if (!placed.length) return false;

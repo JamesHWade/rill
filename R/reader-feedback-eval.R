@@ -301,7 +301,8 @@ feedback_eval_validate <- function(feedback) {
         !store_scalar_string(snapshot[["source_id"]]) ||
         !store_scalar_string(snapshot[["run_id"]]) ||
         !store_scalar_string(snapshot[["kind"]]) ||
-        !snapshot[["kind"]] %in% c("orientation", "question") ||
+        !snapshot[["kind"]] %in%
+          c("orientation", "question", orientation_rating_kinds()) ||
         !is.list(snapshot[["output"]]) ||
         !is.list(snapshot[["provenance"]]) ||
         !store_scalar_string(record[["rating"]]) ||

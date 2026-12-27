@@ -22,6 +22,9 @@ cross-Reader aggregation, external export, automatic learning, or promotion to
 Reader Memory. Review uses explicit examples and available version information;
 missing feedback is unknown, not approval.
 
+[ADR 0014](0014-let-ratings-of-picks-steer-orientation.md) makes one exception:
+ratings of a single pick, or of a note on it, give the next Orientation a hint.
+
 Text from an unfinished answer may remain in a browser session's server-side
 feedback buffer after failure or interruption. This buffer disappears with the
 session and is persisted only if the Reader rates that output. It does not change

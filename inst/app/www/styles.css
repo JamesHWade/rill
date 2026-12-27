@@ -2008,7 +2008,106 @@ div.story-list.shiny-html-output {
   border-radius: 0;
 }
 
+/* Quiet until the Reader is on the note, except where there's no hovering. */
+.story-note :is(.story-note-drop, .story-note-undo),
+.pick-rating-undo {
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+.story-note :is(.story-note-drop, .story-note-undo):hover,
+.pick-rating-undo:hover {
+  color: var(--green-deep);
+  text-decoration-color: currentcolor;
+}
+
+.story-note-drop {
+  margin-top: 0.25rem;
+}
+
+@media (hover: hover) {
+  .story-note:not(:hover, :focus-within) .story-note-drop {
+    opacity: 0;
+  }
+}
+
+.story-note .story-note-dropped,
+.story-note.is-dropped :is(.story-note-text, .story-note-drop) {
+  display: none;
+}
+
+.story-note.is-dropped .story-note-dropped {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.story-note.is-dropped .story-note-label {
+  opacity: 0.6;
+}
+
 [data-story-notes="hidden"] .story-note {
+  display: none;
+}
+
+.pick-rating {
+  margin-bottom: 1.5rem;
+}
+
+.reader-document .pick-rating h2 {
+  margin: 0 0 0.625rem;
+  color: var(--ink);
+  font-family: var(--ui-font);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pick-rating-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pick-rating-choice {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  color: var(--green-deep);
+  background: transparent;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.pick-rating-choice:hover {
+  background: var(--green-soft);
+}
+
+.pick-rating-choice[aria-pressed="true"] {
+  color: var(--on-primary);
+  background: var(--green);
+}
+
+.pick-rating-effect {
+  max-width: 34rem;
+  margin: 0.5rem 0 0;
+  line-height: 1.5;
+}
+
+.pick-rating-undo {
+  margin-left: 0.5ch;
+}
+
+.pick-rating[data-rating=""] :is(.pick-rating-saved, .pick-rating-undo) {
   display: none;
 }
 

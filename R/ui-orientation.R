@@ -106,6 +106,13 @@ orientation_destination_confirmation_ui <- function(state) {
       )
     ),
     shiny::tags$p(
+      paste(
+        "If you ask for more or less like a pick, or mark a note as not",
+        "useful, later updates include that choice with the story's title or",
+        "the note. You can take a choice back."
+      )
+    ),
+    shiny::tags$p(
       data_policy_link_ui(
         destination,
         "Read the provider's data policy (opens in a new tab)"

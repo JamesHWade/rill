@@ -2,6 +2,8 @@
 
 * Orientation keeps the picks you finish on the page. Read ones open again, **Undo** takes back **Not for me**, and the question at the top no longer changes as you go (#118).
 
+* Orientation asks at the end of each pick whether you want **More like this** or **Less like this**, and lets you mark a note as **Not useful**. One tap saves it, **Undo** takes it back, and the next update uses your recent choices as a hint. The page says which provider will see them (#118).
+
 * Orientation marks up to three more passages in each story it picks, with a short note beside each one: a key claim, something to check, or a limit. Press N for the next note, or hide them all with the marker button. Notes that restate the story or pad it out are left off (#118).
 
 * Orientation moves you between picks. Next, Previous, J and K go to the other picks instead of the unread queue, the stream in the toolbar shows where you are, and **Start from this passage** opens a story at the passage behind the pick (#118).

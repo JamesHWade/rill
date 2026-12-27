@@ -981,15 +981,48 @@ rill_server <- function(
       )
     })
 
+    pick_ratings <- orientation_ratings_server(
+      session,
+      store,
+      actor_id,
+      pick = shiny::reactive({
+        provenance <- selected_orientation_provenance()
+        if (!is.null(selected_id()) && !is.null(provenance)) {
+          list(
+            provenance = provenance,
+            document = selected_document(),
+            entry = shiny::isolate(selected_entry())
+          )
+        }
+      }),
+      destination_state = orientation_session$destination,
+      edited = feedback_controller$edited
+    )
+
     # Apart from the article, so a change here never redraws the story.
     output$story_notes <- shiny::renderUI({
       provenance <- selected_orientation_provenance()
       if (is.null(selected_id()) || is.null(provenance)) {
         return(NULL)
       }
+      pick_ratings()
+      notes <- orientation_pick_ratings(
+        store,
+        actor_id,
+        provenance$card_id,
+        provenance$notes
+      )$notes
       story_notes_ui(
         provenance,
-        orientation_author(store, actor_id, provenance$agent_run_id)
+        orientation_author(store, actor_id, provenance$agent_run_id),
+        dropped = names(Filter(
+          \(record) identical(record$rating, "not_helpful"),
+          notes
+        )),
+        effect = orientation_rating_effect(
+          shiny::isolate(orientation_session$destination()),
+          "note"
+        )
       )
     })
     shiny::outputOptions(output, "story_notes", suspendWhenHidden = FALSE)
