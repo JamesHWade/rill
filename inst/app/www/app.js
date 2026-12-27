@@ -1899,6 +1899,7 @@
             : pendingOrientationSelectionCardId;
         pendingOrientationDismissal = null;
         pendingOrientationSelectionCardId = null;
+        window.rillForgetPassage?.();
         pendingEntrySurface = null;
         pendingReaderFocus = false;
         const card =

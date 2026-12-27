@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "0cb0b0d8e460856f7f6a367540a901c6"
+      "checksum": "0262a5dab65e2e165c119d71c1ad71dd"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -3197,7 +3197,7 @@
       "checksum": "97e0e4a55b146475c59df642999176d1"
     },
     "inst/app/www/notes.js": {
-      "checksum": "2989c67f6cf537f11a885bb7fac2ce6a"
+      "checksum": "67eff90364f5151b10bb5db7ee08f172"
     }
   },
   "users": null

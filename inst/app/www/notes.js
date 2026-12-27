@@ -7,6 +7,8 @@
   const pane = () => document.querySelector(".reader-scroll");
   const root = document.documentElement;
   let placed = [];
+  // Pictures load after the notes are placed, and push the text below them down.
+  const height = new ResizeObserver(() => sync());
 
   try {
     root.dataset.storyNotes = window.localStorage.getItem(storageKey) || "shown";
@@ -147,13 +149,17 @@
     waiting = window.requestAnimationFrame(function () {
       const source = document.getElementById("story-notes");
       const story = article();
+      if (story && !startsIn(story)) startAt = null;
       const ready = source && story &&
         source.dataset.documentId === story.dataset.documentId;
       if (!ready) {
         if (placed.length) clear();
+        height.disconnect();
       } else if (source.placedIn !== story) {
         source.placedIn = story;
         place(source);
+        height.disconnect();
+        height.observe(story);
       }
       mark("rill-note", shown() ? placed.map(({ range }) => range) : [], 0);
       arrange();
@@ -165,18 +171,22 @@
 
   // "Start from this passage" opens a story at the passage behind the pick.
   let startAt = null;
+  const startsIn = story => startAt?.documentId === story.dataset.documentId;
+
   function openAtPassage() {
     if (!startAt || startAt.opened) return;
     const opening = startAt;
     opening.opened = true;
-    if (opening.documentId === article().dataset.documentId) {
-      window.rillShowPassage(opening.quote);
-    }
+    window.rillShowPassage(opening.quote);
     // Opening a story moves focus to its heading, which would undo this.
     window.setTimeout(() => { if (startAt === opening) startAt = null; }, 500);
   }
 
-  window.rillOpensAtPassage = () => Boolean(startAt);
+  window.rillOpensAtPassage = () =>
+    Boolean(startAt) && (!article() || startsIn(article()));
+
+  // Rill turned the story down, so the next one opens at its top.
+  window.rillForgetPassage = () => { startAt = null; };
 
   window.rillStartAtPassage = function (button, open) {
     startAt = { documentId: button.dataset.documentId, quote: button.dataset.quote };

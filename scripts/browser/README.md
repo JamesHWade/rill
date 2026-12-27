@@ -64,6 +64,10 @@ Run `node comfort.mjs` to check story addresses (Back, Forward, reload, and
 bookmarks), text settings and their persistence, the keyboard shortcut list, and
 links within an article. Screenshots go to `artifacts/comfort/`.
 
+Run `node story-notes.mjs` to check that Rill's notes stay beside their passages
+when a picture loads late, and that a story Rill turns down doesn't keep the
+next one from getting focus.
+
 Run `node search.mjs` to check search at phone, tablet, and desktop widths: the
 <kbd>/</kbd> shortcut with the queue open or folded away, moving to the first
 result, clearing and closing, and searching everywhere from an empty view.
