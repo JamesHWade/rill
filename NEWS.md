@@ -2,6 +2,8 @@
 
 * Orientation keeps the picks you finish on the page. Read ones open again, **Undo** takes back **Not for me**, and the question at the top no longer changes as you go (#118).
 
+* Orientation reads the stories it picks in full instead of judging long ones by their opening, and sends back its own first draft if it leans on stock phrases. Updates get more room: 8 model requests, 240,000 tokens, and five minutes (#118).
+
 * Orientation waits for three new stories after you finish your picks instead of checking again right away. **Look again** asks for more when you want it (#118).
 
 * Wide tables scroll inside the article so short words stay whole on narrow screens (#165).

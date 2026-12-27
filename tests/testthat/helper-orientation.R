@@ -352,7 +352,7 @@ seed_orientation_backend <- function(store, reader_id, candidate_limit = 12L) {
     lease_expires_at = Sys.time() + 120
   )
   cards <- Map(
-    function(candidate, role, frame) {
+    function(candidate, role, frame, notes) {
       list(
         role = role,
         frame = frame,
@@ -360,12 +360,21 @@ seed_orientation_backend <- function(store, reader_id, candidate_limit = 12L) {
         entry_id = candidate$entry$entry_id,
         interpretation = "This Document tests the shared store contract.",
         why_now = "It is part of the current bounded unread set.",
-        evidence = "This story comes with Rill's demo"
+        evidence = "This story comes with Rill's demo",
+        notes = notes
       )
     },
     candidates[1:2],
     c("anchor", "contrast"),
-    c("unresolved_question", "counterpoint")
+    c("unresolved_question", "counterpoint"),
+    list(
+      list(list(
+        kind = "limit",
+        passage = "Rill has three columns.",
+        note = "A phone shows one at a time."
+      )),
+      list()
+    )
   )
   orientation <- new_rill_orientation(
     reader_id = reader_id,
@@ -692,6 +701,7 @@ expect_orientation_backend_contract <- function(store, reader_id) {
       interpretation = visible_card$interpretation,
       why_now = visible_card$why_now,
       evidence = visible_card$evidence,
+      notes = visible_card$notes,
       boundary_hash = visible_orientation$boundary$hash,
       evaluated_at = format(
         visible_orientation$evaluated_at,
@@ -736,6 +746,7 @@ expect_orientation_backend_contract <- function(store, reader_id) {
   )
   testthat::expect_identical(payload$why_now, visible_card$why_now)
   testthat::expect_identical(payload$evidence, visible_card$evidence)
+  testthat::expect_identical(payload$notes, visible_card$notes)
   testthat::expect_identical(
     payload$boundary_hash,
     visible_orientation$boundary$hash

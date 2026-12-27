@@ -19,7 +19,7 @@ new_rill_orientation <- function(
   agent_run_id,
   evaluated_at = Sys.time(),
   status = NULL,
-  policy_version = "orientation-v1",
+  policy_version = "orientation-v2",
   dismissals = list(),
   themes = list()
 ) {
@@ -93,13 +93,19 @@ orientation_card_basis <- function(reader_id, entry_id, document_id) {
   rill_id("orientation-card-basis", reader_id, entry_id, document_id)
 }
 
+# Everything the agent said about a story, so an action names exactly what the
+# Reader saw. Cards from before notes keep the hash they were saved with.
 orientation_card_rationale <- function(card) {
-  rill_id(
+  parts <- list(
     "orientation-rationale",
     card$interpretation,
     card$why_now,
     card$evidence
   )
+  if (length(card$notes)) {
+    parts <- c(parts, list(canonical_json(card$notes)))
+  }
+  do.call(rill_id, parts)
 }
 
 prepare_orientation_documents <- function(
@@ -955,6 +961,7 @@ store_select_orientation_card <- function(
     interpretation = card$interpretation,
     why_now = card$why_now,
     evidence = card$evidence,
+    notes = card$notes %||% list(),
     boundary_hash = orientation$boundary$hash,
     evaluated_at = format(
       orientation$evaluated_at,
@@ -1436,11 +1443,13 @@ validate_orientation <- function(store, orientation) {
         "An Orientation card does not identify its immutable Document."
       )
     }
-    if (is.null(evidence_passage(evidence, evidence_text(document$markdown)))) {
+    story <- evidence_text(document$markdown)
+    if (is.null(evidence_passage(evidence, story))) {
       orientation_abort(
         "Orientation Source Evidence must appear in its Document."
       )
     }
+    validate_orientation_notes(card$notes %||% list(), story)
     if (!document_id %in% orientation$boundary$document_ids) {
       orientation_abort(
         "An Orientation card is outside the evaluated Library boundary."

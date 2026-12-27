@@ -189,6 +189,7 @@ rill_orientation_tool_state <- function() {
   state <- new.env(parent = emptyenv())
   state$source_calls <- 0L
   state$source_payload <- NULL
+  state$read <- list()
   state$submission_attempts <- 0L
   state$submission_calls <- 0L
   state$output <- NULL
@@ -234,6 +235,89 @@ rill_orientation_source_tool <- function(candidates, state = NULL) {
   )
 }
 
+# The candidate list has room for the opening of each story only. The agent reads
+# the few it means to pick in full, so its reasons and notes cover all of them.
+rill_orientation_story_limit <- function() {
+  orientation_card_limit() + 1L
+}
+
+rill_orientation_story_tool <- function(candidates, state) {
+  sources <- rill_orientation_sources(Filter(
+    \(candidate) !isTRUE(candidate$dismissed),
+    candidates
+  ))
+  ellmer::tool(
+    fun = function(document_ids) {
+      without_backtrace({
+        ids <- unique(as.character(unlist(document_ids)))
+        if (!length(ids) || length(ids) > rill_orientation_story_limit()) {
+          orientation_abort("Read one to four stories at a time.")
+        }
+        if (!all(ids %in% names(sources))) {
+          orientation_abort(
+            "Read only Documents returned by read_orientation_candidates."
+          )
+        }
+        texts <- lapply(
+          sources[ids],
+          rill_orientation_document_text,
+          max_bytes = min(24000L, 56000L %/% length(ids))
+        )
+        # Read alone, a story has more room. Keep the longest copy it saw.
+        for (id in ids) {
+          if (nchar(texts[[id]]) > nchar(state$read[[id]] %||% "")) {
+            state$read[[id]] <- texts[[id]]
+          }
+        }
+        as.character(jsonlite::toJSON(
+          unname(Map(
+            \(id, text) list(document_id = id, markdown = text),
+            ids,
+            texts
+          )),
+          auto_unbox = TRUE
+        ))
+      })
+    },
+    name = "read_stories",
+    description = paste(
+      "Return the whole captured text of up to four candidate Documents.",
+      "Read every story you mean to pick."
+    ),
+    arguments = list(
+      document_ids = ellmer::type_array(
+        ellmer::type_string(
+          "An exact document_id returned by read_orientation_candidates."
+        )
+      )
+    ),
+    annotations = ellmer::tool_annotations(
+      title = "Read finalist Documents in full",
+      read_only_hint = TRUE,
+      open_world_hint = FALSE,
+      idempotent_hint = TRUE,
+      destructive_hint = FALSE
+    )
+  )
+}
+
+# The candidates with the fullest text the agent saw of each.
+rill_orientation_inspected <- function(supplied, read) {
+  lapply(supplied, function(item) {
+    item$markdown <- read[[item$document_id]] %||% item$markdown
+    item
+  })
+}
+
+# Candidates the agent was shown only part of.
+rill_orientation_unread <- function(supplied, read) {
+  partial <- Filter(
+    \(item) endsWith(item$markdown, rill_orientation_truncation_marker()),
+    supplied
+  )
+  setdiff(vapply(partial, `[[`, character(1), "document_id"), names(read))
+}
+
 # Deputy stops a model that gets the same result three times in a row, and it
 # compares an error with its backtrace. Backtraces can differ between identical
 # calls, so pass on only what the error says.
@@ -272,10 +356,26 @@ rill_orientation_submit_tool <- function(state) {
         )
         cards <- rill_orientation_output_cards(
           output,
-          state$source_payload,
+          rill_orientation_inspected(state$source_payload, state$read),
           state$sources
         )
         rill_orientation_output_themes(output, state$source_payload, cards)
+        problems <- if (state$submission_attempts == 1L) {
+          orientation_draft_problems(
+            output,
+            cards,
+            rill_orientation_unread(state$source_payload, state$read)
+          )
+        }
+        if (length(problems)) {
+          rlang::abort(
+            c(
+              "Revise and submit again.",
+              rlang::set_names(problems, \(problem) "*")
+            ),
+            class = "rill_orientation_draft"
+          )
+        }
         state$output <- output
         state$submission_calls <- state$submission_calls + 1L
         "Orientation accepted."
@@ -301,7 +401,8 @@ rill_orientation_submit_tool <- function(state) {
 rill_orientation_system_prompt <- function() {
   paste(
     "You are Rill's Orientation editor.",
-    "Call read_orientation_candidates before selecting anything, then call",
+    "Call read_orientation_candidates before selecting anything. Read the",
+    "stories you mean to pick in full with read_stories, then call",
     "submit_orientation with the complete typed result.",
     "If submission is rejected, use the tool error to correct the result",
     "and resubmit within the run limits. Stop after one accepted submission.",
@@ -315,6 +416,19 @@ rill_orientation_system_prompt <- function() {
     "Do not paraphrase evidence or insert ellipses. Candidates marked",
     "text_tier opening only show their opening, so quote only from that",
     "opening. Model knowledge is not Source Evidence.",
+    "Mark up each selected Document with zero to three notes. A note marks",
+    "one passage, copied word for word and no longer than two sentences, and",
+    "adds what that passage leaves out in one plain sentence of at most",
+    "twenty-four words: what a claim rests on, how a number was reached,",
+    "where the argument turns, or what the story itself says against it.",
+    "Take that only from the Document. Its kind is key for the claim the rest",
+    "depends on, check for something the Reader should not take on trust, or",
+    "limit for where the story says its claim stops.",
+    "Never restate the passage, repeat the Interpretation, praise the story,",
+    "or write a note that would fit another article. Most stories earn one or",
+    "two notes and some earn none. Rill drops the ones that break these rules.",
+    "Write everything the way a colleague who has read the story would say it:",
+    "short, plain, and specific, naming the people, numbers, and things in it.",
     "Then sort the remaining non-dismissed candidates into at most five",
     "themes, each with a name of at most six words, a one-sentence note",
     "of at most thirty words, and the exact",
@@ -332,24 +446,29 @@ rill_orientation_system_prompt <- function() {
 }
 
 rill_orientation_permissions <- function() {
-  rill_agent_permissions(c("read_orientation_candidates", "submit_orientation"))
+  rill_agent_permissions(c(
+    "read_orientation_candidates",
+    "read_stories",
+    "submit_orientation"
+  ))
 }
 
-# Deputy counts these across the whole run, and every request after the first
-# resends the candidate list (up to about 60 KB). A normal update takes three
-# requests; the headroom lets the agent correct rejected quotes twice.
+# Deputy counts these across the whole run, and every request resends what came
+# before it: up to 60 KB of candidates, then as much again of the finalists. A
+# normal update takes four requests; the headroom lets the agent correct its
+# submission twice.
 rill_orientation_usage_limits <- function(priced = TRUE) {
   deputy::UsageLimits(
-    max_requests = 6L,
-    max_tool_calls = 8L,
-    max_total_tokens = 160000L,
+    max_requests = 8L,
+    max_tool_calls = 10L,
+    max_total_tokens = 240000L,
     max_output_tokens = 16000L,
     max_cost_usd = if (priced) 0.5
   )
 }
 
 rill_orientation_wall_time_seconds <- function() {
-  3 * 60
+  5 * 60
 }
 
 rill_orientation_run_limits <- function(
@@ -389,6 +508,28 @@ rill_orientation_output_type <- function() {
       ),
       evidence = ellmer::type_string(
         "One exact contiguous Source Evidence passage from the Document."
+      ),
+      notes = ellmer::type_array(
+        ellmer::type_object(
+          kind = ellmer::type_enum(
+            names(orientation_note_kinds()),
+            paste(
+              "key: the claim the rest depends on. check: something not to take",
+              "on trust. limit: where the story says its claim stops."
+            )
+          ),
+          passage = ellmer::type_string(
+            "One or two sentences copied word for word from the Document."
+          ),
+          note = ellmer::type_string(
+            paste(
+              "One plain sentence of at most twenty-four words adding what the",
+              "passage leaves out."
+            )
+          )
+        ),
+        "Zero to three margin notes. Leave out any that would restate the text.",
+        required = FALSE
       )
     )),
     themes = ellmer::type_array(
@@ -428,6 +569,7 @@ rill_orientation_agent <- function(
     chat = chat,
     tools = list(
       rill_orientation_source_tool(candidates, tool_state),
+      rill_orientation_story_tool(candidates, tool_state),
       rill_orientation_submit_tool(tool_state)
     ),
     system_prompt = rill_orientation_system_prompt(),
@@ -497,26 +639,27 @@ rill_orientation_output_cards <- function(output, inspected_payload, sources) {
         nchar(source_text) - nchar(marker)
       )
     }
-    evidence <- evidence_passage(evidence, evidence_text(source_text))
+    supplied <- evidence_text(source_text)
+    story <- evidence_text(sources[[document_id]])
+    evidence <- evidence_passage(evidence, supplied)
     # A cut can leave half a link in the text, which publication won't find.
     if (!is.null(evidence)) {
-      evidence <- evidence_passage(
-        evidence,
-        evidence_text(sources[[document_id]])
-      )
+      evidence <- evidence_passage(evidence, story)
     }
     if (is.null(evidence)) {
       orientation_abort(
         "Orientation Source Evidence was not in the inspected source text."
       )
     }
-    list(
+    kept <- list(
       document_id = document_id,
       entry_id = candidate$entry_id,
       interpretation = card$interpretation,
       why_now = card$why_now,
       evidence = evidence
     )
+    kept$notes <- orientation_kept_notes(card$notes, supplied, story, kept)
+    kept
   })
   output$cards <- cards
   validate_orientation_content(output)
@@ -582,9 +725,13 @@ rill_orientation_from_output <- function(
   boundary,
   candidates,
   agent_run_id,
-  evaluated_at = Sys.time()
+  evaluated_at = Sys.time(),
+  read = list()
 ) {
-  inspected <- rill_orientation_source_payload(candidates)
+  inspected <- rill_orientation_inspected(
+    rill_orientation_source_payload(candidates),
+    read
+  )
   cards <- rill_orientation_output_cards(
     output,
     inspected,

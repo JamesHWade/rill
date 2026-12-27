@@ -237,13 +237,14 @@ sample_rill_orientation <- function(store, reader_id) {
   boundary <- orientation_boundary(candidates)
   selected <- candidates[c(1L, 5L, 6L)]
   cards <- Map(
-    function(candidate, interpretation, why_now, evidence) {
+    function(candidate, interpretation, why_now, evidence, notes) {
       list(
         document_id = candidate$document$document_id,
         entry_id = candidate$entry$entry_id,
         interpretation = interpretation,
         why_now = why_now,
-        evidence = evidence
+        evidence = evidence,
+        notes = notes
       )
     },
     selected,
@@ -275,6 +276,33 @@ sample_rill_orientation <- function(store, reader_id) {
       paste(
         "Some pages can't be fetched, often because they need you",
         "to be signed in."
+      )
+    ),
+    list(
+      list(list(
+        kind = "check",
+        passage = paste(
+          "Choose Refresh feeds to fetch the latest stories from The R Blog,",
+          "the Posit Blog, and R Weekly."
+        ),
+        note = "These three are live, so this step needs a connection."
+      )),
+      list(list(
+        kind = "limit",
+        passage = "Rill creates and updates its tables when it starts.",
+        note = "The account in that URL therefore needs permission to change them."
+      )),
+      list(
+        list(
+          kind = "limit",
+          passage = "For those, extract the page in your own browser and send it to Rill.",
+          note = "Rill has no extension for this. You bring the script or tool."
+        ),
+        list(
+          kind = "key",
+          passage = "Your browser's cookies never reach Rill, only the text you send.",
+          note = "A subscriber-only article can go in without sharing the login."
+        )
       )
     )
   )
