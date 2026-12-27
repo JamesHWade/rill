@@ -337,6 +337,20 @@ feedback_source_metadata <- function(candidate) {
   )
 }
 
+# A finished pick shows the story's current copy, which may be newer than the
+# one Rill picked it from. A rating keeps the copy that Rill's words are about.
+feedback_pick_source <- function(store, reader_id, pick) {
+  if (!identical(pick$document$document_id, pick$document_id)) {
+    pick$document <- store_get_document_by_id(
+      store,
+      reader_id,
+      pick$document_id
+    ) %||%
+      list(document_id = pick$document_id)
+  }
+  feedback_source_metadata(pick)
+}
+
 feedback_source_ui <- function(source) {
   if (is.null(source)) {
     return(NULL)
@@ -894,7 +908,7 @@ reader_feedback_server <- function(
           function(pick) {
             c(
               orientation_card(pick),
-              list(source = feedback_source_metadata(pick))
+              list(source = feedback_pick_source(store, reader_id, pick))
             )
           }
         )
