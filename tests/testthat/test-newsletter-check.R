@@ -77,6 +77,39 @@ testthat::test_that("a quotation is checked as far as its paragraph goes", {
   )
 })
 
+testthat::test_that("no other way to quote gets around the check", {
+  problems <- function(...) {
+    text <- paste0("# Goats\n\nThe [mayor](S1) had ", ...)
+    newsletter_check(text, newsletter_test_sources())$errors
+  }
+
+  for (quotation in c(
+    "\u2018a great year\u2019.",
+    "'a great year'.",
+    "('a great\nyear').",
+    "\u2019a great year\u2019.",
+    "\u00aba great year\u00bb.",
+    "a \u2018great\u2019 year.",
+    "\u201cit was a lean year\u201d and 'a great year'."
+  )) {
+    testthat::expect_match(problems(quotation), "need double quotation marks")
+  }
+  testthat::expect_match(
+    problems("this to say:\n\n> It was a great year."),
+    "\u201cIt was a great year\u201d",
+    fixed = TRUE
+  )
+
+  for (fine in c(
+    "the goats\u2019 pen, the cows' feed and the mayor\u2019s hat.",
+    "rock 'n' roll, the '90s and the \u201990s, and the clerks' 'em.",
+    "a dog that didn't, wouldn\u2019t and couldn't've.",
+    "this to say:\n\n> it was a lean year"
+  )) {
+    testthat::expect_null(problems(fine))
+  }
+})
+
 testthat::test_that("the editor hears about odd numbers and machine tells", {
   text <- paste(
     "# Goats\n\nA goat [ate 41 ledgers](S1), or 1,200 pages\u2014quietly.^1^\n\n",

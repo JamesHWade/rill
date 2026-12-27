@@ -7,7 +7,7 @@ You get some of the week's stories, each with an ID, and a form for this issue. 
 - Every fact comes from the stories. Add nothing from memory, even if you're sure of it.
 - Link the words that carry a fact to its story, like this: [the seed is 42](S3). Link each story you use at least once, the first time you use it. Never write a web address.
 - When something is one person's claim or estimate, say whose.
-- Put quotation marks only around words copied exactly from a story.
+- Put quotation marks only around words copied exactly from a story, and always use double ones. A block quote is a quotation too.
 - Never invent an experience, a scene, a conversation somebody had, or a feeling of your own. You have not been anywhere or met anyone.
 
 ## Writing

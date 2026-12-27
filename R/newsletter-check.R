@@ -82,25 +82,48 @@ newsletter_prose <- function(text) {
 
 # The text of each paragraph, heading, and list item, as the page will show it. A
 # line that only wraps isn't a new paragraph.
-newsletter_paragraphs <- function(text) {
+newsletter_paragraphs <- function(
+  text,
+  nodes = "//paragraph | //heading | //code_block | //html_block"
+) {
   page <- newsletter_tree(text)
   breaks <- xml2::xml_find_all(page, "//softbreak | //linebreak")
   xml2::xml_text(breaks) <- " "
-  xml2::xml_text(xml2::xml_find_all(
-    page,
-    "//paragraph | //heading | //code_block | //html_block"
-  ))
+  xml2::xml_text(xml2::xml_find_all(page, nodes))
 }
 
+# A quotation never runs over a paragraph, so one stray mark can't pair up with
+# the next one down the page. One that isn't closed runs to the end.
+newsletter_quote_pattern <- "\u201c[^\u201d]+\u201d?|\"[^\"]+\"?"
+
+# Any other kind of quotation mark. A single one also stands for what is left
+# out of a word, so it has to open before a word and close after one.
+newsletter_odd_quote_pattern <- paste0(
+  "(?is)[\u00ab\u00bb\u201e\u201a\u2039\u203a].*|",
+  "(?<![^\\s(\\[{\u2013\u2014-])['\u2018\u2019]",
+  "(?!(?:\\d\\ds?|n|em|til|tis|twas|cause|round|bout)\\b)",
+  "\\S(?:.*?\\S)?['\u2019](?![\\p{L}\\p{N}])"
+)
+
 newsletter_quote_problems <- function(prose, stories) {
-  # A quotation never runs over a paragraph, so one stray mark can't pair up
-  # with the next one down the page. One that isn't closed runs to the end.
+  found <- function(paragraphs, pattern) {
+    unlist(regmatches(paragraphs, gregexpr(pattern, paragraphs, perl = TRUE)))
+  }
   paragraphs <- newsletter_paragraphs(prose)
-  quotes <- unlist(regmatches(
-    paragraphs,
-    gregexpr("\u201c[^\u201d]+|\"[^\"]+\"?", paragraphs)
+  quotes <- c(
+    found(paragraphs, newsletter_quote_pattern),
+    newsletter_paragraphs(
+      prose,
+      "//block_quote//*[self::paragraph or self::heading or self::code_block]"
+    )
+  )
+  # American style puts a comma or a period inside the closing mark.
+  quotes <- unique(gsub(
+    "^[\u201c\"]|[\\s.,;:!?\u201d\"]+$",
+    "",
+    quotes,
+    perl = TRUE
   ))
-  quotes <- unique(gsub("^[\u201c\"]|\"$", "", quotes))
   sources <- paste(
     vapply(stories, \(story) paste(story$title, story$text), ""),
     collapse = " | "
@@ -108,20 +131,29 @@ newsletter_quote_problems <- function(prose, stories) {
   folded <- evidence_fold(sources)
   copied <- vapply(
     quotes,
-    function(quote) {
-      # American style puts a comma or a period inside the closing mark.
-      words <- sub("[\\s.,;:!?]+$", "", quote, perl = TRUE)
-      !is.null(evidence_location(words, sources, folded))
-    },
+    \(quote) !is.null(evidence_location(quote, sources, folded)),
     logical(1)
   )
-  if (!all(copied)) {
-    paste0(
-      "These words have quotation marks but aren't in any story exactly: ",
-      paste0("\u201c", quotes[!copied], "\u201d", collapse = ", "),
-      ". Copy the exact words, or drop the marks."
-    )
-  }
+  odd <- found(
+    gsub(newsletter_quote_pattern, " ", paragraphs, perl = TRUE),
+    newsletter_odd_quote_pattern
+  )
+  c(
+    if (!all(copied)) {
+      paste0(
+        "These words are quoted but aren't in any story exactly: ",
+        paste0("\u201c", quotes[!copied], "\u201d", collapse = ", "),
+        ". Copy the exact words, or don't quote them."
+      )
+    },
+    if (length(odd)) {
+      paste0(
+        "These quotations need double quotation marks: ",
+        paste(odd, collapse = ", "),
+        "."
+      )
+    }
+  )
 }
 
 newsletter_number_problems <- function(prose, cited) {

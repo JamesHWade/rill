@@ -20,7 +20,7 @@
     Code
       problems("# Goats\n\nA [goat](S1) had “a great year”.")
     Output
-      [1] "These words have quotation marks but aren't in any story exactly: “a great year”. Copy the exact words, or drop the marks."
+      [1] "These words are quoted but aren't in any story exactly: “a great year”. Copy the exact words, or don't quote them."
 
 # the editor hears about odd numbers and machine tells
 

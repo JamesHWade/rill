@@ -3209,7 +3209,7 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "R/newsletter-check.R": {
-      "checksum": "fd062fd6583322b2dec4b7f127f9eb36"
+      "checksum": "a5bf83e68fe5949344f2ebd1d681442e"
     },
     "R/newsletter-writer.R": {
       "checksum": "367770729b6cc11e7a74ff34b0ad883a"
@@ -3230,7 +3230,7 @@
       "checksum": "8abc89ba65be25767dc0bf977a1e4604"
     },
     "inst/newsletter/house.md": {
-      "checksum": "5204bbc48df3839f36bb66df02a74cdf"
+      "checksum": "ae5ec4043b98a6fa768e5cf7ecc739fc"
     },
     "inst/newsletter/johngreen.md": {
       "checksum": "6c47f8a2fc4c260d29d5a8c30b68dedb"
