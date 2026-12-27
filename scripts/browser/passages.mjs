@@ -40,7 +40,7 @@ async function passages(width) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
   await quiet(page);
-  if (touch) await page.evaluate(() => window.rillOpenQueue());
+  await page.evaluate(() => window.rillOpenQueue());
   await page.locator('.story-card').first().click();
   await page.locator('#reader-document p').first().waitFor();
   await quiet(page);

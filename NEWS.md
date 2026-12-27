@@ -1,5 +1,9 @@
 # rill 0.0.0.9000
 
+* Orientation has a new page. Each pick shows its whole passage on a marker, with Rill's note beside it, and a stream runs past them to your other unread topics. The page takes the full width and the unread list folds away until you choose **Browse all unread** or a view. There are new pages for when Rill is looking, when you've finished, when nothing stands out, and when an update fails (#118).
+
+* Orientation can be turned on from the page itself, which says what goes to the model provider and what stays in Rill. **Not now** hides the offer on that device (#118).
+
 * Orientation keeps the picks you finish on the page. Read ones open again, **Undo** takes back **Not for me**, and the question at the top no longer changes as you go (#118).
 
 * Orientation asks at the end of each pick whether you want **More like this** or **Less like this**, and lets you mark a note as **Not useful**. One tap saves it, **Undo** takes it back, and the next update uses your recent choices as a hint. The page says which provider will see them (#118).

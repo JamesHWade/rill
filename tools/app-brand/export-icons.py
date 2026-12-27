@@ -11,3 +11,7 @@ for name, size in [('mark', 512), ('reading', 600)]:
         touch = Image.new('RGBA', (180, 180), '#DEECEB')
         touch.alpha_composite(source.resize((180, 180), Image.Resampling.LANCZOS))
         touch.convert('RGB').save(out / 'apple-touch-icon.png', optimize=True)
+
+# The choosing otter isn't square.
+choosing = Image.open(root / 'tools/app-brand/otter-choosing-source.png').convert('RGBA')
+choosing.resize((524, 544), Image.Resampling.LANCZOS).save(out / 'rill-otter-choosing.png', optimize=True)

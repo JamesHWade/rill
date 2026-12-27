@@ -48,6 +48,7 @@
   --current: #4a9d98;
   --stone: #f4eedc;
   --stone-ink: #0f2e30;
+  --glint: rgba(255, 255, 255, 0.85);
   --shadow: 0 16px 40px rgba(36, 57, 54, 0.12);
   --ui-font: "Atkinson Hyperlegible", Aptos, "Segoe UI", sans-serif;
   --reading-font: Literata, Georgia, serif;
@@ -121,6 +122,7 @@
   --current: #4f9b93;
   --stone: #37392f;
   --stone-ink: #c9c1ab;
+  --glint: rgba(214, 240, 234, 0.35);
   --notice-background: #2b3329;
   --notice-ink: #f2e7d8;
   --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
@@ -598,6 +600,20 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   color: var(--green-deep);
   background: var(--sidebar-active);
   font-weight: 700;
+}
+
+/* On Orientation, the Library marks Orientation and not a view of the queue
+   that isn't showing. */
+.on-orientation .library-views > .feed-link {
+  color: var(--green-deep);
+  background: var(--sidebar-active);
+  font-weight: 700;
+}
+
+.on-orientation .library-views .radio label:has(input:checked) {
+  color: inherit;
+  background: transparent;
+  font-weight: inherit;
 }
 
 .library-views .radio label:has(input:focus-visible) {
@@ -2631,201 +2647,385 @@ div.story-list.shiny-html-output {
 
 .orientation-canvas {
   box-sizing: border-box;
+  position: relative;
+  max-width: 62rem;
   min-height: 100%;
-  padding: clamp(1.75rem, 5cqi, 3rem) var(--gutter) 4rem;
-}
-
-.orientation-canvas > * {
-  max-width: 47rem;
   margin-inline: auto;
+  padding: clamp(1.75rem, 5cqi, 3.25rem) clamp(1rem, 4cqi, 2.5rem) 5rem;
 }
 
-.orientation-canvas h1 {
-  margin: 4px 0 0;
-  font-family: var(--reading-font);
-  font-size: clamp(1.625rem, 4.4cqi, 2.125rem);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.18;
-  text-wrap: balance;
-}
-
-.orientation-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
-.orientation-meta > * {
+.orientation-canvas :is(h1, h2, p, ul, blockquote) {
   margin: 0;
 }
 
+.orientation-canvas h1 {
+  font-family: var(--reading-font);
+  font-size: clamp(1.875rem, 5.2cqi, 3.125rem);
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.orientation-lede,
 .orientation-evaluated,
 .orientation-destination {
   color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.45;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 
-.orientation-evaluated summary {
+.orientation-evaluated summary,
+.orientation-evidence summary {
   width: fit-content;
   cursor: pointer;
 }
 
 .orientation-evaluated p {
-  max-width: 24rem;
-  margin: 5px 0 0;
+  margin-top: 5px;
 }
 
-.orientation-browse {
-  display: inline-flex;
-  width: fit-content;
-  min-height: 2rem;
+.orientation-actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--green-deep);
-  background: transparent;
-  font-size: 0.8125rem;
+  gap: 6px 10px;
+}
+
+.orientation-actions .btn,
+.orientation-rest .btn {
+  min-height: 2.5rem;
+  padding-inline: 1.125rem;
   font-weight: 700;
 }
 
-.orientation-browse:is(:hover, :focus-visible) {
+.orientation-canvas .btn-outline-secondary {
   border-color: var(--green);
+  color: var(--green-deep);
+  background: transparent;
+}
+
+.orientation-canvas .btn-outline-secondary:is(:hover, :focus-visible) {
   background: var(--green-soft);
 }
 
-.orientation-status {
-  margin-top: 1.25rem;
-  color: var(--reader-copy);
-  font-family: var(--reading-font);
-  font-size: 1.0625rem;
-  line-height: 1.55;
+.orientation-quiet-button {
+  min-height: 2.5rem;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.9375rem;
+}
+
+.orientation-quiet-button:is(:hover, :focus-visible) {
+  color: var(--green-deep);
+  background: var(--hover);
+}
+
+:is(
+    .orientation-browse,
+    .orientation-start,
+    .orientation-restore,
+    .orientation-text-button
+  ) {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  color: var(--green-deep);
+  background: none;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+:is(
+    .orientation-browse,
+    .orientation-start,
+    .orientation-restore,
+    .orientation-text-button
+  ):hover {
+  text-decoration-color: currentcolor;
 }
 
 .orientation-status :is(p, pre) {
   max-width: 100%;
-  margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
 .orientation-status details {
-  margin-top: 8px;
+  margin-top: 6px;
+  font-size: 0.875rem;
 }
 
-.orientation-picks {
-  margin-top: 1.25rem;
-  border-top: 1px solid var(--line);
+.orientation-notice {
+  display: flex;
+  max-width: 46rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 auto 2rem;
+  padding: 12px 16px;
+  border-radius: 10px;
+  color: var(--reader-copy);
+  background: var(--green-soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
+
+.orientation-notice > div {
+  min-width: min(16rem, 100%);
+  flex: 1;
+}
+
+/* The stream -------------------------------------------------------------- */
+
+/* The water keeps to the first column and the words to the second. */
+.stream {
+  --bed: clamp(3.25rem, 19cqi, 11.5rem);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--bed) minmax(0, 1fr);
+  column-gap: clamp(0.875rem, 3cqi, 2rem);
+}
+
+.stream > * {
+  grid-column: 2;
+}
+
+.stream > :is(.river, .stream-otter) {
+  grid-column: auto;
+}
+
+.river {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.river .fork {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.river .fork.is-bank {
+  stroke: var(--bank);
+}
+
+.river .fork.is-water {
+  stroke: var(--water);
+}
+
+.river .bed.is-bank {
+  fill: var(--bank);
+}
+
+.river .bed.is-water {
+  fill: var(--water);
+}
+
+.river .bed.is-filled {
+  fill: var(--current);
+}
+
+.river .trunk {
+  fill: none;
+}
+
+.river .so-far {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+}
+
+.stone {
+  position: absolute;
+  z-index: 1;
+  width: max(1.625rem, calc(var(--bed, 8rem) * 0.26));
+  transform: translate(-50%, -50%);
+}
+
+.stone svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.stone .rock {
+  fill: var(--stone);
+  stroke: var(--stone-ink);
+  stroke-width: 2.4;
+}
+
+.stone :is(.fleck, .tick) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stone .fleck {
+  stroke: var(--stone-ink);
+  stroke-width: 1.6;
+  opacity: 0.5;
+}
+
+.stone .tick {
+  display: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+}
+
+.stone.is-read .rock {
+  fill: var(--current);
+}
+
+.stone.is-read .tick {
+  display: block;
+}
+
+/* The otter covers the stone it has reached, and a pick the Reader passed on
+   has none. */
+.stone.is-read .fleck,
+.is-next .stone,
+.stone.is-dismissed {
+  display: none;
+}
+
+.stream-otter {
+  position: absolute;
+  z-index: 2;
+  width: clamp(4rem, calc(var(--bed) * 0.8), 9rem);
+  height: auto;
+  transform: translate(-50%, -52%);
+}
+
+/* Measured before the first paint. Nothing sits at the corner meanwhile. */
+.stream:not(.is-drawn) :is(.stone, .stream-otter) {
+  visibility: hidden;
+}
+
+.stream-spring {
+  padding-bottom: clamp(2rem, 6cqi, 3.5rem);
+}
+
+.stream-spring h1 {
+  max-width: 20ch;
+  margin-bottom: 0.875rem;
+}
+
+/* A pick ------------------------------------------------------------------ */
 
 .orientation-step {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px 16px;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.orientation-step-body {
-  min-width: 0;
+  max-width: 41rem;
+  padding-bottom: clamp(2.5rem, 7cqi, 4rem);
 }
 
 .orientation-source {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  margin: 0 0 3px;
+  align-items: center;
+  gap: 4px 8px;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+}
+
+.orientation-source b {
+  color: var(--ink);
+}
+
+.orientation-step h2 {
+  margin: 4px 0 12px;
+  font-family: var(--reading-font);
+  font-size: clamp(1.375rem, 3.2cqi, 1.75rem);
+  line-height: 1.22;
 }
 
 .orientation-read {
-  display: block;
-  width: 100%;
   padding: 0;
   border: 0;
   color: var(--ink);
   background: transparent;
-  font-family: var(--reading-font);
-  font-size: 1.1875rem;
-  font-weight: 500;
-  line-height: 1.3;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: inherit;
   text-align: left;
   text-wrap: balance;
 }
 
-:is(.orientation-read, .orientation-theme-name):is(:hover, :focus-visible) {
+:is(.orientation-read, .orientation-theme-name):hover {
   color: var(--green-deep);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 
-.orientation-interpretation {
-  margin: 5px 0 0;
+/* The source speaks in the reading face, on a marker. Rill speaks in its own
+   face, beside the otter. */
+.orientation-passage {
+  padding: 0;
+  border: 0;
+  color: var(--reader-copy);
+  font-family: var(--reading-font);
+  font-size: clamp(1.0625rem, 2.3cqi, 1.1875rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.orientation-passage mark {
+  padding: 0.08em 0.18em;
+  margin-inline: -0.18em;
+  color: inherit;
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 55% / 100%
+    84%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.orientation-passage.is-shortened::after {
+  content: " \2026";
+}
+
+.orientation-start {
+  margin-top: 6px;
+  font-size: 0.875rem;
+}
+
+.orientation-note {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  margin: 1.125rem 0 1rem;
   color: var(--reader-copy);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
 
-.orientation-interpretation-label {
-  margin-right: 6px;
+.orientation-note-mark img {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+
+.orientation-note-label {
   color: var(--green);
   font-size: 0.8125rem;
   font-weight: 700;
 }
 
 .orientation-why {
-  margin: 6px 0 0;
-  color: var(--warning);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-.orientation-why strong {
-  color: var(--muted);
-}
-
-.orientation-evidence-lead,
-.orientation-evidence blockquote {
-  margin: 10px 0 0;
-  padding: 2px 0 2px 14px;
-  border-left: 2px solid var(--quote-border);
-  color: var(--quote-copy);
-  font-family: var(--reading-font);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-
-.orientation-evidence-lead.is-truncated::after {
-  content: "\2026";
-}
-
-.orientation-start {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0.375rem 0 0.75rem;
-  padding: 0;
-  border: 0;
-  color: var(--green-deep);
-  background: none;
-  font-size: 0.875rem;
-  text-decoration: underline;
-  text-decoration-color: var(--link-underline);
-  text-underline-offset: 3px;
-}
-
-.orientation-start:hover {
-  text-decoration-color: currentcolor;
+  color: var(--ink);
 }
 
 .orientation-evidence {
@@ -2835,10 +3035,11 @@ div.story-list.shiny-html-output {
   line-height: 1.5;
 }
 
-.orientation-evidence summary {
-  width: fit-content;
-  color: var(--green-deep);
-  cursor: pointer;
+.orientation-evidence blockquote {
+  margin-top: 8px;
+  color: var(--quote-copy);
+  font-family: var(--reading-font);
+  font-size: 0.9375rem;
 }
 
 .orientation-evidence-metadata {
@@ -2866,107 +3067,85 @@ div.story-list.shiny-html-output {
   font-size: 0.75rem;
 }
 
-.orientation-dismiss {
-  display: inline-flex;
-  min-height: 2rem;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--muted);
-  background: transparent;
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
-
-.orientation-dismiss:is(:hover, :focus-visible) {
-  color: var(--danger);
-  background: var(--hover);
-}
-
 .orientation-step.is-finished {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 16px;
-  padding: 0.625rem 0;
+  padding-bottom: 2.25rem;
 }
 
-.orientation-step-state {
-  grid-column: 1;
+.orientation-step.is-finished h2 {
+  margin: 2px 0 0;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 1.1875rem;
 }
 
 .orientation-step.is-finished :is(.orientation-read, .orientation-step-title) {
-  grid-column: 1;
-  color: var(--muted);
-  font-family: var(--reading-font);
-  font-size: 1rem;
-  font-weight: 400;
-  line-height: 1.35;
-}
-
-.orientation-restore {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  min-height: 2rem;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--green-deep);
-  background: transparent;
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-.orientation-restore:is(:hover, :focus-visible) {
-  background: var(--green-soft);
-}
-
-.orientation-finish {
-  margin-top: 1.25rem;
-  color: var(--reader-copy);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-
-.orientation-finish p {
-  margin: 0 0 10px;
-}
-
-.orientation-themes {
-  margin-top: 1.75rem;
-}
-
-.orientation-themes h2 {
-  margin: 0 0 3px;
-  font-family: var(--reading-font);
-  font-size: 1.1875rem;
+  color: inherit;
   font-weight: 500;
 }
 
+.orientation-restore {
+  font-size: 0.875rem;
+}
+
+/* Everything else --------------------------------------------------------- */
+
+.orientation-themes h2 {
+  font-family: var(--reading-font);
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
 .orientation-themes-note {
-  margin: 0 0 8px;
+  margin: 2px 0 1rem !important;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
 }
 
 .orientation-theme {
+  --pool-size: calc(1.5rem + var(--pool, 1) * 0.375rem);
+
+  position: relative;
   display: grid;
-  grid-template-columns: 2.5ch minmax(0, 1fr);
-  align-items: baseline;
-  gap: 1px 12px;
-  padding: 9px 0;
-  border-top: 1px solid var(--line);
+  max-width: 41rem;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  column-gap: 1rem;
+  padding: 0.625rem 0 0.75rem;
 }
 
-.orientation-theme-count {
-  color: var(--green);
+.orientation-theme > * {
+  grid-column: 2;
+}
+
+.orientation-theme > .orientation-theme-count {
+  position: absolute;
+  top: 0.8125rem;
+  left: 50%;
+  grid-column: 1 / 2;
+  display: grid;
+  width: var(--pool-size);
+  height: calc(var(--pool-size) * 0.88);
+  place-items: center;
+  border-radius: 50%;
+  color: var(--green-deep);
+  background: var(--water);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  text-align: right;
+  transform: translate(-50%, -50%);
+}
+
+/* In the stream, a topic's pool sits in the water's column. */
+.stream .orientation-theme {
+  --pool-size: calc(1.5rem + var(--pool, 1) * 0.5625rem);
+
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stream .orientation-theme > * {
+  grid-column: 1;
+}
+
+.stream .orientation-theme > .orientation-theme-count {
+  left: calc(-1 * clamp(0.875rem, 3cqi, 2rem) - var(--pool-size) / 2 + 4px);
 }
 
 .orientation-theme-name {
@@ -2975,81 +3154,332 @@ div.story-list.shiny-html-output {
   border: 0;
   color: var(--ink);
   background: transparent;
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   text-align: left;
 }
 
-.orientation-theme-note,
-.orientation-theme-sources {
-  grid-column: 2;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
+.orientation-theme-note {
+  color: var(--reader-copy);
+  font-size: 0.9375rem;
   line-height: 1.45;
 }
 
 .orientation-theme-sources {
-  font-size: 0.8125rem;
-}
-
-.orientation-totals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  margin-top: 1rem;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.orientation-totals-link {
+.orientation-totals {
+  display: flex;
+  max-width: 41rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.orientation-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.orientation-foot p {
+  max-width: 41rem;
+}
+
+.orientation-foot .orientation-destination {
+  font-size: inherit;
+}
+
+.orientation-foot .btn {
   padding: 0;
   border: 0;
   color: var(--green-deep);
-  background: transparent;
+  font-size: 0.875rem;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+.orientation-foot .btn:is(:hover, :focus-visible) {
+  background: transparent;
+  text-decoration-color: currentcolor;
+}
+
+/* Finished and quiet ------------------------------------------------------ */
+
+.orientation-rest {
+  display: grid;
+  max-width: 40rem;
+  justify-items: center;
+  gap: 0.5rem;
+  margin: 0 auto 2.25rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.orientation-rest .btn {
+  margin-top: 0.5rem;
+}
+
+.orientation-rest ~ :is(.orientation-finished, .orientation-themes, .orientation-totals, .orientation-foot) {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+.orientation-finished {
+  margin-bottom: 1.75rem;
+}
+
+.orientation-finished .orientation-step {
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.orientation-finished .stone {
+  display: none;
+}
+
+.lagoon {
+  position: relative;
+  display: grid;
+  width: min(28rem, 100%);
+  aspect-ratio: 30 / 17;
+  place-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.lagoon > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lagoon .bank {
+  fill: var(--bank);
+}
+
+.lagoon .pool {
+  fill: var(--water);
+}
+
+.lagoon .glint {
+  fill: none;
+  stroke: var(--glint);
+  stroke-dasharray: 34 120 14 90;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+
+.lagoon .stream-otter {
+  position: relative;
+  width: min(13rem, 48%);
+  transform: none;
+}
+
+.lagoon .stone {
+  top: 68%;
+  left: 13%;
+  width: 2.125rem;
+}
+
+.lagoon .stone:nth-of-type(2) {
+  top: 82%;
+  left: 84%;
+}
+
+.lagoon .stone:nth-of-type(3) {
+  top: 56%;
+  left: 90%;
 }
 
 .orientation-quiet {
   display: grid;
+  max-width: 34rem;
   align-content: center;
-}
-
-.orientation-quiet > * {
-  width: min(34rem, 100%);
+  justify-items: start;
+  gap: 0.75rem;
 }
 
 .orientation-quiet > .welcome-otter {
   width: clamp(120px, 24cqi, 170px);
   height: auto;
-  margin-bottom: 16px;
-  margin-inline-start: max(0px, (100% - 34rem) / 2);
-  object-fit: contain;
 }
 
-.orientation-quiet > .orientation-browse {
-  width: fit-content;
-  margin-top: 16px;
-  margin-inline-start: max(0px, (100% - 34rem) / 2);
+/* Turning it on ----------------------------------------------------------- */
+
+.orientation-invitation {
+  height: 100%;
 }
 
-.orientation-quiet > .orientation-evaluated {
-  margin-top: 12px;
+.orientation-invitation.is-declined > .orientation-invite,
+.orientation-invitation:not(.is-declined) > .orientation-quiet {
+  display: none;
+}
+
+.orientation-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 2rem clamp(1.5rem, 5cqi, 4rem);
+}
+
+.orientation-invite h1 {
+  max-width: 17ch;
+  margin-bottom: 0.75rem;
+}
+
+.orientation-invite-otter {
+  width: 100%;
+  height: auto;
+}
+
+.orientation-invite-lede {
+  max-width: 34rem;
+  color: var(--reader-copy);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.orientation-split {
+  display: grid;
+  max-width: 42rem;
+  grid-template-columns: 1.4fr 1fr;
+  margin: 1.5rem 0 1.125rem;
+  color: var(--reader-copy);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.orientation-split > section {
+  padding: 1rem 1.25rem;
+  border-radius: 0 12px 12px 0;
+  background: var(--bank);
+}
+
+.orientation-split > section:first-child {
+  border-radius: 12px 0 0 12px;
+  background: var(--water);
+}
+
+.orientation-split h2 {
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.orientation-split p + p {
+  margin-top: 0.625rem;
+}
+
+.orientation-invite-fine {
+  max-width: 42rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.orientation-invite .orientation-actions {
+  margin-top: 1.25rem;
+}
+
+/* Looking ----------------------------------------------------------------- */
+
+.is-looking .stream-spring {
+  padding-bottom: 0;
+}
+
+.is-looking .stream-spring .orientation-lede {
+  max-width: 34rem;
+}
+
+.orientation-drift {
+  height: 19rem;
+  margin: 1.75rem 0;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(transparent, #000 26%, #000 62%, transparent);
+  mask: linear-gradient(transparent, #000 26%, #000 62%, transparent);
+}
+
+.orientation-drift ul {
+  padding: 0;
+  list-style: none;
+}
+
+.orientation-drift li {
+  overflow: hidden;
+  padding: 5px 0;
+  color: var(--muted);
+  font-family: var(--reading-font);
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orientation-drift li:nth-child(3n + 1) {
+  padding-left: 1.25rem;
+}
+
+.orientation-drift li:nth-child(3n + 2) {
+  padding-left: 2.5rem;
+}
+
+@container reader (max-width: 46rem) {
+  .stream {
+    --bed: 3.25rem;
+    column-gap: 0.75rem;
+  }
+
+  .stream .orientation-theme {
+    --pool-size: calc(1.125rem + var(--pool, 1) * 0.3125rem);
+  }
+
+  .stream .orientation-theme > .orientation-theme-count {
+    left: calc(-0.75rem - var(--pool-size) / 2 + 2px);
+    font-size: 0.8125rem;
+  }
+
+  .orientation-canvas:has(> .stream) {
+    padding-left: 0.625rem;
+  }
+
+  .orientation-invite {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.5rem;
+  }
+
+  .orientation-invite-otter {
+    width: 6.5rem;
+  }
 }
 
 @container reader (max-width: 32rem) {
-  .orientation-step,
+  .orientation-split,
   .orientation-evidence-metadata {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .orientation-dismiss {
-    width: fit-content;
-    margin-left: -8px;
+  .orientation-split > section:first-child {
+    border-radius: 12px 12px 0 0;
+  }
+
+  .orientation-split > section {
+    border-radius: 0 0 12px 12px;
   }
 
   .orientation-evidence-metadata {
@@ -3394,8 +3824,13 @@ div.story-list.shiny-html-output {
       min(var(--_sidebar-width), 44%);
   }
 
+  .is-arriving .bslib-sidebar-layout,
+  .is-arriving .bslib-sidebar-layout > * {
+    transition: none !important;
+  }
+
   /* The queue is already in view, so the link to it would only repeat it. */
-  .app-shell:not(.queue-hidden) .orientation-meta .orientation-browse {
+  .app-shell:not(.queue-hidden) .orientation-browse {
     display: none;
   }
 
@@ -3653,11 +4088,13 @@ div.story-list.shiny-html-output {
   }
 
   .btn-prepare-today,
-  .orientation-meta .btn,
+  .orientation-canvas .btn,
   .orientation-browse,
-  .orientation-dismiss,
+  .orientation-quiet-button,
   .orientation-restore,
-  .orientation-totals-link,
+  .orientation-start,
+  .orientation-text-button,
+  .orientation-theme-name,
   .choice-option,
   .reader-feedback-actions .btn {
     min-height: 2.75rem;

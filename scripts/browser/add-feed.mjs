@@ -54,6 +54,7 @@ async function addFeed(width, height) {
   // Someone else on this server reads meanwhile.
   const other = await open(1440, 900);
   const started = Date.now();
+  await other.evaluate(() => window.rillOpenQueue());
   await other.locator('.story-card').nth(1).click();
   await other.locator('#reader-document').waitFor();
   assert.ok(Date.now() - started < 5000, 'Another session opens a story at once');

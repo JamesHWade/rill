@@ -32,7 +32,7 @@ for (const width of [390, 1440]) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${url}?questions=ask`);
   await quiet(page);
-  if (touch) await page.evaluate(() => window.rillOpenQueue());
+  await page.evaluate(() => window.rillOpenQueue());
   await page.locator('.story-card').first().click();
   await page.locator('#reader-document p').first().waitFor();
   await quiet(page);

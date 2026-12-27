@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "7190b46f6cbdcf9b7019f1b98611faf3"
+      "checksum": "30c3321d6ecd129deb7dd9d133ad8af9"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "9fa534e0c31811d46712a4d3009a9a66"
+      "checksum": "074a3b8547b2c7487da045a4f0bac910"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2996,13 +2996,13 @@
       "checksum": "c87d74053c2338cca926185e3ba685a4"
     },
     "R/server.R": {
-      "checksum": "aa33c52a25c0370ada8583fd14dcc1a6"
+      "checksum": "dde7abd9d44fa1fb4adb67f6d1f9adff"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "e61f8cb763bc921cf78f032112b01987"
+      "checksum": "9d3fbd4d1e84bc032000b524e546b01c"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -3056,7 +3056,7 @@
       "checksum": "7dc736a4712db88be1cd102e3d5383e3"
     },
     "R/server-orientation.R": {
-      "checksum": "15d217c448c1743624fba7b9bff9ed82"
+      "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
     },
     "R/ui-groups.R": {
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
@@ -3065,7 +3065,7 @@
       "checksum": "6ccc5fd4b0dcd7074d895c39c42c998d"
     },
     "R/ui-orientation.R": {
-      "checksum": "9915f0dae3f09cc452781bdaffdeb7c0"
+      "checksum": "17289ed4482588f1e00a56cd15f0ec1b"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
@@ -3152,7 +3152,7 @@
       "checksum": "34dafe7f443dc4afa5ad4754ac26f490"
     },
     "R/ui-data-destination.R": {
-      "checksum": "c9ba7a548e90111759a63f68808f6f1d"
+      "checksum": "8624472e181f94ee931f32a17f5eea42"
     },
     "inst/sql/022_data_destinations.sql": {
       "checksum": "e4604c9e5f22c7bd75a74c277ff299eb"
@@ -3201,6 +3201,12 @@
     },
     "R/orientation-ratings.R": {
       "checksum": "323cb4b3bc60b8f1b7a4f8df7cdfc346"
+    },
+    "inst/app/www/rill-otter-choosing.png": {
+      "checksum": "94755e4596d9657cb81a5ab2aee12863"
+    },
+    "inst/app/www/stream.js": {
+      "checksum": "f0521c8724c00763b7fa1f35b3bd66e5"
     }
   },
   "users": null

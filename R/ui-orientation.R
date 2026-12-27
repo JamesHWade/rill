@@ -73,6 +73,43 @@ orientation_destination_settings_ui <- function(state) {
   )
 }
 
+# What turning Orientation on means. The dialog and the page say the same thing.
+orientation_disclosure <- function(destination) {
+  list(
+    sent = paste0(
+      "Each time Orientation updates, Rill sends ",
+      destination$label,
+      " the text of up to ",
+      orientation_candidate_limit(),
+      " of your newest unread stories. That tells the provider which of those ",
+      "stories you haven't read."
+    ),
+    ratings = paste(
+      "If you ask for more or less like a pick, or mark a note as not",
+      "useful, later updates include that choice with the story's title or",
+      "the note. You can take a choice back."
+    ),
+    kept = paste(
+      "Rill doesn't send the rest of your Library, your reading history,",
+      "Reader Memory, or any credentials."
+    ),
+    outside = paste0(
+      destination$name,
+      " runs outside this Rill installation, so Rill can't control whether ",
+      "it keeps or trains on this text. Your agreement with ",
+      destination$name,
+      " does."
+    )
+  )
+}
+
+orientation_policy_link_ui <- function(destination) {
+  data_policy_link_ui(
+    destination,
+    "Read the provider's data policy (opens in a new tab)"
+  )
+}
+
 orientation_destination_confirmation_ui <- function(state) {
   destination <- state$destination
   if (!isTRUE(state$policy_ready) || is.na(destination$policy_url)) {
@@ -82,6 +119,7 @@ orientation_destination_confirmation_ui <- function(state) {
     )
   }
   title_id <- "orientation-confirmation-title"
+  disclosure <- orientation_disclosure(destination)
   modal <- shiny::modalDialog(
     title = shiny::tags$span(
       id = title_id,
@@ -89,44 +127,11 @@ orientation_destination_confirmation_ui <- function(state) {
     ),
     easyClose = TRUE,
     size = "m",
-    shiny::tags$p(
-      paste0(
-        "Each time Orientation updates, Rill sends ",
-        destination$label,
-        " the text of up to ",
-        orientation_candidate_limit(),
-        " of your newest unread stories."
-      )
-    ),
-    shiny::tags$p(
-      paste(
-        "That tells the provider which of those stories you haven't read.",
-        "Rill doesn't send the rest of your Library, your reading history,",
-        "Reader Memory, or any credentials."
-      )
-    ),
-    shiny::tags$p(
-      paste(
-        "If you ask for more or less like a pick, or mark a note as not",
-        "useful, later updates include that choice with the story's title or",
-        "the note. You can take a choice back."
-      )
-    ),
-    shiny::tags$p(
-      data_policy_link_ui(
-        destination,
-        "Read the provider's data policy (opens in a new tab)"
-      )
-    ),
-    shiny::tags$p(
-      paste0(
-        destination$name,
-        " runs outside this Rill installation, so Rill can't control whether ",
-        "it keeps or trains on this text. Your agreement with ",
-        destination$name,
-        " does."
-      )
-    ),
+    shiny::tags$p(disclosure$sent),
+    shiny::tags$p(disclosure$kept),
+    shiny::tags$p(disclosure$ratings),
+    shiny::tags$p(orientation_policy_link_ui(destination)),
+    shiny::tags$p(disclosure$outside),
     footer = shiny::tagList(
       shiny::modalButton("Not now"),
       shiny::actionButton(
@@ -143,6 +148,7 @@ orientation_destination_confirmation_ui <- function(state) {
   )$allTags()
 }
 
+# With a pick still open, the picks stay while Rill looks again.
 orientation_ui <- function(
   orientation,
   candidates,
@@ -151,169 +157,432 @@ orientation_ui <- function(
   failure = NULL,
   feedback_token = NULL,
   unread_total = NULL,
-  can_look_again = FALSE
+  can_look_again = FALSE,
+  destination = NULL
 ) {
   unread_total <- as.integer(
     unread_total %||% orientation_unread_total(candidates)
   )
-  if (is.null(orientation)) {
-    return(shiny::tags$section(
-      class = "orientation-canvas orientation-quiet",
-      rill_reading_otter("welcome-otter"),
-      shiny::tags$p(class = "eyebrow", "Orientation"),
-      shiny::tags$h1("Choose something worth reading"),
-      orientation_failure_ui(
-        if (preparing) {
-          "Checking your unread stories\u2026"
-        } else {
-          failure %||% "No picks yet."
-        }
-      ),
-      orientation_retry_button(failure, "retry_orientation"),
-      orientation_processing_ui(processing_note),
-      orientation_browse_button("Browse unread stories")
-    ))
-  }
-
   picks <- orientation$picks %||% list()
   open <- orientation_open_picks(picks)
+  if (preparing && !length(open)) {
+    return(orientation_looking_ui(candidates, processing_note))
+  }
+  if (is.null(orientation)) {
+    if (isTRUE(destination$needs_confirmation) && is.null(failure)) {
+      return(orientation_invitation_ui(
+        destination$destination,
+        processing_note
+      ))
+    }
+    return(orientation_empty_ui(failure, processing_note))
+  }
+
   themes <- orientation_live_themes(
     orientation$themes %||% list(),
     candidates,
     open
   )
+  basis <- orientation_evaluated_basis(
+    orientation,
+    orientation_boundary(candidates),
+    preparing
+  )
+  rest <- shiny::tagList(
+    orientation_themes_ui(themes, candidates),
+    orientation_totals_ui(orientation, candidates, unread_total, themes)
+  )
 
-  if (!length(picks)) {
-    return(shiny::tags$section(
-      id = if (length(themes)) "rill-orientation",
-      class = "orientation-canvas orientation-quiet",
-      rill_reading_otter("welcome-otter"),
-      shiny::tags$p(class = "eyebrow", "Orientation"),
-      shiny::tags$h1("No picks right now"),
+  shiny::tags$section(
+    id = if (length(picks) || length(themes)) "rill-orientation",
+    class = "orientation-canvas",
+    `aria-labelledby` = "orientation-title",
+    orientation_notice_ui(failure, kept = length(picks) > 0L),
+    if (length(open)) {
+      shiny::tags$div(
+        class = "stream",
+        `data-stream` = NA,
+        orientation_river_ui(),
+        shiny::tags$header(
+          class = "stream-spring",
+          shiny::tags$h1(id = "orientation-title", orientation$question),
+          basis
+        ),
+        orientation_picks_ui(picks, orientation),
+        shiny::tags$div(class = "stream-mouth", rest),
+        orientation_otter_ui()
+      )
+    } else {
+      shiny::tagList(
+        orientation_rest_ui(orientation, picks, basis, can_look_again),
+        if (length(picks)) {
+          shiny::tags$section(
+            class = "orientation-finished",
+            `aria-label` = "The picks you finished",
+            orientation_picks_ui(picks, orientation)
+          )
+        },
+        rest
+      )
+    },
+    orientation_foot_ui(
+      processing_note,
+      if (length(picks) || length(themes)) feedback_token
+    ),
+    if (length(open)) {
       shiny::tags$p(
-        class = "orientation-status",
+        class = "visually-hidden orientation-live-status",
         role = "status",
         `aria-live` = "polite",
         orientation$status
-      ),
-      orientation_evaluated_basis(
-        orientation,
-        orientation_boundary(candidates),
-        preparing
-      ),
-      orientation_failure_ui(failure),
-      orientation_retry_button(failure, "retry_orientation"),
-      orientation_processing_ui(processing_note),
-      if (can_look_again) orientation_look_again_button(preparing),
-      orientation_browse_button("Browse unread stories"),
-      orientation_themes_ui(themes, candidates),
-      if (length(themes) && store_scalar_string(feedback_token)) {
-        shiny::tags$div(
-          class = "orientation-meta",
-          feedback_action_button(
-            "rate_orientation",
-            "Rate this Orientation",
-            feedback_token
-          )
-        )
-      },
-      orientation_totals_ui(
-        unread_total,
-        picked = 0L,
-        themes = themes,
-        evaluated = length(candidates)
       )
-    ))
-  }
+    }
+  )
+}
 
+orientation_empty_ui <- function(failure = NULL, processing_note = NULL) {
   shiny::tags$section(
-    id = "rill-orientation",
-    class = "orientation-canvas",
+    class = "orientation-canvas orientation-quiet",
     `aria-labelledby` = "orientation-title",
-    shiny::tags$p(
-      class = "visually-hidden orientation-live-status",
-      role = "status",
-      `aria-live` = "polite",
-      orientation$status
-    ),
-    shiny::tags$header(
-      class = "orientation-header",
-      shiny::tags$p(
-        class = "eyebrow",
-        "Orientation"
-      ),
-      shiny::tags$h1(
-        id = "orientation-title",
-        orientation$question
+    rill_reading_otter("welcome-otter"),
+    shiny::tags$h1(id = "orientation-title", "Choose something worth reading"),
+    orientation_failure_ui(failure %||% "No picks yet."),
+    orientation_retry_button(failure, "retry_orientation"),
+    orientation_processing_ui(processing_note),
+    orientation_browse_button()
+  )
+}
+
+# The Reader decides here, with everything the dialog says in view. "Not now"
+# is remembered on this device, and shows the plain page instead.
+orientation_invitation_ui <- function(destination, processing_note = NULL) {
+  disclosure <- orientation_disclosure(destination)
+  shiny::tags$div(
+    class = "orientation-invitation",
+    `data-destination` = destination$id,
+    shiny::tags$section(
+      class = "orientation-canvas orientation-invite",
+      `aria-labelledby` = "orientation-invite-title",
+      shiny::tags$img(
+        class = "orientation-invite-otter",
+        src = "rill-assets/rill-otter-choosing.png",
+        alt = "",
+        width = 524,
+        height = 544
       ),
       shiny::tags$div(
-        class = "orientation-meta",
-        orientation_evaluated_basis(
-          orientation,
-          orientation_boundary(candidates),
-          preparing
+        shiny::tags$h1(
+          id = "orientation-invite-title",
+          "Let Rill suggest what to read next"
         ),
-        orientation_failure_ui(failure),
-        orientation_retry_button(failure, "retry_orientation"),
-        orientation_processing_ui(processing_note),
-        orientation_browse_button("Browse unread stories"),
-        if (store_scalar_string(feedback_token)) {
-          feedback_action_button(
-            "rate_orientation",
-            "Rate this Orientation",
-            feedback_token
+        shiny::tags$p(
+          class = "orientation-invite-lede",
+          paste(
+            "Rill looks through your newest unread stories, picks up to three,",
+            "and shows you the passage behind each one. You decide what's",
+            "worth your time."
           )
-        }
+        ),
+        shiny::tags$div(
+          class = "orientation-split",
+          shiny::tags$section(
+            shiny::tags$h2(paste("Goes to", destination$name)),
+            shiny::tags$p(disclosure$sent),
+            shiny::tags$p(disclosure$ratings),
+            data_destination_endpoint_ui(destination)
+          ),
+          shiny::tags$section(
+            shiny::tags$h2("Stays in Rill"),
+            shiny::tags$p(disclosure$kept)
+          )
+        ),
+        shiny::tags$p(
+          class = "orientation-invite-fine",
+          disclosure$outside,
+          " ",
+          orientation_policy_link_ui(destination)
+        ),
+        shiny::tags$div(
+          class = "orientation-actions",
+          shiny::tags$button(
+            type = "button",
+            class = "btn btn-primary",
+            onclick = "rillTurnOnOrientation(this)",
+            paste("Turn on with", destination$name)
+          ),
+          shiny::tags$button(
+            type = "button",
+            class = "orientation-quiet-button",
+            onclick = "rillDeclineOrientation()",
+            "Not now"
+          )
+        )
       )
     ),
-    shiny::tags$div(
-      class = "orientation-picks",
-      lapply(seq_along(picks), function(index) {
-        pick <- picks[[index]]
-        if (identical(pick$state, "open")) {
-          orientation_card_ui(pick, index, orientation)
-        } else {
-          orientation_finished_pick_ui(pick, index, orientation)
-        }
-      })
-    ),
-    if (!length(open)) {
-      orientation_finish_ui(can_look_again, preparing)
-    },
-    orientation_themes_ui(themes, candidates),
-    orientation_totals_ui(
-      unread_total,
-      picked = length(open),
-      themes = themes,
-      evaluated = length(candidates)
+    htmltools::tagAppendChildren(
+      orientation_empty_ui(processing_note = processing_note),
+      shiny::tags$button(
+        type = "button",
+        class = "orientation-text-button",
+        onclick = "rillInviteOrientation()",
+        "See what Orientation does"
+      )
     )
   )
 }
 
-orientation_look_again_button <- function(preparing = FALSE) {
-  shiny::actionButton(
-    "look_again",
-    if (preparing) "Looking\u2026" else "Look again",
-    class = "btn-outline-secondary",
-    disabled = preparing
+orientation_looking_ui <- function(candidates, processing_note = NULL) {
+  count <- length(candidates)
+  titles <- vapply(
+    candidates,
+    \(candidate) {
+      as.character(candidate$document$title %||% candidate$entry$title %||% "")
+    },
+    character(1)
+  )
+  titles <- titles[!is.na(titles) & nzchar(titles)]
+  shiny::tags$section(
+    id = "rill-orientation",
+    class = "orientation-canvas is-looking",
+    `aria-labelledby` = "orientation-title",
+    shiny::tags$div(
+      class = "stream",
+      `data-stream` = NA,
+      orientation_river_ui(),
+      shiny::tags$header(
+        class = "stream-spring",
+        role = "status",
+        shiny::tags$h1(
+          id = "orientation-title",
+          paste(
+            "Looking through",
+            count,
+            if (count == 1L) "unread story" else "unread stories"
+          )
+        ),
+        shiny::tags$p(
+          class = "orientation-lede",
+          paste(
+            "This can take up to five minutes. Read something else, and the",
+            "picks will be here when you're back."
+          )
+        )
+      ),
+      shiny::tags$div(
+        class = "orientation-drift",
+        `aria-hidden` = "true",
+        # The second copy lets the list go round without a gap.
+        lapply(1:2, \(copy) shiny::tags$ul(lapply(titles, shiny::tags$li)))
+      ),
+      shiny::tags$div(
+        class = "stream-mouth orientation-actions",
+        orientation_browse_button(),
+        orientation_processing_ui(processing_note)
+      ),
+      orientation_otter_ui()
+    )
   )
 }
 
-orientation_finish_ui <- function(can_look_again, preparing = FALSE) {
-  shiny::tags$div(
-    class = "orientation-finish",
-    shiny::tags$p(shiny::tags$strong(orientation_progress(list()))),
+# Nothing left to choose: the Reader finished the picks, or there were none.
+orientation_rest_ui <- function(
+  orientation,
+  picks,
+  basis,
+  can_look_again = FALSE
+) {
+  read <- sum(vapply(picks, \(pick) identical(pick$state, "read"), logical(1)))
+  shiny::tags$header(
+    class = "orientation-rest",
+    orientation_lagoon_ui(picks),
+    shiny::tags$h1(
+      id = "orientation-title",
+      if (!length(picks)) {
+        "Nothing stands out"
+      } else if (!read && length(picks) > 1L) {
+        "None of those, then"
+      } else {
+        "That's all for now"
+      }
+    ),
+    shiny::tags$p(
+      class = "orientation-lede",
+      role = "status",
+      `aria-live` = "polite",
+      if (length(picks)) {
+        orientation_finished_sentence(read, length(picks))
+      } else {
+        orientation$status
+      }
+    ),
+    if (!length(picks)) basis,
     if (can_look_again) {
       shiny::tagList(
-        shiny::tags$p(paste(
-          "Rill picks again after",
-          orientation_arrival_limit(),
-          "new stories arrive, or when you ask."
-        )),
-        orientation_look_again_button(preparing)
+        shiny::tags$p(
+          class = "orientation-lede",
+          paste(
+            "Rill looks again after",
+            orientation_arrival_limit(),
+            "new stories arrive, or when you ask."
+          )
+        ),
+        shiny::actionButton(
+          "look_again",
+          "Look again",
+          class = "btn-outline-secondary"
+        )
       )
     }
   )
+}
+
+orientation_finished_sentence <- function(read, total) {
+  words <- c("one", "two", "three")
+  all <- c("it", "both", "all three")[[total]]
+  if (read == total) {
+    return(paste0("You read ", all, "."))
+  }
+  if (!read) {
+    return(paste0("You passed on ", all, "."))
+  }
+  paste0(
+    "You read ",
+    words[[read]],
+    " and passed on ",
+    words[[total - read]],
+    "."
+  )
+}
+
+orientation_notice_ui <- function(failure, kept = FALSE) {
+  if (is.null(failure)) {
+    return(NULL)
+  }
+  shiny::tags$div(
+    class = "orientation-notice",
+    shiny::tags$div(
+      orientation_failure_ui(failure),
+      if (kept) shiny::tags$p("These are the picks from last time.")
+    ),
+    orientation_retry_button(failure, "retry_orientation")
+  )
+}
+
+orientation_foot_ui <- function(processing_note, feedback_token = NULL) {
+  shiny::tags$footer(
+    class = "orientation-foot",
+    shiny::tags$p(
+      paste(
+        "Passages are quoted from the stories. The notes and topics are Rill's",
+        "interpretation."
+      ),
+      orientation_processing_ui(processing_note)
+    ),
+    if (store_scalar_string(feedback_token)) {
+      feedback_action_button(
+        "rate_orientation",
+        "Rate this Orientation",
+        feedback_token
+      )
+    }
+  )
+}
+
+# The picture ---------------------------------------------------------------
+
+# Rill draws the page as a stream: a stone for each pick, and a fork for each
+# topic. stream.js measures the page, then draws the water and places the
+# stones. None of it carries meaning that the text doesn't.
+orientation_river_ui <- function() {
+  shiny::tags$svg(class = "river", `aria-hidden` = "true")
+}
+
+orientation_otter_ui <- function() {
+  rill_reading_otter("stream-otter")
+}
+
+orientation_stone_ui <- function(index, state = "open") {
+  rocks <- c(
+    "M5 17C4 9 12 4 21 4s17 5 16 13-8 12-18 12S6 25 5 17Z",
+    "M4 18C4 11 9 6 18 5s19 3 19 11-6 13-17 13S4 25 4 18Z",
+    "M6 15C8 7 15 3 24 5s14 8 12 15-10 10-18 9S4 22 6 15Z"
+  )
+  shiny::tags$span(
+    class = paste0("stone is-", state),
+    `aria-hidden` = "true",
+    shiny::tags$svg(
+      viewBox = "0 0 42 34",
+      shiny::tags$path(
+        class = "rock",
+        d = rocks[[(index - 1L) %% length(rocks) + 1L]]
+      ),
+      shiny::tags$path(class = "fleck", d = "M13 13q4-3 8-2M25 22q4 0 6-3"),
+      shiny::tags$path(class = "tick", d = "M14 17l5 5 9-10")
+    )
+  )
+}
+
+# Still water, with a stone for each story the Reader read.
+orientation_lagoon_ui <- function(picks) {
+  shiny::tags$div(
+    class = "lagoon",
+    `aria-hidden` = "true",
+    shiny::tags$svg(
+      viewBox = "0 0 300 170",
+      shiny::tags$ellipse(
+        class = "bank",
+        cx = 150,
+        cy = 104,
+        rx = 146,
+        ry = 60
+      ),
+      shiny::tags$ellipse(
+        class = "pool",
+        cx = 150,
+        cy = 104,
+        rx = 118,
+        ry = 45
+      ),
+      shiny::tags$ellipse(
+        class = "glint",
+        cx = 150,
+        cy = 104,
+        rx = 98,
+        ry = 34
+      ),
+      shiny::tags$ellipse(
+        class = "glint",
+        cx = 150,
+        cy = 104,
+        rx = 130,
+        ry = 51
+      )
+    ),
+    orientation_otter_ui(),
+    lapply(seq_along(picks), function(index) {
+      if (identical(picks[[index]]$state, "read")) {
+        orientation_stone_ui(index, "read")
+      }
+    })
+  )
+}
+
+# The picks -----------------------------------------------------------------
+
+orientation_picks_ui <- function(picks, orientation) {
+  open <- vapply(picks, \(pick) identical(pick$state, "open"), logical(1))
+  lapply(seq_along(picks), function(index) {
+    if (open[[index]]) {
+      orientation_card_ui(
+        picks[[index]],
+        index,
+        orientation,
+        first = index == which(open)[[1L]]
+      )
+    } else {
+      orientation_finished_pick_ui(picks[[index]], index, orientation)
+    }
+  })
 }
 
 # One line for a pick the Reader has finished with, in the same place.
@@ -325,33 +594,39 @@ orientation_finished_pick_ui <- function(pick, index, orientation) {
     `data-card-id` = pick$card_id,
     `data-revision-id` = orientation$revision_id,
     `data-state` = pick$state,
-    shiny::tags$span(
-      class = "orientation-step-state",
-      if (dismissed) "Not for me" else "Read"
+    orientation_stone_ui(index, pick$state),
+    shiny::tags$p(
+      class = "orientation-source",
+      shiny::tags$span(
+        class = "orientation-step-state",
+        if (dismissed) "Not for me" else "Read"
+      ),
+      if (dismissed && isTRUE(pick$current)) {
+        shiny::tags$button(
+          type = "button",
+          class = "orientation-restore",
+          onclick = sprintf(
+            "rillRestoreOrientation(%s, %s)",
+            jsonlite::toJSON(pick$card_id, auto_unbox = TRUE),
+            jsonlite::toJSON(orientation$revision_id, auto_unbox = TRUE)
+          ),
+          `aria-label` = paste("Undo not for me:", title),
+          "Undo"
+        )
+      }
     ),
-    if (dismissed) {
-      shiny::tags$span(class = "orientation-step-title", title)
-    } else {
-      shiny::tags$button(
-        type = "button",
-        class = "orientation-read",
-        onclick = orientation_select_action(pick, index, orientation),
-        title
-      )
-    },
-    if (dismissed && isTRUE(pick$current)) {
-      shiny::tags$button(
-        type = "button",
-        class = "orientation-restore",
-        onclick = sprintf(
-          "rillRestoreOrientation(%s, %s)",
-          jsonlite::toJSON(pick$card_id, auto_unbox = TRUE),
-          jsonlite::toJSON(orientation$revision_id, auto_unbox = TRUE)
-        ),
-        `aria-label` = paste("Undo not for me:", title),
-        "Undo"
-      )
-    }
+    shiny::tags$h2(
+      if (dismissed) {
+        shiny::tags$span(class = "orientation-step-title", title)
+      } else {
+        shiny::tags$button(
+          type = "button",
+          class = "orientation-read",
+          onclick = orientation_select_action(pick, index, orientation),
+          title
+        )
+      }
+    )
   )
 }
 
@@ -407,8 +682,7 @@ orientation_themes_ui <- function(themes, candidates) {
     shiny::tags$h2(id = "orientation-themes-title", "More in your unread"),
     shiny::tags$p(
       class = "orientation-themes-note",
-      "Rill grouped the rest by their titles and opening lines. The topic",
-      "names and notes are its interpretation."
+      "Rill grouped these by title and opening lines."
     ),
     lapply(themes, function(theme) {
       count <- length(theme$entry_ids)
@@ -417,7 +691,14 @@ orientation_themes_ui <- function(themes, candidates) {
       shiny::tags$article(
         class = "orientation-theme",
         `data-theme-id` = theme$theme_id,
-        shiny::tags$span(class = "orientation-theme-count", count),
+        shiny::tags$span(
+          class = "orientation-theme-count",
+          `aria-hidden` = "true",
+          # A pool holds as much water as its topic has stories.
+          style = sprintf("--pool:%.2f", sqrt(count)),
+          `data-count` = count,
+          count
+        ),
         shiny::tags$button(
           type = "button",
           class = "orientation-theme-name",
@@ -445,42 +726,79 @@ orientation_themes_ui <- function(themes, candidates) {
   )
 }
 
-orientation_totals_ui <- function(unread_total, picked, themes, evaluated) {
-  unread_total <- as.integer(unread_total %||% 0L)
+# What the page leaves out, and the way to it.
+orientation_totals_ui <- function(
+  orientation,
+  candidates,
+  unread_total,
+  themes
+) {
   if (!unread_total) {
     return(NULL)
   }
-  themed <- sum(vapply(themes, \(theme) length(theme$entry_ids), integer(1)))
-  outside <- max(0L, unread_total - as.integer(evaluated))
-  parts <- c(
-    paste(unread_total, "unread"),
-    paste(picked, "picked"),
-    paste(themed, "in topics"),
-    if (outside) paste(outside, "not checked")
+  # A pick the Reader passed on stays unread, but isn't a candidate any more.
+  passed <- Filter(
+    \(pick) identical(pick$state, "dismissed"),
+    orientation$picks %||% list()
   )
-  shiny::tags$p(
-    class = "orientation-totals",
-    paste(parts, collapse = " \u00b7 "),
-    shiny::tags$button(
-      type = "button",
-      class = "orientation-totals-link",
-      onclick = "rillBrowseQueue()",
-      "Browse unread stories"
+  checked <- intersect(
+    orientation_boundary_entry_ids(orientation$boundary),
+    c(
+      vapply(candidates, \(x) as.character(x$entry$entry_id), character(1)),
+      vapply(passed, `[[`, character(1), "entry_id")
     )
   )
+  shown <- c(
+    vapply(orientation$cards %||% list(), `[[`, character(1), "entry_id"),
+    unlist(lapply(themes, `[[`, "entry_ids"))
+  )
+  loose <- length(setdiff(checked, shown))
+  unchecked <- max(0L, unread_total - length(checked))
+  parts <- c(
+    if (loose) {
+      paste(
+        loose,
+        if (!length(themes)) {
+          if (loose == 1L) "other wasn't picked" else "others weren't picked"
+        } else if (loose == 1L) {
+          "more fits no topic"
+        } else {
+          "more fit no topic"
+        }
+      )
+    },
+    if (unchecked) {
+      paste0(
+        unchecked,
+        if (!loose) " more",
+        if (unchecked == 1L) " wasn't checked" else " weren't checked"
+      )
+    }
+  )
+  shiny::tags$div(
+    class = "orientation-totals",
+    if (length(parts)) {
+      shiny::tags$p(paste0(paste(parts, collapse = ", and "), "."))
+    },
+    orientation_browse_button(unread_total)
+  )
 }
 
-orientation_evidence_sentence <- function(evidence) {
-  parts <- strsplit(evidence, "(?<=[.!?])\\s+", perl = TRUE)[[1L]]
-  trimws(parts[[1L]] %||% evidence)
-}
-
-orientation_evidence_lead <- function(evidence) {
-  lead <- orientation_evidence_sentence(evidence)
-  if (nchar(lead) > 220L) {
-    lead <- sub("\\s+\\S*$", "", substr(lead, 1L, 200L))
+# The whole passage, or its opening sentences when it's long. What shows is
+# always a verbatim stretch of the source.
+orientation_passage_shown <- function(evidence, limit = 420L) {
+  if (nchar(evidence) <= limit) {
+    return(evidence)
   }
-  lead
+  ends <- gregexpr("[.!?][\"\u201d\u2019')]*(?=\\s)", evidence, perl = TRUE)[[
+    1L
+  ]]
+  ends <- ends + attr(ends, "match.length") - 1L
+  ends <- ends[ends > 0L & ends <= limit]
+  if (length(ends)) {
+    return(substr(evidence, 1L, max(ends)))
+  }
+  sub("\\s+\\S*$", "", substr(evidence, 1L, limit))
 }
 
 orientation_processing_ui <- function(processing_note) {
@@ -569,13 +887,16 @@ orientation_retry_button <- function(failure, input_id) {
   )
 }
 
-orientation_browse_button <- function(label) {
+orientation_browse_button <- function(unread_total = NULL) {
   shiny::tags$button(
     type = "button",
     class = "orientation-browse",
     onclick = "rillBrowseQueue()",
-    bsicons::bs_icon("list-ul"),
-    label
+    if (is.null(unread_total)) {
+      "Browse unread stories"
+    } else {
+      paste("Browse all", unread_total, "unread")
+    }
   )
 }
 
@@ -638,22 +959,20 @@ orientation_evaluated_basis <- function(
     "%Y-%m-%dT%H:%M:%SZ",
     tz = "UTC"
   )
-  prefix <- if (preparing) {
-    "Updating \u00b7 last checked "
-  } else if (!identical(orientation$boundary$hash, current_boundary$hash)) {
-    "Out of date \u00b7 checked "
-  } else {
-    "Checked "
-  }
+  added <- length(setdiff(
+    orientation_boundary_entry_ids(current_boundary),
+    orientation_boundary_entry_ids(orientation$boundary)
+  ))
   shiny::tags$details(
     class = "orientation-evaluated",
     shiny::tags$summary(
-      prefix,
+      if (preparing) "Looking again \u00b7 last checked " else "Checked ",
       shiny::tags$time(
         datetime = evaluated_at,
         evaluated
       ),
-      paste0(" \u00b7 ", count, " ", noun)
+      paste0(" \u00b7 ", count, " ", noun),
+      if (added) paste0(" \u00b7 ", added, " new since")
     ),
     shiny::tags$p(
       orientation_boundary_change(orientation$boundary, current_boundary)
@@ -661,13 +980,11 @@ orientation_evaluated_basis <- function(
   )
 }
 
-orientation_card_ui <- function(card, index, orientation) {
+orientation_card_ui <- function(card, index, orientation, first = FALSE) {
   document <- card$document
   entry <- card$entry
-  original_source_url <- rill_document_original_source_url(document)
-  player <- feed_copy_player(document)
-  copy <- reading_copy_label(document, player)
   title <- document$title %||% entry$title
+  source <- document$site %||% entry$feed_title
   select <- orientation_select_action(card, index, orientation)
   dismiss <- sprintf(
     "rillDismissOrientation(%s, %s, %s)",
@@ -675,102 +992,123 @@ orientation_card_ui <- function(card, index, orientation) {
     jsonlite::toJSON(orientation$revision_id, auto_unbox = TRUE),
     jsonlite::toJSON(card$rationale_hash, auto_unbox = TRUE)
   )
-  lead <- orientation_evidence_lead(card$evidence)
+  passage <- orientation_passage_shown(card$evidence)
+  shortened <- nchar(passage) < nchar(card$evidence)
 
   shiny::tags$article(
-    class = "orientation-step",
+    class = paste0("orientation-step", if (first) " is-next"),
     `data-card-id` = card$card_id,
     `data-revision-id` = orientation$revision_id,
     `data-rationale-hash` = card$rationale_hash,
-    shiny::tags$div(
-      class = "orientation-step-body",
-      shiny::tags$p(
-        class = "orientation-source",
-        shiny::tags$span(document$site %||% entry$feed_title),
-        shiny::tags$span(format_story_time(entry$published_at))
-      ),
+    `data-state` = "open",
+    orientation_stone_ui(index),
+    shiny::tags$p(
+      class = "orientation-source",
+      source_mark_ui(source),
+      shiny::tags$b(source),
+      shiny::tags$span(format_story_time(entry$published_at))
+    ),
+    shiny::tags$h2(
       shiny::tags$button(
         type = "button",
         class = "orientation-read",
         onclick = select,
         title
-      ),
-      shiny::tags$p(
-        class = "orientation-interpretation",
-        shiny::tags$span(
-          class = "orientation-interpretation-label",
-          "Rill's interpretation"
-        ),
-        card$interpretation
-      ),
-      shiny::tags$p(
-        class = "orientation-why",
-        shiny::tags$strong("Why now \u00b7 "),
-        card$why_now
-      ),
-      shiny::tags$blockquote(
-        class = c(
-          "orientation-evidence-lead",
-          if (
-            nchar(lead) < nchar(orientation_evidence_sentence(card$evidence))
-          ) {
-            "is-truncated"
-          }
-        ),
-        lead
-      ),
-      shiny::tags$button(
-        type = "button",
-        class = "orientation-start",
-        `data-document-id` = card$document_id,
-        `data-quote` = card$evidence,
-        onclick = sprintf("rillStartAtPassage(this, () => %s)", select),
-        "Start from this passage",
-        bsicons::bs_icon("arrow-right")
-      ),
-      shiny::tags$details(
-        class = "orientation-evidence",
-        shiny::tags$summary("Source passage and details"),
-        shiny::tags$blockquote(card$evidence),
-        shiny::tags$dl(
-          class = "orientation-evidence-metadata",
-          shiny::tags$dt("Copy ID"),
-          shiny::tags$dd(shiny::tags$code(document$document_id)),
-          shiny::tags$dt("Original"),
-          shiny::tags$dd(
-            shiny::tags$a(
-              href = original_source_url,
-              target = "_blank",
-              rel = "noopener noreferrer",
-              original_source_url
-            )
-          ),
-          shiny::tags$dt("Copy"),
-          shiny::tags$dd(
-            paste(
-              copy$label,
-              "\u00b7",
-              copy$detail,
-              "\u00b7 saved",
-              format(
-                as.POSIXct(document$captured_at, tz = "UTC"),
-                "%Y-%m-%d %H:%M UTC",
-                tz = "UTC"
-              )
-            )
-          ),
-          shiny::tags$dt("Limitations"),
-          shiny::tags$dd(rill_document_limitations(document, player))
-        )
       )
+    ),
+    shiny::tags$blockquote(
+      class = c("orientation-passage", if (shortened) "is-shortened"),
+      shiny::tags$mark(passage)
     ),
     shiny::tags$button(
       type = "button",
-      class = "orientation-dismiss",
-      onclick = dismiss,
-      `aria-label` = paste("Not for me:", title),
-      bsicons::bs_icon("x-lg"),
-      "Not for me"
+      class = "orientation-start",
+      `data-document-id` = card$document_id,
+      `data-quote` = card$evidence,
+      onclick = sprintf("rillStartAtPassage(this, () => %s)", select),
+      "Start from this passage",
+      bsicons::bs_icon("arrow-right")
+    ),
+    shiny::tags$div(
+      class = "orientation-note",
+      rill_otter_mark("orientation-note-mark"),
+      shiny::tags$div(
+        shiny::tags$p(class = "orientation-note-label", "Rill's note"),
+        shiny::tags$p(
+          shiny::tags$strong(class = "orientation-why", card$why_now),
+          " ",
+          shiny::tags$span(
+            class = "orientation-interpretation",
+            card$interpretation
+          )
+        )
+      )
+    ),
+    shiny::tags$div(
+      class = "orientation-actions",
+      shiny::tags$button(
+        type = "button",
+        class = paste(
+          "btn orientation-open",
+          if (first) "btn-primary" else "btn-outline-secondary"
+        ),
+        onclick = select,
+        `aria-label` = paste("Read:", title),
+        "Read"
+      ),
+      shiny::tags$button(
+        type = "button",
+        class = "orientation-dismiss orientation-quiet-button",
+        onclick = dismiss,
+        `aria-label` = paste("Not for me:", title),
+        "Not for me"
+      )
+    ),
+    orientation_copy_ui(card, if (shortened) card$evidence)
+  )
+}
+
+# Which reading copy the passage came from.
+orientation_copy_ui <- function(card, passage = NULL) {
+  document <- card$document
+  original_source_url <- rill_document_original_source_url(document)
+  player <- feed_copy_player(document)
+  copy <- reading_copy_label(document, player)
+  shiny::tags$details(
+    class = "orientation-evidence",
+    shiny::tags$summary(
+      if (is.null(passage)) "About this copy" else "Whole passage and copy"
+    ),
+    if (!is.null(passage)) shiny::tags$blockquote(passage),
+    shiny::tags$dl(
+      class = "orientation-evidence-metadata",
+      shiny::tags$dt("Copy ID"),
+      shiny::tags$dd(shiny::tags$code(document$document_id)),
+      shiny::tags$dt("Original"),
+      shiny::tags$dd(
+        shiny::tags$a(
+          href = original_source_url,
+          target = "_blank",
+          rel = "noopener noreferrer",
+          original_source_url
+        )
+      ),
+      shiny::tags$dt("Copy"),
+      shiny::tags$dd(
+        paste(
+          copy$label,
+          "\u00b7",
+          copy$detail,
+          "\u00b7 saved",
+          format(
+            as.POSIXct(document$captured_at, tz = "UTC"),
+            "%Y-%m-%d %H:%M UTC",
+            tz = "UTC"
+          )
+        )
+      ),
+      shiny::tags$dt("Limitations"),
+      shiny::tags$dd(rill_document_limitations(document, player))
     )
   )
 }

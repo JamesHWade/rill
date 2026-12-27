@@ -131,12 +131,18 @@ It's off unless you turn it on.
 ## Orientation
 
 With no story open, or when you choose **Orientation** in the Library, Rill
-shows up to three unread stories worth reading now, each with a short
-explanation and the passage it is based on.
+shows up to three unread stories worth reading now. Each one shows the passage
+behind the pick, quoted on a marker, and Rill's note on why it matters now.
+**Read** opens the story, and **Start from this passage** opens it there.
 **Not for me** sets a pick aside, and **Undo** brings it back. Picks you have
 read stay on the page, so you can open them again. The rest of the unread queue
 is grouped into up to five topics, and each topic opens a filtered queue.
 Opening a pick does not mark it as endorsed.
+
+Orientation takes the whole width, and the queue folds away. **Browse all
+unread**, a topic, or anything you choose in the Library brings the queue back,
+and it stays until you return to Orientation. With no story open, <kbd>J</kbd>
+opens the first pick.
 
 A pick opens with Rill's notes beside the passages they are about: why Rill
 picked it, and up to three more that mark a key claim, something to check, or
@@ -167,9 +173,10 @@ RILL_ORIENTATION_ENABLED=true
 RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/
 ```
 
-Each Reader then turns it on in **Settings**, below the feeds. The confirmation
-names the provider and endpoint and links to the policy in
-`RILL_AGENT_POLICY_URL`.
+Each Reader then turns it on, either on the page that offers it or in
+**Settings**, below the feeds. Both name the provider and endpoint, say what
+Rill sends, and link to the policy in `RILL_AGENT_POLICY_URL`. **Not now** hides
+the offer on that device.
 Rill remembers the confirmation for that exact endpoint. Changing the endpoint
 turns Orientation off until the Reader confirms again. Upgrading the model at
 the same endpoint does not.
@@ -194,7 +201,9 @@ requests; the rest leaves room to correct quotes. You can keep reading and
 asking questions during an update. Stories you read in the meantime drop out of
 the result.
 
-When an update fails, Orientation shows the error message, and
+While Rill looks, the page says so, unless you still have picks to read.
+When an update fails, Orientation keeps the picks you had and shows the error
+message, and
 **Error details** shows the full condition and backtrace. These details stay in
 your browser session; Rill does not store them or send them to telemetry.
 

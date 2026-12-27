@@ -32,6 +32,8 @@ async function open(viewport, query = '') {
   }
   await page.goto(url + query);
   await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
+  // Orientation has the whole width until the Reader asks for the queue.
+  if (viewport.width >= 768) await page.evaluate(() => window.rillOpenQueue());
   return page;
 }
 

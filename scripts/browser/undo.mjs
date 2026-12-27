@@ -17,7 +17,7 @@ async function undo(width, height) {
   page.setDefaultTimeout(30000);
   await page.goto(url);
   await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
-  if (touch) await page.evaluate(() => window.rillOpenQueue());
+  await page.evaluate(() => window.rillOpenQueue());
   await page.locator('.story-row').first().waitFor();
   const count = await page.locator('#story_count').innerText();
   const trigger = page.locator('.read-actions-trigger');

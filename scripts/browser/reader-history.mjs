@@ -18,6 +18,9 @@ async function check(width) {
   const log = page.locator('#reader_chat [role=log]');
   const composer = page.locator('#reader_chat [contenteditable]');
   const history = () => activate(button('Conversation history'));
+  // Closing hands focus back a moment later, which would take the next key.
+  const closed = () => page.waitForFunction(() =>
+    document.activeElement?.matches('.shiny-chat-history-trigger'));
   const ask = async question => {
     await composer.fill(question);
     await page.keyboard.press('Enter');
@@ -32,7 +35,7 @@ async function check(width) {
   try {
     await page.goto(url);
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
-    if (phone) await page.evaluate(() => window.rillOpenQueue());
+    await page.evaluate(() => window.rillOpenQueue());
     await page.locator('.story-card').first().click();
     await page.locator('#reader-document p').first().waitFor();
     await page.evaluate(() => window.rillOpenAskRill());
@@ -56,6 +59,7 @@ async function check(width) {
     await history();
     assert.ok(await second.isDisabled());
     await activate(button('Close history'));
+    await closed();
     await activate(page.locator('#background_answer'));
     await activate(button('Return to answer'));
     await log.getByText(/Part 1\./).waitFor();
@@ -63,6 +67,7 @@ async function check(width) {
     await button('Return to answer').waitFor();
     await history();
     await activate(second);
+    await closed();
     await log.getByText('Second question?').waitFor();
     const stop = page.locator('#stop_other_answer');
     await activate(stop);

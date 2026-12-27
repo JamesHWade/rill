@@ -1327,6 +1327,41 @@ testthat::test_that("confirming the Data Destination starts Orientation", {
   })
 })
 
+testthat::test_that("the Orientation page turns Orientation on by itself", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  store <- rill_store(list(demo_mode = TRUE, actor_id = config$actor_id))
+  forget_test_orientation(store, config$actor_id)
+  testthat::local_mocked_bindings(
+    maintain_orientation_async = \(...) list(status = "current")
+  )
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(select_entry = NULL)
+    session$flushReact()
+    testthat::expect_match(
+      output$reader_header$html,
+      "Turn on with",
+      fixed = TRUE
+    )
+
+    session$setInputs(orientation_start = 1L)
+    session$flushReact()
+    testthat::expect_identical(
+      orientation_session$destination()$enabled,
+      TRUE
+    )
+    testthat::expect_no_match(
+      output$reader_header$html,
+      "Turn on with",
+      fixed = TRUE
+    )
+  })
+})
+
 testthat::test_that("disabling Orientation cooperatively cancels active work", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

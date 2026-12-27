@@ -42,7 +42,7 @@ async function open(viewport, options = {}) {
 }
 
 async function toQueue(page) {
-  if (page.viewportSize().width < 768) await page.evaluate(() => window.rillOpenQueue());
+  await page.evaluate(() => window.rillOpenQueue());
   await page.locator('.story-card').first().waitFor();
 }
 
@@ -177,6 +177,7 @@ async function textSettings(width) {
 
 async function shortcuts() {
   const page = await open({width: 1440, height: 900});
+  await toQueue(page);
   await page.locator('.story-card').first().click();
   await page.locator('#reader-document').waitFor();
   await quiet(page);

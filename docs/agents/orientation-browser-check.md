@@ -7,21 +7,22 @@ dependency to the package.
 ## Demo flow
 
 1. Clear `DATABASE_URL` and run `shiny::runApp(rill::rill_app())`.
-2. At 1280 by 900 pixels, confirm that Orientation shows zero to three cards,
-   Source Evidence and the evaluated basis start closed, and the ordinary
-   unread queue has a visible escape.
-3. Inspect Source Evidence and confirm that it shows an immutable Document ID,
-   Original Source, acquisition metadata, and limitations separately from the
-   agent Interpretation.
+2. At 1280 by 900 pixels, confirm that Orientation has the whole width beside
+   the Library, shows zero to three picks, and that **Browse all unread** opens
+   the queue beside it. Choose **Orientation** in the Library and confirm that
+   the queue folds away again.
+3. Confirm that each pick shows its passage on a marker, apart from **Rill's
+   note**. Open **About this copy** and confirm that it shows an immutable
+   Document ID, Original Source, acquisition metadata, and limitations.
 4. At 390 by 844 pixels, confirm that the page has no horizontal overflow and
-   each Source Evidence summary has a 44-pixel target.
+   each **About this copy** summary has a 44-pixel target. Confirm that the
+   stream passes beside the text and never under it.
 5. Open a card. Confirm that the normal reader opens with
    `data-selection-surface="orientation"`, then return to Orientation and check
    that focus lands on its heading.
-6. Dismiss each remaining card. After the final dismissal, confirm that the
-   compact Orientation status appears above the usable queue, the offscreen
-   reader pane is `inert` and `aria-hidden="true"`, and focus lands on a visible
-   queue card.
+6. Choose **Not for me** on each remaining pick. Confirm that each folds in
+   place with focus on **Undo**, and that after the last one the page says how
+   many you read and passed on.
 
 ## Consent flow
 
@@ -32,13 +33,15 @@ dependency to the package.
    smoke check.
 2. Open the Data Destination settings and confirm that the provider, exact
    endpoint, policy link, and unread-status disclosure are visible.
-3. Choose **Enable automatic Orientation**. Confirm that the page contains
-   exactly one element with `role="dialog"`, its `aria-labelledby` target is
-   **Enable automatic Orientation?**, and no provider request occurs before
-   confirmation.
+3. Choose **Turn on Orientation**. Confirm that the page contains exactly one
+   element with `role="dialog"`, its `aria-labelledby` target is **Turn on
+   Orientation?**, and no provider request occurs before confirmation.
 4. Dismiss once with Escape and once with **Not now**. Both paths must return
    focus to the Data Destination summary.
-5. Confirm that the browser console has no errors or accessibility warnings.
+5. With no story open, confirm that the page offering Orientation says
+   everything the dialog says. Choose **Not now**, reload, and confirm that the
+   plain page stays, with **See what Orientation does** to bring the offer back.
+6. Confirm that the browser console has no errors or accessibility warnings.
 
 Do not choose the confirmation action during this smoke check: confirmation is
 the boundary that authorizes sending bounded unread reading copies to the named
