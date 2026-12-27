@@ -57,8 +57,15 @@ orientation_rating_source <- function(
   )
 }
 
-# The saved ratings of one pick and of its notes.
-orientation_pick_ratings <- function(store, reader_id, card_id) {
+# Rill may write something else about the same passage later. That is a new note,
+# which the Reader hasn't rated.
+same_orientation_note <- function(note, other) {
+  fields <- c("kind", "passage", "note")
+  identical(note[fields], other[fields])
+}
+
+# The saved ratings of one pick and of the `notes` it has now.
+orientation_pick_ratings <- function(store, reader_id, card_id, notes) {
   records <- Filter(
     \(record) identical(record$snapshot$source_id, card_id),
     store_list_reader_feedback(store, reader_id)
@@ -66,16 +73,23 @@ orientation_pick_ratings <- function(store, reader_id, card_id) {
   of_kind <- function(kind) {
     Filter(\(record) identical(record$snapshot$kind, kind), records)
   }
-  notes <- of_kind("note")
+  rated_note <- \(record) record$snapshot$output$cards[[1L]]$notes[[1L]]
+  rated <- Filter(
+    function(record) {
+      any(vapply(
+        notes,
+        same_orientation_note,
+        logical(1),
+        other = rated_note(record)
+      ))
+    },
+    of_kind("note")
+  )
   list(
     pick = unname(of_kind("pick"))[1L][[1L]],
     notes = stats::setNames(
-      notes,
-      vapply(
-        notes,
-        \(record) record$snapshot$output$cards[[1L]]$notes[[1L]]$passage,
-        character(1)
-      )
+      rated,
+      vapply(rated, \(record) rated_note(record)$passage, character(1))
     )
   )
 }
@@ -83,7 +97,12 @@ orientation_pick_ratings <- function(store, reader_id, card_id) {
 # Saves `rating` for a pick or one of its notes, or withdraws it when NULL.
 orientation_rate <- function(store, reader_id, source, passage, rating) {
   kind <- if (is.null(passage)) "pick" else "note"
-  saved <- orientation_pick_ratings(store, reader_id, source$card_id)
+  saved <- orientation_pick_ratings(
+    store,
+    reader_id,
+    source$card_id,
+    source$output$cards[[1L]]$notes
+  )
   existing <- if (is.null(passage)) saved$pick else saved$notes[[passage]]
   if (is.null(rating)) {
     if (!is.null(existing)) {
@@ -244,26 +263,30 @@ pick_rating_ui <- function(card_id, rating = NULL, effect) {
 }
 
 # The Reader's ratings of the open pick. `pick()` is its provenance, document
-# and entry, or NULL while the open story isn't a pick.
+# and entry, or NULL while the open story isn't a pick. `edited()` moves when
+# they change a rating somewhere else. Returns what else shows these ratings
+# depends on.
 orientation_ratings_server <- function(
   session,
   store,
   reader_id,
   pick,
-  destination_state
+  destination_state,
+  edited = \() NULL
 ) {
   input <- session$input
   # Moves only when a rating couldn't be saved, to put the page right again.
   reset <- shiny::reactiveVal(0L)
+  changed <- shiny::reactive(list(reset(), edited()))
 
   session$output$pick_rating <- shiny::renderUI({
-    reset()
+    changed()
     open <- pick()
     if (is.null(open)) {
       return(NULL)
     }
     card_id <- open$provenance$card_id
-    saved <- orientation_pick_ratings(store, reader_id, card_id)$pick
+    saved <- orientation_pick_ratings(store, reader_id, card_id, list())$pick
     pick_rating_ui(
       card_id,
       saved$rating,
@@ -318,5 +341,5 @@ orientation_ratings_server <- function(
       rate(input$rate_note, input$rate_note$passage)
     }
   })
-  reset
+  changed
 }

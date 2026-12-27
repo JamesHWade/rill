@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "0262a5dab65e2e165c119d71c1ad71dd"
+      "checksum": "7190b46f6cbdcf9b7019f1b98611faf3"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2996,7 +2996,7 @@
       "checksum": "c87d74053c2338cca926185e3ba685a4"
     },
     "R/server.R": {
-      "checksum": "b143efb79173b60bae5145bb582b59d4"
+      "checksum": "aa33c52a25c0370ada8583fd14dcc1a6"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3011,7 +3011,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "97e7a011f1a2647d279bafe6fd740d0d"
+      "checksum": "17f5303a3cb13a41c912686ae9f7d18d"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3200,7 +3200,7 @@
       "checksum": "25b0da1090673d583285c97d01408b49"
     },
     "R/orientation-ratings.R": {
-      "checksum": "c4ab9844167801d6ab18a17fe90aa6fc"
+      "checksum": "323cb4b3bc60b8f1b7a4f8df7cdfc346"
     }
   },
   "users": null

@@ -9,7 +9,8 @@ testthat::test_that("a pick and its notes can be rated, changed, and withdrawn",
     orientation_rate(store, "reader-1", rated$pick, NULL, "helpful")
     orientation_rate(store, "reader-1", rated$pick, NULL, "not_helpful")
     orientation_rate(store, "reader-1", rated$note, passage, "not_helpful")
-    saved <- orientation_pick_ratings(store, "reader-1", card_id)
+    notes <- rated$note$output$cards[[1L]]$notes
+    saved <- orientation_pick_ratings(store, "reader-1", card_id, notes)
 
     testthat::expect_identical(saved$pick$rating, "not_helpful")
     testthat::expect_named(saved$notes, passage)
@@ -25,6 +26,39 @@ testthat::test_that("a pick and its notes can be rated, changed, and withdrawn",
     orientation_rate(store, "reader-1", rated$note, passage, NULL)
     testthat::expect_length(store_list_reader_feedback(store, "reader-1"), 0L)
     testthat::expect_null(orientation_steering(store, "reader-1"))
+  }
+})
+
+testthat::test_that("a new note on a rated passage starts unrated", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader-1")
+    seed_orientation_backend(store, "reader-1")
+    rated <- orientation_test_rating(store, "reader-1", 1L)
+    orientation_rate(
+      store,
+      "reader-1",
+      rated$note,
+      rated$passage,
+      "not_helpful"
+    )
+    later <- rated$note
+    later$agent_run_id <- "a-later-run"
+    later$output$cards[[1L]]$notes[[1L]]$note <- "Another thought."
+    saved <- function(source) {
+      orientation_pick_ratings(
+        store,
+        "reader-1",
+        source$card_id,
+        source$output$cards[[1L]]$notes
+      )$notes
+    }
+    testthat::expect_length(saved(rated$note), 1L)
+    testthat::expect_length(saved(later), 0L)
+
+    orientation_rate(store, "reader-1", later, rated$passage, "not_helpful")
+    record <- saved(later)[[1L]]
+    testthat::expect_identical(record$snapshot$run_id, "a-later-run")
+    testthat::expect_length(store_list_reader_feedback(store, "reader-1"), 2L)
   }
 })
 
@@ -225,6 +259,27 @@ testthat::test_that("only the open pick can be rated", {
       )
     )
     testthat::expect_setequal(ratings(), c("pick helpful", "note not_helpful"))
+
+    # Changing them under My saved ratings shows in the open story.
+    records <- store_list_reader_feedback(store, config$actor_id)
+    ids <- stats::setNames(
+      names(records),
+      vapply(records, \(record) record$snapshot$kind, character(1))
+    )
+    session$setInputs(saved_feedback_id = ids[["pick"]], edit_feedback = 1)
+    session$setInputs(feedback_rating = "not_helpful", feedback_save = 1)
+    testthat::expect_match(output$pick_rating$html, 'data-rating="not_helpful"')
+    testthat::expect_match(output$story_notes$html, "is-dropped")
+    session$setInputs(saved_feedback_id = ids[["note"]], edit_feedback = 2)
+    session$setInputs(feedback_withdraw = 1)
+    testthat::expect_no_match(output$story_notes$html, "is-dropped")
+    session$setInputs(
+      rate_note = list(
+        card_id = first$card_id,
+        passage = passage,
+        rating = "not_helpful"
+      )
+    )
 
     session$setInputs(rate_pick = list(card_id = first$card_id, rating = NULL))
     testthat::expect_identical(ratings(), "note not_helpful")

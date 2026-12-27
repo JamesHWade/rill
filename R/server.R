@@ -995,7 +995,8 @@ rill_server <- function(
           )
         }
       }),
-      destination_state = orientation_session$destination
+      destination_state = orientation_session$destination,
+      edited = feedback_controller$edited
     )
 
     # Apart from the article, so a change here never redraws the story.
@@ -1008,7 +1009,8 @@ rill_server <- function(
       notes <- orientation_pick_ratings(
         store,
         actor_id,
-        provenance$card_id
+        provenance$card_id,
+        provenance$notes
       )$notes
       story_notes_ui(
         provenance,

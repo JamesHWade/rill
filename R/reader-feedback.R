@@ -696,6 +696,8 @@ reader_feedback_server <- function(
   input <- session$input
   output <- session$output
   feedback_pending <- shiny::reactiveVal(NULL)
+  # Moves when a rating is saved or withdrawn here, for what else shows it.
+  edited <- shiny::reactiveVal(0L)
   feedback_visible_orientation <- NULL
   feedback_visible_token <- NULL
   visible_answer <- function(run) {
@@ -872,6 +874,7 @@ reader_feedback_server <- function(
         input$feedback_reasons %||% character(),
         input$feedback_comment %||% ""
       )
+      edited(edited() + 1L)
       feedback_pending(NULL)
       shiny::removeModal()
       shiny::showNotification("Rating saved privately.", type = "message")
@@ -881,6 +884,7 @@ reader_feedback_server <- function(
     shiny::req(feedback_pending())
     feedback_attempt(function() {
       feedback_withdraw(store, reader_id, feedback_pending()$target_id)
+      edited(edited() + 1L)
       feedback_pending(NULL)
       shiny::removeModal()
       shiny::showNotification(
@@ -946,6 +950,7 @@ reader_feedback_server <- function(
   })
   list(
     pending = feedback_pending,
+    edited = edited,
     set_orientation = function(orientation, candidates) {
       feedback_visible_orientation <<- orientation
       if (!is.null(feedback_visible_orientation)) {

@@ -65,6 +65,7 @@
   let activeEntrySurface = null;
   let pendingEntrySurface = null;
   let pendingReaderFocus = false;
+  let modalReturnsFocus = false;
   let pendingOrientationDismissal = null;
   let pendingOrientationRestore = null;
   let pendingOrientationSelectionCardId = null;
@@ -290,6 +291,7 @@
     const modalReturnFocus = new WeakMap();
     events.on("show.bs.modal.rillModalFocus", function (event) {
       if (event.target.id !== "shiny-modal") return;
+      modalReturnsFocus = false;
       const explicitReturnId = event.target.getAttribute("data-rill-return-focus");
       const trigger = (explicitReturnId && document.getElementById(explicitReturnId)) ||
         document.activeElement;
@@ -297,17 +299,25 @@
         modalReturnFocus.set(event.target, { element: trigger, id: trigger.id });
       }
     });
+    events.on("hide.bs.modal.rillModalFocus", function (event) {
+      modalReturnsFocus = modalReturnFocus.has(event.target);
+    });
     events.on("hidden.bs.modal.rillModalFocus", function (event) {
       const saved = modalReturnFocus.get(event.target);
       modalReturnFocus.delete(event.target);
-      if (!saved || event.target.hasAttribute("data-rill-destination-confirmation")) return;
+      if (!saved || event.target.hasAttribute("data-rill-destination-confirmation")) {
+        modalReturnsFocus = false;
+        return;
+      }
       window.requestAnimationFrame(function () {
+        modalReturnsFocus = false;
         const trigger = saved.element.isConnected ? saved.element :
           saved.id && document.getElementById(saved.id);
         if (trigger && trigger.getClientRects().length && !visibleDialogOwnsEscape() &&
             (focusWasLost() || event.target.contains(document.activeElement))) {
           trigger.focus({ preventScroll: true });
         }
+        recoverReaderFocus();
       });
     });
     // The toolbar re-renders after Star, Save, and Mark unread. Keep an open menu
@@ -579,8 +589,8 @@
 
   function focusReader({ onlyIfLost = false } = {}) {
     window.requestAnimationFrame(function () {
-      // A closing dialog may have returned focus to its button meanwhile.
-      if (onlyIfLost && !focusWasLost()) return;
+      // A closing dialog returns focus to its button, which may be next.
+      if (onlyIfLost && (modalReturnsFocus || !focusWasLost())) return;
       if (window.rillOpensAtPassage?.()) {
         pendingReaderFocus = false;
         return;
