@@ -23,25 +23,30 @@ reader_chat_say <- function(session, text, role = "assistant") {
 # One message that grows. shinychat keeps its composer locked until the
 # message is closed.
 reader_chat_stream <- function(session) {
-  shown <- ""
-  open <- TRUE
+  message <- new.env(parent = emptyenv())
+  message$shown <- ""
+  message$open <- TRUE
   append_chat_message(session, "", "start")
   list(
     update = function(text) {
-      if (!open || identical(text, shown)) {
+      if (!message$open || identical(text, message$shown)) {
         return(invisible(NULL))
       }
-      if (startsWith(text, shown)) {
-        append_chat_message(session, substring(text, nchar(shown) + 1L), TRUE)
+      if (startsWith(text, message$shown)) {
+        append_chat_message(
+          session,
+          substring(text, nchar(message$shown) + 1L),
+          TRUE
+        )
       } else {
         append_chat_message(session, text, TRUE, "replace")
       }
-      shown <<- text
+      message$shown <- text
       invisible(NULL)
     },
     close = function() {
-      if (open) {
-        open <<- FALSE
+      if (message$open) {
+        message$open <- FALSE
         append_chat_message(session, "", "end")
       }
       invisible(NULL)
@@ -109,13 +114,14 @@ ask_rill_server <- function(
   run <- shiny::reactiveVal(NULL)
   elsewhere <- shiny::reactiveVal(NULL)
   last_answer <- shiny::reactiveVal(NULL)
-  shown_document_id <- NULL
-  unwatch <- \() NULL
-  close_answer <- \() NULL
-  partials <- list()
-  request_count <- 0L
+  panel <- new.env(parent = emptyenv())
+  panel$shown_document_id <- NULL
+  panel$unwatch <- \() NULL
+  panel$close_answer <- \() NULL
+  panel$partials <- list()
+  panel$request_count <- 0L
   destination_changes <- shiny::reactiveVal(0L)
-  held <- NULL
+  panel$held <- NULL
 
   read_ledger <- function(code, default = NULL) {
     tryCatch(code, error = function(error) {
@@ -151,9 +157,9 @@ ask_rill_server <- function(
   }
 
   leave <- function() {
-    unwatch()
-    close_answer()
-    unwatch <<- close_answer <<- \() NULL
+    panel$unwatch()
+    panel$close_answer()
+    panel$unwatch <- panel$close_answer <- \() NULL
   }
 
   watch_here <- function(live) {
@@ -165,21 +171,22 @@ ask_rill_server <- function(
         if (nzchar(body)) paste0("**", label, "**\n\n", body) else ""
       )
     }
-    close_answer <<- answer$close
-    unwatch <<- live$watch(
+    panel$close_answer <- answer$close
+    panel$unwatch <- live$watch(
       on_text = in_session(show),
       on_change = in_session(function(current) {
         run(current)
         if (!agent_run_ended(current)) {
           return(NULL)
         }
+        refresh_history()
         if (identical(current$status, "completed")) {
           last_answer(current)
           answer$update(answer_message(current, document_for(current)))
         } else if (nzchar(live$text)) {
           # A new question replaces the panel status, but this message stays.
           show(live$text, "Partial answer. Passages unchecked.")
-          partials[[current$run_id]] <<- answer_plain_text(live$text)
+          panel$partials[[current$run_id]] <- answer_plain_text(live$text)
         } else {
           answer$update("*No answer.*")
         }
@@ -192,14 +199,22 @@ ask_rill_server <- function(
 
   watch_elsewhere <- function(live) {
     title <- document_for(live$run)$title %||% "another story"
-    elsewhere(list(title = title, run_id = live$run$run_id))
-    unwatch <<- live$watch(
+    elsewhere(list(
+      title = title,
+      run_id = live$run$run_id,
+      same_copy = identical(
+        live$run$pinned_inputs$document_id,
+        panel$shown_document_id
+      )
+    ))
+    panel$unwatch <- live$watch(
       on_change = in_session(function(current) {
         if (!agent_run_ended(current)) {
           return(NULL)
         }
         leave()
         elsewhere(NULL)
+        refresh_history()
         if (identical(current$status, "completed")) {
           last_answer(current)
           shiny::showNotification(
@@ -227,25 +242,37 @@ ask_rill_server <- function(
       lost
   }
 
-  show_document <- function(document) {
-    if (identical(document$document_id, shown_document_id)) {
+  show_document <- function(document, selected = NULL, restored = NULL) {
+    if (
+      is.null(selected) &&
+        identical(document$document_id, panel$shown_document_id)
+    ) {
       return(invisible(NULL))
     }
     leave()
-    if (!is.null(shown_document_id)) {
+    if (!is.null(panel$shown_document_id) && is.null(restored)) {
       clear_reader_chat(session)
     }
-    shown_document_id <<- document$document_id
+    panel$held <- NULL
+    panel$shown_document_id <- document$document_id
     run(NULL)
     elsewhere(NULL)
     live <- live_question()
     asked <- if (!is.null(document)) {
+      if (is.null(selected)) {
+        selected <- read_ledger(latest_question(
+          store,
+          reader_id,
+          document$document_id
+        ))
+      }
       read_ledger(
         store_list_question_agent_runs(
           store,
           reader_id,
           document$document_id,
-          history = TRUE
+          history = TRUE,
+          conversation = conversation_id(selected)
         ),
         list()
       )
@@ -256,9 +283,11 @@ ask_rill_server <- function(
       if (!answered && !newest) {
         next
       }
-      reader_chat_say(session, past$pinned_inputs$question, role = "user")
-      if (answered) {
-        reader_chat_say(session, answer_message(past, document))
+      if (!past$run_id %in% restored) {
+        reader_chat_say(session, past$pinned_inputs$question, role = "user")
+        if (answered) {
+          reader_chat_say(session, answer_message(past, document))
+        }
       }
       if (newest) {
         if (identical(past$run_id, live$run$run_id)) {
@@ -277,6 +306,74 @@ ask_rill_server <- function(
   open_document <- shiny::reactive({
     tryCatch(document(), error = \(error) NULL)
   })
+  refresh_history <- reader_history(
+    session,
+    store,
+    reader_id,
+    open_document,
+    function(id, ids) {
+      current <- open_document()
+      selected <- read_ledger(store_get_agent_run(
+        store,
+        reader_id,
+        ids[[1L]],
+        history = TRUE
+      ))
+      if (
+        !identical(current$document_id, id) ||
+          !identical(selected$pinned_inputs$document_id, id)
+      ) {
+        clear_reader_chat(session)
+        refresh_history()
+        return()
+      }
+      show_document(current, selected, restored = ids)
+    }
+  )
+  start_empty <- function() {
+    leave()
+    panel$held <- NULL
+    run(NULL)
+    elsewhere(NULL)
+    live <- live_question()
+    if (!is.null(live)) watch_elsewhere(live)
+  }
+  shiny::observeEvent(
+    input$reader_chat_history_new,
+    start_empty(),
+    ignoreInit = TRUE,
+    priority = 10
+  )
+  # shinychat locks history navigation while a message is streaming.
+  # Close only this tab's message and keep watching the same Run.
+  shiny::observeEvent(
+    input$background_answer,
+    {
+      live <- live_question()
+      shiny::req(!is.null(live), identical(live$run$run_id, run()$run_id))
+      start_empty()
+      clear_reader_chat(session)
+      refresh_history()
+    },
+    ignoreInit = TRUE
+  )
+  shiny::observeEvent(
+    input$return_to_answer,
+    {
+      live <- live_question()
+      shiny::req(
+        !is.null(live),
+        identical(live$run$run_id, elsewhere()$run_id),
+        identical(
+          open_document()$document_id,
+          live$run$pinned_inputs$document_id
+        )
+      )
+      show_document(open_document(), live$run)
+      refresh_history()
+    },
+    ignoreInit = TRUE
+  )
   shiny::observe({
     current <- open_document()
     shiny::isolate(show_document(current))
@@ -291,6 +388,7 @@ ask_rill_server <- function(
     shiny::observeEvent(
       changed(),
       {
+        refresh_history()
         previous <- last_answer()
         if (
           !is.null(previous) &&
@@ -306,14 +404,14 @@ ask_rill_server <- function(
             if (!is.null(latest) && !is.null(document_for(latest))) latest
           )
         }
-        for (id in names(partials)) {
+        for (id in names(panel$partials)) {
           if (
             is.null(read_ledger(
               store_get_agent_run(store, reader_id, id),
               default = TRUE
             ))
           ) {
-            partials[[id]] <<- NULL
+            panel$partials[[id]] <- NULL
           }
         }
         if (
@@ -327,7 +425,7 @@ ask_rill_server <- function(
             )))
         ) {
           clear_reader_chat(session)
-          shown_document_id <<- NULL
+          panel$shown_document_id <- NULL
           show_document(open_document())
         }
       },
@@ -399,9 +497,15 @@ ask_rill_server <- function(
 
   # Show the conversation as it now stands, and hand the question back.
   refuse <- function(question, document, why = NULL) {
-    shown_document_id <<- NULL
+    selected <- run()
+    panel$shown_document_id <- NULL
     clear_reader_chat(session)
-    show_document(document)
+    if (is.null(selected)) {
+      panel$shown_document_id <- document$document_id
+      start_empty()
+    } else {
+      show_document(document, selected)
+    }
     return_reader_question(session, question)
     if (!is.null(why)) {
       show_ask_rill_note(why)
@@ -430,7 +534,7 @@ ask_rill_server <- function(
       show_ask_rill_note(question_destination_problem(state))
       return(invisible(NULL))
     }
-    held <<- list(
+    panel$held <- list(
       question = question,
       document = document,
       request_key = request_key,
@@ -463,6 +567,7 @@ ask_rill_server <- function(
         question = question,
         request_key = request_key,
         retry_of = retry_of,
+        previous = run(),
         memory_access = memory_access,
         orientation_selection = orientation_selection()
       ),
@@ -518,14 +623,14 @@ ask_rill_server <- function(
         return()
       }
       show_document(current)
-      request_count <<- request_count + 1L
+      panel$request_count <- panel$request_count + 1L
       ask(
         question,
         current,
         request_key = rill_id(
           "ask-rill",
           session_id,
-          as.character(input$reader_chat_submission_id %||% request_count)
+          as.character(input$reader_chat_submission_id %||% panel$request_count)
         )
       )
     },
@@ -564,11 +669,11 @@ ask_rill_server <- function(
       )
       show_document(current)
       reader_chat_say(session, question, role = "user")
-      request_count <<- request_count + 1L
+      panel$request_count <- panel$request_count + 1L
       ask(
         question,
         current,
-        request_key = rill_id("ask-passage", session_id, request_count)
+        request_key = rill_id("ask-passage", session_id, panel$request_count)
       )
     },
     ignoreInit = TRUE
@@ -612,24 +717,28 @@ ask_rill_server <- function(
     ignoreInit = TRUE
   )
 
-  stop_answer <- function() {
+  stop_answer <- function(target) {
     live <- live_question()
-    if (!is.null(live)) {
+    if (!is.null(live) && identical(live$run$run_id, target)) {
       live$stop("reader_cancelled")
     }
   }
   shiny::observeEvent(
     input$reader_chat_cancel,
-    stop_answer(),
+    stop_answer(run()$run_id),
     ignoreInit = TRUE
   )
   # The composer has no Stop button while Rill answers about another story.
-  shiny::observeEvent(input$stop_other_answer, stop_answer(), ignoreInit = TRUE)
+  shiny::observeEvent(
+    input$stop_other_answer,
+    stop_answer(elsewhere()$run_id),
+    ignoreInit = TRUE
+  )
 
   shiny::observeEvent(
     input$questions_enable,
     {
-      held <<- NULL
+      panel$held <- NULL
       state <- destination_state()
       if (is.null(state$missing)) {
         confirm_destination(state, from_settings = TRUE)
@@ -642,7 +751,7 @@ ask_rill_server <- function(
     {
       set_questions_enabled(store, reader_id, FALSE, config)
       destination_changes(destination_changes() + 1L)
-      stop_answer()
+      stop_answer(live_question()$run$run_id)
       focus_destination_settings(session, "questions")
     },
     ignoreInit = TRUE
@@ -653,8 +762,8 @@ ask_rill_server <- function(
       set_questions_enabled(store, reader_id, TRUE, config)
       destination_changes(destination_changes() + 1L)
       shiny::removeModal()
-      waiting <- held
-      held <<- NULL
+      waiting <- panel$held
+      panel$held <- NULL
       if (is.null(waiting)) {
         focus_destination_settings(session, "questions")
         return()
@@ -680,6 +789,9 @@ ask_rill_server <- function(
       question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
       reader_agent_status_ui(run(), elsewhere()),
+      if (is.null(elsewhere()) && identical(run()$status, "running")) {
+        shiny::actionLink("background_answer", "Keep answering in background")
+      },
       if (!is.null(run()) && agent_run_ended(run())) {
         shiny::actionLink("delete_questions", "Delete questions for this copy")
       }
@@ -687,11 +799,15 @@ ask_rill_server <- function(
   })
   shiny::outputOptions(output, "reader_agent_status", suspendWhenHidden = FALSE)
 
-  session$onSessionEnded(\() unwatch())
+  session$onSessionEnded(\() panel$unwatch())
 
   list(
     run = run,
     last_answer = last_answer,
+    reopen = function(document, saved) {
+      show_document(document, saved)
+      refresh_history()
+    },
     resume = function() {
       latest <- read_ledger(store_get_latest_agent_run(
         store,
@@ -702,6 +818,6 @@ ask_rill_server <- function(
         document_for(latest)
       }
     },
-    partial = \(run_id) partials[[run_id]]
+    partial = \(run_id) panel$partials[[run_id]]
   )
 }

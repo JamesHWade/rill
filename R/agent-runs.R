@@ -69,6 +69,24 @@ store_start_agent_run <- function(
     return(existing)
   }
   if (identical(kind, "question")) {
+    if (!is.null(pinned_inputs$conversation_parent)) {
+      parent <- store_get_agent_run(
+        store,
+        reader_id,
+        pinned_inputs$conversation_parent,
+        history = TRUE
+      )
+      if (
+        is.null(parent) ||
+          !identical(conversation_id(parent), pinned_inputs$conversation_id) ||
+          !identical(
+            parent$pinned_inputs$document_id,
+            pinned_inputs$document_id
+          )
+      ) {
+        abort_question_history_changed()
+      }
+    }
     check_question_request(
       store,
       reader_id,
@@ -259,9 +277,14 @@ store_list_question_agent_runs <- function(
   reader_id,
   document_id,
   limit = 10L,
-  history = FALSE
+  history = FALSE,
+  conversation = NULL
 ) {
   if (identical(store$mode, "postgres")) {
+    params <- list(reader_id, document_id, limit)
+    if (!is.null(conversation)) {
+      params[[4L]] <- conversation
+    }
     runs <- agent_runs_from_rows(DBI::dbGetQuery(
       store$pool,
       paste(
@@ -269,9 +292,12 @@ store_list_question_agent_runs <- function(
         if (history) "reader_question_history" else "agent_run_outputs",
         "WHERE reader_id = $1 AND kind = 'question'",
         "AND pinned_inputs->>'document_id' = $2",
+        if (!is.null(conversation)) {
+          "AND COALESCE(pinned_inputs->>'conversation_id', pinned_inputs->>'document_id') = $4"
+        },
         "ORDER BY requested_at DESC, run_id LIMIT $3"
       ),
-      params = list(reader_id, document_id, limit)
+      params = params
     ))
     return(rev(runs))
   }
@@ -279,7 +305,8 @@ store_list_question_agent_runs <- function(
     \(run) {
       identical(run$reader_id, reader_id) &&
         identical(run$kind, "question") &&
-        identical(run$pinned_inputs$document_id, document_id)
+        identical(run$pinned_inputs$document_id, document_id) &&
+        (is.null(conversation) || identical(conversation_id(run), conversation))
     },
     memory_run_outputs(store, history)
   ))

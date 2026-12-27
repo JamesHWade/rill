@@ -2824,7 +2824,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "79d47e4e1140a0e295ef066f552e1da6"
+      "checksum": "25eb0cf49080313c7e656a356cd3be89"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2902,7 +2902,7 @@
       "checksum": "44d9368fe028d40cd29a131b67dca8c8"
     },
     "R/agent-runs.R": {
-      "checksum": "3b255771ae4cc0fd9b8c2d8e9688c330"
+      "checksum": "a199bc68fd46eb5cae169c34e96c0ff9"
     },
     "R/agent.R": {
       "checksum": "8fb31b3885a45767ca8b1cdc15cd3317"
@@ -2968,7 +2968,7 @@
       "checksum": "ea3d58c3c23337a3a29f2b3de1edafcf"
     },
     "R/server.R": {
-      "checksum": "a5208456f662e263a85e334ed9dee863"
+      "checksum": "dc2fc3f7c621837ad6f12d274201b2e9"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3043,7 +3043,7 @@
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
     },
     "R/ui-reader.R": {
-      "checksum": "9406eb37ab6c1fd74bf8d55c6873286b"
+      "checksum": "f80ff06ca1b863a2fbbfcbae67762ea0"
     },
     "R/ui-shell.R": {
       "checksum": "05ec8d5a9ede3aef507ec72ac0e34181"
@@ -3097,16 +3097,16 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "313b861d1b6da476485e25abc1e0b89b"
+      "checksum": "e67cd90f4e9a5af2db1f74d60b3666cc"
     },
     "R/agent-run-live.R": {
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "58188a6101cdfa467823db5b09e0df9d"
+      "checksum": "0a3c49c15c63536aaf5332daf90fa4b7"
     },
     "R/server-ask-rill.R": {
-      "checksum": "f1ae7cfd310130e1797c6580af83027b"
+      "checksum": "3cec4c6f6146bc3ace2ee897cff413a3"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
@@ -3135,14 +3135,17 @@
     "R/server-feed-search.R": {
       "checksum": "c57038fc5c7defa431f32537f264316a"
     },
+    "R/conversation-history.R": {
+      "checksum": "dd60c4d7bba29d3d2f1a940625a464a8"
+    },
     "R/conversation-exchanges.R": {
-      "checksum": "6f4c9c3b17b10e0001eced6ff47d4b66"
+      "checksum": "accc4eda72906b7e877a3411cc6a0d52"
     },
     "inst/sql/023_conversation_exchanges.sql": {
       "checksum": "bb73dad36d00982107171ee48df4b39e"
     },
     "R/conversation-deletion.R": {
-      "checksum": "cc36ef166c74602d5b7efd560a955bd5"
+      "checksum": "fd2a9a5b62019700472b71000affc552"
     },
     "R/agent-run-retention.R": {
       "checksum": "32e6d45b71670dedac8c0baaaf9619b0"
