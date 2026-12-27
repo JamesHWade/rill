@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <!--
+    PROTOTYPE. Three ways to choose from Orientation (?variant=A|B|C), sharing
+    one reworked flow (?screen=start|looking|choose|read|done|quiet|trouble).
+    Open this file in a browser. Nothing here talks to Rill.
+  -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orientation refresh prototype</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="outer">
+      <div class="frame">
+        <nav class="side" id="side" aria-label="Library"></nav>
+        <aside class="queue" id="queue" aria-label="Unread stories" hidden></aside>
+        <main class="pane" id="pane"></main>
+        <nav class="tabs" id="tabs" aria-label="Rill"></nav>
+      </div>
+    </div>
+    <div class="proto" id="proto"></div>
+    <script src="icons.js"></script>
+    <script src="data.js"></script>
+    <script src="prototype.js"></script>
+  </body>
+</html>
