@@ -44,7 +44,7 @@
 
 * A site that keeps answering "try again now" no longer holds up a feed check. Rill asks once more after a short pause, records the failure, and goes on to your other feeds.
 
-* Ask Rill and Orientation can use your ChatGPT plan instead of an API key. Set `RILL_AGENT_MODEL=chatgpt`. This needs a version of ellmer with `chat_chatgpt()`, which is not released yet.
+* `chatgpt_login()` lets Ask Rill and Orientation use your ChatGPT plan instead of an API key, on your own computer. Sign in once, then set `RILL_AGENT_MODEL=chatgpt`. `chatgpt_models()` lists the models your plan includes, and `chatgpt_logout()` ends the sign-in. This no longer needs an unreleased version of ellmer (#118).
 
 * Orientation uses GPT-6.3 Astra when Rill is connected to a ChatGPT plan. `RILL_ORIENTATION_MODEL` chooses another model from the same provider, and the page now names the model that picked your stories (#118).
 

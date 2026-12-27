@@ -3,6 +3,9 @@ testthat::test_that("the package exposes a focused application API", {
     getNamespaceExports("rill"),
     c(
       "approve_reader_admission",
+      "chatgpt_login",
+      "chatgpt_logout",
+      "chatgpt_models",
       "evaluate_reader_feedback",
       "list_reader_admissions",
       "list_reader_feedback",

@@ -21,7 +21,8 @@ These settings cover most installations:
 \item \code{DATABASE_URL}: a PostgreSQL connection URL. Rill applies its schema
 migrations when the app starts.
 \item \code{RILL_AGENT_MODEL}: the model used by Ask Rill and Orientation, in any
-form that \code{\link[ellmer:chat]{ellmer::chat()}} accepts. Set the provider's API key as well.
+form that \code{\link[ellmer:chat]{ellmer::chat()}} accepts. Set the provider's API key as well,
+or use \code{chatgpt} after you sign in with \code{\link[=chatgpt_login]{chatgpt_login()}}.
 \code{RILL_ORIENTATION_MODEL} gives Orientation a model of its own.
 \item \code{RILL_IDENTITY_MODE}: \code{local} (the default) for a single reader,
 \code{tailscale} for one reader's own devices through Tailscale Serve, \code{auth0}

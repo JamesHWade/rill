@@ -23,6 +23,11 @@ reference:
       - poll_feeds
       - prepare_today
 
+  - title: Use a ChatGPT plan
+    desc: Let Ask Rill and Orientation use your plan instead of an API key.
+    contents:
+      - chatgpt_login
+
   - title: Move subscriptions
     desc: Read and write OPML subscription lists.
     contents:

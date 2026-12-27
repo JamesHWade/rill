@@ -964,6 +964,34 @@
         "RemoteSha": "1.2.0"
       }
     },
+    "filelock": {
+      "Source": "CRAN",
+      "Repository": "https://cloud.r-project.org",
+      "description": {
+        "Package": "filelock",
+        "Title": "Portable File Locking",
+        "Version": "1.0.3",
+        "Authors@R": "c(\n    person(\"Gábor\", \"Csárdi\", , \"csardi.gabor@gmail.com\", role = c(\"aut\", \"cre\")),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\"))\n  )",
+        "Description": "Place an exclusive or shared lock on a file. It uses\n'LockFile' on Windows and 'fcntl' locks on Unix-like systems.",
+        "License": "MIT + file LICENSE",
+        "URL": "https://r-lib.github.io/filelock/,\nhttps://github.com/r-lib/filelock",
+        "BugReports": "https://github.com/r-lib/filelock/issues",
+        "Depends": "R (>= 3.4)",
+        "Suggests": "callr (>= 2.0.0), covr, testthat (>= 3.0.0)",
+        "Config/Needs/website": "tidyverse/tidytemplate",
+        "Config/testthat/edition": "3",
+        "Encoding": "UTF-8",
+        "RoxygenNote": "7.2.3",
+        "NeedsCompilation": "yes",
+        "Packaged": "2023-12-11 01:12:05 UTC; gaborcsardi",
+        "Author": "Gábor Csárdi [aut, cre],\nPosit Software, PBC [cph, fnd]",
+        "Maintainer": "Gábor Csárdi <csardi.gabor@gmail.com>",
+        "Repository": "CRAN",
+        "Date/Publication": "2023-12-11 04:40:02 UTC",
+        "Built": "R 4.6.0; aarch64-apple-darwin23; 2026-04-25 16:14:34 UTC; unix",
+        "Archs": "filelock.so.dSYM"
+      }
+    },
     "fontawesome": {
       "Source": "CRAN",
       "Repository": "https://cloud.r-project.org",
@@ -2824,7 +2852,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "87bbd3154fee32cb9171ef59979c191c"
+      "checksum": "bb1954a45b35ecf316081569564714dd"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2833,7 +2861,7 @@
       "checksum": "442f20720b1f2e236ccda0ade8871e56"
     },
     "inst/local/rill": {
-      "checksum": "f36ccec7cbe0f2e52c2cabf6eb319263"
+      "checksum": "b2344c710049ea603a09bcff59650c59"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -2896,7 +2924,7 @@
       "checksum": "ea9f2fb64a073a932e9ae152ea0f1041"
     },
     "NAMESPACE": {
-      "checksum": "0be004006cb214c26363917f5d2e2a24"
+      "checksum": "ca49808d0a0791e4e890a5c3a479abd9"
     },
     "R/access-requests.R": {
       "checksum": "44d9368fe028d40cd29a131b67dca8c8"
@@ -2905,10 +2933,10 @@
       "checksum": "a199bc68fd46eb5cae169c34e96c0ff9"
     },
     "R/agent.R": {
-      "checksum": "3b0acfe5bd0907a1fd6ad40f7ede8d1c"
+      "checksum": "03db4f3e4f2ffe04a4be0c355dadcaf1"
     },
     "R/app.R": {
-      "checksum": "d80d5a3b0ba4df755ddbdd0736d454cb"
+      "checksum": "b178b9e924802eed8fc95d23eab242b6"
     },
     "R/article-preparation.R": {
       "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
@@ -2917,7 +2945,7 @@
       "checksum": "5c80cb46876bc2170eae4dc5da72ac7e"
     },
     "R/config.R": {
-      "checksum": "fc0e6e7f3bfc2a75cc9c149a8db7ce3d"
+      "checksum": "20a879e9ed0c65d6a14898051c1ca514"
     },
     "R/db.R": {
       "checksum": "ef908dc88bd0fb79afe0cb7ffcdae449"
@@ -3103,7 +3131,7 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "0a3c49c15c63536aaf5332daf90fa4b7"
+      "checksum": "ec8dda624b66a06c34d8e5f8578e4f61"
     },
     "R/server-ask-rill.R": {
       "checksum": "3cec4c6f6146bc3ace2ee897cff413a3"
@@ -3152,6 +3180,15 @@
     },
     "inst/sql/024_run_retention.sql": {
       "checksum": "832831e1e081dea4cc483c503e2aae55"
+    },
+    "R/chatgpt-chat.R": {
+      "checksum": "4c316505e1f26cd3c10c5aed691f0735"
+    },
+    "R/chatgpt-login.R": {
+      "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
+    },
+    "inst/COPYRIGHTS": {
+      "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
     }
   },
   "users": null

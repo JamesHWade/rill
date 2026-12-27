@@ -331,6 +331,23 @@ testthat::test_that("Orientation uses Astra on a ChatGPT plan", {
   )
 })
 
+testthat::test_that("a hosted app can't run on someone's ChatGPT plan", {
+  testthat::expect_error(
+    assert_chatgpt_plan_is_personal("chatgpt/gpt-6.1-terra", "auth0"),
+    class = "rill_chatgpt_config_invalid"
+  )
+  testthat::expect_no_error(assert_chatgpt_plan_is_personal("chatgpt", "local"))
+  testthat::expect_no_error(assert_chatgpt_plan_is_personal("openai", "auth0"))
+
+  withr::local_envvar(c(
+    RILL_AGENT_MODEL = "chatgpt",
+    RILL_AGENT_BASE_URL = NA,
+    RILL_IDENTITY_MODE = "oidc_proxy",
+    OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = NA
+  ))
+  testthat::expect_error(rill_config(), class = "rill_chatgpt_config_invalid")
+})
+
 testthat::test_that("configuration reads provider endpoint overrides", {
   withr::local_envvar(c(
     RILL_AGENT_MODEL = "ollama/llama3.3",

@@ -35,13 +35,20 @@ determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
 ## Use a ChatGPT plan
 
 With `RILL_AGENT_MODEL=chatgpt`, Rill uses the ChatGPT plan you already pay for
-instead of an API key. This is for Rill on your own computer. It needs a version
-of ellmer with `chat_chatgpt()`, which is
-[proposed](https://github.com/tidyverse/ellmer/pull/1261) but not released.
+instead of an API key. It works only for Rill on your own computer, with
+`RILL_IDENTITY_MODE` set to `local` or `tailscale`. OpenAI reserves this kind of
+sign-in for apps that people run themselves, and on a shared server every
+Reader's questions would spend your plan.
 
-1. On the computer that runs Rill, run `ellmer::chatgpt_login()` in R, using the
-   same packages as Rill. ellmer keeps the sign-in unencrypted in your R user
-   configuration folder and renews it.
+1. On the computer that runs Rill, sign in. Your browser asks you to let Rill use
+   your plan.
+
+   ```r
+   rill::chatgpt_login()
+   ```
+
+   If you [installed Rill as a service on your Mac](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#use-your-chatgpt-plan),
+   use its `chatgpt` command instead.
 2. Set these, then restart Rill:
 
    ```text
@@ -51,10 +58,10 @@ of ellmer with `chat_chatgpt()`, which is
 
 Rill treats this as a new destination and asks before it sends anything.
 
-Ask Rill then uses ellmer's default model for the plan, and Orientation uses
-GPT-6.3 Astra, the plan's strongest model. Which models you can use depends on
-your account; `ellmer::models_chatgpt()` lists them. If yours doesn't include
-Astra, Orientation shows the error. Name one it does include:
+Ask Rill then uses GPT-6.1 Terra, and Orientation uses GPT-6.3 Astra. Which
+models you can use depends on your account; `rill::chatgpt_models()` lists them.
+If yours doesn't include Astra, Orientation shows the error. Name one it does
+include:
 
 ```text
 RILL_ORIENTATION_MODEL=chatgpt/gpt-6.1-terra
@@ -64,10 +71,15 @@ RILL_ORIENTATION_MODEL=chatgpt/gpt-6.1-terra
   turn off **Improve the model for everyone** in ChatGPT's data controls. It
   doesn't train on API requests by default. OpenAI doesn't say which rule covers
   other apps that use your plan, so turn it off if that matters to you.
-- **Limits:** Questions and Orientation count toward your plan's usage. ellmer
-  has no price for them, so Rill's cost limit doesn't apply.
-- **Signing in again:** If every answer fails, your sign-in may have ended. Run
-  `ellmer::chatgpt_login()` again.
+- **Limits:** Questions and Orientation count toward your plan's usage. There's
+  no price for each one, so Rill's cost limit doesn't apply. You can set a limit
+  for Rill in [ChatGPT's settings](https://chatgpt.com/settings/usage).
+- **Your sign-in:** Rill keeps it in your R user configuration folder and renews
+  it. The file isn't encrypted, but only your account on the computer can read
+  it. `rill::chatgpt_logout()` ends the sign-in and deletes it.
+- **Signing in again:** If the sign-in ends, answers say so and name the command
+  to run. To use a different account or workspace, run
+  `rill::chatgpt_logout(forget = TRUE)` first.
 
 ## Ask Rill
 
