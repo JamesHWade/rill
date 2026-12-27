@@ -101,7 +101,10 @@ newsletter_sources <- function(store, reader_id, stories) {
   left <- newsletter_text_max_bytes()
   sources <- list()
   for (story in stories) {
-    markdown <- documents[[story$entry_id]]$markdown %||% ""
+    # The copy may be newer than the one its title was listed with.
+    document <- documents[[story$entry_id]]
+    story$document_id <- document$document_id
+    markdown <- document$markdown %||% ""
     markdown <- gsub("!\\[[^]]*\\]\\([^)]*\\)", "", markdown)
     markdown <- gsub("\\[([^][]+)\\]\\([^()]*\\)", "\\1", markdown)
     supplied <- rill_agent_document_text(markdown, min(left, 30000L))$text

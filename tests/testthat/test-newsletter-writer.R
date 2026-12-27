@@ -1,36 +1,3 @@
-expect_newsletter_run_contract <- function(store) {
-  agents <- newsletter_test_agents()
-  control <- write_test_newsletter(store, agents)
-  testthat::expect_identical(control$status, "running")
-  testthat::expect_identical(write_test_newsletter(store)$status, "busy")
-  ended <- await_orientation(control)
-
-  testthat::expect_null(ended$error)
-  testthat::expect_identical(ended$run$status, "completed")
-  testthat::expect_identical(ended$run$kind, "newsletter")
-  testthat::expect_identical(ended$run$usage$requests, 3L)
-  testthat::expect_identical(agents$log$steps, c("pick", "write", "edit"))
-
-  issue <- store_get_newsletter_issue(store, "reader-1", ended$run$run_id)
-  testthat::expect_identical(issue$title, "The goat had receipts")
-  testthat::expect_identical(
-    issue$body,
-    paste0(
-      "A goat [ate 41 ledgers](S1). The mayor called it ",
-      "\u201ca lean year\u201d."
-    )
-  )
-  testthat::expect_identical(issue$story_count, 6L)
-  testthat::expect_identical(issue$model, "gpt-test")
-  source <- issue$sources[[1L]]
-  testthat::expect_length(issue$sources, 1L)
-  testthat::expect_identical(source$id, "S1")
-  testthat::expect_identical(source$entry_id, "story-1")
-  testthat::expect_identical(source$url, "https://example.com/1")
-  testthat::expect_identical(source$title, "Story 1")
-  testthat::expect_null(source$text)
-}
-
 testthat::test_that("memory publishes an issue from the picked stories", {
   expect_newsletter_run_contract(newsletter_test_store())
 })
@@ -253,6 +220,18 @@ testthat::test_that("a story can't close its own tag", {
 
   testthat::expect_match(tag, "^story_[0-9a-f]{12}$")
   testthat::expect_match(prompt, paste0("</", tag, ">$"))
+})
+
+testthat::test_that("a source names the copy whose text the writer had", {
+  store <- newsletter_test_store(count = 1L)
+  stories <- newsletter_stories(store, "reader-1", .POSIXct(0))
+  older <- replace_newsletter_test_copy(store, 1L)
+  source <- newsletter_sources(store, "reader-1", stories)$S1
+  copy <- store_get_document_by_id(store, "reader-1", source$document_id)
+
+  testthat::expect_identical(stories[[1L]]$document_id, older$document_id)
+  testthat::expect_match(source$text, "A cow ate the rest", fixed = TRUE)
+  testthat::expect_match(copy$markdown, "A cow ate the rest", fixed = TRUE)
 })
 
 testthat::test_that("long stories are cut to fit", {

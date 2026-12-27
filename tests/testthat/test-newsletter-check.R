@@ -36,6 +36,27 @@ testthat::test_that("a quotation may differ only in marks and punctuation", {
   testthat::expect_length(quotation("\u201cit was \u2026 lean\u201d"), 1L)
 })
 
+testthat::test_that("a quotation is checked as far as its paragraph goes", {
+  problems <- function(...) {
+    text <- paste0("# Goats\n\nThe [mayor](S1) said ", ...)
+    newsletter_check(text, newsletter_test_sources())$errors
+  }
+
+  testthat::expect_null(problems("\u201cit was\na lean year\u201d."))
+  testthat::expect_null(problems("> \u201cit was\n> a lean year\u201d."))
+  testthat::expect_match(
+    problems("\u201centirely invented\nwords\u201d."),
+    "\u201centirely invented words\u201d",
+    fixed = TRUE
+  )
+  testthat::expect_length(problems("\"entirely invented  \n2. words\"."), 1L)
+  testthat::expect_length(problems("\u201cinvented\n\nwords\u201d."), 1L)
+  testthat::expect_length(
+    problems("so:\n\n- \u201cinvented\n  words\u201d"),
+    1L
+  )
+})
+
 testthat::test_that("the editor hears about odd numbers and machine tells", {
   text <- paste(
     "# Goats\n\nA goat [ate 41 ledgers](S1), or 1,200 pages\u2014quietly.^1^\n\n",

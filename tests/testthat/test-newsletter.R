@@ -1,48 +1,3 @@
-expect_newsletter_store_contract <- function(store) {
-  now <- as.POSIXct("2026-12-27 15:00:00", tz = "UTC")
-  store_save_newsletter_issue(store, newsletter_test_issue(written_at = now))
-  store_save_newsletter_issue(
-    store,
-    newsletter_test_issue(
-      issue_id = "issue-2",
-      written_at = now + 60,
-      title = NULL,
-      body = NULL,
-      sources = NULL,
-      skipped = "Nothing stood out."
-    )
-  )
-
-  issues <- store_list_newsletter_issues(store, "reader-1")
-  testthat::expect_identical(
-    vapply(issues, `[[`, "", "issue_id"),
-    c("issue-2", "issue-1")
-  )
-  testthat::expect_identical(issues[[1L]]$skipped, "Nothing stood out.")
-  testthat::expect_null(issues[[2L]]$body)
-  testthat::expect_length(
-    store_list_newsletter_issues(store, "reader-1", limit = 1L),
-    1L
-  )
-  testthat::expect_length(store_list_newsletter_issues(store, "reader-2"), 0L)
-
-  issue <- store_get_newsletter_issue(store, "reader-1", "issue-1")
-  testthat::expect_identical(issue$body, "A goat [ate 41 ledgers](S1).")
-  testthat::expect_identical(issue$sources[[1L]]$entry_id, "story-1")
-  testthat::expect_equal(issue$written_at, now)
-  testthat::expect_null(issue$opened_at)
-  testthat::expect_null(store_get_newsletter_issue(
-    store,
-    "reader-2",
-    "issue-1"
-  ))
-
-  store_open_newsletter_issue(store, "reader-1", "issue-1", now + 5)
-  store_open_newsletter_issue(store, "reader-1", "issue-1", now + 500)
-  issue <- store_get_newsletter_issue(store, "reader-1", "issue-1")
-  testthat::expect_equal(issue$opened_at, now + 5)
-}
-
 testthat::test_that("memory keeps newsletter issues", {
   expect_newsletter_store_contract(newsletter_test_store(count = 0L))
 })
@@ -188,25 +143,6 @@ testthat::test_that("an issue covers the week, less what the last one covered", 
     now - 5 * 86400
   )
 })
-
-expect_newsletter_stories_contract <- function(store) {
-  now <- Sys.time()
-  add_newsletter_test_story(store, 1L, now - 3600)
-  add_newsletter_test_story(store, 2L, now - 9 * 86400)
-  add_newsletter_test_story(store, 3L, now - 7200, words = 20L)
-  add_newsletter_test_story(store, 4L, now - 1800)
-  store_mark_opened(store, "reader-1", "story-1")
-
-  stories <- newsletter_stories(store, "reader-1", now - 7 * 86400)
-
-  testthat::expect_identical(
-    vapply(stories, `[[`, "", "entry_id"),
-    c("story-4", "story-1")
-  )
-  testthat::expect_identical(stories[[1L]]$title, "Story 4")
-  testthat::expect_identical(stories[[1L]]$url, "https://example.com/4")
-  testthat::expect_gt(stories[[1L]]$words, 200L)
-}
 
 testthat::test_that("memory finds the week's stories, read or not", {
   expect_newsletter_stories_contract(newsletter_test_store(count = 0L))

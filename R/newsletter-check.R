@@ -61,15 +61,28 @@ newsletter_prose <- function(text) {
   gsub(newsletter_link_pattern, "\\1", text)
 }
 
+# The text of each paragraph, heading, and list item, as the page will show it. A
+# line that only wraps isn't a new paragraph.
+newsletter_paragraphs <- function(text) {
+  page <- xml2::read_xml(commonmark::markdown_xml(text))
+  page <- xml2::xml_ns_strip(page)
+  breaks <- xml2::xml_find_all(page, "//softbreak | //linebreak")
+  xml2::xml_text(breaks) <- " "
+  xml2::xml_text(xml2::xml_find_all(
+    page,
+    "//paragraph | //heading | //code_block | //html_block"
+  ))
+}
+
 newsletter_quote_problems <- function(prose, stories) {
   # A quotation never runs over a paragraph, so one stray mark can't pair up
-  # with the next one down the page.
-  lines <- strsplit(prose, "\n", fixed = TRUE)[[1L]]
+  # with the next one down the page. One that isn't closed runs to the end.
+  paragraphs <- newsletter_paragraphs(prose)
   quotes <- unlist(regmatches(
-    lines,
-    gregexpr("\u201c[^\u201d]+\u201d|\"[^\"]+\"", lines)
+    paragraphs,
+    gregexpr("\u201c[^\u201d]+|\"[^\"]+\"?", paragraphs)
   ))
-  quotes <- unique(substr(quotes, 2L, nchar(quotes) - 1L))
+  quotes <- unique(gsub("^[\u201c\"]|\"$", "", quotes))
   sources <- paste(
     vapply(stories, \(story) paste(story$title, story$text), ""),
     collapse = " | "

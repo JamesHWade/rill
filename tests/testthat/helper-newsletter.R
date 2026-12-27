@@ -43,6 +43,24 @@ add_newsletter_test_story <- function(
   entry$entry_id
 }
 
+# Save a newer copy of a story, as a refresh does. Returns the older one.
+replace_newsletter_test_copy <- function(store, index) {
+  entry_id <- paste0("story-", index)
+  older <- store_get_document(store, "reader-1", entry_id)
+  store_save_document(
+    store,
+    new_rill_document(
+      entry_id = entry_id,
+      source_url = older$source_url,
+      markdown = paste(older$markdown, "A cow ate the rest."),
+      title = older$title,
+      acquisition_method = "sample",
+      producer = "newsletter-fixture"
+    )
+  )
+  older
+}
+
 newsletter_test_config <- function(demo_mode = FALSE, ...) {
   orientation_destination_test_config(demo_mode = demo_mode, ...)
 }
@@ -151,4 +169,101 @@ newsletter_test_sources <- function() {
     S1 = list(id = "S1", title = "Story 1", text = text),
     S2 = list(id = "S2", title = "Story 2", text = "A cow ate nothing.")
   )
+}
+
+expect_newsletter_store_contract <- function(store) {
+  now <- as.POSIXct("2026-12-27 15:00:00", tz = "UTC")
+  store_save_newsletter_issue(store, newsletter_test_issue(written_at = now))
+  store_save_newsletter_issue(
+    store,
+    newsletter_test_issue(
+      issue_id = "issue-2",
+      written_at = now + 60,
+      title = NULL,
+      body = NULL,
+      sources = NULL,
+      skipped = "Nothing stood out."
+    )
+  )
+
+  issues <- store_list_newsletter_issues(store, "reader-1")
+  testthat::expect_identical(
+    vapply(issues, `[[`, "", "issue_id"),
+    c("issue-2", "issue-1")
+  )
+  testthat::expect_identical(issues[[1L]]$skipped, "Nothing stood out.")
+  testthat::expect_null(issues[[2L]]$body)
+  testthat::expect_length(
+    store_list_newsletter_issues(store, "reader-1", limit = 1L),
+    1L
+  )
+  testthat::expect_length(store_list_newsletter_issues(store, "reader-2"), 0L)
+
+  issue <- store_get_newsletter_issue(store, "reader-1", "issue-1")
+  testthat::expect_identical(issue$body, "A goat [ate 41 ledgers](S1).")
+  testthat::expect_identical(issue$sources[[1L]]$entry_id, "story-1")
+  testthat::expect_equal(issue$written_at, now)
+  testthat::expect_null(issue$opened_at)
+  testthat::expect_null(store_get_newsletter_issue(
+    store,
+    "reader-2",
+    "issue-1"
+  ))
+
+  store_open_newsletter_issue(store, "reader-1", "issue-1", now + 5)
+  store_open_newsletter_issue(store, "reader-1", "issue-1", now + 500)
+  issue <- store_get_newsletter_issue(store, "reader-1", "issue-1")
+  testthat::expect_equal(issue$opened_at, now + 5)
+}
+
+expect_newsletter_stories_contract <- function(store) {
+  now <- Sys.time()
+  add_newsletter_test_story(store, 1L, now - 3600)
+  add_newsletter_test_story(store, 2L, now - 9 * 86400)
+  add_newsletter_test_story(store, 3L, now - 7200, words = 20L)
+  add_newsletter_test_story(store, 4L, now - 1800)
+  store_mark_opened(store, "reader-1", "story-1")
+
+  stories <- newsletter_stories(store, "reader-1", now - 7 * 86400)
+
+  testthat::expect_identical(
+    vapply(stories, `[[`, "", "entry_id"),
+    c("story-4", "story-1")
+  )
+  testthat::expect_identical(stories[[1L]]$title, "Story 4")
+  testthat::expect_identical(stories[[1L]]$url, "https://example.com/4")
+  testthat::expect_gt(stories[[1L]]$words, 200L)
+}
+
+expect_newsletter_run_contract <- function(store) {
+  agents <- newsletter_test_agents()
+  control <- write_test_newsletter(store, agents)
+  testthat::expect_identical(control$status, "running")
+  testthat::expect_identical(write_test_newsletter(store)$status, "busy")
+  ended <- await_orientation(control)
+
+  testthat::expect_null(ended$error)
+  testthat::expect_identical(ended$run$status, "completed")
+  testthat::expect_identical(ended$run$kind, "newsletter")
+  testthat::expect_identical(ended$run$usage$requests, 3L)
+  testthat::expect_identical(agents$log$steps, c("pick", "write", "edit"))
+
+  issue <- store_get_newsletter_issue(store, "reader-1", ended$run$run_id)
+  testthat::expect_identical(issue$title, "The goat had receipts")
+  testthat::expect_identical(
+    issue$body,
+    paste0(
+      "A goat [ate 41 ledgers](S1). The mayor called it ",
+      "\u201ca lean year\u201d."
+    )
+  )
+  testthat::expect_identical(issue$story_count, 6L)
+  testthat::expect_identical(issue$model, "gpt-test")
+  source <- issue$sources[[1L]]
+  testthat::expect_length(issue$sources, 1L)
+  testthat::expect_identical(source$id, "S1")
+  testthat::expect_identical(source$entry_id, "story-1")
+  testthat::expect_identical(source$url, "https://example.com/1")
+  testthat::expect_identical(source$title, "Story 1")
+  testthat::expect_null(source$text)
 }
