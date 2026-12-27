@@ -1056,6 +1056,7 @@ testthat::test_that("the offer to turn Orientation on says what the dialog says"
     policy_ready = TRUE,
     destination = rill_agent_data_destination_details(
       "openai/gpt-5",
+      base_url = "https://provider.example/tenant/v1",
       policy_url = "https://provider.example/privacy"
     )
   )
@@ -1072,6 +1073,11 @@ testthat::test_that("the offer to turn Orientation on says what the dialog says"
   testthat::expect_match(
     as.character(page),
     "https://provider.example/privacy",
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    text(page),
+    "Endpoint https://provider.example/tenant/v1",
     fixed = TRUE
   )
   testthat::expect_match(text(page), "Turn on with OpenAI", fixed = TRUE)

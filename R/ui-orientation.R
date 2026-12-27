@@ -288,7 +288,8 @@ orientation_invitation_ui <- function(destination, processing_note = NULL) {
           shiny::tags$section(
             shiny::tags$h2(paste("Goes to", destination$name)),
             shiny::tags$p(disclosure$sent),
-            shiny::tags$p(disclosure$ratings)
+            shiny::tags$p(disclosure$ratings),
+            data_destination_endpoint_ui(destination)
           ),
           shiny::tags$section(
             shiny::tags$h2("Stays in Rill"),

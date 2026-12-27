@@ -3065,7 +3065,7 @@
       "checksum": "6ccc5fd4b0dcd7074d895c39c42c998d"
     },
     "R/ui-orientation.R": {
-      "checksum": "11e893658ff90cf07385aec2f2be4e35"
+      "checksum": "17289ed4482588f1e00a56cd15f0ec1b"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
@@ -3152,7 +3152,7 @@
       "checksum": "34dafe7f443dc4afa5ad4754ac26f490"
     },
     "R/ui-data-destination.R": {
-      "checksum": "c9ba7a548e90111759a63f68808f6f1d"
+      "checksum": "8624472e181f94ee931f32a17f5eea42"
     },
     "inst/sql/022_data_destinations.sql": {
       "checksum": "e4604c9e5f22c7bd75a74c277ff299eb"

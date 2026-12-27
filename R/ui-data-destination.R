@@ -12,6 +12,17 @@ data_policy_link_ui <- function(destination, label) {
   )
 }
 
+# The exact address, since two of one provider's can need separate approval.
+data_destination_endpoint_ui <- function(destination) {
+  if (!is.na(destination$endpoint)) {
+    shiny::tags$p(
+      class = "data-destination-endpoint",
+      "Endpoint ",
+      shiny::tags$code(destination$endpoint)
+    )
+  }
+}
+
 # One purpose's section in Settings: where its text goes, and the switch.
 data_destination_settings_ui <- function(
   purpose,
@@ -37,13 +48,7 @@ data_destination_settings_ui <- function(
     shiny::tags$div(
       class = "data-destination-body",
       shiny::tags$p(explanation),
-      if (!is.na(destination$endpoint)) {
-        shiny::tags$p(
-          class = "data-destination-endpoint",
-          "Endpoint ",
-          shiny::tags$code(destination$endpoint)
-        )
-      },
+      data_destination_endpoint_ui(destination),
       if (caveat) {
         shiny::tags$p(
           class = "data-destination-caveat",
