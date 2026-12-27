@@ -128,6 +128,11 @@ exercise_history <- function(mode, expire = FALSE) {
   older$session$setInputs(
     reader_chat_history_rename = list(id = id, title = "Older")
   )
+  stopifnot(
+    length(older$conflicts()) == 1L,
+    grepl("Changes not saved", older$conflicts(), fixed = TRUE),
+    !length(a$conflicts())
+  )
   older$session$close()
   saved <- history_index(store, reader)[[id]]
   stopifnot(
@@ -215,14 +220,25 @@ exercise_history <- function(mode, expire = FALSE) {
     )
   }
   rename(b, "Ferry update")
+  stopifnot(!length(c$conflicts()))
   rename(c, "Older tab")
+  stopifnot(
+    length(c$conflicts()) == 1L,
+    grepl("Reopen history", c$conflicts(), fixed = TRUE)
+  )
   c$session$setInputs(reader_chat_history_new = 2L)
   stopifnot(
+    length(c$conflicts()) == 1L,
     identical(b$backend$get(part, id)$title, "Ferry update"),
     length(c$select(id)) == 4L
   )
   rename(c, "Ferry details")
+  stopifnot(!length(b$conflicts()))
   b$backend$delete(part, id)
+  stopifnot(
+    length(b$conflicts()) == 1L,
+    grepl("Conversation not deleted", b$conflicts(), fixed = TRUE)
+  )
   stopifnot(identical(b$backend$get(part, id)$title, "Ferry details"))
   if ("--browser" %in% commandArgs(trailingOnly = TRUE)) {
     source("prototypes/conversation-history/browser.R")
@@ -230,6 +246,7 @@ exercise_history <- function(mode, expire = FALSE) {
   }
   b$session$setInputs(reader_chat_history_delete = list(id = id))
   rename(c, "Deleted ferry")
+  stopifnot(length(c$conflicts()) == 2L, !length(other$conflicts()))
   c$session$setInputs(reader_chat_history_new = 3L)
   c$backend$put(part, stale)
   original$id <- "late"
