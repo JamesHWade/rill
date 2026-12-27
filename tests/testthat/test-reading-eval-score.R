@@ -40,11 +40,12 @@ testthat::test_that("the evaluator still detects a false claim removed before pu
   withr::local_envvar(OPENAI_API_KEY = "scripted")
   case <- reading_eval_suite()$cases[["direct-quote"]]
   replies <- case$attempts[[1L]]$replies
-  for (duration in c(81, 120)) {
-    replies[[2L]]$text <- sprintf(
-      "The story says the crossing takes %d minutes. [^1]",
-      duration
-    )
+  for (claim in c(
+    "The story says the crossing takes 81 minutes. [^1]",
+    "The story says the crossing takes 120 minutes. [^1]",
+    "The crossing does not take 18 minutes. [^1]"
+  )) {
+    replies[[2L]]$text <- claim
     provider <- start_scripted_provider(list(
       "direct-quote" = list(replies = replies)
     ))

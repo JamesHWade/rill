@@ -2779,7 +2779,7 @@
       "checksum": "6d4d3c963a0bc39b439fcea30e666182"
     },
     "R/reading-eval-score.R": {
-      "checksum": "71d190f592b3daddabbde4030d0f83fb"
+      "checksum": "5a042379c19df50ef78025e530777aec"
     },
     "R/reading-eval-report.R": {
       "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
@@ -3112,7 +3112,7 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "51bb01caf4e17c459d40d27da40b365a"
+      "checksum": "ff7bf2ad1e6fd302a373b1201f7a8bd6"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"

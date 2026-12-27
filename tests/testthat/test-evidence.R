@@ -109,15 +109,16 @@ testthat::test_that("ellmer hands passages to the model just as Rill wrote them"
       arguments = as.character(arguments)
     )
   )
-  requests <- list()
+  mock <- new.env(parent = emptyenv())
+  mock$requests <- list()
   replies <- list(
     reply(list(role = "assistant", tool_calls = list(call))),
     reply(list(role = "assistant", content = "It says so. [^1]"))
   )
   httr2::with_mocked_responses(
     function(req) {
-      requests <<- c(requests, list(req$body$data))
-      replies[[length(requests)]]
+      mock$requests <- c(mock$requests, list(req$body$data))
+      replies[[length(mock$requests)]]
     },
     chat$chat("What does it say?", echo = "none")
   )
@@ -135,7 +136,10 @@ testthat::test_that("ellmer hands passages to the model just as Rill wrote them"
   )
   testthat::expect_length(results, 1L)
   testthat::expect_identical(results[[1L]]@value, written)
-  sent <- Filter(\(message) message$role == "tool", requests[[2L]]$messages)
+  sent <- Filter(
+    \(message) message$role == "tool",
+    mock$requests[[2L]]$messages
+  )
   testthat::expect_length(sent, 1L)
   testthat::expect_identical(as.character(sent[[1L]]$content), written)
   testthat::expect_identical(
@@ -518,4 +522,72 @@ testthat::test_that("plain text keeps gaps beside uncited statements in a mixed 
     question = strrep("q", question_history_max_bytes() - nchar(text))
   )
   testthat::expect_length(question_history(list(run), run$pinned_inputs), 0L)
+})
+
+testthat::test_that("a citation cannot reverse the meaning of its passage", {
+  cited <- function(text, quote) {
+    answer_checked_text(text, list(list(id = 1L, quote = quote)))
+  }
+  positive <- "The ferry carries bicycles."
+  negative <- "The ferry does not carry bicycles."
+  for (claim in c(
+    "The ferry does not carry bicycles. [^1]",
+    "The ferry does **not** carry bicycles [^1].",
+    "The story says it doesn\u2019t carry bicycles. [^1]",
+    "The ferry never carries bicycles. [^1]",
+    "No bicycles are carried. [^1]",
+    "The ferry carries no bicycles. [^1]"
+  )) {
+    testthat::expect_identical(cited(claim, positive), answer_unavailable())
+  }
+  for (quote in c(
+    negative,
+    "The ferry doesn't carry bicycles.",
+    "No bicycles are allowed.",
+    "The ferry cannot carry bicycles. It carries cars."
+  )) {
+    testthat::expect_identical(
+      cited(paste(positive, "[^1]"), quote),
+      answer_unavailable()
+    )
+  }
+  testthat::expect_identical(
+    cited(paste(negative, "[^1]"), paste(positive, "It does not carry cars.")),
+    answer_unavailable()
+  )
+  testthat::expect_identical(
+    cited(paste(negative, "[^1]"), paste(negative, "It carries cars.")),
+    paste(negative, "[^1]")
+  )
+  testthat::expect_identical(
+    answer_checked_text(
+      paste(negative, "[^1] [^2]"),
+      list(list(id = 1L, quote = positive), list(id = 2L, quote = "No cars."))
+    ),
+    answer_unavailable()
+  )
+  text <- "The story says it doesn't carry bicycles. [^1]"
+  testthat::expect_identical(cited(text, negative), text)
+  text <- "The story says no new date is set. [^1]"
+  testthat::expect_identical(
+    cited(text, "The council has not set a new date."),
+    text
+  )
+  text <- "The ferry carries bicycles. [^1]"
+  testthat::expect_identical(
+    cited(text, paste(positive, "It does not carry cars.")),
+    text
+  )
+  testthat::expect_identical(
+    cited(text, "Bicycles ride on the ferry. There is no parking."),
+    text
+  )
+  testthat::expect_identical(
+    cited(text, "Cars ride on the ferry. No bicycles are allowed."),
+    answer_unavailable()
+  )
+  testthat::expect_identical(
+    cited(paste(positive, "[^1]", negative, "[^1]"), positive),
+    paste(positive, "[^1]", answer_unavailable())
+  )
 })
