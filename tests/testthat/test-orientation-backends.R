@@ -18,7 +18,7 @@ testthat::test_that("PostgreSQL keeps finished Orientation picks in place", {
   expect_orientation_finished_picks_contract(store, "finished-picks-reader")
 })
 
-testthat::test_that("rating a finished pick keeps the copy Rill read", {
+testthat::test_that("a finished pick's new copy shows, and its rating keeps the old one", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader")
     card <- seed_orientation_backend(store, "reader")$cards[[1L]]
@@ -32,10 +32,15 @@ testthat::test_that("rating a finished pick keeps the copy Rill read", {
     )
     entry <- as.list(entry)
     entry$feed_content <- "<p>The publisher corrected this story.</p>"
+    token <- store_orientation_poll_token(store, "reader")
     store_replace_public_document(
       store,
       original$document_id,
       document_fallback(entry)
+    )
+    testthat::expect_length(
+      unique(c(token, store_orientation_poll_token(store, "reader"))),
+      2L
     )
 
     pick <- orientation_status(store, "reader")$orientation$picks[[1L]]

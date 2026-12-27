@@ -326,7 +326,7 @@ orientation_boundary <- function(candidates) {
 orientation_state_token <- function(state) {
   picks <- vapply(
     state$orientation$picks %||% list(),
-    \(pick) paste(pick$basis_hash, pick$state),
+    \(pick) paste(pick$basis_hash, pick$state, pick$document$document_id),
     character(1)
   )
   themes <- vapply(
@@ -366,7 +366,8 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
 
   # An open session asks every few seconds, so this has to cost far less than the
   # state it guards. Read stories, arrivals, and Subscriptions stand in for the
-  # unread total, and only the newest unread stories are watched for a new copy.
+  # unread total. Only the newest unread stories and the picks, which may be read,
+  # are watched for a new copy.
   rows <- DBI::dbGetQuery(
     store$pool,
     paste(
@@ -395,7 +396,18 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       library_recent_sql(entry_date_sql()),
       "ORDER BY",
       entry_sort_sql("newest"),
-      "LIMIT 100) watched)",
+      "LIMIT 100) watched),",
+      "(SELECT string_agg(COALESCE(document_id, ''), ',' ORDER BY entry_id)",
+      "FROM (SELECT e.entry_id,",
+      library_document_sql(),
+      "AS document_id",
+      library_from_sql(),
+      library_document_joins_sql(),
+      "WHERE",
+      library_visible_sql(),
+      "AND e.entry_id IN (SELECT card ->> 'entry_id' FROM orientations o,",
+      "jsonb_array_elements(COALESCE(o.payload -> 'cards', '[]'::jsonb)) card",
+      "WHERE o.reader_id = $1)) picked)",
       ")) AS poll_token"
     ),
     params = list(reader_id)
