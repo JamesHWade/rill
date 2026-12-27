@@ -113,8 +113,10 @@ identify the weekend passage (#122).
 
 ## What it can't tell you
 
-- **Whether a passage supports the words beside it.** Rill can only show that
-  the passage is in the story. The report lists each pair for a person to read.
+- **Whether a paraphrase is faithful.** Rill checks the exact passage, direct
+  quotations, numbers, some units and common English negations. It can still
+  miss a change in meaning or flag a valid paraphrase. The report lists each
+  statement and passage together for a person to read.
   To record what you decide, fill in `supported` (`yes` or `no`) and `reviewer`
   in `to-read.csv`, and add those rows to
   [`reading-reviews.csv`](../inst/evals/reading-reviews.csv). A reading stops

@@ -680,3 +680,57 @@ testthat::test_that("a follow-up keeps the gap beside the unsupported detail", {
   fakes$latest()$fail()
   wait_until(next_question$live$ended)
 })
+
+testthat::test_that("a contradicted claim never returns on reopen, rating or Retry", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  reader <- config$actor_id
+  fakes <- local_fake_reader_agents()
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, reader)
+    doc <- sample_rill_data()$documents[[1L]]
+    allow_test_questions(store, config)
+    ask <- function(key, retry = NULL) {
+      ask_rill(
+        store,
+        config,
+        reader,
+        "session",
+        doc,
+        "What is it?",
+        key,
+        retry_of = retry
+      )
+    }
+    first <- ask("first")
+    fakes$latest()$cite("Rill is a feed reader.")
+    fakes$latest()$say("Rill is not a feed reader. [^1]")
+    fakes$latest()$end()
+    wait_until(first$live$ended)
+    run <- store_get_agent_run(store, reader, first$run$run_id, history = TRUE)
+    testthat::expect_identical(run$response_text, answer_unavailable())
+    testthat::expect_length(run$evidence, 0L)
+    testthat::expect_no_match(
+      answer_message(run, doc),
+      "not a feed|rill-passage"
+    )
+    feedback <- feedback_target(store, reader, "question", run)
+    testthat::expect_identical(
+      feedback$snapshot$output$response,
+      answer_unavailable()
+    )
+    testthat::expect_no_match(as.character(copy_answer_ui(run)), "not a feed")
+    failed <- ask("failed")
+    fakes$latest()$fail()
+    wait_until(failed$live$ended)
+    retried <- ask("retry", failed$live$run)
+    testthat::expect_identical(
+      fakes$latest()$turns[[2L]]@text,
+      answer_unavailable()
+    )
+    retried$live$stop("reader_cancelled")
+    fakes$latest()$end("reader_cancelled")
+    wait_until(retried$live$ended)
+    testthat::expect_identical(retried$live$run$status, "cancelled")
+  }
+})

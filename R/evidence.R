@@ -107,7 +107,8 @@ answer_locator <- function(document) {
 
 answer_evidence <- function(document) {
   locate <- answer_locator(document)
-  passages <- list()
+  saved <- new.env(parent = emptyenv())
+  saved$passages <- list()
   cite_one <- function(quote) {
     if (nchar(quote) > evidence_quote_max_characters()) {
       return("Too long. Quote one or two sentences.")
@@ -119,10 +120,10 @@ answer_evidence <- function(document) {
         "leave the point out."
       ))
     }
-    id <- match(passage$quote, vapply(passages, `[[`, "", "quote"))
+    id <- match(passage$quote, vapply(saved$passages, `[[`, "", "quote"))
     if (is.na(id)) {
-      id <- length(passages) + 1L
-      passages[[id]] <<- c(list(id = id), passage)
+      id <- length(saved$passages) + 1L
+      saved$passages[[id]] <- c(list(id = id), passage)
     }
     paste0("[^", id, "]")
   }
@@ -131,7 +132,7 @@ answer_evidence <- function(document) {
       results <- vapply(as.character(requested), cite_one, character(1))
       paste0("Quotation ", seq_along(results), ": ", results, collapse = "\n")
     },
-    passages = \() passages
+    passages = \() saved$passages
   )
 }
 
@@ -300,9 +301,77 @@ answer_quantities <- function(text) {
   c(values, paste(amounts, labels))
 }
 
-# Check literal details only. A number or quotation elsewhere in the copy
-# cannot support this statement. Matching literals cannot prove a paraphrase.
-answer_literals_match <- function(statement, passages) {
+# A cited passage can have the right numbers and still say the opposite.
+# With mixed passages, don't let an unrelated negative clause justify a
+# negative claim or suppress an affirmative one about something else.
+answer_negation_matches <- function(statement, quotes) {
+  clauses <- function(text) {
+    text <- tolower(gsub("[*_`\\p{Cf}]", "", text, perl = TRUE))
+    text <- gsub("[\\s\\p{Z}]+", " ", text, perl = TRUE)
+    parts <- strsplit(
+      text,
+      paste0(
+        "[.!?;] +| +(?:but|whereas|however) +",
+        # Split before a new subject or auxiliary, not a list of objects
+        # such as "does not carry bicycles and cars".
+        "| +and +(?=(?:i|you|he|she|it|we|they|there|no|not|never|",
+        "do(?:es)?|did|is|are|was|were|has|have|had|can|cannot|could|",
+        "will|would|should|must|[a-z]+n['\u2019]t)\\b)"
+      ),
+      perl = TRUE
+    )
+    trimws(
+      unlist(parts, use.names = FALSE),
+      whitespace = "[[:space:][:punct:]]"
+    )
+  }
+  negated <- function(text) {
+    grepl(
+      paste0(
+        "\\b(?:no|not(?! only\\b)|never|neither|nor|none|nobody|nothing|",
+        "nowhere|cannot|without)\\b|n['\u2019]t\\b"
+      ),
+      text,
+      perl = TRUE
+    )
+  }
+  claim <- clauses(statement)
+  source <- clauses(quotes)
+  negative <- negated(source)
+  if (all(negative) || !any(negative)) {
+    return(all(negated(claim) == any(negative)))
+  }
+  claim <- sub("^(the|this) (story|copy|excerpt) says (that )?", "", claim)
+  claim <- trimws(claim, whitespace = "[[:space:][:punct:]\u201c\u201d]")
+  # Compare whole words inside a single clause. A quotation can stop
+  # before the end, but dropping a preceding "not" changes its meaning.
+  # Literal spelling and punctuation are checked separately below.
+  phrase <- function(text) paste0(" ", gsub("[^[:alnum:]]+", " ", text), " ")
+  sources <- phrase(source)
+  matched <- vapply(
+    claim,
+    function(part) {
+      candidates <- sources[negative == negated(part)]
+      any(grepl(phrase(part), candidates, fixed = TRUE))
+    },
+    TRUE,
+    USE.NAMES = FALSE
+  )
+  unmatched <- claim[!matched]
+  words <- function(text) {
+    tokens <- unlist(strsplit(text, "[^[:alnum:]]+"), use.names = FALSE)
+    setdiff(
+      tokens,
+      c("", "a", "an", "the", "it", "is", "are", "of", "and", "to")
+    )
+  }
+  !any(negated(unmatched)) &&
+    !any(words(unmatched) %in% words(source[negative]))
+}
+
+# Check only the passages cited in this statement. Passing these checks
+# cannot prove that an arbitrary paraphrase is faithful.
+answer_evidence_matches <- function(statement, passages) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(regmatches(statement, markers)[[1L]])
   if (!length(ids)) {
@@ -321,7 +390,10 @@ answer_literals_match <- function(statement, passages) {
     "",
     answer_plain_text(answer_unwrap(statement))
   )
-  if (!all(answer_quantities(plain) %in% answer_quantities(quotes))) {
+  if (
+    !answer_negation_matches(plain, quotes) ||
+      !all(answer_quantities(plain) %in% answer_quantities(quotes))
+  ) {
     return(FALSE)
   }
   quoted <- answer_quotations(plain)
@@ -345,7 +417,7 @@ answer_checked_text <- function(text, passages) {
   }
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  valid <- vapply(statements, answer_literals_match, NA, passages = passages)
+  valid <- vapply(statements, answer_evidence_matches, NA, passages = passages)
   statements[!valid] <- answer_unavailable()
   regmatches(text, boundaries, invert = TRUE) <- list(statements)
   text
