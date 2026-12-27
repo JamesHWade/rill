@@ -226,7 +226,8 @@ rill_store <- function(config) {
         mode = "memory",
         memory = memory,
         private_reader_id = legacy_reader_id,
-        live_runs = new.env(parent = emptyenv())
+        live_runs = new.env(parent = emptyenv()),
+        history_changes = new.env(parent = emptyenv())
       ),
       class = "rill_store"
     )
@@ -292,7 +293,8 @@ rill_store <- function(config) {
       mode = "postgres",
       pool = database_pool,
       private_reader_id = legacy_reader_id,
-      live_runs = new.env(parent = emptyenv())
+      live_runs = new.env(parent = emptyenv()),
+      history_changes = new.env(parent = emptyenv())
     ),
     class = "rill_store"
   )

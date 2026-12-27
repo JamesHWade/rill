@@ -210,6 +210,7 @@ exercise_history <- function(mode) {
     length(c$select(id)) == 4L
   )
   rename(c, "Ferry details")
+  b$backend$delete(part, id)
   stopifnot(identical(b$backend$get(part, id)$title, "Ferry details"))
   if ("--browser" %in% commandArgs(trailingOnly = TRUE)) {
     source("prototypes/conversation-history/browser.R")
@@ -241,14 +242,53 @@ exercise_history <- function(mode) {
     length(provider$requests("first")) == 4L,
     length(provider$requests("second")) == 2L
   )
+  document_id <- first$pinned_inputs$document_id
+  stopifnot(
+    is.null(store_get_agent_run(store, reader, first$run_id)),
+    is.null(store_get_agent_run(store, reader, followup$run_id)),
+    identical(question_ids(store, reader, document_id), second$run_id)
+  )
   store_disable_reader(store, reader, "operator:test", "Access revoked")
+  after$backend$delete(part, id_for(second))
   stopifnot(
     !length(after$backend$list(part)),
-    is.null(after$backend$get(part, id_for(second)))
+    is.null(after$backend$get(part, id_for(second))),
+    identical(question_ids(store, reader, document_id), second$run_id)
+  )
+  # Restore only this test fixture so we can exercise the final deletion.
+  if (mode == "postgres") {
+    DBI::dbExecute(
+      store$pool,
+      "UPDATE readers SET status = 'active', disabled_at = NULL WHERE reader_id = $1",
+      params = list(reader)
+    )
+  } else {
+    store$memory$readers$status[
+      store$memory$readers$reader_id == reader
+    ] <- "active"
+  }
+  stopifnot(length(after$select(id_for(second))) == 2L)
+  after$backend$delete(part, id_for(second))
+  stopifnot(
+    !length(question_ids(store, reader, document_id)),
+    is.null(store_get_latest_agent_run(
+      store,
+      reader,
+      "question",
+      "completed",
+      history = TRUE
+    )),
+    !length(store_list_question_agent_runs(
+      store,
+      reader,
+      document_id,
+      history = TRUE
+    )),
+    length(store_list_reader_feedback(store, reader)) == 1L
   )
   cat(
     mode,
-    "passed with three exchanges in two Conversations, one explicit deletion and no replay requests\n"
+    "passed with three exchanges in two Conversations, two explicit deletions and no replay requests\n"
   )
 }
 

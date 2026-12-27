@@ -22,7 +22,7 @@ If any exchange is unavailable the whole Conversation is unavailable.
 The display client has no submission handler. Model titles and automatic
 eviction are off.
 
-Deletion removes the title and hides the record. Keys for the Conversation
+Deletion clears the title and removes the indexed exchanges under the same Reader lock. Keys for the Conversation
 and first Run survive to reject writes from stale tabs, including a late save
 with a different Conversation ID. Tests cover real history hooks, two
 Conversations, a follow-up question, a fresh R process on PostgreSQL, rename,
@@ -32,9 +32,7 @@ only while the saved title and Runs match what that tab last opened or saved.
 After a conflict, reopen the Conversation before renaming it again. The
 prototype does not yet notify the stale tab of the conflict.
 
-This is a test of the store boundary. The app still reads the Run ledger
-directly. That ledger still holds the text, so deleting a prototype row
-does **not** erase a Reader's history. Before enabling deletion, migrate
-existing exchanges, remove the fallback that can reopen a deleted answer,
-protect feedback and Retry references, and enforce the 30-day retention
-contract. No live migration or app setting is included.
+The app and the prototype share the exchange store. The app groups questions
+by reading copy. The prototype can also delete one indexed Conversation while
+preserving another on the same copy. Deletion tests check both the latest
+answer and the reading copy, as well as the separate saved rating.

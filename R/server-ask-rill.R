@@ -136,13 +136,16 @@ ask_rill_server <- function(
   }
   live_question <- \() live_agent_run(store, reader_id, "question")
 
-  newest_answer <- read_ledger(store_get_latest_agent_run(
-    store,
-    reader_id,
-    "question",
-    status = "completed",
-    history = TRUE
-  ))
+  latest_answer <- function() {
+    read_ledger(store_get_latest_agent_run(
+      store,
+      reader_id,
+      "question",
+      status = "completed",
+      history = TRUE
+    ))
+  }
+  newest_answer <- latest_answer()
   if (!is.null(newest_answer) && !is.null(document_for(newest_answer))) {
     last_answer(newest_answer)
   }
@@ -273,6 +276,121 @@ ask_rill_server <- function(
     current <- open_document()
     shiny::isolate(show_document(current))
   })
+
+  # All browser sessions in this process share the Reader's invalidation.
+  if (!is.null(store$history_changes)) {
+    if (is.null(store$history_changes[[reader_id]])) {
+      store$history_changes[[reader_id]] <- shiny::reactiveVal(0)
+    }
+    changed <- store$history_changes[[reader_id]]
+    shiny::observeEvent(
+      changed(),
+      {
+        previous <- last_answer()
+        if (
+          !is.null(previous) &&
+            is.null(read_ledger(store_get_agent_run(
+              store,
+              reader_id,
+              previous$run_id,
+              history = TRUE
+            )))
+        ) {
+          latest <- latest_answer()
+          last_answer(
+            if (!is.null(latest) && !is.null(document_for(latest))) latest
+          )
+        }
+        for (id in names(partials)) {
+          if (
+            is.null(read_ledger(
+              store_get_agent_run(store, reader_id, id),
+              default = TRUE
+            ))
+          ) {
+            partials[[id]] <<- NULL
+          }
+        }
+        if (
+          !is.null(run()) &&
+            agent_run_ended(run()) &&
+            is.null(read_ledger(store_get_agent_run(
+              store,
+              reader_id,
+              run()$run_id,
+              history = TRUE
+            )))
+        ) {
+          clear_reader_chat(session)
+          shown_document_id <<- NULL
+          show_document(open_document())
+        }
+      },
+      ignoreInit = TRUE
+    )
+  }
+
+  deletion <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(
+    input$delete_questions,
+    {
+      current <- open_document()
+      shiny::req(current, run(), agent_run_ended(run()))
+      ids <- read_ledger(question_ids(store, reader_id, current$document_id))
+      shiny::req(length(ids) > 0L, run()$run_id %in% ids)
+      deletion(list(id = current$document_id, ids = ids))
+      shiny::showModal(shiny::modalDialog(
+        title = "Delete questions for this copy?",
+        shiny::tags$p(current$title),
+        shiny::tags$p(sprintf(
+          "Delete all questions and answers for this reading copy (%d attempts), including older ones outside the panel.",
+          length(ids)
+        )),
+        shiny::tags$p(
+          "Your saved ratings keep their own copies. This cannot be undone."
+        ),
+        footer = shiny::tagList(
+          shiny::actionButton("cancel_delete_questions", "Cancel"),
+          shiny::actionButton(
+            "confirm_delete_questions",
+            "Delete questions",
+            class = "btn-danger"
+          )
+        )
+      ))
+    },
+    ignoreInit = TRUE
+  )
+  shiny::observeEvent(
+    input$cancel_delete_questions,
+    {
+      deletion(NULL)
+      shiny::removeModal()
+    },
+    ignoreInit = TRUE
+  )
+  shiny::observeEvent(
+    input$confirm_delete_questions,
+    {
+      selected <- deletion()
+      shiny::req(selected)
+      deletion(NULL)
+      shiny::removeModal()
+      deleted <- identical(selected$id, open_document()$document_id) &&
+        !is.null(read_ledger(store_delete_questions(
+          store,
+          reader_id,
+          selected$id,
+          selected$ids
+        )))
+      if (!deleted) {
+        show_ask_rill_note(
+          "Could not delete these questions. Finish any active answer and review this copy again."
+        )
+      }
+    },
+    ignoreInit = TRUE
+  )
 
   # Show the conversation as it now stands, and hand the question back.
   refuse <- function(question, document, why = NULL) {
@@ -556,7 +674,10 @@ ask_rill_server <- function(
     shiny::tagList(
       question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
-      reader_agent_status_ui(run(), elsewhere())
+      reader_agent_status_ui(run(), elsewhere()),
+      if (!is.null(run()) && agent_run_ended(run())) {
+        shiny::actionLink("delete_questions", "Delete questions for this copy")
+      }
     )
   })
   shiny::outputOptions(output, "reader_agent_status", suspendWhenHidden = FALSE)

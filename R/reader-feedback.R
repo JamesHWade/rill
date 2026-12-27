@@ -635,6 +635,20 @@ reader_feedback_server <- function(
     }
     feedback_target(store, reader_id, "question", run)
   }
+  # Editing a saved rating remains possible after deleting the original
+  # question. An unsaved dialog in a stale tab must not recreate its text.
+  still_available <- function(target) {
+    snapshot <- target$snapshot
+    !identical(snapshot$kind, "question") ||
+      !store_scalar_string(snapshot$provenance$document_id) ||
+      !is.null(store_get_agent_run(
+        store,
+        reader_id,
+        snapshot$run_id,
+        history = TRUE
+      )) ||
+      !is.null(store_list_reader_feedback(store, reader_id)[[target$target_id]])
+  }
   feedback_return_focus <- NULL
   feedback_open <- function(target) {
     existing <- store_list_reader_feedback(store, reader_id)[[target$target_id]]
@@ -765,6 +779,14 @@ reader_feedback_server <- function(
       return()
     }
     feedback_attempt(function() {
+      if (!still_available(feedback_pending())) {
+        feedback_pending(NULL)
+        shiny::removeModal()
+        cli::cli_abort(
+          "This response was deleted.",
+          class = "rill_feedback_invalid"
+        )
+      }
       feedback_save(
         store,
         reader_id,
