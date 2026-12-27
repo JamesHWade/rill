@@ -53,6 +53,34 @@ testthat::test_that("restarting the Mac service shares a changed port", {
   )
 })
 
+testthat::test_that("the Mac service signs in with its own copy of Rill", {
+  testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
+  service <- local_service(list(
+    Rscript = "echo \"$R_LIBS $RILL_SERVICE $*\""
+  ))
+  dir.create(service$home)
+  library <- file.path(service$home, "library")
+
+  signed_in <- service$run("chatgpt")
+  testthat::expect_identical(signed_in$status, 0L)
+  testthat::expect_match(
+    signed_in$output,
+    paste(library, file.path(library, "rill", "local", "rill")),
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    signed_in$output,
+    "rill::chatgpt_login() -e print(rill::chatgpt_models()",
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    service$run("chatgpt forget")$output,
+    "rill::chatgpt_logout(forget = TRUE)",
+    fixed = TRUE
+  )
+  testthat::expect_identical(service$run("chatgpt typo")$status, 1L)
+})
+
 testthat::test_that("uninstalling the Mac service deletes only run records", {
   testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
   service <- local_service(list(

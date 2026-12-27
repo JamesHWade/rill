@@ -520,6 +520,12 @@ agent_run_explanation <- function(run) {
   reason <- run$terminal_reason %||% ""
   provider <- run$pinned_inputs$data_destination %||% "The model provider"
   http_status <- sub("^.*httr2_http_([0-9]{3})$", "\\1", reason)
+  if (startsWith(provider, "ChatGPT at ")) {
+    explanation <- chatgpt_explanation(sub("^.*:", "", reason))
+    if (!is.null(explanation)) {
+      return(explanation)
+    }
+  }
   if (!identical(http_status, reason)) {
     if (http_status %in% c("401", "403")) {
       return(paste(

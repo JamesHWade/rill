@@ -239,6 +239,26 @@ rill_orientation_model <- function(agent_model, configured = "") {
   configured
 }
 
+# OpenAI offers plan use to people who run an app for themselves. On a shared
+# server, every Reader's questions would also spend the owner's plan.
+assert_chatgpt_plan_is_personal <- function(agent_model, identity_mode) {
+  if (
+    identical(rill_agent_provider(agent_model), "chatgpt") &&
+      !identity_mode %in% c("local", "tailscale")
+  ) {
+    cli::cli_abort(
+      c(
+        "Rill uses a ChatGPT plan only for a Reader on their own computer.",
+        "i" = paste(
+          "Set {.envvar RILL_AGENT_MODEL} to a provider that takes an API key",
+          "on a hosted app."
+        )
+      ),
+      class = "rill_chatgpt_config_invalid"
+    )
+  }
+}
+
 rill_config <- function() {
   if (env_flag("OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", FALSE)) {
     cli::cli_abort(
@@ -286,6 +306,7 @@ rill_config <- function() {
     "RILL_IDENTITY_MODE",
     unset = "local"
   ))
+  assert_chatgpt_plan_is_personal(agent_model, identity_mode)
   oidc_issuer <- normalize_oidc_issuer(Sys.getenv(
     "OAUTH2_PROXY_OIDC_ISSUER_URL",
     unset = ""

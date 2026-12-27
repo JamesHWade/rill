@@ -22,7 +22,9 @@ fail() {
 # usual R library can't change the reader you rely on.
 run_r() {
   (cd "$home" && R_ENVIRON_USER="$config" R_LIBS="$library" \
-    R_LIBS_USER="$library" RILL_RUN_RECORDS_DIR="$home/run-records" exec perl -e 'alarm shift; exec @ARGV' \
+    R_LIBS_USER="$library" RILL_RUN_RECORDS_DIR="$home/run-records" \
+    RILL_SERVICE="$library/rill/local/rill" \
+    exec perl -e 'alarm shift; exec @ARGV' \
     "${seconds:-0}" Rscript --no-init-file "$@")
 }
 
@@ -108,6 +110,8 @@ DEFUDDLE_BACKEND=$extractor
 # RILL_AGENT_MODEL=openai/gpt-6.1-terra
 # OPENAI_API_KEY=
 # RILL_AGENT_POLICY_URL=
+# To use your ChatGPT plan instead of a key, set RILL_AGENT_MODEL=chatgpt, then
+# run: bash $library/rill/local/rill chatgpt
 # Orientation also needs this line:
 # RILL_ORIENTATION_ENABLED=true
 # RILL_ORIENTATION_MODEL picks a different model from the same provider for it.
@@ -293,6 +297,17 @@ backup() {
     while read -r file; do rm -- "$file"; done
 }
 
+# Sign in to ChatGPT, so Rill can use your plan instead of an API key.
+chatgpt() {
+  case "$1" in
+    login) run_r -e 'rill::chatgpt_login()' \
+      -e 'print(rill::chatgpt_models(), row.names = FALSE, right = FALSE)' ;;
+    logout) run_r -e 'rill::chatgpt_logout()' ;;
+    forget) run_r -e 'rill::chatgpt_logout(forget = TRUE)' ;;
+    *) fail "Usage: rill chatgpt [login|logout|forget]" ;;
+  esac
+}
+
 status() {
   local port polled saved problems=0
   port=$(setting RILL_SHINY_PORT)
@@ -345,6 +360,7 @@ case "${1:-}" in
   restart) stop && start ;;
   status) status ;;
   uninstall) uninstall ;;
+  chatgpt) chatgpt "${2:-login}" ;;
   web | poll | backup) "$1" ;;
-  *) fail "Usage: rill configure|install|update|restart|status|backup|uninstall" ;;
+  *) fail "Usage: rill configure|install|update|restart|status|backup|chatgpt|uninstall" ;;
 esac

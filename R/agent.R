@@ -196,6 +196,10 @@ rill_agent_data_destination <- function(model, base_url = "") {
 }
 
 rill_agent_chat <- function(model, base_url = "", echo = "none") {
+  if (identical(rill_agent_provider(model), "chatgpt")) {
+    named <- sub("^[^/]*/?", "", model)
+    return(chatgpt_chat(if (nzchar(named)) named, echo = echo))
+  }
   arguments <- list(name = model, echo = echo)
   configured <- trimws(base_url %||% "")
   if (nzchar(configured)) {

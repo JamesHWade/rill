@@ -62,6 +62,7 @@ includes the first feed check until it finishes and the first backup until
 - `update` saves a backup, installs the latest Rill, and restarts it.
 - `restart` applies changes to `rill.env`.
 - `backup` saves a copy now.
+- `chatgpt` signs in to ChatGPT, as described below.
 - `uninstall` stops Rill and sharing. It keeps your database, settings, and
   backups, and deletes any run records.
 
@@ -75,6 +76,30 @@ pg_restore --no-owner --dbname=rill_restored ~/.rill/backups/<file>.dump
 
 After you move to a new minor version of R, such as 4.6 to 4.7, delete
 `~/.rill/library` and run `install` again from a clone.
+
+## Use your ChatGPT plan
+
+Ask Rill and Orientation can use a ChatGPT plan instead of an API key. On the
+Mac, sign in:
+
+```sh
+bash ~/.rill/library/rill/local/rill chatgpt
+```
+
+Your browser asks you to let Rill use your plan. The command then lists the
+models your plan includes. Set these in `~/.rill/rill.env` and run `restart`:
+
+```sh
+RILL_AGENT_MODEL=chatgpt
+RILL_AGENT_POLICY_URL=https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance
+```
+
+`chatgpt logout` ends the sign-in. `chatgpt forget` also forgets the account, so
+you can sign in to a different one. `uninstall` leaves you signed in, so run
+`chatgpt logout` before it.
+
+[Use a ChatGPT plan](../../vignettes/articles/agents.Rmd#use-a-chatgpt-plan)
+covers the models, limits, and what OpenAI may do with what you send.
 
 ## Find out why an answer went wrong
 

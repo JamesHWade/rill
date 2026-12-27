@@ -27,5 +27,11 @@ Authors:
   \item James Wade \email{github@jameshwade.com}
 }
 
+Other contributors:
+\itemize{
+  \item Tomasz Kalinowski (ChatGPT sign-in, adapted from ellmer) [contributor]
+  \item ellmer authors (ChatGPT sign-in, adapted from ellmer) [contributor, copyright holder]
+}
+
 }
 \keyword{internal}

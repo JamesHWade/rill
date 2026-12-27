@@ -94,6 +94,9 @@ RILL_AGENT_POLICY_URL=https://openai.com/policies/row-privacy-policy/
 
 Rill shows you the link and asks before it sends the first question. A model
 that runs on the same machine, through Ollama, needs neither a key nor a link.
+On your own computer, you can also use your
+[ChatGPT plan](vignettes/articles/agents.Rmd#use-a-chatgpt-plan) instead of a
+key.
 
 The [configuration article](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/configuration.Rmd)
 lists every setting.
