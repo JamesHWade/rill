@@ -125,6 +125,48 @@ newsletter_due_at <- function(store, reader_id, timezone = Sys.timezone()) {
   due
 }
 
+# What the newsletter's page needs to know. `issue` is the one with `issue_id`,
+# or else the latest. `problem` says why the last attempt gave no issue:
+# "failed", "skipped" by the writer, or "quiet" when too little came in.
+newsletter_page_state <- function(store, reader_id, config, issue_id = NULL) {
+  if (isTRUE(config$demo_mode)) {
+    issue <- sample_newsletter_issue(store, reader_id)
+    return(list(
+      destination = newsletter_destination_state(store, reader_id, config),
+      issues = list(issue),
+      issue = issue
+    ))
+  }
+  issues <- store_list_newsletter_issues(store, reader_id)
+  last_at <- if (length(issues)) issues[[1L]]$written_at else .POSIXct(0)
+  run <- store_get_latest_agent_run(store, reader_id, "newsletter")
+  failed <- isTRUE(run$status %in% c("failed", "interrupted")) &&
+    as.POSIXct(run$requested_at, tz = "UTC") > last_at
+  skipped <- if (length(issues)) issues[[1L]]$skipped
+  written <- Filter(\(issue) is.null(issue$skipped), issues)
+  ids <- vapply(written, `[[`, "", "issue_id")
+  shown <- if (isTRUE(issue_id %in% ids)) issue_id else ids[1L]
+  list(
+    destination = newsletter_destination_state(store, reader_id, config),
+    issues = written,
+    issue = if (!is.na(shown)) {
+      store_get_newsletter_issue(store, reader_id, shown)
+    },
+    problem = if (failed) {
+      list(kind = "failed", message = newsletter_failure_message(run))
+    } else if (!is.null(skipped)) {
+      quiet <- issues[[1L]]$story_count < newsletter_minimum_stories()
+      list(kind = if (quiet) "quiet" else "skipped", message = skipped)
+    }
+  )
+}
+
+# The Reader may ask for an issue only when the last attempt didn't give one.
+newsletter_can_ask <- function(state) {
+  identical(state$destination$status, "on") &&
+    (!is.null(state$problem) || !length(state$issues))
+}
+
 # Stories ---------------------------------------------------------------------
 
 newsletter_story_limit <- function() {

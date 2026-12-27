@@ -314,6 +314,8 @@ write_newsletter_async <- function(
     if (live$ended() || live$cancelled()) {
       stop(newsletter_stop_error("cancelled"))
     }
+    # The page says what Rill is doing.
+    live$say(step)
     # The Reader can change their mind, or lose access, between one step and the
     # next.
     assert_newsletter_destination(destination_check(), destination$id)

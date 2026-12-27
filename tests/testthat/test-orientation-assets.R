@@ -97,7 +97,7 @@ testthat::test_that("Orientation browser actions preserve their source surface",
   )
   testthat::expect_match(
     javascript,
-    "const hasOrientation = Boolean(orientation);",
+    "const hasOrientation = Boolean(shownPage());",
     fixed = TRUE
   )
   testthat::expect_match(
@@ -343,7 +343,7 @@ testthat::test_that("the queue folds for Orientation until the Reader asks for i
   )
   testthat::expect_match(
     javascript,
-    'if (activeEntryId) return activeEntrySurface === "orientation";',
+    "if (activeEntryId) return isPage(activeEntrySurface);",
     fixed = TRUE
   )
   testthat::expect_match(javascript, '"orientation_start"', fixed = TRUE)

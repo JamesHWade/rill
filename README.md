@@ -6,10 +6,11 @@
 
 Rill is a personal feed reader, packaged as an R package with a Shiny app. It
 follows RSS, Atom, and JSON feeds, keeps a clean copy of each article, and
-remembers what you have read, starred, and saved. Two optional features use a
+remembers what you have read, starred, and saved. Three optional features use a
 language model: Ask Rill answers questions about the story you are reading,
-and Orientation suggests what to read next. Both work from Rill's saved copy
-of each article and say when they go beyond its text.
+Orientation suggests what to read next, and the newsletter writes about your
+week's stories. All three work from Rill's saved copy of each article. Ask Rill
+and Orientation say when they go beyond its text.
 
 ![The Rill reader: views and feeds on the left, unread stories grouped by day in the middle, and an article on the right with its toolbar above it.](man/figures/README-reader.png)
 
@@ -31,6 +32,8 @@ of each article and say when they go beyond its text.
   it, and links its answers to the exact words they rest on.
 - Orientation, when turned on, picks up to three unread stories and shows the
   passage behind each pick.
+- The newsletter, when turned on, writes one issue a week about the stories that
+  came in, in the manner of a different writer each time.
 - Text settings change the size, typeface, and line length of articles on each
   device.
 - Keyboard shortcuts: <kbd>J</kbd> and <kbd>K</kbd> for the next and previous
@@ -53,7 +56,8 @@ shiny::runApp(rill::rill_app())
 
 Without a database, Rill opens six stories that tour the app and keeps
 everything in memory, so your changes disappear when R restarts. Orientation
-shows a fixed sample, and Ask Rill works once a model provider is set up.
+and the newsletter show fixed samples, and Ask Rill works once a model provider
+is set up.
 
 ## Keep your reading
 

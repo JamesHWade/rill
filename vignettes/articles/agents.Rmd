@@ -2,13 +2,13 @@
 title: "Ask Rill and Orientation"
 ---
 
-Rill has two optional agent features. Ask Rill answers questions about the
-story you are reading. Orientation suggests what to read next. Both work from
-Rill's stored copies of articles and keep the article's own words apart from
-the agent's commentary.
+Rill has three optional agent features. Ask Rill answers questions about the
+story you are reading. Orientation suggests what to read next. The newsletter
+writes about your week's stories. All of them work from Rill's stored copies of
+articles and keep the articles' own words apart from the agent's.
 
-Both use the model named by `RILL_AGENT_MODEL`, or for Orientation
-`RILL_ORIENTATION_MODEL`, through
+They use the model named by `RILL_AGENT_MODEL`, or for Orientation and the
+newsletter `RILL_ORIENTATION_MODEL`, through
 [ellmer](https://ellmer.tidyverse.org) and a
 [deputy](https://github.com/JamesHWade/deputy) agent. The agent can read only
 what Rill hands it. It cannot browse the web, read or write files, run shell
@@ -25,8 +25,8 @@ and says which setting is missing.
 Your choice holds for that exact endpoint and policy. If either changes, Rill
 asks again; a newer model at the same endpoint doesn't count as a change.
 **Turn off questions** in **Settings** withdraws it and stops an answer in
-progress. Orientation is a separate choice, described below, because it sends
-stories without you asking.
+progress. Orientation and the newsletter are separate choices, described below,
+because they send stories without you asking.
 
 An Ollama server on the same machine counts as part of your installation, so
 Rill doesn't ask about it. Any other endpoint is external. If Rill can't
@@ -58,10 +58,10 @@ Reader's questions would spend your plan.
 
 Rill treats this as a new destination and asks before it sends anything.
 
-Ask Rill then uses GPT-6.1 Terra, and Orientation uses GPT-6.3 Astra. Which
-models you can use depends on your account; `rill::chatgpt_models()` lists them.
-If yours doesn't include Astra, Orientation shows the error. Name one it does
-include:
+Ask Rill then uses GPT-6.1 Terra. Orientation and the newsletter use GPT-6.3
+Astra. Which models you can use depends on your account;
+`rill::chatgpt_models()` lists them. If yours doesn't include Astra, Orientation
+shows the error. Name one it does include:
 
 ```text
 RILL_ORIENTATION_MODEL=chatgpt/gpt-6.1-terra
@@ -71,9 +71,10 @@ RILL_ORIENTATION_MODEL=chatgpt/gpt-6.1-terra
   turn off **Improve the model for everyone** in ChatGPT's data controls. It
   doesn't train on API requests by default. OpenAI doesn't say which rule covers
   other apps that use your plan, so turn it off if that matters to you.
-- **Limits:** Questions and Orientation count toward your plan's usage. There's
-  no price for each one, so Rill's cost limit doesn't apply. You can set a limit
-  for Rill in [ChatGPT's settings](https://chatgpt.com/settings/usage).
+- **Limits:** Questions, Orientation and the newsletter count toward your plan's
+  usage. There's no price for each one, so Rill's cost limit doesn't apply. You
+  can set a limit for Rill in
+  [ChatGPT's settings](https://chatgpt.com/settings/usage).
 - **Your sign-in:** Rill keeps it in your R user configuration folder and renews
   it. The file isn't encrypted, but only your account on the computer can read
   it. `rill::chatgpt_logout()` ends the sign-in and deletes it.
@@ -206,6 +207,51 @@ When an update fails, Orientation keeps the picks you had and shows the error
 message, and
 **Error details** shows the full condition and backtrace. These details stay in
 your browser session; Rill does not store them or send them to telemetry.
+
+## Newsletter
+
+Once a week, Rill can write you an issue about the stories that came in. Each one
+borrows the form of a different writer: Matt Levine, Tyler Cowen, Hank Green,
+Patrick Collison, John Green or Ben Thompson. They take turns. The issue names
+its writer and says that they had nothing to do with it. Links in an issue open
+the story in Rill, and **Newsletter** in the toolbar goes back to where you were.
+If a story has changed since, you get the copy the issue was written from, and
+**Read the current copy** shows the new one. An issue keeps its stories even if
+you leave their feeds. Earlier issues are listed at the end.
+
+Choose **Newsletter** in the Library to read about it and turn it on. The page
+names the provider and its endpoint, and says what Rill sends. It needs a link to
+the provider's policy in `RILL_AGENT_POLICY_URL`, and it doesn't depend on
+`RILL_ORIENTATION_ENABLED`. **Turn off the newsletter** in **Settings** stops an
+issue in progress and keeps the ones you have.
+
+Rill writes the first issue as soon as you turn it on. After that, one is due
+every Sunday at 5 am in your time zone. Rill writes only while you have it open,
+so an issue may start when you first look that day. It usually takes one or two
+minutes, and a dot beside **Newsletter** says when it's ready.
+
+An issue takes three steps, and four when the edit needs another try:
+
+1. Rill sends the title, site and length of the stories that arrived since the
+   last issue, up to 600 and two weeks back, and the agent picks up to 14. That
+   includes stories you have read, and Rill doesn't say which those are.
+2. It sends the text of those stories, up to 30,000 bytes each and 180,000
+   together, and the agent writes.
+3. An editor gets the draft, the stories, and the problems that Rill's own checks
+   found, and corrects it.
+
+Rill then checks the result itself. Every quotation has to be in one of the
+stories, and every link has to go to one. If a problem remains, Rill publishes
+nothing and says why. These checks can't catch every wrong claim, so follow the
+link when something matters. If fewer than five stories came in, or the agent
+finds nothing worth writing about, there is no issue that week.
+
+In trials, an issue used about 100,000 tokens. Each step may use up to 150,000
+tokens and US$2, and the whole issue has 15 minutes. If it fails, Rill tries
+again six hours later, or when you choose **Try again**.
+
+An issue is the agent's writing. Rill keeps it apart from your stories, so Ask
+Rill and Orientation never use it as a source.
 
 ## Rating answers
 

@@ -364,3 +364,68 @@ sample_rill_orientation_run <- function(orientation) {
     usage = list()
   )
 }
+
+# The demo's issue. Its links and quotations pass the same checks as a real one.
+sample_newsletter_text <- function() {
+  paste(
+    "# Links about the app in front of you",
+    paste(
+      "1. This demo [forgets everything when the app restarts](S1). Its own",
+      "story about storage [recommends a PostgreSQL database](S5)."
+    ),
+    paste(
+      "2. [Opening a story marks it as read](S2). Reading it is up to you."
+    ),
+    paste(
+      "3. Ask Rill [can\u2019t browse the web or run code](S3). You bring the",
+      "question, the story brings the answer, and sometimes it hasn\u2019t got one."
+    ),
+    paste(
+      "4. Orientation [starts turned off](S4), because it sends your newest",
+      "unread stories to a model \u201cwithout you asking.\u201d"
+    ),
+    paste(
+      "5. You can [post a page to Rill yourself](S6) if it needs you to be",
+      "signed in. \u201cYour browser\u2019s cookies never reach Rill, only the text",
+      "you send.\u201d"
+    ),
+    "6. The key that lists every shortcut is [the question mark](S2).",
+    sep = "\n\n"
+  )
+}
+
+sample_newsletter_sources <- function(store, reader_id) {
+  stories <- newsletter_stories(store, reader_id, .POSIXct(0), min_words = 0L)
+  names(stories) <- vapply(stories, `[[`, "", "entry_id")
+  ids <- intersect(paste0("sample-entry-", 1:6), names(stories))
+  sources <- newsletter_sources(store, reader_id, stories[ids])
+  stats::setNames(sources, sub("sample-entry-", "S", ids, fixed = TRUE))
+}
+
+sample_newsletter_issue <- function(store, reader_id) {
+  text <- sample_newsletter_text()
+  sources <- sample_newsletter_sources(store, reader_id)
+  now <- Sys.time()
+  c(
+    list(
+      reader_id = reader_id,
+      issue_id = "sample-newsletter",
+      style = "cowen",
+      sources = lapply(
+        newsletter_link_targets(text),
+        \(id) {
+          source <- sources[[id]] %||%
+            list(title = "A demo story", site = "Rill")
+          source$id <- id
+          source[c("id", "entry_id", "document_id", "title", "site", "url")]
+        }
+      ),
+      story_count = 6L,
+      covers_from = now - 7 * 86400,
+      covers_to = now,
+      written_at = now,
+      opened_at = now
+    ),
+    newsletter_parts(text)
+  )
+}

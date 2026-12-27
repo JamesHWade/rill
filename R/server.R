@@ -90,6 +90,7 @@ rill_server <- function(
     preparation_tick <- shiny::reactiveVal(0L)
     today_preparation_pending <- shiny::reactiveVal(FALSE)
     selected_orientation_provenance <- shiny::reactiveVal(NULL)
+    selected_from_newsletter <- shiny::reactiveVal(FALSE)
     selected_position <- shiny::reactiveVal(NA_integer_)
     selected_feed <- shiny::reactiveVal(NULL)
     selected_orientation_theme <- shiny::reactiveVal(NULL)
@@ -227,6 +228,7 @@ rill_server <- function(
       cached_reading_copy <<- NULL
       selected_document_id(NULL)
       selected_orientation_provenance(NULL)
+      selected_from_newsletter(FALSE)
       selected_position(NA_integer_)
       if (clear_retained) {
         retained_ids(character())
@@ -351,6 +353,16 @@ rill_server <- function(
       refresh_tick,
       library_state_tick,
       bump_refresh
+    )
+    newsletter_session <- newsletter_server(
+      input,
+      output,
+      session,
+      config,
+      store,
+      actor_id,
+      session_id,
+      selected_id
     )
 
     entries <- shiny::reactive({
@@ -977,7 +989,8 @@ rill_server <- function(
         selected_document(),
         path = if (!is.null(provenance)) {
           orientation_path(orientation_session$state()$orientation, provenance)
-        }
+        },
+        from_newsletter = selected_from_newsletter()
       )
     })
 
@@ -1029,6 +1042,9 @@ rill_server <- function(
 
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")
+      if (is.null(selected_id()) && newsletter_session$on_page()) {
+        return(newsletter_session$ui())
+      }
       if (is.null(selected_id())) {
         state <- orientation_session$state()
         feedback_token <- feedback_controller$set_orientation(
@@ -1079,7 +1095,9 @@ rill_server <- function(
         document,
         can_prepare = is.null(selected_document_id()) &&
           isTRUE(has_article_page(entry, entry$site_url)),
-        preparation = state
+        preparation = state,
+        newsletter_copy = selected_from_newsletter() &&
+          !is.null(selected_document_id())
       )
     })
 
@@ -1097,10 +1115,12 @@ rill_server <- function(
         reader_document_ui(
           document,
           selected_id(),
-          if (is.null(selected_orientation_provenance())) {
-            "story_list"
-          } else {
+          if (!is.null(selected_orientation_provenance())) {
             "orientation"
+          } else if (selected_from_newsletter()) {
+            "newsletter"
+          } else {
+            "story_list"
           },
           open_id = opening_telemetry$id()
         )
@@ -1370,7 +1390,7 @@ rill_server <- function(
         previous_id <- selected_id()
         previous_document_id <- selected_document_id()
         surface <- request$surface %||% "story_list"
-        if (!surface %in% c("story_list", "orientation")) {
+        if (!surface %in% c("story_list", "orientation", "newsletter")) {
           surface <- "story_list"
         }
         opening_telemetry$begin(request$telemetry_id, surface)
@@ -1384,6 +1404,9 @@ rill_server <- function(
         position <- as.integer(request$position %||% NA_integer_)
         pinned_document_id <- NULL
         provenance <- NULL
+        # An issue keeps stories from feeds the Reader has left. There is no
+        # reading state to change for those.
+        outside_library <- FALSE
         if (identical(surface, "orientation")) {
           pinned_document_id <- request$document_id %||% NULL
         }
@@ -1441,8 +1464,27 @@ rill_server <- function(
           position <- selection$position
           provenance <- selection$provenance
         }
+        if (identical(surface, "newsletter")) {
+          selection <- attempt_reader_action(
+            \() {
+              newsletter_selection(
+                store,
+                actor_id,
+                entry_id,
+                request$document_id
+              )
+            },
+            "Rill couldn't open that story. Try again."
+          )
+          if (is.null(selection)) {
+            return()
+          }
+          entry_id <- selection$entry_id
+          pinned_document_id <- selection$pinned
+          outside_library <- selection$outside_library
+        }
         was_unread <- TRUE
-        if (!identical(surface, "orientation")) {
+        if (!identical(surface, "orientation") && !outside_library) {
           was_unread <- attempt_reader_action(
             function() {
               telemetry_span(
@@ -1467,8 +1509,12 @@ rill_server <- function(
         selected_id(entry_id)
         selected_document_id(pinned_document_id)
         selected_orientation_provenance(provenance)
+        selected_from_newsletter(identical(surface, "newsletter"))
+        if (!identical(surface, "newsletter")) {
+          newsletter_session$hide()
+        }
         selected_position(position)
-        if (!identical(surface, "orientation")) {
+        if (!identical(surface, "orientation") && !outside_library) {
           telemetry_span(
             "store.open_event",
             record_event(
@@ -1603,6 +1649,7 @@ rill_server <- function(
         }
         request_id <- request$request_id
         clear_selection(clear_retained = FALSE)
+        newsletter_session$hide()
         orientation_requested(TRUE)
         library_state_tick(shiny::isolate(library_state_tick()) + 1L)
         session$onFlushed(
@@ -1611,6 +1658,33 @@ rill_server <- function(
               "rill-reader-destination",
               list(
                 destination = "orientation",
+                request_id = request_id,
+                ok = TRUE
+              )
+            )
+          },
+          once = TRUE
+        )
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$show_newsletter,
+      {
+        request <- input$show_newsletter
+        if (!is.list(request) || !store_scalar_string(request$request_id)) {
+          return()
+        }
+        request_id <- request$request_id
+        clear_selection(clear_retained = FALSE)
+        newsletter_session$show(request$issue_id)
+        session$onFlushed(
+          function() {
+            session$sendCustomMessage(
+              "rill-reader-destination",
+              list(
+                destination = "newsletter",
                 request_id = request_id,
                 ok = TRUE
               )
@@ -1673,6 +1747,8 @@ rill_server <- function(
         reading_copy(NULL)
         cached_reading_copy <<- NULL
         selected_orientation_provenance(NULL)
+        selected_from_newsletter(FALSE)
+        newsletter_session$hide()
         selected_id(document$entry_id)
         selected_document_id(document$document_id)
         selected_position(NA_integer_)
@@ -1901,6 +1977,15 @@ rill_server <- function(
     )
 
     shiny::observeEvent(
+      input$read_current_copy,
+      {
+        shiny::req(selected_from_newsletter())
+        selected_document_id(NULL)
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
       input$use_prepared_article,
       {
         shiny::req(!is.null(selected_id()), is.null(selected_document_id()))
@@ -2094,6 +2179,7 @@ rill_server <- function(
       queue_telemetry$finish("disconnected")
       article_preparer$close()
       orientation_session$close()
+      newsletter_session$close()
     })
 
     if (isTRUE(config$refresh_on_start)) {

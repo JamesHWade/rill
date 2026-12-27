@@ -412,6 +412,12 @@ compact_navigation_ui <- function() {
     class = "compact-navigation",
     `aria-label` = "Rill",
     item("orientation", "Orientation", "compass", "rillShowOrientation()"),
+    item(
+      "newsletter",
+      "Newsletter",
+      "envelope-paper",
+      "rillShowNewsletter()"
+    ),
     item("queue", "Stories", "inbox", "rillQueueView('unread')"),
     item("saved", "Saved", "bookmark", "rillQueueView('saved')"),
     item("library", "Library", "collection", "rillOpenLibrary()")

@@ -110,7 +110,7 @@ keep that too, add this line to `~/.rill/rill.env` and run `restart`:
 RILL_RUN_RECORDS_DAYS=14
 ```
 
-From then on, each question and Orientation leaves a file in
+From then on, each question, Orientation and newsletter leaves a file in
 `~/.rill/run-records`. It holds your questions, the instructions and story text
 the model got, what it asked for, and what Rill refused. The files stay on this
 Mac, only your account can read them, and they aren't in Rill's backups. Time

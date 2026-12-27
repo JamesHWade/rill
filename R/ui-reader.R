@@ -141,7 +141,12 @@ entry_source_url <- function(entry, document) {
   if (is.na(source_url)) entry$url else source_url
 }
 
-reader_toolbar_ui <- function(entry, document, path = NULL) {
+reader_toolbar_ui <- function(
+  entry,
+  document,
+  path = NULL,
+  from_newsletter = FALSE
+) {
   action <- function(label, icon, class = NULL, key = NULL, ...) {
     shiny::tags$button(
       type = "button",
@@ -184,7 +189,15 @@ reader_toolbar_ui <- function(entry, document, path = NULL) {
     class = "reader-toolbar",
     role = "group",
     `aria-label` = "Story actions",
-    if (is.null(path)) {
+    if (from_newsletter) {
+      action(
+        "Newsletter",
+        "arrow-left",
+        class = "path-return",
+        key = "Escape",
+        onclick = "rillShowNewsletter()"
+      )
+    } else if (is.null(path)) {
       action(
         "Queue",
         "arrow-left",
@@ -274,7 +287,8 @@ reader_article_header_ui <- function(
   entry,
   document,
   can_prepare = TRUE,
-  preparation = "missing"
+  preparation = "missing",
+  newsletter_copy = FALSE
 ) {
   is_fallback <- identical(document$acquisition_method, "feed_fallback")
   reading_minutes <- max(
@@ -319,7 +333,9 @@ reader_article_header_ui <- function(
       shiny::tags$strong(copy$label),
       shiny::tags$span(
         class = "article-copy-producer",
-        if (is_fallback && (is.null(player) || isTRUE(can_prepare))) {
+        if (newsletter_copy) {
+          "The copy the newsletter used"
+        } else if (is_fallback && (is.null(player) || isTRUE(can_prepare))) {
           switch(
             preparation,
             ready = "Full article ready",
@@ -331,7 +347,16 @@ reader_article_header_ui <- function(
           copy$detail
         }
       ),
-      if (is_fallback && isTRUE(can_prepare) && isTRUE(entry$library_access)) {
+      if (newsletter_copy && isTRUE(entry$library_access)) {
+        shiny::actionButton(
+          "read_current_copy",
+          "Read the current copy",
+          class = "btn-prepare-today",
+          title = "This story has changed since the newsletter was written"
+        )
+      } else if (
+        is_fallback && isTRUE(can_prepare) && isTRUE(entry$library_access)
+      ) {
         shiny::actionButton(
           if (ready) "use_prepared_article" else "prepare_article",
           if (ready) "Load full article" else "Prepare full article",
