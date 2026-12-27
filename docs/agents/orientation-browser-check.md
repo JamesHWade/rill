@@ -23,6 +23,9 @@ dependency to the package.
 6. Choose **Not for me** on each remaining pick. Confirm that each folds in
    place with focus on **Undo**, and that after the last one the page says how
    many you read and passed on.
+7. Turn on reduced motion in the system settings and reload. Confirm that
+   nothing on the page moves. `scripts/browser/orientation-motion.mjs` checks
+   this too.
 
 ## Consent flow
 

@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "074a3b8547b2c7487da045a4f0bac910"
+      "checksum": "61f8cb28cf13ca5f06826db1b078062d"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3065,7 +3065,7 @@
       "checksum": "6ccc5fd4b0dcd7074d895c39c42c998d"
     },
     "R/ui-orientation.R": {
-      "checksum": "17289ed4482588f1e00a56cd15f0ec1b"
+      "checksum": "4aa6bbdb317e56d6ca0f06bba2789b64"
     },
     "R/ui-queue.R": {
       "checksum": "ebb83775d48c9e1a50545efda1c86f35"
@@ -3206,7 +3206,7 @@
       "checksum": "94755e4596d9657cb81a5ab2aee12863"
     },
     "inst/app/www/stream.js": {
-      "checksum": "f0521c8724c00763b7fa1f35b3bd66e5"
+      "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     }
   },
   "users": null

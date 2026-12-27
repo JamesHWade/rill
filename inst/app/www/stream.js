@@ -3,7 +3,11 @@
 // beside each pick. The otter floats at the next one to read.
 (function () {
   const svgns = "http://www.w3.org/2000/svg";
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let river = null;
+  let drift = null;
+  // What the Reader last saw, so only what changed since then moves.
+  let seen = null;
 
   const topWithin = (stream, element) =>
     element.getBoundingClientRect().top - stream.getBoundingClientRect().top;
@@ -148,9 +152,29 @@
       stone.style.left = `${stops[index + 1].x}px`;
       stone.style.top = `${stops[index + 1].y}px`;
     });
+    const glints = Math.round(lengths.at(-1) / (wide ? 120 : 90));
+    for (let index = 0; index < glints; index += 1) {
+      const glint = shape("glint", "M-7 -2q3.5 5 7 1.5t7 -1.5");
+      const at = (index + 0.5) / glints;
+      const size = (wide ? 1 : 0.5) * (0.8 + ((index * 7) % 5) / 10);
+      const point = trunk.getPointAtLength(lengths.at(-1) * at);
+      glint.style.setProperty("--along", `path("${d}")`);
+      glint.style.setProperty("--at", `${at * 100}%`);
+      glint.style.setProperty("--size", size);
+      glint.dataset.y = point.y;
+      svg.append(glint);
+    }
+
     const next = picks.findIndex(pick => pick.classList.contains("is-next"));
-    river = { stream, svg, trunk, stops, lengths, home: next + 1 };
-    placeOtter(lengths[river.home]);
+    const fresh = river?.stream !== stream;
+    river = {
+      stream, svg, trunk, stops, lengths, picks, wide,
+      home: next + 1,
+      width: stream.offsetWidth,
+      height: stream.offsetHeight
+    };
+    if (fresh) enliven();
+    placeOtter(otterAt());
     stream.classList.add("is-drawn");
   }
 
@@ -160,21 +184,217 @@
     const otter = river.stream.querySelector(".stream-otter");
     otter.style.left = `${point.x}px`;
     otter.style.top = `${point.y}px`;
+    const ahead = river.trunk.getPointAtLength(length + 24);
+    const lean = drift ? Math.max(-16, Math.min(16, (point.x - ahead.x) * 0.9)) : 0;
+    otter.style.rotate = `${lean}deg`;
     river.svg.querySelector(".so-far").style.strokeDasharray = `${length} 99999`;
   }
 
+  // Motion ------------------------------------------------------------------
+
+  // The page may be measured again while the otter is on its way, so this goes
+  // by time and not by the length of any one drawing.
+  function otterAt() {
+    const home = river.lengths[river.home];
+    if (!drift) return home;
+    const t = Math.min(1, (performance.now() - drift.begun) / drift.time);
+    if (t === 1) {
+      drift = null;
+      return home;
+    }
+    const eased = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    const start = river.lengths[drift.from];
+    return start + (home - start) * eased;
+  }
+
+  function float() {
+    if (!river || !drift) return;
+    placeOtter(otterAt());
+    if (drift) window.requestAnimationFrame(float);
+    else ring(river.stops[river.home]);
+  }
+
+  function ring(at, delay = 0) {
+    if (calm.matches || !river) return;
+    [0, 170].forEach(function (later) {
+      const circle = document.createElement("span");
+      circle.className = "ring";
+      circle.style.cssText =
+        `left:${at.x}px;top:${at.y}px;animation-delay:${delay + later}ms`;
+      circle.addEventListener("animationend", () => circle.remove());
+      river.stream.append(circle);
+    });
+  }
+
+  // A stone the Reader passed on goes skipping off downstream.
+  async function skip(index) {
+    const { stream, trunk, lengths, picks, wide } = river;
+    const stone = picks[index].querySelector(".stone").cloneNode(true);
+    stone.classList.replace("is-dismissed", "is-skipping");
+    stream.append(stone);
+    let length = lengths[index + 1];
+    for (const [hop, distance] of [95, 75, 50].entries()) {
+      const from = trunk.getPointAtLength(length);
+      const to = trunk.getPointAtLength(length + distance);
+      const lift = (32 - hop * 9) * (wide ? 1 : 0.4);
+      await stone.animate(
+        [0, 0.25, 0.5, 0.75, 1].map(t => ({
+          left: `${from.x + (to.x - from.x) * t + Math.sin(Math.PI * t) * lift}px`,
+          top: `${from.y + (to.y - from.y) * t}px`,
+          transform: `translate(-50%, -50%) scale(${1 + Math.sin(Math.PI * t) * 0.35})` +
+            ` rotate(${(hop + t) * 150}deg)`
+        })),
+        { duration: 330 - hop * 50, fill: "forwards" }
+      ).finished;
+      if (river?.stream !== stream) return;
+      ring(to);
+      length += distance;
+    }
+    await stone.animate({ opacity: 0 }, { duration: 200, fill: "forwards" }).finished;
+    stone.remove();
+  }
+
+  // Picks the Reader hasn't seen yet: the water runs down the page, and each
+  // stone drops in as it passes.
+  function arrive() {
+    const { stream, svg, picks, stops, lengths } = river;
+    const total = lengths.at(-1);
+    svg.animate(
+      { clipPath: ["inset(-60px -60px 100% -60px)", "inset(-60px)"] },
+      { duration: 1500, easing: "ease-out" }
+    );
+    stream.classList.add("is-arriving");
+    picks.forEach(function (pick, index) {
+      const at = Math.round(250 + (stops[index + 1].y / total) * 1100);
+      pick.style.setProperty("--lands", `${at}ms`);
+      if (pick.dataset.state === "open" && index + 1 !== river.home) {
+        ring(stops[index + 1], at + 420);
+      }
+    });
+  }
+
+  const nowSeen = (picks, home) => ({
+    revision: picks[0]?.dataset.revisionId || null,
+    states: new Map(picks.map(pick => [pick.dataset.cardId, pick.dataset.state])),
+    home
+  });
+
+  function enliven() {
+    const before = seen;
+    seen = nowSeen(river.picks, river.home);
+    drift = null;
+    if (calm.matches) return;
+    if (!before || before.revision !== seen.revision) {
+      arrive();
+      return;
+    }
+    const from = Math.min(before.home, river.lengths.length - 1);
+    if (from !== river.home) {
+      const span = Math.abs(river.lengths[river.home] - river.lengths[from]);
+      drift = {
+        from,
+        begun: performance.now(),
+        time: Math.min(2400, 900 + span * 1.6)
+      };
+      window.requestAnimationFrame(float);
+    }
+    river.picks.forEach(function (pick, index) {
+      const was = before.states.get(pick.dataset.cardId);
+      if (was === pick.dataset.state) return;
+      pick.classList.add("is-settling");
+      if (pick.dataset.state === "dismissed") skip(index);
+    });
+  }
+
+  // Pat the otter and it rolls over. It does nothing else.
+  document.addEventListener("click", function (event) {
+    const otter = event.target.closest?.(".stream-otter");
+    if (!otter || calm.matches || otter.classList.contains("is-rolling")) return;
+    otter.classList.add("is-rolling");
+    otter.addEventListener(
+      "animationend",
+      () => otter.classList.remove("is-rolling"),
+      { once: true }
+    );
+    if (river?.stream.contains(otter)) ring(river.stops[river.home], 250);
+  });
+
+  // A pick's title goes from the page to the top of the story.
+  let opening = null;
+  document.addEventListener("click", function (event) {
+    const pick = event.target.closest?.(".orientation-step");
+    if (!pick || !event.target.closest("button[onclick*='rillSelectEntry']")) return;
+    const title = pick.querySelector(".orientation-read");
+    const box = title.getBoundingClientRect();
+    opening = {
+      title: title.textContent.trim(),
+      left: box.left,
+      top: box.top,
+      size: Number.parseFloat(getComputedStyle(title).fontSize),
+      at: performance.now()
+    };
+  }, true);
+
+  function openTitle() {
+    const heading = opening && document.querySelector(".article-header h1");
+    if (!heading) return;
+    const from = opening;
+    opening = null;
+    if (
+      calm.matches ||
+      heading.textContent.trim() !== from.title ||
+      performance.now() - from.at > 4000
+    ) return;
+    const box = heading.getBoundingClientRect();
+    const scale = from.size / Number.parseFloat(getComputedStyle(heading).fontSize);
+    const timing = { duration: 480, easing: "cubic-bezier(0.45, 0.05, 0.25, 1)" };
+    heading.animate(
+      [
+        {
+          transformOrigin: "0 0",
+          transform: `translate(${from.left - box.left}px, ${from.top - box.top}px) scale(${scale})`
+        },
+        { transformOrigin: "0 0", transform: "none" }
+      ],
+      timing
+    );
+    // The story's text comes in once the title is out of its way.
+    const surface = heading.closest(".reader-scroll");
+    surface.classList.add("is-opening");
+    window.setTimeout(() => surface.classList.remove("is-opening"), 1200);
+  }
+
+  // Titles drift by while Rill looks. They can be stopped.
+  window.rillPauseDrift = function (button) {
+    const paused = document.querySelector(".orientation-drift").classList.toggle("is-paused");
+    button.textContent = paused ? "Resume the titles" : "Pause the titles";
+  };
+
   const resized = new ResizeObserver(function (entries) {
     entries.forEach(({ target }) => {
-      if (target.isConnected) draw(target);
+      if (
+        !target.isConnected ||
+        (river?.stream === target &&
+          river.width === target.offsetWidth &&
+          river.height === target.offsetHeight)
+      ) return;
+      draw(target);
     });
   });
 
   function sync() {
+    openTitle();
     const stream = document.querySelector("[data-stream]");
     if (stream === (river?.stream || null)) return;
     resized.disconnect();
     river = null;
-    if (!stream) return;
+    drift = null;
+    if (!stream) {
+      // Undo on the finished page brings the stream back with the otter at its end.
+      const finished = Array.from(document.querySelectorAll(".orientation-step"));
+      if (finished.length) seen = nowSeen(finished, Infinity);
+      return;
+    }
     draw(stream);
     resized.observe(stream);
   }

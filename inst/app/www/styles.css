@@ -59,6 +59,7 @@
   --measure: 42rem;
   --gutter: clamp(1.125rem, 5cqi, 3rem);
   --header-height: 3.25rem;
+  --drift: cubic-bezier(0.45, 0.05, 0.25, 1);
 }
 
 /* The Reader's text settings, which comfort.js puts on the root element. */
@@ -2800,7 +2801,7 @@ div.story-list.shiny-html-output {
   grid-column: 2;
 }
 
-.stream > :is(.river, .stream-otter) {
+.stream > :is(.river, .stream-otter, .ring, .stone) {
   grid-column: auto;
 }
 
@@ -2846,6 +2847,17 @@ div.story-list.shiny-html-output {
   fill: none;
   stroke: #fff;
   stroke-linecap: round;
+}
+
+.river .glint {
+  fill: none;
+  stroke: var(--glint);
+  stroke-linecap: round;
+  stroke-width: 2;
+  offset-path: var(--along);
+  offset-distance: var(--at);
+  offset-rotate: 0deg;
+  scale: var(--size);
 }
 
 .stone {
@@ -2906,12 +2918,184 @@ div.story-list.shiny-html-output {
   z-index: 2;
   width: clamp(4rem, calc(var(--bed) * 0.8), 9rem);
   height: auto;
-  transform: translate(-50%, -52%);
+  translate: -50% -52%;
 }
 
 /* Measured before the first paint. Nothing sits at the corner meanwhile. */
 .stream:not(.is-drawn) :is(.stone, .stream-otter) {
   visibility: hidden;
+}
+
+/* Everything here comes to rest within five seconds, apart from the titles that
+   drift by while Rill looks, which can be paused. Reduced motion stops it all,
+   in the preferences at the end of this file and in stream.js. */
+@media (prefers-reduced-motion: reduce) {
+  .orientation-pause {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stream-otter {
+    cursor: pointer;
+  }
+
+  .river .glint {
+    animation: glide 4.8s cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+
+  .stream-otter {
+    animation: bob 2.4s ease-in-out 2;
+  }
+
+  .stream-otter.is-rolling {
+    animation: roll 900ms var(--drift);
+  }
+
+  .is-arriving .orientation-step .stone svg {
+    animation: land 620ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--lands, 0ms) both;
+  }
+
+  .is-arriving .orientation-passage mark {
+    animation: mark 700ms var(--drift) var(--lands, 0ms) both;
+  }
+
+  /* The stone is placed from the page and not from the pick. */
+  .orientation-step.is-settling > :not(.stone) {
+    animation: settle 420ms ease;
+  }
+
+  .orientation-step.is-settling > .stone svg {
+    animation: land 620ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .is-opening :is(.article-header > :not(h1), .reader-document) {
+    animation: follow 620ms ease;
+  }
+
+  .lagoon .stream-otter:not(.is-rolling) {
+    animation: float-in 1500ms var(--drift) both;
+  }
+
+  .lagoon .glint {
+    animation: flow 4.8s cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+
+  .orientation-drift ul {
+    animation: downstream calc(var(--titles) * 2.5s) linear infinite;
+  }
+
+  .orientation-drift:is(.is-paused, :hover) ul {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes glide {
+  from {
+    offset-distance: calc(var(--at) - 12%);
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+@keyframes roll {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) rotate(-24deg);
+  }
+
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes mark {
+  from {
+    background-size: 0 84%;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes follow {
+  from,
+  45% {
+    opacity: 0;
+  }
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translate(-46%, -30%) rotate(-22deg) scale(0.55);
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes flow {
+  from {
+    stroke-dashoffset: 180;
+  }
+}
+
+@keyframes downstream {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+.ring {
+  position: absolute;
+  width: 30px;
+  height: 14px;
+  border: 2px solid var(--current);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: ring 1100ms ease-out both;
+}
+
+@keyframes ring {
+  15% {
+    opacity: 0.9;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(4.2);
+  }
+}
+
+.stone.is-skipping {
+  z-index: 3;
 }
 
 .stream-spring {
@@ -3287,7 +3471,7 @@ div.story-list.shiny-html-output {
 .lagoon .stream-otter {
   position: relative;
   width: min(13rem, 48%);
-  transform: none;
+  translate: none;
 }
 
 .lagoon .stone {
@@ -3442,6 +3626,11 @@ div.story-list.shiny-html-output {
   .stream {
     --bed: 3.25rem;
     column-gap: 0.75rem;
+  }
+
+  .ring {
+    width: 14px;
+    height: 7px;
   }
 
   .stream .orientation-theme {
