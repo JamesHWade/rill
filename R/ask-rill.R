@@ -54,7 +54,10 @@ question_history <- function(runs, pinned_inputs) {
     }
     bytes <- bytes +
       nchar(run$pinned_inputs$question, type = "bytes") +
-      nchar(run$response_text, type = "bytes")
+      max(
+        nchar(run$response_text, type = "bytes"),
+        nchar(answer_reuse_text(run), type = "bytes")
+      )
     if (bytes > question_history_max_bytes()) {
       break
     }
@@ -101,7 +104,7 @@ question_history_turns <- function(history, document) {
       # An unknown cost would make Deputy's cost limit stop the next answer.
       ellmer::AssistantTurn(
         # The markers only mean something to the run that made them.
-        list(ellmer::ContentText(answer_plain_text(run$response_text))),
+        list(ellmer::ContentText(answer_reuse_text(run))),
         tokens = c(0, 0, 0),
         cost = 0
       )

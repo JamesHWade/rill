@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Copying an answer or asking a follow-up keeps the missing-passage warning beside uncited statements in a mixed reply (#122).
+
 * Ask Rill flags a cited claim that pairs a number with the wrong common unit, such as using a ferry’s passenger count as its crossing time (#122).
 
 * Ask Rill keeps completed exchanges for reading after 30 days. Older attempts and execution details expire, so Retry and follow-up questions no longer use them (#124).

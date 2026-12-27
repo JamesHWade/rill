@@ -353,7 +353,7 @@ answer_checked_text <- function(text, passages) {
 
 # In a mixed answer the footer for a wholly uncited reply isn't enough.
 # This identifies missing markers, not whether the prose follows from a quote.
-answer_with_gaps <- function(text, passages, document) {
+answer_with_gaps <- function(text, passages, document, plain_text = FALSE) {
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
   plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", answer_unwrap(statements)))
@@ -364,7 +364,12 @@ answer_with_gaps <- function(text, passages, document) {
     !answer_is_gap(plain) &
     !grepl("^[0-9]+\\.$", plain)
   if (any(missing)) {
-    statements[missing] <- paste0(statements[missing], " *[No passage cited]*")
+    label <- if (plain_text) " [No passage cited]" else " *[No passage cited]*"
+    statements[missing] <- paste0(statements[missing], label)
+  }
+  if (plain_text) {
+    regmatches(text, boundaries, invert = TRUE) <- list(statements)
+    return(answer_plain_text(text))
   }
   statements[marked] <- vapply(
     statements[marked],
@@ -377,6 +382,15 @@ answer_with_gaps <- function(text, passages, document) {
   )
   regmatches(text, boundaries, invert = TRUE) <- list(statements)
   text
+}
+
+# Keep the warning beside the same sentence when removing interactive
+# citation controls from a checked answer.
+answer_reuse_text <- function(run) {
+  if (!length(run$evidence)) {
+    return(answer_plain_text(run$response_text))
+  }
+  answer_with_gaps(run$response_text, run$evidence, NULL, plain_text = TRUE)
 }
 
 # The answer as Markdown for the chat, with each marker turned into a numbered
