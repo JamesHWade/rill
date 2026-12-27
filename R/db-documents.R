@@ -34,6 +34,15 @@ store_get_document_record <- function(store, document_id) {
   store$memory$documents[[document_id]] %||% NULL
 }
 
+# An issue keeps the copies it was written from, whatever the Reader follows now.
+newsletter_pin_sql <- function() {
+  paste(
+    "OR EXISTS (SELECT 1 FROM newsletter_issues n WHERE n.reader_id = $1",
+    "AND n.sources @> jsonb_build_array(",
+    "jsonb_build_object('document_id', d.document_id)))"
+  )
+}
+
 memory_document_is_pinned <- function(store, reader_id, document_id) {
   agent_run_pin <- any(vapply(
     store$memory$agent_runs,
@@ -62,8 +71,20 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
     },
     logical(1)
   ))
+  newsletter_pin <- any(vapply(
+    store$memory$newsletter_issues[[reader_id]],
+    \(issue) {
+      any(vapply(
+        issue$sources,
+        \(source) identical(source$document_id, document_id),
+        logical(1)
+      ))
+    },
+    logical(1)
+  ))
   agent_run_pin ||
     orientation_pin ||
+    newsletter_pin ||
     any(vapply(
       store$memory$exchanges,
       function(x) {
@@ -106,6 +127,7 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
           "AND o.payload -> 'cards' @> jsonb_build_array(",
           "jsonb_build_object('document_id', d.document_id)))"
         ),
+        newsletter_pin_sql(),
         ")))"
       ),
       params = list(reader_id, document_id)

@@ -8,6 +8,14 @@ testthat::test_that("PostgreSQL keeps newsletter issues", {
   )
 })
 
+testthat::test_that("memory keeps an issue's sources after unsubscribing", {
+  expect_newsletter_pin_contract(newsletter_test_store())
+})
+
+testthat::test_that("PostgreSQL keeps an issue's sources after unsubscribing", {
+  expect_newsletter_pin_contract(newsletter_test_store("postgres"))
+})
+
 testthat::test_that("the newsletter is off until the Reader agrees", {
   store <- newsletter_test_store(count = 0L)
   config <- newsletter_test_config()

@@ -372,8 +372,10 @@ store_get_entry_for_document_pin <- function(store, reader_id, document_id) {
         "OR EXISTS (SELECT 1 FROM orientations o WHERE o.reader_id = $1",
         paste(
           "AND o.payload -> 'cards' @> jsonb_build_array(",
-          "jsonb_build_object('document_id', d.document_id))))))"
-        )
+          "jsonb_build_object('document_id', d.document_id)))"
+        ),
+        newsletter_pin_sql(),
+        ")))"
       ),
       params = list(reader_id, document_id)
     )

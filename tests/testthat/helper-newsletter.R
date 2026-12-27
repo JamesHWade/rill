@@ -247,6 +247,43 @@ expect_newsletter_stories_contract <- function(store) {
   testthat::expect_gt(stories[[1L]]$words, 200L)
 }
 
+expect_newsletter_pin_contract <- function(store) {
+  document <- store_get_document(store, "reader-1", "story-1")
+  pins <- function(reader_id) {
+    list(
+      copy = store_get_document_by_id(
+        store,
+        reader_id,
+        document$document_id
+      )$document_id,
+      story = store_get_entry_for_document_pin(
+        store,
+        reader_id,
+        document$document_id
+      )$entry_id
+    )
+  }
+  feed_id <- store_get_entry(store, "reader-1", "story-1")$feed_id
+  store_unsubscribe_feed(store, "reader-1", feed_id)
+  testthat::expect_identical(
+    pins("reader-1"),
+    list(copy = NULL, story = NULL)
+  )
+
+  issue <- newsletter_test_issue()
+  issue$sources[[1L]]$document_id <- document$document_id
+  store_save_newsletter_issue(store, issue)
+  testthat::expect_null(store_get_entry(store, "reader-1", "story-1"))
+  testthat::expect_identical(
+    pins("reader-1"),
+    list(copy = document$document_id, story = "story-1")
+  )
+  testthat::expect_identical(
+    pins("reader-2"),
+    list(copy = NULL, story = NULL)
+  )
+}
+
 expect_newsletter_run_contract <- function(store) {
   agents <- newsletter_test_agents()
   control <- write_test_newsletter(store, agents)

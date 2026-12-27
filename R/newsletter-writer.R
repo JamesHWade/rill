@@ -314,8 +314,12 @@ write_newsletter_async <- function(
     if (live$ended() || live$cancelled()) {
       stop(newsletter_stop_error("cancelled"))
     }
-    # The Reader can change their mind between one step and the next.
+    # The Reader can change their mind, or lose access, between one step and the
+    # next.
     assert_newsletter_destination(destination_check(), destination$id)
+    if (!identical(store_resolve_reader(store, reader_id)$status, "active")) {
+      stop(newsletter_stop_error("reader_inactive"))
+    }
     agent <- tryCatch(
       agent_factory(
         step = step,

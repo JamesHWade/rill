@@ -129,6 +129,21 @@ testthat::test_that("the Reader's choice is checked before each step", {
   )
 })
 
+testthat::test_that("nothing more is sent once the Reader loses access", {
+  store <- newsletter_test_store()
+  agents <- newsletter_test_agents(list(
+    function() {
+      store_disable_reader(store, "reader-1", "operator:test", "Revoked")
+      promises::promise_resolve(newsletter_test_result("1"))
+    }
+  ))
+  ended <- await_orientation(write_test_newsletter(store, agents))
+
+  testthat::expect_identical(agents$log$steps, "pick")
+  testthat::expect_identical(ended$run$status, "failed")
+  testthat::expect_identical(ended$run$terminal_reason, "reader_inactive")
+})
+
 testthat::test_that("turning it off after the last step still publishes nothing", {
   for (backend in c("memory", "postgres")) {
     store <- newsletter_test_store(backend)

@@ -3035,10 +3035,10 @@
       "checksum": "47acc1fe8ec19e11815621de2642282d"
     },
     "R/db-documents.R": {
-      "checksum": "5692a90cf340bb6357aab7d24b43e910"
+      "checksum": "2d359717a0b9b7cb68779db26300e1d5"
     },
     "R/db-entries.R": {
-      "checksum": "de75cabd72a4fabc702ce53547f43a49"
+      "checksum": "586fc8abbd73e2e2c79f5037d27efd82"
     },
     "R/db-feeds.R": {
       "checksum": "7427fa1fc0868da7f87272b5e84b08b5"
@@ -3212,7 +3212,7 @@
       "checksum": "fd062fd6583322b2dec4b7f127f9eb36"
     },
     "R/newsletter-writer.R": {
-      "checksum": "1dad429908ca2264a7f04111630c54b2"
+      "checksum": "367770729b6cc11e7a74ff34b0ad883a"
     },
     "R/newsletter.R": {
       "checksum": "a1e872162bc00432eedc0a63d4ff5c7b"
