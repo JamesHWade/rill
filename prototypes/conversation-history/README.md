@@ -22,6 +22,15 @@ If any exchange is unavailable the whole Conversation is unavailable.
 The display client has no submission handler. Model titles and automatic
 eviction are off.
 
+The panel's `chat_append_message()` chunks alone do not trigger the history
+callback in shinychat 0.5.1. In the fixture, `chat_append()` opens one message
+and waits for Rill to replace the draft with the final text. Only a completed
+exchange adds validated turns to the display client. The test counts the
+messages sent by the mock session and checks that an interruption leaves
+both new and reopened history unchanged. This exercises presentation after
+a scripted Run. Switching Conversations during live execution and routing
+Stop to the right Run still need testing before connecting the app.
+
 Deletion clears the title and removes the indexed exchanges under the same Reader lock. Keys for the Conversation
 and first Run survive to reject writes from stale tabs, including a late save
 with a different Conversation ID. Tests cover real history hooks, two
