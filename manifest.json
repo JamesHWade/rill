@@ -2824,7 +2824,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "25eb0cf49080313c7e656a356cd3be89"
+      "checksum": "87bbd3154fee32cb9171ef59979c191c"
     },
     "inst/app/_brand.yml": {
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
@@ -2833,7 +2833,7 @@
       "checksum": "442f20720b1f2e236ccda0ade8871e56"
     },
     "inst/local/rill": {
-      "checksum": "e1373c3728a3e700d70f030e91035b07"
+      "checksum": "ff139ac6e7976937bb52bbc5eb2999b5"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -2854,7 +2854,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "c2f79f932e4da27500da0d4d45b4f26d"
+      "checksum": "6aeccb642e374342abbd832135637f99"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2905,7 +2905,7 @@
       "checksum": "a199bc68fd46eb5cae169c34e96c0ff9"
     },
     "R/agent.R": {
-      "checksum": "8fb31b3885a45767ca8b1cdc15cd3317"
+      "checksum": "3b0acfe5bd0907a1fd6ad40f7ede8d1c"
     },
     "R/app.R": {
       "checksum": "537caa50389c3cbb1d9b319c077dc679"
@@ -2917,7 +2917,7 @@
       "checksum": "5c80cb46876bc2170eae4dc5da72ac7e"
     },
     "R/config.R": {
-      "checksum": "2a595d45c2cb17ca471df2a410c39599"
+      "checksum": "9c893c2db74dd7ae48836fbbcccfb2a0"
     },
     "R/db.R": {
       "checksum": "ef908dc88bd0fb79afe0cb7ffcdae449"
@@ -2944,13 +2944,13 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "d43b1780c01a7e2ee9851af2143af2de"
+      "checksum": "3b3efd25e0b1785d611e5264f43ac277"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "85dd2c80781054f8a30b674129f69e17"
+      "checksum": "12ae67dec2c3cf977dd56f1f236ae0c4"
     },
     "R/orientation.R": {
       "checksum": "c77fe827e3c465e8224c61bf3f2337fc"
@@ -2965,7 +2965,7 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "ea3d58c3c23337a3a29f2b3de1edafcf"
+      "checksum": "d006461bf7e0b510feb49d249a9733d9"
     },
     "R/server.R": {
       "checksum": "dc2fc3f7c621837ad6f12d274201b2e9"
