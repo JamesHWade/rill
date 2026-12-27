@@ -642,3 +642,29 @@ testthat::test_that("negation in a coordinated clause stays with that clause", {
     text
   )
 })
+
+testthat::test_that("a shorter quotation must come from a clause with the same meaning", {
+  passages <- list(list(
+    id = 1L,
+    quote = "The ferry carries bicycles every day. The ferry does not carry cars today."
+  ))
+  for (text in c(
+    'The story says "The ferry carries bicycles" [^1]',
+    'The story says "The ferry does not carry cars" [^1]',
+    'The story says "ferry carries bicycles" [^1]',
+    'The ferry carries bicycles. [^1]'
+  )) {
+    testthat::expect_identical(answer_checked_text(text, passages), text)
+  }
+  for (text in c(
+    'The story says "carry cars" [^1]',
+    'The ferry does not carry bicycles. [^1]',
+    'The story says "The ferry carries bicycles" but it carries cars. [^1]',
+    'The story says "The ferry carries bicycles on Sundays" [^1]'
+  )) {
+    testthat::expect_identical(
+      answer_checked_text(text, passages),
+      answer_unavailable()
+    )
+  }
+})

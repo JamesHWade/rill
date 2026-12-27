@@ -343,7 +343,21 @@ answer_negation_matches <- function(statement, quotes) {
   }
   claim <- sub("^(the|this) (story|copy|excerpt) says (that )?", "", claim)
   claim <- trimws(claim, whitespace = "[[:space:][:punct:]\u201c\u201d]")
-  unmatched <- setdiff(claim, source)
+  # Compare whole words inside a single clause. A quotation can stop
+  # before the end, but dropping a preceding "not" changes its meaning.
+  # Literal spelling and punctuation are checked separately below.
+  phrase <- function(text) paste0(" ", gsub("[^[:alnum:]]+", " ", text), " ")
+  sources <- phrase(source)
+  matched <- vapply(
+    claim,
+    function(part) {
+      candidates <- sources[negative == negated(part)]
+      any(grepl(phrase(part), candidates, fixed = TRUE))
+    },
+    TRUE,
+    USE.NAMES = FALSE
+  )
+  unmatched <- claim[!matched]
   words <- function(text) {
     tokens <- unlist(strsplit(text, "[^[:alnum:]]+"), use.names = FALSE)
     setdiff(
