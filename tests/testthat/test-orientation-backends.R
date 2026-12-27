@@ -12,6 +12,46 @@ testthat::test_that("PostgreSQL satisfies the shared Orientation behavior contra
   expect_orientation_backend_contract(store, reader_id)
 })
 
+testthat::test_that("PostgreSQL keeps finished Orientation picks in place", {
+  store <- local_orientation_backend_store("postgres", "finished-picks-reader")
+
+  expect_orientation_finished_picks_contract(store, "finished-picks-reader")
+})
+
+testthat::test_that("a finished pick's new copy shows, and its rating keeps the old one", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    card <- seed_orientation_backend(store, "reader")$cards[[1L]]
+    store_mark_opened(store, "reader", card$entry_id)
+    original <- store_get_document_by_id(store, "reader", card$document_id)
+    entry <- store_list_entries(
+      store,
+      "reader",
+      view = "all",
+      entry_ids = card$entry_id
+    )
+    entry <- as.list(entry)
+    entry$feed_content <- "<p>The publisher corrected this story.</p>"
+    token <- store_orientation_poll_token(store, "reader")
+    store_replace_public_document(
+      store,
+      original$document_id,
+      document_fallback(entry)
+    )
+    testthat::expect_length(
+      unique(c(token, store_orientation_poll_token(store, "reader"))),
+      2L
+    )
+
+    pick <- orientation_status(store, "reader")$orientation$picks[[1L]]
+    testthat::expect_identical(pick$current, FALSE)
+    source <- feedback_pick_source(store, "reader", pick)
+    testthat::expect_identical(source$document_id, card$document_id)
+    testthat::expect_identical(source$content_hash, original$content_hash)
+    testthat::expect_identical(source$record_hash, original$record_hash)
+  }
+})
+
 testthat::test_that("memory rolls back a failed Orientation selection event", {
   reader_id <- "memory-selection-rollback-reader"
   store <- local_orientation_backend_store("memory", reader_id)

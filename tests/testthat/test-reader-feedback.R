@@ -344,8 +344,11 @@ testthat::test_that("empty Orientation selections do not offer or create ratings
       session$setInputs(rate_orientation = 1)
       testthat::expect_null(controller$pending())
       token <- controller$set_orientation(
-        source,
-        list(list(document = list(document_id = "gone")))
+        with_test_picks(
+          source,
+          list(list(document = list(document_id = "gone")))
+        ),
+        list()
       )
       session$setInputs(rate_orientation = token)
       testthat::expect_identical(
@@ -559,11 +562,16 @@ testthat::test_that("Orientation ratings freeze each displayed source identity w
         )
       },
       {
-        token <- controller$set_orientation(source, candidates)
-        session$setInputs(rate_orientation = token)
+        show <- function() {
+          controller$set_orientation(
+            with_test_picks(source, candidates),
+            list()
+          )
+        }
+        session$setInputs(rate_orientation = show())
         frozen <- controller$pending()
         candidates[[2]]$document$title <- "Changed title"
-        controller$set_orientation(source, candidates)
+        show()
         session$setInputs(feedback_rating = "helpful", feedback_save = 1)
         saved <- store_list_reader_feedback(store, "reader")[[frozen$target_id]]
         cards <- saved$snapshot$output$cards
@@ -635,18 +643,21 @@ testthat::test_that("Orientation rating clicks must match the rendered view", {
         )
       },
       {
-        old_token <- controller$set_orientation(source, candidates)
-        testthat::expect_identical(
-          controller$set_orientation(source, candidates),
-          old_token
-        )
+        show <- function() {
+          controller$set_orientation(
+            with_test_picks(source, candidates),
+            list()
+          )
+        }
+        old_token <- show()
+        testthat::expect_identical(show(), old_token)
         if (identical(change, "revision")) {
           source$revision_id <- "revision-2"
           source$question <- "Second question"
         } else {
           candidates[[1]]$document$title <- "Changed source"
         }
-        current_token <- controller$set_orientation(source, candidates)
+        current_token <- show()
         session$setInputs(rate_orientation = old_token)
         testthat::expect_null(controller$pending())
         session$setInputs(rate_orientation = current_token)
@@ -892,6 +903,7 @@ testthat::test_that("Orientation feedback freezes visible themes with their sour
           )
         },
         {
+          source <- with_test_picks(source, candidates)
           token <- controller$set_orientation(source, candidates)
           html <- as.character(orientation_ui(
             source,

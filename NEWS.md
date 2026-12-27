@@ -1,5 +1,9 @@
 # rill 0.0.0.9000
 
+* Orientation keeps the picks you finish on the page. Read ones open again, **Undo** takes back **Not for me**, and the question at the top no longer changes as you go (#118).
+
+* Orientation waits for three new stories after you finish your picks instead of checking again right away. **Look again** asks for more when you want it (#118).
+
 * Wide tables scroll inside the article so short words stay whole on narrow screens (#165).
 
 * Ask Rill flags simple contradictions such as “The ferry does not carry bicycles” when the cited passage says it does (#122).

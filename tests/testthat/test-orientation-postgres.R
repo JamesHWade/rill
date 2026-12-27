@@ -228,7 +228,7 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
     dismissal_payload$revision_id,
     orientation$revision_id
   )
-  testthat::expect_identical(current$due, TRUE)
+  testthat::expect_identical(current$due, FALSE)
   testthat::expect_length(current$orientation$cards, 0L)
 
   stale_boundary <- current$boundary

@@ -337,6 +337,20 @@ feedback_source_metadata <- function(candidate) {
   )
 }
 
+# A finished pick shows the story's current copy, which may be newer than the
+# one Rill picked it from. A rating keeps the copy that Rill's words are about.
+feedback_pick_source <- function(store, reader_id, pick) {
+  if (!identical(pick$document$document_id, pick$document_id)) {
+    pick$document <- store_get_document_by_id(
+      store,
+      reader_id,
+      pick$document_id
+    ) %||%
+      list(document_id = pick$document_id)
+  }
+  feedback_source_metadata(pick)
+}
+
 feedback_source_ui <- function(source) {
   if (is.null(source)) {
     return(NULL)
@@ -888,25 +902,14 @@ reader_feedback_server <- function(
     set_orientation = function(orientation, candidates) {
       feedback_visible_orientation <<- orientation
       if (!is.null(feedback_visible_orientation)) {
-        visible_ids <- vapply(
-          candidates,
-          function(candidate) {
-            candidate$document$document_id %||% ""
-          },
-          character(1)
-        )
-        feedback_visible_orientation$cards <<- Filter(
-          function(card) {
-            card$document_id %in% visible_ids
-          },
-          feedback_visible_orientation$cards
-        )
+        feedback_visible_orientation$picks <<- NULL
         feedback_visible_orientation$cards <<- lapply(
-          feedback_visible_orientation$cards,
-          function(card) {
-            candidate <- candidates[[match(card$document_id, visible_ids)]]
-            card$source <- feedback_source_metadata(candidate)
-            card
+          orientation$picks,
+          function(pick) {
+            c(
+              orientation_card(pick),
+              list(source = feedback_pick_source(store, reader_id, pick))
+            )
           }
         )
         feedback_visible_orientation$introduction <<- NULL

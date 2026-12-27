@@ -2591,6 +2591,56 @@ div.story-list.shiny-html-output {
   background: var(--hover);
 }
 
+.orientation-step.is-finished {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 0.625rem 0;
+}
+
+.orientation-step-state {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.orientation-step.is-finished :is(.orientation-read, .orientation-step-title) {
+  grid-column: 1;
+  color: var(--muted);
+  font-family: var(--reading-font);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.orientation-restore {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-height: 2rem;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--green-deep);
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.orientation-restore:is(:hover, :focus-visible) {
+  background: var(--green-soft);
+}
+
+.orientation-finish {
+  margin-top: 1.25rem;
+  color: var(--reader-copy);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.orientation-finish p {
+  margin: 0 0 10px;
+}
+
 .orientation-themes {
   margin-top: 1.75rem;
 }
@@ -3312,6 +3362,7 @@ div.story-list.shiny-html-output {
   .orientation-meta .btn,
   .orientation-browse,
   .orientation-dismiss,
+  .orientation-restore,
   .orientation-totals-link,
   .choice-option,
   .reader-feedback-actions .btn {

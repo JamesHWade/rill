@@ -987,6 +987,8 @@ rill_server <- function(
           feedback_token = feedback_token,
           preparing = orientation_session$preparing(),
           failure = orientation_session$display_failure(),
+          can_look_again = isTRUE(orientation_session$destination()$enabled) &&
+            length(state$candidates) > 0L,
           processing_note = orientation_processing_note(
             store,
             state$orientation,
@@ -1446,38 +1448,10 @@ rill_server <- function(
         ) {
           return()
         }
-        current_orientation <- orientation_status(store, actor_id)$orientation
-        current_cards <- Filter(
-          \(card) {
-            identical(card$card_id, card_id) &&
-              identical(card$rationale_hash, rationale_hash)
-          },
-          current_orientation$cards %||% list()
-        )
-        if (
-          is.null(current_orientation) ||
-            !identical(current_orientation$revision_id, revision_id) ||
-            length(current_cards) != 1L
-        ) {
-          shiny::showNotification(
-            "That Orientation selection is no longer current.",
-            type = "warning"
-          )
-          session$sendCustomMessage(
-            "rill-orientation-action-rejected",
-            list(action = "dismiss")
-          )
-          bump_refresh()
-          return()
-        }
+        orientation <- store_get_orientation(store, actor_id)
         position <- match(
           card_id,
-          vapply(
-            current_orientation$cards %||% list(),
-            `[[`,
-            character(1),
-            "card_id"
-          )
+          vapply(orientation$cards %||% list(), `[[`, character(1), "card_id")
         )
         dismissal <- tryCatch(
           store_dismiss_orientation_card(
@@ -1489,11 +1463,10 @@ rill_server <- function(
             event = list(
               event_id = rill_id(
                 "event",
-                "orientation-dismissal",
-                actor_id,
-                revision_id,
-                card_id,
-                rationale_hash
+                session_id,
+                "orientation_card_dismissed",
+                utc_now(),
+                stats::runif(1)
               ),
               actor_id = actor_id,
               entry_id = NULL,
@@ -1520,6 +1493,46 @@ rill_server <- function(
         )
         if (is.null(dismissal)) {
           return()
+        }
+        bump_refresh()
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$restore_orientation_card,
+      {
+        request <- input$restore_orientation_card
+        restored <- tryCatch(
+          {
+            store_restore_orientation_card(
+              store,
+              actor_id,
+              request$card_id %||% NULL,
+              request$revision_id %||% NULL,
+              event = list(
+                event_id = rill_id(
+                  "event",
+                  session_id,
+                  "orientation_card_restored",
+                  utc_now(),
+                  stats::runif(1)
+                ),
+                actor_id = actor_id,
+                session_id = session_id,
+                event_type = "orientation_card_restored",
+                surface = "orientation"
+              )
+            )
+            TRUE
+          },
+          rill_orientation_invalid = \(error) FALSE
+        )
+        if (!restored) {
+          shiny::showNotification(
+            "That Orientation selection is no longer current.",
+            type = "warning"
+          )
         }
         bump_refresh()
       },
