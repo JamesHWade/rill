@@ -62,7 +62,16 @@ store_feed_activity <- function(store, reader_id, now = Sys.time()) {
           newest_at = latest(entry_effective_time(entries))
         )
       })
-    )
+    ) %||%
+      data.frame(
+        feed_id = character(),
+        kept_at = character(),
+        arrived = integer(),
+        opened = integer(),
+        flagged = integer(),
+        last_opened_at = .POSIXct(numeric(), tz = "UTC"),
+        newest_at = .POSIXct(numeric(), tz = "UTC")
+      )
   }
   columns <- c("feed_id", "title", "subscribed_at", "poll_status")
   if (!nrow(feeds)) {

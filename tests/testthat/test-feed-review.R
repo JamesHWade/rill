@@ -96,6 +96,20 @@ testthat::test_that("Feed activity counts what this Reader opened", {
   }
 })
 
+testthat::test_that("a Library whose Feeds are all archived has no activity", {
+  local_three_feed_demo()
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    for (feed_id in store_list_feeds(store, "reader")$feed_id) {
+      store_unsubscribe_feed(store, "reader", feed_id)
+    }
+    activity <- store_feed_activity(store, "reader")
+    testthat::expect_identical(nrow(activity), 0L)
+    testthat::expect_contains(names(activity), c("feed_id", "newest_at"))
+    testthat::expect_identical(nrow(feeds_to_review(activity)), 0L)
+  }
+})
+
 testthat::test_that("the Reader settles suggested Feeds in place", {
   local_three_feed_demo()
   withr::local_envvar(DATABASE_URL = "")
