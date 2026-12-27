@@ -101,13 +101,15 @@ store_merge_feed <- function(store, from, into) {
   statements <- c(
     paste(
       "INSERT INTO subscriptions AS kept (reader_id, feed_id, folder,",
-      "display_title, status, subscribed_at, updated_at, deactivated_at)",
+      "display_title, status, subscribed_at, updated_at, deactivated_at,",
+      "kept_at)",
       "SELECT reader_id, $2, folder, display_title, status, subscribed_at,",
-      "now(), deactivated_at FROM subscriptions WHERE feed_id = $1",
+      "now(), deactivated_at, kept_at FROM subscriptions WHERE feed_id = $1",
       "ON CONFLICT (reader_id, feed_id) DO UPDATE SET",
       "display_title = COALESCE(kept.display_title, EXCLUDED.display_title),",
       "status = LEAST(kept.status, EXCLUDED.status),",
       "subscribed_at = LEAST(kept.subscribed_at, EXCLUDED.subscribed_at),",
+      "kept_at = GREATEST(kept.kept_at, EXCLUDED.kept_at),",
       "deactivated_at = CASE WHEN 'active' IN (kept.status, EXCLUDED.status)",
       "THEN NULL ELSE kept.deactivated_at END, updated_at = now()"
     ),

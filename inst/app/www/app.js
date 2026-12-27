@@ -376,6 +376,19 @@
         picker.trigger("type", query);
       });
     });
+    // Archiving or keeping a feed swaps its buttons. Focus stays on its row.
+    events.on("shiny:value.rillFeedReviewFocus", function (event) {
+      if (event.name !== "feed_review") return;
+      const region = document.getElementById("feed_review");
+      if (!region.contains(document.activeElement)) return;
+      const id = document.activeElement.closest("[data-feed-id]")?.dataset.feedId;
+      window.requestAnimationFrame(function () {
+        if (!focusWasLost()) return;
+        const row = Array.from(region.querySelectorAll("[data-feed-id]"))
+          .find(row => row.dataset.feedId === id);
+        (row || region).querySelector("button")?.focus({ preventScroll: true });
+      });
+    });
     // "Stop looking" and a site's Feeds go away once they're used.
     events.on("shiny:value.rillFeedSearchFocus", function (event) {
       if (event.name !== "feed_search") return;
@@ -1634,6 +1647,14 @@
       syncOrientationRoom();
     }
   }
+
+  window.rillReviewFeeds = function (button) {
+    window.Shiny?.setInputValue(
+      "review_feeds",
+      { action: button.dataset.action, ids: JSON.parse(button.dataset.ids) },
+      { priority: "event" }
+    );
+  };
 
   window.rillSelectFeed = id => selectInLibrary("select_feed", id);
   window.rillSelectFolder = id => selectInLibrary("select_folder", id);

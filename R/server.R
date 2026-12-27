@@ -693,6 +693,15 @@ rill_server <- function(
       record_event,
       bump_refresh
     )
+    feed_review <- feed_review_server(
+      input,
+      session,
+      store,
+      actor_id,
+      selected_feed,
+      record_event,
+      bump_refresh
+    )
     feed_management <- feed_management_server(
       input,
       output,
@@ -707,7 +716,8 @@ rill_server <- function(
       status_kind,
       status_text,
       feed_refresh,
-      feed_search
+      feed_search,
+      feed_review
     )
 
     output$orientation_destination_settings <- shiny::renderUI({
@@ -1945,14 +1955,13 @@ rill_server <- function(
       store,
       actor_id,
       selected_feed,
-      selected_entry,
-      clear_selection,
       status_kind,
       status_text,
       record_event,
       bump_refresh,
       feed_management,
-      feed_refresh
+      feed_refresh,
+      feed_review
     )
 
     shiny::observeEvent(

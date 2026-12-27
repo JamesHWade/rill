@@ -1,4 +1,4 @@
-testthat::test_that("a Reader keeps only their own Captures after unsubscribing", {
+testthat::test_that("a Reader keeps their Captures after archiving a Feed", {
   local_three_feed_demo()
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader")
@@ -64,6 +64,74 @@ testthat::test_that("a Reader keeps only their own Captures after unsubscribing"
     )
     store_unsubscribe_feed(store, "other", feed_id)
     testthat::expect_null(store_get_entry(store, "other", captured$entry_id))
+  }
+})
+
+testthat::test_that("archiving a Feed keeps what its Reader opened, starred, or saved", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    store_ensure_reader(store, "other")
+    entries <- sample_rill_data()$entries
+    feed_id <- entries$feed_id[[1L]]
+    ids <- entries$entry_id
+    kept <- ids[1:3]
+    store_subscribe_feed(store, "other", feed_id)
+    store_mark_opened(store, "reader", ids[[1L]])
+    store_set_entry_flag(store, "reader", ids[[2L]], "starred", TRUE)
+    store_set_entry_flag(store, "reader", ids[[3L]], "saved", TRUE)
+    store_mark_opened(store, "other", ids[[5L]])
+    # Marking everything as read opens nothing.
+    store_mark_entries_read(store, "reader", reason = "bulk_all")
+    store_mark_unread(store, "reader", ids[[3L]])
+    copies <- store_list_documents(store, "reader")
+
+    store_unsubscribe_feed(store, "reader", feed_id)
+    listed <- store_list_entries(
+      store,
+      "reader",
+      view = "all",
+      feed_id = feed_id
+    )
+    testthat::expect_setequal(listed$entry_id, kept)
+    testthat::expect_mapequal(
+      lapply(store_list_documents(store, "reader"), `[[`, "document_id"),
+      lapply(copies[intersect(names(copies), kept)], `[[`, "document_id")
+    )
+    for (id in intersect(names(copies), ids)) {
+      document_id <- copies[[id]]$document_id
+      found <- store_get_document_by_id(store, "reader", document_id)
+      testthat::expect_identical(!is.null(found), id %in% kept)
+    }
+    testthat::expect_error(
+      store_mark_opened(store, "reader", ids[[5L]]),
+      class = "rill_entry_forbidden"
+    )
+
+    # Taking back a star doesn't lose a story they also opened.
+    store_mark_opened(store, "reader", ids[[2L]])
+    store_set_entry_flag(store, "reader", ids[[2L]], "starred", FALSE)
+    testthat::expect_identical(
+      store_get_entry(store, "reader", ids[[2L]])$entry_id,
+      ids[[2L]]
+    )
+    feeds <- store_list_feeds(store, "reader", active_only = FALSE)
+    testthat::expect_equal(sum(feeds$unread_count), 1L)
+    testthat::expect_equal(store_count_unread(store, "reader"), 1L)
+    testthat::expect_equal(
+      feeds$entry_count[feeds$feed_id == feed_id],
+      length(kept)
+    )
+
+    store_subscribe_feed(store, "reader", feed_id)
+    testthat::expect_setequal(
+      store_list_entries(
+        store,
+        "reader",
+        view = "all",
+        feed_id = feed_id
+      )$entry_id,
+      ids
+    )
   }
 })
 

@@ -315,7 +315,7 @@ feed_manager_choices <- function(feeds) {
   attention <- !inactive & feeds$poll_status %in% c("failed", "gone")
   labels <- paste(feeds$title, "\u00b7", organization)
   labels[attention] <- paste("Needs attention \u00b7", labels[attention])
-  labels[inactive] <- paste("Unsubscribed \u00b7", labels[inactive])
+  labels[inactive] <- paste("Archived \u00b7", labels[inactive])
   index <- order(!attention, inactive, tolower(feeds$title))
   c(
     "Choose a feed" = "",
@@ -323,10 +323,15 @@ feed_manager_choices <- function(feeds) {
   )
 }
 
-feed_manager_ui <- function(feeds, selected = NULL, address = "") {
+feed_manager_ui <- function(
+  feeds,
+  selected = NULL,
+  address = "",
+  review = NULL
+) {
   rill_modal_dialog(
     title = "Manage feeds",
-    feed_tools_ui(feeds, selected, address),
+    feed_tools_ui(feeds, selected, address, review),
     id = "feed-manager",
     size = "l",
     easyClose = TRUE,
@@ -378,7 +383,12 @@ feed_choices_ui <- function(feeds) {
   )
 }
 
-feed_tools_ui <- function(feeds = NULL, selected = NULL, address = "") {
+feed_tools_ui <- function(
+  feeds = NULL,
+  selected = NULL,
+  address = "",
+  review = NULL
+) {
   shiny::tags$div(
     class = "feed-tools",
     bslib::layout_columns(
@@ -444,6 +454,7 @@ feed_tools_ui <- function(feeds = NULL, selected = NULL, address = "") {
         )
       )
     ),
+    shiny::tags$div(id = "feed_review", class = "shiny-html-output", review),
     shiny::tags$section(
       class = "feed-tool-section",
       shiny::tags$h3("Check for new stories"),
@@ -509,7 +520,7 @@ feed_poll_status_ui <- function(feed) {
       paste(
         "The site says this feed is gone for good, so Rill no longer checks",
         "it. Its stories stay in your Library. If the feed moved, add its new",
-        "address and unsubscribe here."
+        "address and archive this one."
       )
     } else {
       checked <- format_checked_time(feed$last_polled_at)
@@ -536,7 +547,7 @@ feed_organization_control_ui <- function(
       class = "feed-tool-help",
       paste(
         "Feeds that need attention come first.",
-        "Search for \u201cunsubscribed\u201d to restore a feed."
+        "Search for \u201carchived\u201d to restore a feed."
       )
     ))
   }
@@ -544,9 +555,9 @@ feed_organization_control_ui <- function(
   if (identical(feed$status, "inactive")) {
     return(shiny::tagList(
       shiny::tags$p(
-        "Unsubscribed. Restore this feed with its saved Groups and reading state."
+        "Archived. Restore this feed with its saved Groups and reading state."
       ),
-      shiny::actionButton("restore_feed", "Restore subscription")
+      shiny::actionButton("restore_feed", "Restore feed")
     ))
   }
 
@@ -595,20 +606,20 @@ feed_organization_control_ui <- function(
     },
     if (identical(feed$source_kind %||% "subscription", "subscription")) {
       shiny::actionButton(
-        "unsubscribe_feed",
-        "Unsubscribe",
-        class = "btn-unsubscribe-feed"
+        "archive_feed",
+        "Archive feed",
+        class = "btn-archive-feed"
       )
     },
     shiny::tags$p(
       class = "feed-tool-help",
       if (identical(feed$source_kind %||% "subscription", "subscription")) {
         paste(
-          "Unsubscribing hides the feed and keeps your reading state, so you",
-          "can restore it later."
+          "Archiving stops new stories. The ones you opened, starred, or saved",
+          "stay in your Library, and you can restore the feed later."
         )
       } else {
-        "Pages you captured stay in your Library and can't be unsubscribed."
+        "Pages you captured stay in your Library and can't be archived."
       }
     )
   )

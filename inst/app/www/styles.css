@@ -3994,6 +3994,7 @@ div.story-list.shiny-html-output {
 }
 
 .feed-tools > .feed-tool-section + .feed-tool-section,
+.feed-tools > .shiny-html-output + .feed-tool-section,
 .feed-tools > .shiny-html-output > .feed-tool-section {
   margin-top: 16px;
   padding-top: 20px;
@@ -4037,6 +4038,72 @@ div.story-list.shiny-html-output {
   overflow-wrap: anywhere;
 }
 
+.feed-review {
+  container: feed-review / inline-size;
+}
+
+.feed-review ul {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-review li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.feed-review li strong {
+  overflow-wrap: anywhere;
+}
+
+.feed-review li p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.feed-review li.is-settled :is(strong, .source-mark) {
+  opacity: 0.6;
+}
+
+.feed-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feed-review-actions .btn {
+  min-width: 2.75rem;
+  margin: 0;
+}
+
+.feed-review .btn-quiet {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.feed-review .btn-quiet:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
+
+@container feed-review (max-width: 30rem) {
+  .feed-review li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .feed-review-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 .feed-tool-subsection + .feed-tool-subsection {
   margin-top: 18px;
 }
@@ -4060,13 +4127,13 @@ div.story-list.shiny-html-output {
   background-color: var(--green-deep);
 }
 
-.modal-content :is(.btn-unsubscribe-feed, .btn-delete-group, #confirm_delete_questions) {
+.modal-content :is(.btn-delete-group, #confirm_delete_questions) {
   border-color: var(--danger);
   color: var(--danger);
 }
 
 .modal-content
-  :is(.btn-unsubscribe-feed, .btn-delete-group, #confirm_delete_questions):is(
+  :is(.btn-delete-group, #confirm_delete_questions):is(
     :hover,
     :focus-visible,
     :active

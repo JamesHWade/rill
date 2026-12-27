@@ -196,9 +196,17 @@ testthat::test_that("Reader Libraries isolate shared Feed membership and state",
   store_unsubscribe_feed(store, reader_one, feed_id)
   testthat::expect_in(feed_id, store_list_active_feeds(store)$feed_id)
   testthat::expect_equal(nrow(store_list_feeds(store, reader_one)), 0L)
-  testthat::expect_null(store_get_entry(store, reader_one, entry_id))
-  testthat::expect_error(
+  # The story they opened stays. One they never opened goes.
+  testthat::expect_identical(
     store_set_entry_flag(store, reader_one, entry_id, "saved", TRUE),
+    TRUE
+  )
+  unopened <- store$memory$entries$entry_id[
+    store$memory$entries$feed_id == feed_id
+  ][[2L]]
+  testthat::expect_null(store_get_entry(store, reader_one, unopened))
+  testthat::expect_error(
+    store_set_entry_flag(store, reader_one, unopened, "saved", TRUE),
     class = "rill_entry_forbidden"
   )
   testthat::expect_no_error(store_record_event(store, replay_event))

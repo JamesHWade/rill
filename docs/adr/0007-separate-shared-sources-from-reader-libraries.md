@@ -35,9 +35,10 @@ The ownership and key boundaries are:
 ## Access and lifecycle
 
 An active Subscription makes every retained Entry in its Feed available to the
-Reader. Deactivating the Subscription hides those Entries while preserving the
-Reader's organization, state, and history so reactivation restores them. A
-guessed Entry identifier does not grant access.
+Reader. Deactivating the Subscription hides the Entries that Reader never
+opened, starred, or saved ([ADR 0015](0015-archive-feeds-and-keep-what-was-read.md)),
+while preserving the Reader's organization, state, and history so reactivation
+restores them. A guessed Entry identifier does not grant access.
 
 A Reader may also access their own Capture and an exact Document pinned by one
 of their historical records. A story they captured stays in their Library, with

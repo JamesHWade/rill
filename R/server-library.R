@@ -127,7 +127,8 @@ feed_management_server <- function(
   status_kind,
   status_text,
   feed_refresh,
-  feed_search
+  feed_search,
+  feed_review
 ) {
   management_feed_id <- shiny::reactive({
     if (is.null(input$managed_feed)) selected_feed() else input$managed_feed
@@ -147,7 +148,8 @@ feed_management_server <- function(
       shiny::showModal(feed_manager_ui(
         management_feeds(),
         management_feed_id(),
-        address = feed_search$typed()
+        address = feed_search$typed(),
+        review = feed_review$start()
       ))
     },
     ignoreInit = TRUE
@@ -447,14 +449,13 @@ register_feed_actions <- function(
   store,
   actor_id,
   selected_feed,
-  selected_entry,
-  clear_selection,
   status_kind,
   status_text,
   record_event,
   bump_refresh,
   feed_management,
-  feed_refresh
+  feed_refresh,
+  feed_review
 ) {
   shiny::observeEvent(
     input$rename_feed,
@@ -563,17 +564,15 @@ register_feed_actions <- function(
   )
 
   shiny::observeEvent(
-    input$unsubscribe_feed,
+    input$archive_feed,
     {
       feed_id <- feed_management$feed_id()
       if (is.null(feed_id)) {
         return()
       }
-      entry <- tryCatch(selected_entry(), error = function(error) NULL)
-      result <- tryCatch(
-        store_unsubscribe_feed(store, actor_id, feed_id),
-        error = function(error) error
-      )
+      result <- tryCatch(feed_review$archive(feed_id), error = function(error) {
+        error
+      })
       if (inherits(result, "error")) {
         status_kind("error")
         status_text(conditionMessage(result))
@@ -583,23 +582,11 @@ register_feed_actions <- function(
         )
         return()
       }
-
-      if (identical(selected_feed(), feed_id)) {
-        selected_feed(NULL)
-      }
-      if (identical(entry$feed_id, feed_id)) {
-        clear_selection()
-      }
       status_kind("success")
-      status_text(
-        "Unsubscribed. Rill keeps its reading state in case you restore it."
-      )
-      record_event(
-        "feed_unsubscribed",
-        surface = "sidebar",
-        payload = list(feed_id = feed_id)
-      )
-      bump_refresh(feeds_changed = TRUE)
+      status_text(paste(
+        "Archived. The stories you opened, starred, or saved stay in your",
+        "Library."
+      ))
     },
     ignoreInit = TRUE
   )
@@ -734,13 +721,12 @@ register_feed_actions <- function(
         rows$status == "inactive" & rows$source_kind == "subscription"
       ]
       shiny::req(feed_id %in% restorable)
-      result <- tryCatch(
-        store_subscribe_feed(store, actor_id, feed_id),
-        error = function(error) error
-      )
+      result <- tryCatch(feed_review$restore(feed_id), error = function(error) {
+        error
+      })
       if (inherits(result, "error")) {
         shiny::showNotification(
-          "Couldn't restore this subscription. Try again.",
+          "Couldn't restore this feed. Try again.",
           type = "error"
         )
         return()
@@ -748,12 +734,6 @@ register_feed_actions <- function(
       status_kind("success")
       status_text("Feed restored with its Groups and reading state.")
       shiny::showNotification(status_text())
-      record_event(
-        "feed_restored",
-        surface = "sidebar",
-        payload = list(feed_id = feed_id)
-      )
-      bump_refresh(feeds_changed = TRUE)
     },
     ignoreInit = TRUE
   )

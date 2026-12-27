@@ -23,9 +23,10 @@ _Avoid_: Story, Document
 
 **Subscription**:
 A durable Reader-owned membership that includes a Feed in their Library,
-together with that Reader's organization and preferences. An inactive
-Subscription preserves those choices for later restoration.
-_Avoid_: Feed
+together with that Reader's organization and preferences. An archived
+Subscription brings no new stories. It keeps those choices, and the stories the
+Reader opened, starred, or saved, and can be restored.
+_Avoid_: Feed, unsubscribe
 
 **Group**:
 A named Reader-owned collection of Subscriptions used to organize and filter
@@ -212,8 +213,9 @@ Reader Memory. It is not memory until accepted.
 _Avoid_: Inferred preference, automatic memory
 
 **Archive**:
-A Reader's choice to keep Reader Memory or a Reading Artifact readable and
-restorable while excluding it from automatic agent use.
+A Reader's choice to set something aside without losing it. Archived Reader
+Memory or a Reading Artifact stays readable and restorable but is excluded from
+automatic agent use. An archived Subscription stops bringing stories.
 _Avoid_: Forget, hide
 
 **Forget**:

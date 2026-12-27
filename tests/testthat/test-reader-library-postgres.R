@@ -142,7 +142,15 @@ testthat::test_that("PostgreSQL isolates Reader Libraries over shared Feeds", {
     shared_feed$feed_id,
     store_list_active_feeds(store)$feed_id
   )
-  testthat::expect_null(store_get_entry(store, "reader-one", entry_id))
+  # The story they opened stays. One they never opened goes.
+  testthat::expect_identical(
+    store_get_entry(store, "reader-one", entry_id)$entry_id,
+    entry_id
+  )
+  unopened <- sample$entries$entry_id[
+    sample$entries$feed_id == shared_feed$feed_id
+  ][[2L]]
+  testthat::expect_null(store_get_entry(store, "reader-one", unopened))
   pinned_entry <- store_get_entry_for_document_pin(
     store,
     "reader-one",
@@ -180,6 +188,15 @@ testthat::test_that("PostgreSQL isolates Reader Libraries over shared Feeds", {
   )
   store_record_event(store, replay_event)
 
+  # A story they never opened, so archiving its Feed takes it away.
+  DBI::dbExecute(
+    store$pool,
+    paste(
+      "UPDATE entry_state SET last_opened_at = NULL",
+      "WHERE reader_id = $1 AND entry_id = $2"
+    ),
+    params = list("reader-one", entry_id)
+  )
   state_before_revocation <- DBI::dbGetQuery(
     store$pool,
     paste(
