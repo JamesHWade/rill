@@ -241,3 +241,44 @@ testthat::test_that("the Connect Cloud manifest uses its supported R runtime", {
     perl = TRUE
   )
 })
+
+testthat::test_that("stacked PRs keep per-layer checks and share the full CI policy", {
+  directory <- testthat::test_path("..", "..", ".github", "workflows")
+  testthat::skip_if_not(
+    dir.exists(directory),
+    "GitHub workflows are not included in the built R package"
+  )
+  read_workflow <- function(name) {
+    yaml::read_yaml(file.path(directory, paste0(name, ".yaml")))
+  }
+  r <- read_workflow("R-CMD-check")
+  container <- read_workflow("container")
+  air <- read_workflow("air-format")
+
+  testthat::expect_in("PostgreSQL-tests", names(r$jobs))
+  testthat::expect_in("air-format", names(air$jobs))
+  testthat::expect_null(r$jobs[["PostgreSQL-tests"]][["if"]])
+  testthat::expect_null(air$jobs[["air-format"]][["if"]])
+  full <- r$jobs[["R-CMD-check"]][["if"]]
+  testthat::expect_identical(container$jobs$container[["if"]], full)
+  testthat::expect_match(
+    full,
+    "github.event_name != 'pull_request'",
+    fixed = TRUE
+  )
+  testthat::expect_match(full, "stack.base.ref", fixed = TRUE)
+  testthat::expect_match(full, "stack.position", fixed = TRUE)
+  testthat::expect_match(full, "stack.size", fixed = TRUE)
+
+  testthat::expect_identical(container$concurrency, r$concurrency)
+  testthat::expect_identical(air$concurrency, r$concurrency)
+  testthat::expect_match(
+    r$concurrency$group,
+    "github.event.pull_request.number || github.run_id",
+    fixed = TRUE
+  )
+  testthat::expect_identical(
+    r$concurrency[["cancel-in-progress"]],
+    "${{ github.event_name == 'pull_request' }}"
+  )
+})

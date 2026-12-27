@@ -124,3 +124,8 @@ Set `RILL_TEST_DATABASE_URL` to a disposable PostgreSQL database to run the
 PostgreSQL tests too. Design decisions are recorded in
 [`docs/adr/`](https://github.com/JamesHWade/rill/tree/main/docs/adr), and
 `CONTEXT.md` defines the terms used in the code.
+
+Every PR runs Air and the test suite with PostgreSQL. On a GitHub stack, the
+lowest open PR and the top PR also run the five R package checks and the
+container build and smoke tests. This checks the next change to land and the
+combined result. Standalone PRs and pushes to `main` or `master` run everything.
