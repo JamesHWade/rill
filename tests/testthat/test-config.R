@@ -303,6 +303,34 @@ testthat::test_that("a blank Agent model uses the default", {
   testthat::expect_identical(rill_config()$agent_model, "openai/gpt-6.1-terra")
 })
 
+testthat::test_that("Orientation uses Astra on a ChatGPT plan", {
+  model <- function(agent, orientation = NA) {
+    withr::local_envvar(c(
+      RILL_AGENT_MODEL = agent,
+      RILL_ORIENTATION_MODEL = orientation,
+      RILL_AGENT_BASE_URL = NA,
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = NA
+    ))
+    rill_config()$orientation_model
+  }
+
+  testthat::expect_identical(model("chatgpt"), "chatgpt/gpt-6.3-astra")
+  testthat::expect_identical(
+    model("chatgpt/gpt-6.1-terra"),
+    "chatgpt/gpt-6.3-astra"
+  )
+  testthat::expect_identical(
+    model("chatgpt", "chatgpt/gpt-6.1-terra"),
+    "chatgpt/gpt-6.1-terra"
+  )
+  testthat::expect_identical(model(NA), "openai/gpt-6.1-terra")
+  testthat::expect_identical(model("ollama/llama3.3"), "ollama/llama3.3")
+  testthat::expect_error(
+    model("openai", "chatgpt/gpt-6.3-astra"),
+    class = "rill_orientation_model_invalid"
+  )
+})
+
 testthat::test_that("configuration reads provider endpoint overrides", {
   withr::local_envvar(c(
     RILL_AGENT_MODEL = "ollama/llama3.3",

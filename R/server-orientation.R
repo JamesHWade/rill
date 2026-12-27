@@ -191,7 +191,7 @@ orientation_server <- function(
         store = store,
         reader_id = actor_id,
         worker_id = session_id,
-        model = config$agent_model,
+        model = config$orientation_model,
         base_url = config$agent_base_url %||% "",
         destination_check = \() {
           orientation_destination_state(store, actor_id, config)

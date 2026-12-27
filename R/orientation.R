@@ -572,9 +572,15 @@ orientation_processing_note <- function(
       orientation$reader_id,
       orientation$agent_run_id
     )
-    produced_by <- run$pinned_inputs$data_destination %||% NULL
+    produced_by <- run$pinned_inputs$data_destination
     if (!is.null(produced_by)) {
-      return(paste0("Picked by ", produced_by, "."))
+      model <- run$pinned_inputs$model
+      return(paste0(
+        "Picked by ",
+        if (store_scalar_string(model)) paste(model, "through "),
+        produced_by,
+        "."
+      ))
     }
   }
   destination_state <- destination_state %||%
