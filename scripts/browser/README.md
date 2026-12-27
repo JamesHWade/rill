@@ -81,6 +81,9 @@ Run `node add-feed.mjs` to check that looking for a Feed can be stopped, survive
 closing the dialog, offers a choice, and never holds up another session.
 Screenshots go to `artifacts/add-feed/`.
 
+Run `node orientation-motion.mjs` to check that Orientation's animations end by
+themselves, never hold up focus or text, and don't run with reduced motion.
+
 Run `node manage-feeds.mjs` to browse 116 Subscriptions by keyboard at 320,
 390 and 1440 CSS pixels and with doubled text at 320 pixels. The
 `?stress=management` fixture includes failed checks, overlapping Groups,

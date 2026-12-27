@@ -1039,6 +1039,8 @@ testthat::test_that("Orientation shows what it's looking through", {
     state$candidates[[1L]]$document$title,
     fixed = TRUE
   )
+  # Anything that moves for more than five seconds needs a way to stop it.
+  testthat::expect_match(html, "Pause the titles", fixed = TRUE)
 
   # Open picks stay on the page while Rill looks again.
   html <- as.character(orientation_ui(

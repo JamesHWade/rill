@@ -371,12 +371,19 @@ orientation_looking_ui <- function(candidates, processing_note = NULL) {
       shiny::tags$div(
         class = "orientation-drift",
         `aria-hidden` = "true",
+        style = paste0("--titles: ", length(titles), ";"),
         # The second copy lets the list go round without a gap.
         lapply(1:2, \(copy) shiny::tags$ul(lapply(titles, shiny::tags$li)))
       ),
       shiny::tags$div(
         class = "stream-mouth orientation-actions",
         orientation_browse_button(),
+        shiny::tags$button(
+          type = "button",
+          class = "orientation-text-button orientation-pause",
+          onclick = "rillPauseDrift(this)",
+          "Pause the titles"
+        ),
         orientation_processing_ui(processing_note)
       ),
       orientation_otter_ui()

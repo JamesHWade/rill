@@ -4,6 +4,8 @@
 
 * Orientation can be turned on from the page itself, which says what goes to the model provider and what stays in Rill. **Not now** hides the offer on that device (#118).
 
+* Orientation moves a little as you use it. The otter drifts down to your next pick, a pick you pass on goes skipping downstream, and a title you open travels to the top of its story. Nothing moves if your system asks for reduced motion (#118).
+
 * Orientation keeps the picks you finish on the page. Read ones open again, **Undo** takes back **Not for me**, and the question at the top no longer changes as you go (#118).
 
 * Orientation asks at the end of each pick whether you want **More like this** or **Less like this**, and lets you mark a note as **Not useful**. One tap saves it, **Undo** takes it back, and the next update uses your recent choices as a hint. The page says which provider will see them (#118).
