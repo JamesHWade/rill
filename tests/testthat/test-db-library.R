@@ -117,6 +117,11 @@ testthat::test_that("archiving a Feed keeps what its Reader opened, starred, or 
     feeds <- store_list_feeds(store, "reader", active_only = FALSE)
     testthat::expect_equal(sum(feeds$unread_count), 1L)
     testthat::expect_equal(store_count_unread(store, "reader"), 1L)
+    prepared <- \(id) !is.null(preparation_entry(store, id, "reader"))
+    testthat::expect_identical(
+      vapply(ids, prepared, logical(1), USE.NAMES = FALSE),
+      ids %in% kept
+    )
     testthat::expect_equal(
       feeds$entry_count[feeds$feed_id == feed_id],
       length(kept)

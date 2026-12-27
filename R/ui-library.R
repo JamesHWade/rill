@@ -5,7 +5,8 @@ feed_navigation_ui <- function(
   selected_group_ids,
   selected_ungrouped,
   selected_folder,
-  open_feed_groups
+  open_feed_groups,
+  unread
 ) {
   feed_link <- function(feed) {
     library_link_ui(
@@ -63,7 +64,7 @@ feed_navigation_ui <- function(
   shiny::tagList(
     library_link_ui(
       "All feeds",
-      sum(feed_rows$unread_count, na.rm = TRUE),
+      unread,
       active = is.null(selected_feed()) &&
         !length(selected_group_ids()) &&
         !selected_ungrouped() &&

@@ -2939,7 +2939,7 @@
       "checksum": "b178b9e924802eed8fc95d23eab242b6"
     },
     "R/article-preparation.R": {
-      "checksum": "56fbaa5c615d9b2ad9b1fb163cb4d61d"
+      "checksum": "23fbf2e22e5fc75da460e47aa344e4d6"
     },
     "R/capture.R": {
       "checksum": "5c80cb46876bc2170eae4dc5da72ac7e"
@@ -2996,7 +2996,7 @@
       "checksum": "b61973fd0d04b387f327f443969ebc9a"
     },
     "R/server.R": {
-      "checksum": "ce9d45dc6ff504d253ddcb9d434dc59e"
+      "checksum": "f3fb55d180b0942789289ac2e9dedb19"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3062,7 +3062,7 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "72cd30850cec62287345a0883289c301"
+      "checksum": "dbb10089112822928d9e1436722d854e"
     },
     "R/ui-orientation.R": {
       "checksum": "4aa6bbdb317e56d6ca0f06bba2789b64"

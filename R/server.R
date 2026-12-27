@@ -281,10 +281,16 @@ rill_server <- function(
       invisible(event)
     }
 
-    feeds <- shiny::reactive({
+    library_feeds <- shiny::reactive({
       refresh_tick()
       library_state_tick()
-      store_list_feeds(store, actor_id)
+      store_list_feeds(store, actor_id, active_only = FALSE)
+    })
+    feeds <- shiny::reactive({
+      rows <- library_feeds()
+      rows <- rows[rows$status == "active", , drop = FALSE]
+      rownames(rows) <- NULL
+      rows
     })
 
     calendar_window <- shiny::reactive({
@@ -643,7 +649,9 @@ rill_server <- function(
         selected_group_ids,
         selected_ungrouped,
         selected_folder,
-        \() shiny::isolate(input$open_feed_groups)
+        \() shiny::isolate(input$open_feed_groups),
+        # Stories kept from archived Feeds are in Unread too.
+        unread = sum(library_feeds()$unread_count)
       )
     })
 

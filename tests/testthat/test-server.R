@@ -3542,6 +3542,27 @@ testthat::test_that("folder selection scopes queues and resets when selecting a 
 })
 
 
+testthat::test_that("the unread total counts stories kept from archived Feeds", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  reader_id <- config$actor_id
+  entry <- store_list_entries(store, reader_id)[1L, ]
+  store_set_entry_flag(store, reader_id, entry$entry_id, "starred", TRUE)
+  for (feed_id in store_list_feeds(store, reader_id)$feed_id) {
+    store_unsubscribe_feed(store, reader_id, feed_id)
+  }
+
+  later::with_temp_loop(shiny::testServer(rill_server(config, store), {
+    testthat::expect_equal(nrow(feeds()), 0L)
+    nav <- xml2::read_html(output$feed_nav$html)
+    testthat::expect_identical(
+      xml2::xml_text(xml2::xml_find_all(nav, ".//button/small")),
+      "1"
+    )
+  }))
+})
+
 testthat::test_that("feed management preserves empty Groups after their last feed leaves", {
   withr::local_envvar(DATABASE_URL = "")
   for (action in c("move", "archive")) {
