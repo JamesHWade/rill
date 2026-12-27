@@ -422,6 +422,7 @@ sample_newsletter_issue <- function(store, reader_id) {
       ),
       story_count = 6L,
       covers_from = now - 7 * 86400,
+      covers_to = now,
       written_at = now,
       opened_at = now
     ),

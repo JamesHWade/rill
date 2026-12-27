@@ -18,10 +18,9 @@ testthat::test_that("turning it on writes the first issue and shows it", {
     html <- newsletter_page_html(output)
     testthat::expect_match(html, "The goat had receipts")
     testthat::expect_match(html, 'data-entry-id="story-1"', fixed = TRUE)
-    issue <- store_list_newsletter_issues(store, "reader-1")[[1L]]
-    testthat::expect_s3_class(issue$opened_at, "POSIXct")
-    testthat::expect_no_match(
-      as.character(output$newsletter_badge$html %||% ""),
+    # It hasn't been on screen yet.
+    testthat::expect_match(
+      as.character(output$newsletter_badge$html),
       "New issue"
     )
   })
@@ -215,29 +214,48 @@ testthat::test_that("only another copy of the same story is pinned", {
   }
 })
 
-testthat::test_that("an issue that can't be marked as opened is tried once", {
+testthat::test_that("an issue counts as opened once it is on screen", {
   config <- newsletter_server_config()
   store <- newsletter_test_store(count = 0L)
   set_newsletter_enabled(store, "reader-1", FALSE, config)
   store_save_newsletter_issue(store, newsletter_test_issue())
-  tries <- 0L
   open_issue <- store_open_newsletter_issue
+  failing <- TRUE
+  tries <- 0L
   testthat::local_mocked_bindings(
     store_open_newsletter_issue = function(...) {
       tries <<- tries + 1L
-      if (tries > 5L) {
-        return(open_issue(...))
+      if (failing) {
+        stop("The database is read-only.")
       }
-      stop("The database is read-only.")
+      open_issue(...)
     }
   )
+  shown <- function(session, issue_id) {
+    session$setInputs(newsletter_issue_shown = NULL)
+    session$setInputs(newsletter_issue_shown = issue_id)
+  }
 
   shiny::testServer(rill_server(config, store), {
+    badge <- \() as.character(output$newsletter_badge$html %||% "")
     session$setInputs(reader_timezone = "UTC", view = "unread")
     show_newsletter(session)
-    session$flushReact()
-    testthat::expect_identical(tries, 1L)
     testthat::expect_match(newsletter_page_html(output), "had receipts</h1>")
+    shown(session, "another-issue")
+    testthat::expect_identical(tries, 0L)
+    testthat::expect_match(badge(), "New issue")
+
+    shown(session, "issue-1")
+    testthat::expect_identical(tries, 1L)
+    testthat::expect_match(badge(), "New issue")
+
+    failing <<- FALSE
+    shown(session, "issue-1")
+    testthat::expect_identical(tries, 2L)
+    testthat::expect_no_match(badge(), "New issue")
+
+    shown(session, "issue-1")
+    testthat::expect_identical(tries, 2L)
   })
 })
 

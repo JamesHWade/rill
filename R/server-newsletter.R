@@ -191,12 +191,19 @@ newsletter_server <- function(
     ignoreInit = TRUE
   )
 
-  # Having an issue on screen counts as opening it. If that can't be saved, the
-  # next visit to the page tries again.
-  shiny::observe({
-    shiny::req(on_page(), is.null(selected_id()))
-    issue <- state()$issue
-    if (!is.null(issue) && is.null(issue$opened_at)) {
+  # The browser says when an issue comes on screen. It can also finish behind the
+  # queue on a phone, or in a background tab. If this can't be saved, the next
+  # time it comes on screen tries again.
+  shiny::observeEvent(
+    input$newsletter_issue_shown,
+    {
+      issue <- state()$issue
+      if (
+        !identical(issue$issue_id, input$newsletter_issue_shown) ||
+          !is.null(issue$opened_at)
+      ) {
+        return()
+      }
       tryCatch(
         {
           store_open_newsletter_issue(store, actor_id, issue$issue_id)
@@ -210,8 +217,9 @@ newsletter_server <- function(
           )
         }
       )
-    }
-  })
+    },
+    ignoreInit = TRUE
+  )
 
   output$newsletter_badge <- shiny::renderUI({
     issues <- state()$issues

@@ -100,6 +100,7 @@
   let usingQueue = false;
   let readingPlace = null;
   let shownStoryId = null;
+  let shownIssueId = null;
   let agentFocusPending = false;
   let agentFocusesQuestion = false;
   const dialogOwnedEscapeEvents = new WeakSet();
@@ -906,6 +907,7 @@
     compactSurface = nextSurface;
     syncMobileSurfaces(shell, hasReader, hasOrientation);
     announceShownStory();
+    reportShownIssue();
     if (options.focus !== false) {
       focusCompactSurface(nextSurface, hasReader);
     }
@@ -1059,6 +1061,7 @@
   function syncReader() {
     syncReaderState();
     announceShownStory();
+    reportShownIssue();
     syncOrientationRoom();
   }
 
@@ -1135,6 +1138,18 @@
     document.dispatchEvent(new CustomEvent("rill:story", {
       detail: { id, title: id ? title : null }
     }));
+  }
+
+  // An issue counts as opened once it's on screen, not when it finishes behind
+  // the queue or in a background tab.
+  function reportShownIssue() {
+    const covered = document.visibilityState !== "visible" ||
+      (compactReaderMode.matches && compactSurface !== "reader");
+    const page = covered ? null : document.getElementById("rill-newsletter");
+    const id = page?.dataset.issueId || null;
+    if (id === shownIssueId || !window.Shiny) return;
+    shownIssueId = id;
+    if (id) window.Shiny.setInputValue("newsletter_issue_shown", id, { priority: "event" });
   }
 
   function syncReaderState() {
@@ -2820,6 +2835,7 @@
   });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") syncReaderTimezone();
+    reportShownIssue();
     if (
       document.visibilityState === "hidden" &&
       activeEntryId &&

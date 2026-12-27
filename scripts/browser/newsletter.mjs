@@ -54,6 +54,18 @@ async function check(width) {
   const issue = page.locator('#rill-newsletter');
   const scroll = () => page.evaluate(() => document.querySelector('.reader-scroll').scrollTop);
   await badge.first().waitFor({state: 'attached'});
+  if (phone) {
+    // The issue arrives while the queue covers it, so it's still new.
+    await page.evaluate(() => {
+      window.rillShowNewsletter();
+      window.rillOpenQueue();
+    });
+    await issue.waitFor({state: 'attached'});
+    await page.waitForFunction(() => window.rillUiAudit().appBusy === 'false');
+    await page.waitForTimeout(500);
+    assert.equal(await issue.isVisible(), false);
+    assert.ok(await badge.count(), 'An issue behind the queue is still new.');
+  }
   await go(/^Newsletter/);
   await issue.waitFor();
   await page.waitForFunction(() => !document.querySelector('.newsletter-badge'));
