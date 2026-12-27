@@ -2144,6 +2144,18 @@ div.story-list.shiny-html-output {
   font-size: 0.875rem;
 }
 
+.modal-footer:has(#confirm_delete_questions) {
+  gap: 8px;
+}
+
+.reader-agent-status-slot #delete_questions {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-inline: 16px;
+  font-size: 0.8125rem;
+}
+
 .reader-agent-retry {
   justify-content: space-between;
 }
@@ -2810,13 +2822,13 @@ div.story-list.shiny-html-output {
   background-color: var(--green-deep);
 }
 
-.modal-content :is(.btn-unsubscribe-feed, .btn-delete-group) {
+.modal-content :is(.btn-unsubscribe-feed, .btn-delete-group, #confirm_delete_questions) {
   border-color: var(--danger);
   color: var(--danger);
 }
 
 .modal-content
-  :is(.btn-unsubscribe-feed, .btn-delete-group):is(
+  :is(.btn-unsubscribe-feed, .btn-delete-group, #confirm_delete_questions):is(
     :hover,
     :focus-visible,
     :active

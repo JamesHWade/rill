@@ -2174,17 +2174,13 @@
   function restoreAgentFocus() {
     // What opened Ask Rill can be gone by now, or hidden like the buttons beside
     // a selected passage.
-    const target =
-      agentReturnFocus?.isConnected && agentReturnFocus.getClientRects().length
-        ? agentReturnFocus
-        : document.querySelector(".reader-agent-trigger, .article-header h1");
+    const opener = agentReturnFocus;
     agentReturnFocus = null;
-    if (!target) return;
-    if (!target.matches("button, a, input, select, textarea, summary")) {
-      target.setAttribute("tabindex", "-1");
-    }
     function applyFocus(onlyIfDisplaced = false) {
+      if (paneExpanded("reader_agent_sidebar")) return;
       const active = document.activeElement;
+      // Show in story moves focus to the passage as the panel closes.
+      if (active?.closest("#reader-document")) return;
       if (
         onlyIfDisplaced &&
         active &&
@@ -2195,9 +2191,19 @@
       ) {
         return;
       }
+      // The toolbar can be redrawn while the panels settle.
+      const target = opener?.isConnected && opener.getClientRects().length
+        ? opener
+        : document.querySelector(".reader-agent-trigger") ||
+          document.querySelector(".article-header h1");
+      if (!target) return;
+      if (!target.matches("button, a, input, select, textarea, summary")) {
+        target.setAttribute("tabindex", "-1");
+      }
       target.focus({ preventScroll: true });
     }
-    window.requestAnimationFrame(applyFocus);
+    // The frame timestamp must not be passed as the displacement flag.
+    window.requestAnimationFrame(() => applyFocus());
     window.setTimeout(function () {
       applyFocus(true);
     }, 200);
