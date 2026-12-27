@@ -216,8 +216,8 @@ Patrick Collison, John Green or Ben Thompson. They take turns. The issue names
 its writer and says that they had nothing to do with it. Links in an issue open
 the story in Rill, and **Newsletter** in the toolbar goes back to where you were.
 If a story has changed since, you get the copy the issue was written from, and
-**Read the current copy** shows the new one. Earlier issues are listed at the
-end.
+**Read the current copy** shows the new one. An issue keeps its stories even if
+you leave their feeds. Earlier issues are listed at the end.
 
 Choose **Newsletter** in the Library to read about it and turn it on. The page
 names the provider and its endpoint, and says what Rill sends. It needs a link to
@@ -233,8 +233,8 @@ minutes, and a dot beside **Newsletter** says when it's ready.
 An issue takes three steps, and four when the edit needs another try:
 
 1. Rill sends the title, site and length of the stories that arrived since the
-   last issue, up to 600, and the agent picks up to 14. That includes stories you
-   have read, and Rill doesn't say which those are.
+   last issue, up to 600 and two weeks back, and the agent picks up to 14. That
+   includes stories you have read, and Rill doesn't say which those are.
 2. It sends the text of those stories, up to 30,000 bytes each and 180,000
    together, and the agent writes.
 3. An editor gets the draft, the stories, and the problems that Rill's own checks

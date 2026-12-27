@@ -1404,6 +1404,9 @@ rill_server <- function(
         position <- as.integer(request$position %||% NA_integer_)
         pinned_document_id <- NULL
         provenance <- NULL
+        # An issue keeps stories from feeds the Reader has left. There is no
+        # reading state to change for those.
+        outside_library <- FALSE
         if (identical(surface, "orientation")) {
           pinned_document_id <- request$document_id %||% NULL
         }
@@ -1462,26 +1465,26 @@ rill_server <- function(
           provenance <- selection$provenance
         }
         if (identical(surface, "newsletter")) {
-          copy <- attempt_reader_action(
+          selection <- attempt_reader_action(
             \() {
-              list(
-                pinned = newsletter_pinned_copy(
-                  store,
-                  actor_id,
-                  entry_id,
-                  request$document_id
-                )
+              newsletter_selection(
+                store,
+                actor_id,
+                entry_id,
+                request$document_id
               )
             },
             "Rill couldn't open that story. Try again."
           )
-          if (is.null(copy)) {
+          if (is.null(selection)) {
             return()
           }
-          pinned_document_id <- copy$pinned
+          entry_id <- selection$entry_id
+          pinned_document_id <- selection$pinned
+          outside_library <- selection$outside_library
         }
         was_unread <- TRUE
-        if (!identical(surface, "orientation")) {
+        if (!identical(surface, "orientation") && !outside_library) {
           was_unread <- attempt_reader_action(
             function() {
               telemetry_span(
@@ -1511,7 +1514,7 @@ rill_server <- function(
           newsletter_session$hide()
         }
         selected_position(position)
-        if (!identical(surface, "orientation")) {
+        if (!identical(surface, "orientation") && !outside_library) {
           telemetry_span(
             "store.open_event",
             record_event(

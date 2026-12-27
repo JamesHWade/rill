@@ -116,8 +116,8 @@ newsletter_server <- function(
   }
 
   if (!isTRUE(config$demo_mode)) {
-    # Another session of this Reader may have started an issue, finished one, or
-    # changed the choice.
+    # Another session of this Reader may have started an issue, finished one,
+    # failed at one, or changed the choice.
     seen <- NULL
     shiny::observe({
       shiny::invalidateLater(60 * 1000, session)
@@ -126,7 +126,10 @@ newsletter_server <- function(
         latest <- tryCatch(
           list(
             store_list_newsletter_issues(store, actor_id, limit = 1L),
-            newsletter_destination_state(store, actor_id, config)$status
+            newsletter_destination_state(store, actor_id, config)$status,
+            store_get_latest_agent_run(store, actor_id, "newsletter")[
+              c("run_id", "status")
+            ]
           ),
           error = \(error) NULL
         )
@@ -252,15 +255,9 @@ newsletter_server <- function(
     },
     ui = function() {
       state <- state()
-      entry_ids <- vapply(
-        state$issue$sources %||% list(),
-        \(source) source$entry_id %||% "",
-        ""
-      )
       newsletter_ui(
         state,
         step = step(),
-        available = newsletter_available_entries(store, actor_id, entry_ids),
         timezone = timezone(),
         next_at = if (
           identical(state$destination$status, "on") && length(state$issues)
@@ -274,32 +271,23 @@ newsletter_server <- function(
   )
 }
 
-# The copy an issue was written from, when the Reader would otherwise see
-# another one. The Reader must still have access to it.
-newsletter_pinned_copy <- function(store, reader_id, entry_id, document_id) {
+# What a link in an issue opens. The recorded copy knows its story, even after
+# two feeds were merged. It is `pinned` when the Reader would otherwise see
+# another copy, or none because they left the feed.
+newsletter_selection <- function(store, reader_id, entry_id, document_id) {
   recorded <- if (store_scalar_string(document_id)) {
     store_get_document_by_id(store, reader_id, document_id)
   }
+  entry_id <- recorded$entry_id %||% entry_id
   entry <- store_get_entry(store, reader_id, entry_id)
-  if (is.null(entry) || !identical(recorded$entry_id, entry_id)) {
-    return(NULL)
+  current <- if (!is.null(recorded) && !is.null(entry)) {
+    reading_document(store, reader_id, entry)
   }
-  current <- reading_document(store, reader_id, entry)
-  if (!identical(current$document_id, document_id)) document_id
-}
-
-# Which of these stories the Reader can still open in Rill.
-newsletter_available_entries <- function(store, reader_id, entry_ids) {
-  entry_ids <- unique(entry_ids[nzchar(entry_ids)])
-  if (!length(entry_ids)) {
-    return(character())
-  }
-  store_list_entries(
-    store,
-    reader_id,
-    view = "all",
-    limit = length(entry_ids),
-    include_content = FALSE,
-    entry_ids = entry_ids
-  )$entry_id
+  list(
+    entry_id = entry_id,
+    pinned = if (!identical(recorded$document_id, current$document_id)) {
+      recorded$document_id
+    },
+    outside_library = !is.null(recorded) && is.null(entry)
+  )
 }

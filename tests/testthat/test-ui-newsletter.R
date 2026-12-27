@@ -5,7 +5,7 @@ testthat::test_that("an issue's links open its stories, and only those", {
       "\n\n---\n\n1. <script>alert(1)</script> [Click](javascript:alert)"
     )
   )
-  html <- as.character(newsletter_body_html(issue, available = "story-1"))
+  html <- as.character(newsletter_body_html(issue))
 
   testthat::expect_match(
     html,
@@ -18,15 +18,16 @@ testthat::test_that("an issue's links open its stories, and only those", {
   testthat::expect_match(html, "<sup>1</sup>", fixed = TRUE)
   testthat::expect_no_match(html, "script|newsletter.invalid|S7")
 
-  gone <- as.character(newsletter_body_html(issue, available = character()))
+  issue$sources[[1L]]$document_id <- NULL
+  gone <- as.character(newsletter_body_html(issue))
   testthat::expect_no_match(gone, "data-entry-id")
   testthat::expect_match(gone, 'href="https://example.com/1"', fixed = TRUE)
 })
 
 testthat::test_that("a source without a web address isn't a link", {
   source <- list(url = "javascript:alert(1)", entry_id = "story-1")
-  testthat::expect_null(newsletter_link_attributes(source, "story-1"))
-  testthat::expect_null(newsletter_link_attributes(NULL, "story-1"))
+  testthat::expect_null(newsletter_link_attributes(source))
+  testthat::expect_null(newsletter_link_attributes(NULL))
 })
 
 testthat::test_that("an issue says who wrote it and who didn't", {

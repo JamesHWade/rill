@@ -195,23 +195,95 @@ testthat::test_that("a link opens the copy the newsletter was written from", {
   })
 })
 
-testthat::test_that("only another copy of the same story is pinned", {
+testthat::test_that("a link pins a copy only when it has to", {
   for (backend in c("memory", "postgres")) {
     store <- newsletter_test_store(backend, count = 2L)
-    other <- store_get_document(store, "reader-1", "story-2")
     older <- replace_newsletter_test_copy(store, 1L)
     newer <- store_get_document(store, "reader-1", "story-1")
-    pinned <- function(document_id, reader_id = "reader-1") {
-      newsletter_pinned_copy(store, reader_id, "story-1", document_id)
+    opens <- function(document_id, entry_id = "story-1") {
+      selection <- newsletter_selection(
+        store,
+        "reader-1",
+        entry_id,
+        document_id
+      )
+      c(selection$entry_id, selection$pinned)
     }
 
-    testthat::expect_identical(pinned(older$document_id), older$document_id)
-    testthat::expect_null(pinned(newer$document_id))
-    testthat::expect_null(pinned(other$document_id))
-    testthat::expect_null(pinned("document-1"))
-    testthat::expect_null(pinned(NULL))
-    testthat::expect_null(pinned(older$document_id, "reader-2"))
+    testthat::expect_identical(
+      opens(older$document_id),
+      c("story-1", older$document_id)
+    )
+    testthat::expect_identical(opens(newer$document_id), "story-1")
+    testthat::expect_identical(opens("document-1"), "story-1")
+    testthat::expect_identical(opens(NULL), "story-1")
+    # The feed's stories got new IDs when it was merged with another.
+    testthat::expect_identical(opens(newer$document_id, "old-1"), "story-1")
   }
+})
+
+testthat::test_that("a link still opens after the Reader leaves the feed", {
+  config <- newsletter_server_config()
+  store <- newsletter_test_store(count = 1L)
+  set_newsletter_enabled(store, "reader-1", FALSE, config)
+  document <- store_get_document(store, "reader-1", "story-1")
+  issue <- newsletter_test_issue()
+  issue$sources[[1L]]$document_id <- document$document_id
+  store_save_newsletter_issue(store, issue)
+  feed_id <- store_get_entry(store, "reader-1", "story-1")$feed_id
+  store_unsubscribe_feed(store, "reader-1", feed_id)
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_newsletter(session)
+    session$setInputs(
+      select_entry = list(
+        id = "story-1",
+        surface = "newsletter",
+        document_id = document$document_id
+      )
+    )
+    testthat::expect_match(
+      as.character(output$reader_body$html),
+      "A goat named Clerk 1"
+    )
+    header <- newsletter_page_html(output)
+    testthat::expect_match(header, "The copy the newsletter used")
+    testthat::expect_no_match(header, "read_current_copy")
+  })
+})
+
+testthat::test_that("a failure in another session reaches this one", {
+  config <- newsletter_server_config()
+  store <- newsletter_test_store(count = 0L)
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  store_save_newsletter_issue(store, newsletter_test_issue())
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_newsletter(session)
+    testthat::expect_no_match(newsletter_page_html(output), "Try again")
+
+    run <- store_begin_agent_run(
+      store,
+      reader_id = "reader-1",
+      kind = "newsletter",
+      request_key = "another-session",
+      pinned_inputs = list(style = "levine"),
+      worker_id = "another-session",
+      wall_time_seconds = 60
+    )
+    store_finish_agent_run(
+      store,
+      reader_id = "reader-1",
+      run_id = run$run_id,
+      worker_id = "another-session",
+      status = "failed",
+      terminal_reason = "checks_failed"
+    )
+    session$elapse(61 * 1000)
+    testthat::expect_match(newsletter_page_html(output), "Try again")
+  })
 })
 
 testthat::test_that("an issue counts as opened once it is on screen", {

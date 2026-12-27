@@ -1,11 +1,9 @@
 # The newsletter's page: the issue, or what Rill needs before it can write one.
 
-# `step` is what Rill is doing for the next issue, or NULL. `available` has the
-# entry IDs that the Reader can still open in Rill.
+# `step` is what Rill is doing for the next issue, or NULL.
 newsletter_ui <- function(
   state,
   step = NULL,
-  available = character(),
   timezone = "UTC",
   next_at = NULL,
   reconsidering = FALSE
@@ -29,7 +27,7 @@ newsletter_ui <- function(
       } else {
         newsletter_problem_ui(state$problem)
       },
-      newsletter_issue_ui(issue, available, timezone, next_at),
+      newsletter_issue_ui(issue, timezone, next_at),
       newsletter_archive_ui(state$issues, issue$issue_id, timezone)
     )
   } else if (!is.null(step)) {
@@ -57,7 +55,7 @@ newsletter_day <- function(time, timezone, weekday = TRUE) {
 
 # An issue --------------------------------------------------------------------
 
-newsletter_issue_ui <- function(issue, available, timezone, next_at = NULL) {
+newsletter_issue_ui <- function(issue, timezone, next_at = NULL) {
   writer <- newsletter_styles()[[issue$style]]
   shiny::tags$article(
     class = "newsletter-issue",
@@ -76,11 +74,11 @@ newsletter_issue_ui <- function(issue, available, timezone, next_at = NULL) {
     ),
     shiny::tags$div(
       class = "reader-document newsletter-body",
-      newsletter_body_html(issue, available)
+      newsletter_body_html(issue)
     ),
     shiny::tags$footer(
       class = "newsletter-foot",
-      newsletter_sources_ui(issue, available),
+      newsletter_sources_ui(issue),
       newsletter_colophon_ui(issue, writer, timezone, next_at)
     )
   )
@@ -90,7 +88,7 @@ newsletter_issue_ui <- function(issue, available, timezone, next_at = NULL) {
 # anything that isn't a web address. No real site can have this name.
 newsletter_placeholder <- "https://newsletter.invalid/"
 
-newsletter_body_html <- function(issue, available) {
+newsletter_body_html <- function(issue) {
   sources <- stats::setNames(
     issue$sources,
     vapply(issue$sources, `[[`, "", "id")
@@ -113,7 +111,7 @@ newsletter_body_html <- function(issue, available) {
   root <- xml2::xml_find_first(page, "//*[@id='issue']")
   for (link in xml2::xml_find_all(root, ".//a")) {
     id <- sub(newsletter_placeholder, "", xml2::xml_attr(link, "href"))
-    attributes <- newsletter_link_attributes(sources[[id]], available)
+    attributes <- newsletter_link_attributes(sources[[id]])
     if (is.null(attributes)) {
       xml2::xml_name(link) <- "span"
     }
@@ -124,12 +122,11 @@ newsletter_body_html <- function(issue, available) {
 
 # A click opens the story in Rill, and newsletter.js leaves a click that asks
 # for a new tab to the browser. NULL when there is nowhere to go.
-newsletter_link_attributes <- function(source, available) {
+newsletter_link_attributes <- function(source) {
   url <- tryCatch(
     document_http_url(source$url, "url"),
     error = \(error) NULL
   )
-  entry_id <- if (isTRUE(source$entry_id %in% available)) source$entry_id
   if (is.null(url)) {
     return(NULL)
   }
@@ -138,13 +135,16 @@ newsletter_link_attributes <- function(source, available) {
     target = "_blank",
     rel = "noopener noreferrer",
     title = paste(c(source$title, source$site), collapse = " \u00b7 "),
-    if (!is.null(entry_id)) {
-      c(`data-entry-id` = entry_id, `data-document-id` = source$document_id)
+    if (!is.null(source$document_id)) {
+      c(
+        `data-entry-id` = source$entry_id,
+        `data-document-id` = source$document_id
+      )
     }
   )
 }
 
-newsletter_sources_ui <- function(issue, available) {
+newsletter_sources_ui <- function(issue) {
   if (!length(issue$sources)) {
     return(NULL)
   }
@@ -152,7 +152,7 @@ newsletter_sources_ui <- function(issue, available) {
     class = "newsletter-sources",
     shiny::tags$h2("Stories in this issue"),
     shiny::tags$ul(lapply(issue$sources, function(source) {
-      attributes <- newsletter_link_attributes(source, available)
+      attributes <- newsletter_link_attributes(source)
       shiny::tags$li(
         if (is.null(attributes)) {
           source$title
