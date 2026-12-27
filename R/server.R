@@ -710,6 +710,13 @@ rill_server <- function(
       record_event,
       bump_refresh
     )
+    feed_suggestions <- feed_suggestions_server(
+      input,
+      session,
+      store,
+      actor_id,
+      feed_search
+    )
     feed_management <- feed_management_server(
       input,
       output,
@@ -725,7 +732,8 @@ rill_server <- function(
       status_text,
       feed_refresh,
       feed_search,
-      feed_review
+      feed_review,
+      feed_suggestions
     )
 
     output$orientation_destination_settings <- shiny::renderUI({

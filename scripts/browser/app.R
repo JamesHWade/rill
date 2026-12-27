@@ -183,6 +183,30 @@ curation_store <- function(store, reader) {
   for (index in seq_len(12L)) {
     store_mark_opened(store, reader, entries$entry_id[[index]])
   }
+  # Every opened story links to one site, and all but a few to another.
+  for (index in seq_len(12L)) {
+    page <- paste0(
+      if (index > 3L) "tidepool" else paste0("once", index),
+      ".example/",
+      index
+    )
+    store_save_document(
+      store,
+      new_rill_document(
+        entry_id = entries$entry_id[[index]],
+        source_url = entries$url[[index]],
+        markdown = paste0(
+          "The tide tables come from [the harbor office](https://",
+          page,
+          "), which prints them [every spring](https://slow-press.example/",
+          index,
+          ")."
+        ),
+        acquisition_method = "sample",
+        producer = "curation-fixture"
+      )
+    )
+  }
   last <- entries$entry_id[[45L]]
   store_mark_opened(store, reader, last)
   state <- store$memory$state

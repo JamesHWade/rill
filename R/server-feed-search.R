@@ -12,6 +12,7 @@ feed_search_server <- function(
   # What the Reader typed stays until its Feed is added, so that the dialog can
   # show it again. `status` is "idle", "looking", or "choosing".
   typed <- shiny::reactiveVal("")
+  added <- shiny::reactiveVal(NULL)
   search <- shiny::reactiveVal(list(status = "idle"))
 
   session$output$feed_search <- shiny::renderUI(feed_search_ui(search()))
@@ -83,6 +84,7 @@ feed_search_server <- function(
     if (identical(trimws(input$new_feed_url %||% ""), typed())) {
       shiny::updateTextInput(session, "new_feed_url", value = "")
     }
+    added(typed())
     typed("")
     status_kind("success")
     status_text(paste(
@@ -178,5 +180,18 @@ feed_search_server <- function(
     ignoreInit = TRUE
   )
 
-  list(typed = typed)
+  # For a site Rill suggested. The address field shows what it's looking for.
+  look_for <- function(address) {
+    if (!is.null(job)) {
+      status_kind("info")
+      status_text(paste("Rill is still looking for a feed at", typed()))
+      return(notify("default"))
+    }
+    shiny::updateTextInput(session, "new_feed_url", value = address)
+    mark_address()
+    typed(address)
+    look(address)
+  }
+
+  list(typed = typed, look = look_for, added = added)
 }

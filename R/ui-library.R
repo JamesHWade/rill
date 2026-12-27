@@ -328,11 +328,12 @@ feed_manager_ui <- function(
   feeds,
   selected = NULL,
   address = "",
-  review = NULL
+  review = NULL,
+  suggestions = NULL
 ) {
   rill_modal_dialog(
     title = "Manage feeds",
-    feed_tools_ui(feeds, selected, address, review),
+    feed_tools_ui(feeds, selected, address, review, suggestions),
     id = "feed-manager",
     size = "l",
     easyClose = TRUE,
@@ -388,7 +389,8 @@ feed_tools_ui <- function(
   feeds = NULL,
   selected = NULL,
   address = "",
-  review = NULL
+  review = NULL,
+  suggestions = NULL
 ) {
   shiny::tags$div(
     class = "feed-tools",
@@ -454,6 +456,11 @@ feed_tools_ui <- function(
           )
         )
       )
+    ),
+    shiny::tags$div(
+      id = "feed_suggestions",
+      class = "shiny-html-output",
+      suggestions
     ),
     shiny::tags$div(id = "feed_review", class = "shiny-html-output", review),
     shiny::tags$section(

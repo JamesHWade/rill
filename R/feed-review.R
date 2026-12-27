@@ -158,24 +158,33 @@ feed_review_reason <- function(feed) {
   )
 }
 
+# `input` receives the action and the rows it's for. Undo and other quiet choices
+# look like links beside the one that changes something.
+feed_row_button <- function(
+  label,
+  action,
+  ids,
+  input,
+  name = ids,
+  class = if (action %in% c("archive", "add")) "btn-default" else "btn-quiet"
+) {
+  shiny::tags$button(
+    type = "button",
+    class = paste("btn btn-sm", class),
+    `data-input` = input,
+    `data-action` = action,
+    `data-ids` = as.character(jsonlite::toJSON(as.character(ids))),
+    onclick = "rillFeedRow(this)",
+    label,
+    if (!is.null(name)) shiny::tags$span(class = "visually-hidden", name)
+  )
+}
+
 # `decisions` names the Feeds the Reader has settled since opening the dialog.
 # They stay in place, so each one can be taken back where it was made.
 feed_review_ui <- function(feeds, decisions = character()) {
   if (!nrow(feeds)) {
     return(NULL)
-  }
-  action <- function(label, action, ids, title = NULL, class = NULL) {
-    shiny::tags$button(
-      type = "button",
-      class = paste(c("btn btn-sm", class), collapse = " "),
-      `data-action` = action,
-      `data-ids` = as.character(jsonlite::toJSON(as.character(ids))),
-      onclick = "rillReviewFeeds(this)",
-      label,
-      if (!is.null(title)) {
-        shiny::tags$span(class = "visually-hidden", title)
-      }
-    )
   }
   waiting <- setdiff(feeds$feed_id, names(decisions))
   shiny::tags$section(
@@ -192,7 +201,7 @@ feed_review_ui <- function(feeds, decisions = character()) {
       feed <- as.list(feeds[index, , drop = FALSE])
       settled <- feed$feed_id %in% names(decisions)
       shiny::tags$li(
-        `data-feed-id` = feed$feed_id,
+        `data-row` = feed$feed_id,
         class = if (settled) "is-settled",
         source_mark_ui(feed$title),
         shiny::tags$div(
@@ -206,28 +215,28 @@ feed_review_ui <- function(feeds, decisions = character()) {
         ),
         shiny::tags$div(
           class = "feed-review-actions",
-          if (settled) {
-            action("Undo", "undo", feed$feed_id, feed$title, "btn-quiet")
-          } else {
-            shiny::tagList(
-              action(
-                "Archive",
-                "archive",
+          lapply(
+            if (settled) "Undo" else c("Archive", "Keep"),
+            \(label) {
+              feed_row_button(
+                label,
+                tolower(label),
                 feed$feed_id,
-                feed$title,
-                "btn-default"
-              ),
-              action("Keep", "keep", feed$feed_id, feed$title, "btn-quiet")
-            )
-          }
+                "review_feeds",
+                name = feed$title
+              )
+            }
+          )
         )
       )
     })),
     if (length(waiting) > 1L) {
-      action(
+      feed_row_button(
         paste("Archive all", length(waiting)),
         "archive",
         waiting,
+        "review_feeds",
+        name = NULL,
         class = "btn-outline-primary"
       )
     }
