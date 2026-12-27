@@ -69,7 +69,9 @@ _Avoid_: Conclusion, synthesis
 **Reader Feedback**:
 A Reader's explicit assessment of a particular agent output or execution,
 retaining the rated output and its provenance for review. It remains private
-and is neither Source Evidence nor Reader Memory.
+and is neither Source Evidence nor Reader Memory. A rating of one pick, or of a
+note on it, also gives the next Orientation a hint until it is withdrawn or 60
+days old.
 _Avoid_: Implicit preference, approval
 
 **Carry-forward**:

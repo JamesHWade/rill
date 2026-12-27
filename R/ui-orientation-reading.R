@@ -72,24 +72,32 @@ orientation_path_ui <- function(path) {
 orientation_author <- function(store, reader_id, run_id) {
   run <- store_get_agent_run(store, reader_id, run_id)
   model <- run$pinned_inputs$model
-  if (store_scalar_string(model)) model
+  # The demo's sample says "none".
+  if (store_scalar_string(model) && !identical(model, "none")) model
 }
 
 # What Rill says about a story, waiting for notes.js to put each note beside
 # the passage it marks. The reason for the pick comes first in the list, but
 # the page shows them all in reading order.
-story_notes_ui <- function(provenance, author = NULL) {
+story_notes_ui <- function(
+  provenance,
+  author = NULL,
+  dropped = character(),
+  effect = NULL
+) {
   if (is.null(provenance)) {
     return(NULL)
   }
   written_by <- paste0(
-    if (is.null(author)) "Written for you" else paste("Written by", author),
+    "Written by ",
+    author %||% "Rill",
     ". An interpretation, not part of the story."
   )
   shiny::tags$div(
     id = "story-notes",
     hidden = NA,
     `data-document-id` = provenance$document_id,
+    `data-card-id` = provenance$card_id,
     story_note_ui(
       "why",
       "Why Rill picked this",
@@ -104,15 +112,52 @@ story_notes_ui <- function(provenance, author = NULL) {
         orientation_note_kinds()[[note$kind]],
         note$passage,
         written_by,
-        shiny::tags$p(note$note)
+        shiny::tags$p(class = "story-note-text", note$note),
+        story_note_rating_ui(effect),
+        dropped = note$passage %in% dropped
       )
     })
   )
 }
 
-story_note_ui <- function(kind, label, passage, written_by, ...) {
+# One control: a note is worth its place or it isn't. Marking it folds it away.
+story_note_rating_ui <- function(effect) {
+  shiny::tagList(
+    shiny::tags$button(
+      type = "button",
+      class = "story-note-drop",
+      onclick = "rillRateNote(this)",
+      "Not useful"
+    ),
+    shiny::tags$p(
+      class = "story-note-dropped",
+      role = "status",
+      "Marked not useful. ",
+      effect,
+      shiny::tags$button(
+        type = "button",
+        class = "story-note-undo",
+        onclick = "rillRateNote(this)",
+        "Undo"
+      )
+    )
+  )
+}
+
+story_note_ui <- function(
+  kind,
+  label,
+  passage,
+  written_by,
+  ...,
+  dropped = FALSE
+) {
   shiny::tags$aside(
-    class = paste0("story-note is-", kind),
+    class = paste0(
+      "story-note is-",
+      kind,
+      if (dropped) " is-dropped"
+    ),
     role = "note",
     tabindex = "-1",
     `aria-label` = paste0("Rill's note: ", label),
@@ -130,7 +175,7 @@ story_note_ui <- function(kind, label, passage, written_by, ...) {
     ),
     shiny::tags$p(
       class = "visually-hidden",
-      paste0("About the passage \u201c", passage, "\u201d. ", written_by)
+      paste0("On the passage \u201c", passage, "\u201d ", written_by)
     ),
     ...
   )

@@ -55,7 +55,11 @@ orientation_previous_wording <- function(orientation) {
   )
 }
 
-orientation_maintenance_prompt <- function(boundary, previous = NULL) {
+orientation_maintenance_prompt <- function(
+  boundary,
+  previous = NULL,
+  steering = NULL
+) {
   instruction <- paste(
     "Maintain the Reader's Orientation for the pinned source boundary",
     boundary$hash,
@@ -64,6 +68,10 @@ orientation_maintenance_prompt <- function(boundary, previous = NULL) {
       "mean to pick, and then submit_orientation exactly once."
     ),
     "Select only what materially helps the Reader decide what to read next."
+  )
+  instruction <- paste(
+    c(instruction, orientation_steering_prompt(steering)),
+    collapse = " "
   )
   wording <- orientation_previous_wording(previous)
   if (is.null(wording)) {
@@ -196,6 +204,7 @@ maintain_orientation_async <- function(
   )$destination
   candidates <- state$candidates
   boundary <- state$boundary
+  steering <- orientation_steering(store, reader_id)
   agent_arguments <- list(
     candidates = candidates,
     reader_id = reader_id,
@@ -239,6 +248,7 @@ maintain_orientation_async <- function(
     data_destination_id = runtime_identity$data_destination_id,
     model = runtime_identity$model,
     policy_version = policy_version,
+    reader_ratings = I(steering$ratings %||% character()),
     source_tool_format = "json-v1",
     limits = rill_orientation_run_limits(
       if (is.null(agent$usage_limits)) {
@@ -385,7 +395,11 @@ maintain_orientation_async <- function(
   response <- tryCatch(
     {
       diagnostics$at("prompt_construction")
-      prompt <- orientation_maintenance_prompt(boundary, state$orientation)
+      prompt <- orientation_maintenance_prompt(
+        boundary,
+        state$orientation,
+        steering
+      )
       diagnostics$at("destination_recheck")
       assert_orientation_destination_enabled(
         destination_check,

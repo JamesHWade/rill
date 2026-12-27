@@ -414,6 +414,9 @@ reader_document_ui <- function(
     html,
     shiny::tags$footer(
       class = "article-footer",
+      if (identical(selection_surface, "orientation")) {
+        shiny::uiOutput("pick_rating", container = shiny::tags$div)
+      },
       shiny::tags$button(
         type = "button",
         class = "next-story",

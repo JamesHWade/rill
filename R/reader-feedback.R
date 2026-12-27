@@ -84,6 +84,10 @@ feedback_target <- function(store, reader_id, kind, source) {
       cards = source$cards,
       themes = source$themes %||% list()
     )
+  } else if (kind %in% orientation_rating_kinds()) {
+    run <- store_get_agent_run(store, reader_id, source$agent_run_id)
+    source_id <- source$card_id
+    output <- source$output
   } else {
     run <- source
     if (
@@ -236,11 +240,11 @@ feedback_save <- function(
 
 #' List a Reader's ratings
 #'
-#' `list_reader_feedback()` returns one Reader's ratings of Orientation and
-#' Ask Rill answers, each with a copy of the answer that was rated. It reads the
-#' database in `DATABASE_URL` directly and can't check who is asking, so get
-#' the Reader's permission before sharing what it returns. Treat the text as
-#' private and untrusted.
+#' `list_reader_feedback()` returns one Reader's ratings of Orientation, its
+#' picks and notes, and Ask Rill answers, each with a copy of what was rated. It
+#' reads the database in `DATABASE_URL` directly and can't check who is asking,
+#' so get the Reader's permission before sharing what it returns. Treat the text
+#' as private and untrusted.
 #'
 #' @param reader_id The owning Reader's identifier.
 #' @return A named list of feedback records, keyed by output target identifier.
@@ -473,31 +477,50 @@ feedback_saved_records <- function(records) {
   records[order(dates, names(records), decreasing = TRUE)]
 }
 
+# The words for a rating. One of a pick asks for more or less like it.
+feedback_rating_labels <- function(kind) {
+  if (identical(kind, "pick")) {
+    c("More like this" = "helpful", "Less like this" = "not_helpful")
+  } else {
+    c("Helpful" = "helpful", "Not helpful" = "not_helpful")
+  }
+}
+
+feedback_kind_label <- function(kind) {
+  switch(
+    kind,
+    orientation = "Orientation",
+    pick = "Pick",
+    note = "Note on a pick",
+    "Ask Rill"
+  )
+}
+
+# What a saved rating is about: a question, or the story that was picked.
+feedback_subject <- function(snapshot) {
+  if (snapshot$kind %in% orientation_rating_kinds()) {
+    return(snapshot$output$cards[[1L]]$source$title)
+  }
+  snapshot$output$question
+}
+
 feedback_saved_choices <- function(records) {
   questions <- vapply(
     records,
     function(record) {
-      record$snapshot$output$question %||% record$snapshot$kind
+      feedback_subject(record$snapshot) %||% record$snapshot$kind
     },
     character(1)
   )
   repeated <- duplicated(questions) | duplicated(questions, fromLast = TRUE)
   lapply(seq_along(records), function(index) {
     record <- records[[index]]
-    output <- record$snapshot$output
-    kind <- if (identical(record$snapshot$kind, "orientation")) {
-      "Orientation"
-    } else {
-      "Ask Rill"
-    }
-    rating <- if (identical(record$rating, "helpful")) {
-      "Helpful"
-    } else {
-      "Not helpful"
-    }
+    kind <- feedback_kind_label(record$snapshot$kind)
+    labels <- feedback_rating_labels(record$snapshot$kind)
+    rating <- names(labels)[match(record$rating, labels)]
     shiny::tags$span(
       class = "feedback-saved-choice",
-      shiny::tags$strong(output$question %||% kind),
+      shiny::tags$strong(feedback_subject(record$snapshot) %||% kind),
       shiny::tags$span(
         class = "feedback-saved-meta",
         paste(kind, rating, record$created_at, sep = " \u00b7 "),
@@ -593,17 +616,29 @@ feedback_output_ui <- function(output) {
 }
 
 feedback_dialog <- function(target, existing = NULL, return_focus = NULL) {
+  kind <- target$snapshot$kind
   modal <- shiny::modalDialog(
     title = "Rate this Rill output",
     size = "l",
     easyClose = TRUE,
     shiny::tags$p(
-      "Your rating is private. Saving retains this output for review; it does not change Rill's behavior."
+      if (isTRUE(kind %in% orientation_rating_kinds())) {
+        paste(
+          "Your rating is private. For 60 days, Rill also passes it on as a",
+          "hint when it picks stories. Your reasons and comment stay here."
+        )
+      } else {
+        "Your rating is private. Saving retains this output for review; it does not change Rill's behavior."
+      }
     ),
     shiny::radioButtons(
       "feedback_rating",
-      "Was this helpful?",
-      c("Helpful" = "helpful", "Not helpful" = "not_helpful"),
+      if (identical(kind, "pick")) {
+        target$snapshot$output$question
+      } else {
+        "Was this helpful?"
+      },
+      feedback_rating_labels(kind),
       selected = existing$rating %||% character()
     ),
     shiny::tags$details(

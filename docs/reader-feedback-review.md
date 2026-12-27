@@ -26,8 +26,11 @@ answer text explicitly. A restored partial is the last saved checkpoint, which
 may precede the final streamed token; do not treat it as a completed answer.
 
 Feedback is private generated-output assessment, separate from Source Evidence
-and Reader Memory. Unrated outputs are unknown. Ratings do not cause automatic
-learning, alter live behavior, or infer persistent Reader preferences.
+and Reader Memory. Unrated outputs are unknown. Ratings of an Orientation or an
+answer do not cause automatic learning, alter live behavior, or infer persistent
+Reader preferences. Ratings of a single pick, or of a note on it, do one thing
+more: recent ones go with the next Orientation request as a hint, as
+[ADR 0014](adr/0014-let-ratings-of-picks-steer-orientation.md) describes.
 
 ## Weekly review
 

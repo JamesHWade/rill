@@ -889,3 +889,29 @@ expect_orientation_finished_picks_contract <- function(store, reader_id) {
     class = "rill_orientation_invalid"
   )
 }
+
+# What a Reader can rate on the card at `index`: the pick, and its first note.
+orientation_test_rating <- function(store, reader_id, index) {
+  orientation <- store_get_orientation(store, reader_id)
+  card <- orientation$cards[[index]]
+  candidate <- Find(
+    \(item) identical(item$document$document_id, card$document_id),
+    orientation_candidates(store, reader_id)
+  )
+  source <- function(passage = NULL) {
+    orientation_rating_source(
+      reader_id,
+      c(card, list(agent_run_id = orientation$agent_run_id)),
+      candidate$document,
+      candidate$entry,
+      passage
+    )
+  }
+  passage <- if (length(card$notes)) card$notes[[1L]]$passage
+  list(
+    pick = source(),
+    note = if (!is.null(passage)) source(passage),
+    passage = passage,
+    title = candidate$document$title
+  )
+}
