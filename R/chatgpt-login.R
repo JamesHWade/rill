@@ -376,7 +376,7 @@ chatgpt_command <- function(action = c("login", "forget")) {
   action <- match.arg(action)
   service <- Sys.getenv("RILL_SERVICE", unset = "")
   if (nzchar(service)) {
-    return(paste("bash", shQuote(service), "chatgpt", action))
+    return(paste("bash", shQuote(service, type = "sh"), "chatgpt", action))
   }
   switch(
     action,
