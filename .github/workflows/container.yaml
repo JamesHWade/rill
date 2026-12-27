@@ -9,8 +9,20 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   container:
+    # Only skip confirmed middle layers. The lowest open PR targets the stack base.
+    if: >-
+      github.event_name != 'pull_request' ||
+      !github.event.pull_request.stack.base.ref ||
+      !github.event.pull_request.base.ref ||
+      github.event.pull_request.base.ref == github.event.pull_request.stack.base.ref ||
+      !(github.event.pull_request.stack.position > 1 &&
+        github.event.pull_request.stack.position < github.event.pull_request.stack.size)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -82,7 +94,7 @@ jobs:
           build-args: RILL_SOURCE_REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          context: .
+          context: "."
           load: ${{ github.event_name == 'pull_request' }}
           platforms: linux/amd64
           push: ${{ github.event_name == 'push' }}
