@@ -3097,7 +3097,7 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "cdd4caefc234c5b380165ca44a4c499a"
+      "checksum": "313b861d1b6da476485e25abc1e0b89b"
     },
     "R/agent-run-live.R": {
       "checksum": "8e3952670064a093af9b011fc660fe85"
@@ -3106,7 +3106,7 @@
       "checksum": "58188a6101cdfa467823db5b09e0df9d"
     },
     "R/server-ask-rill.R": {
-      "checksum": "df8293ec2458678d07bd168973053e12"
+      "checksum": "f1ae7cfd310130e1797c6580af83027b"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"

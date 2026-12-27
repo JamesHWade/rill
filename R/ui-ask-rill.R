@@ -68,8 +68,11 @@ reader_agent_status_ui <- function(run, elsewhere = NULL) {
   switch(
     run$status,
     pending = ,
-    running = return(status("stars", "Answering\u2026")),
-    cancelling = return(status("stop-circle", "Stopping\u2026")),
+    running = return(status("stars", "Answering\u2026 Passages unchecked.")),
+    cancelling = return(status(
+      "stop-circle",
+      "Stopping\u2026 Passages unchecked."
+    )),
     completed = {
       if (!answer_is_partial(run)) {
         return(NULL)
