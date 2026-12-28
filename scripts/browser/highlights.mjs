@@ -395,6 +395,21 @@ async function keepsWords(width) {
   await undo(page);
   assert.equal(await field.inputValue(), 'Fourth try.');
   await saves('Fourth try.');
+
+  // Joined notes can be longer than one alone, and can still be changed.
+  const [one, two] = ['a'.repeat(4000), 'b'.repeat(4000)];
+  await edit(one);
+  await saves(one);
+  await select(page, 'margins are hers', {to: 'What the margins say', mouse: false});
+  await choose(page, 'Add a note');
+  await field.fill(two);
+  await saves(`${one}\n\n${two}`);
+  await edit(`${one}\n\n${two} And more.`);
+  await editor.getByRole('button', {name: 'Save'}).click();
+  await editor.getByText('This note can have 8,002 characters. It has 8,012.').waitFor();
+  await field.fill(`${one}\n\nShorter.`);
+  await editor.getByRole('button', {name: 'Try again'}).click();
+  await saved(`${one}\n\nShorter.`);
   await page.context().close();
   console.log(`${width}: keeps words`);
 }

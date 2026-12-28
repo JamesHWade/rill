@@ -361,9 +361,11 @@
   async function save(draft) {
     const text = draft.text.trim();
     if (draft.saving) return;
-    if (text.length > longestNote) {
-      draft.problem = `A note can have ${longestNote.toLocaleString("en-US")} characters. ` +
-        `This one has ${text.length.toLocaleString("en-US")}.`;
+    // Notes that were joined can be longer, and stay so.
+    const longest = Math.max(longestNote, draft.was.length);
+    if (text.length > longest) {
+      draft.problem = `This note can have ${longest.toLocaleString("en-US")} characters. ` +
+        `It has ${text.length.toLocaleString("en-US")}.`;
       redraw();
       return;
     }
