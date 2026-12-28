@@ -179,16 +179,20 @@ class Develop extends Modal {
   header() {
     this.contentEl.empty();
     this.contentEl.addClass("rill-compose");
-    this.contentEl.createEl("h2", { text: this.request.title });
+    this.setTitle("Develop in Obsidian");
+    this.contentEl.createEl("h3", { text: this.request.title });
     this.contentEl.createEl("blockquote", { text: this.request.quote });
   }
   edit() {
     this.header();
     const el = this.contentEl;
     const count = this.matches.length;
-    el.createEl("p", {
-      text: count ? "Notes that cite this source" : "No notes link to this source yet.",
-    });
+    el.createEl("div", { cls: "rill-label", text: "Add to" });
+    if (!count && this.target.inbox)
+      el.createEl("p", {
+        cls: "rill-help",
+        text: "No notes cite this source yet. Start in your inbox or choose an existing note.",
+      });
     const choices = el.createDiv({ cls: "rill-controls" });
     const options = [...this.matches, this.inbox()];
     if (!this.target.inbox && !options.some((o) => o.file === this.target.file))
@@ -202,12 +206,13 @@ class Develop extends Modal {
     select.onchange = () => {
       this.target = options[Number(select.value)];
     };
-    control(choices, "Choose another…", () =>
+    control(choices, "Find a note…", () =>
       new ChooseFile(this.app, (t) => {
         this.target = t;
         this.edit();
       }).open(),
     );
+    el.createEl("div", { cls: "rill-label", text: "Your thought" });
     const box = el.createEl("textarea", {
       attr: {
         rows: 5,
@@ -216,12 +221,33 @@ class Develop extends Modal {
         placeholder: "What does this change for you?",
       },
     });
-    box.value = this.thought;
-    box.oninput = () => {
-      this.thought = box.value;
-    };
+    const hint = el.createEl("div", { cls: "rill-help", attr: { "aria-live": "polite" } });
     const actions = el.createDiv({ cls: "rill-controls" });
-    control(actions, "Preview addition", () => this.preview(), true);
+    const preview = control(actions, "Preview addition", () => this.preview(), true);
+    box.value = this.thought;
+    const validate = () => {
+      this.thought = box.value;
+      let problem = "";
+      try {
+        paragraph(box.value, this.request);
+      } catch (err) {
+        problem = err.message;
+      }
+      preview.disabled = !!problem;
+      hint.setText(
+        problem && box.value.trim()
+          ? problem
+          : "One paragraph. " + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + "Enter to preview.",
+      );
+    };
+    box.oninput = validate;
+    validate();
+    box.onkeydown = (e) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.isComposing) {
+        e.preventDefault();
+        preview.click();
+      }
+    };
     control(actions, "Cancel", () => this.close());
     box.focus();
   }
@@ -234,19 +260,24 @@ class Develop extends Modal {
     const at = insertion(body, target.line, target.inbox);
     this.header();
     const el = this.contentEl;
-    el.createEl("strong", { text: target.file?.path || "New file · Writing Inbox.md" });
-    el.createEl("p", { text: body.slice(Math.max(0, at - 300), at), cls: "rill-context" });
+    this.setTitle("Preview addition");
+    const title = el.createEl("h4", {
+      text: target.file?.path || "New file · Writing Inbox.md",
+      attr: { tabindex: "-1" },
+    });
+    const before = body.slice(Math.max(0, at - 300), at).trim();
+    if (before) el.createEl("p", { text: before, cls: "rill-context" });
     const added = el.createDiv({ text: this.thought.trim() + " ", cls: "rill-addition" });
     added.createEl("span", { text: "Source in Rill ↗", cls: "rill-citation" });
     if (body.slice(at).trim())
-      el.createEl("p", { text: body.slice(at, at + 120), cls: "rill-context" });
+      el.createEl("p", { text: body.slice(at, at + 120).trim(), cls: "rill-context" });
     const label = el.createEl("label");
     const check = label.createEl("input", { type: "checkbox" });
     check.checked = this.share;
     check.onchange = () => {
       this.share = check.checked;
     };
-    label.appendText(" Show a return link in Rill on this browser");
+    label.appendText(" Open Rill after saving to add a return link");
     const actions = el.createDiv({ cls: "rill-controls" });
     control(
       actions,
@@ -255,10 +286,12 @@ class Develop extends Modal {
         const file = await this.plugin.save(this.request, target, body, at, value);
         this.close();
         await this.plugin.openBlock(file, this.request.id);
+        new Notice("Paragraph saved in " + file.basename + ".");
         if (this.share) window.open(this.request.link + "&written=1", "_blank", "noopener,noreferrer");
       },
       true,
     );
+    title.focus();
     control(actions, "Edit", () => this.edit());
     control(actions, "Cancel", () => this.close());
   }
@@ -323,12 +356,32 @@ class RillView extends ItemView {
 
 function citations(text, base) {
   const links = [];
-  for (const line of text.split("\n")) {
-    const id = line.match(/\^rill-([a-f0-9]{64})\s*$/)?.[1];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const id = lines[i].match(/(?:^|\s)\^rill-([a-f0-9]{64})\s*$/)?.[1];
     if (!id) continue;
     const link = base + "#passage=" + id;
-    if (line.includes("](" + link + ")"))
-      links.push({ id, link, thought: line.split("[Source in Rill]")[0].trim() });
+    let end = i;
+    if (lines[i].trim() === "^" + block(id)) {
+      do {
+        end--;
+      } while (end >= 0 && !lines[end].trim());
+    }
+    let start = end;
+    while (start > 0 && lines[start - 1].trim() && !/^#{1,6}\s/.test(lines[start - 1])) start--;
+    const paragraph = lines
+      .slice(start, end + 1)
+      .map((s) => s.trim())
+      .join(" ");
+    const marker = "](" + link + ")";
+    const at = paragraph.indexOf(marker);
+    if (at < 0) continue;
+    const label = paragraph.lastIndexOf("[", at);
+    if (label < 0) continue;
+    const thought = (paragraph.slice(0, label) + paragraph.slice(at + marker.length))
+      .replace(/\s*\^rill-[a-f0-9]{64}\s*$/, "")
+      .trim();
+    links.push({ id, link, thought });
   }
   return links;
 }
@@ -426,11 +479,15 @@ class RillPassages extends Plugin {
     const target = ws.activeEditor;
     if (target?.file?.path !== file.path || !target.editor) return;
     const editor = target.editor;
-    const line = editor
-      .getValue()
-      .split("\n")
-      .findIndex((line) => line.trimEnd().endsWith(" ^" + anchor));
+    const lines = editor.getValue().split("\n");
+    let line = lines.findIndex((s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor);
     if (line < 0) return;
+    if (lines[line].trim() === "^" + anchor) {
+      while (line > 0 && !lines[--line].trim()) {
+        /* Find the preceding paragraph. */
+      }
+    }
+    while (line > 0 && lines[line - 1].trim() && !/^#{1,6}\s/.test(lines[line - 1])) line--;
     const position = { line, ch: 0 };
     editor.setCursor(position);
     editor.scrollIntoView({ from: position, to: position }, true);

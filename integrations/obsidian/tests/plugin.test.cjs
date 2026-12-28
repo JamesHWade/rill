@@ -107,3 +107,18 @@ test("conflicts stop a save, a retry reuses it and a second click cannot race", 
   files.push({ ...draft, path: "Second.md" });
   await assert.rejects(p.find(id), /duplicate/);
 });
+test("wrapped paragraphs and standalone block IDs keep their citations", async () => {
+  const { p, draft, cache } = fixture();
+  const link = "[Source in Rill](" + input.link + ")";
+  const anchor = "^rill-" + id;
+  draft.text =
+    "# A heading\r\n\r\nOne observation\r\nabout the log. " + link + "\r\n" + anchor + "\r\n";
+  cache.blocks = { ["rill-" + id]: {} };
+  assert.deepEqual(api.citations(draft.text, base), [
+    { id, link: input.link, thought: "One observation about the log." },
+  ]);
+  assert.equal(await p.find(id), draft);
+  assert.deepEqual(api.citations(link + "\n\nUnrelated thought. " + anchor, base), []);
+  draft.text = "A short thought. " + link + "\n\n" + anchor;
+  assert.equal(await p.find(id), draft);
+});

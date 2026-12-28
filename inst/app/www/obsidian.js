@@ -48,16 +48,20 @@
     const vault = panel.querySelector("input");
     const launch = panel.querySelector("a");
     const name = "rill-vault:" + record.reader;
-    vault.value = read(name) || "";
+    vault.value = getReturn(record.passage_id)?.vault ?? read(name) ?? "";
     const update = () => { launch.href = protocol(link, vault.value.trim(), record); };
     vault.oninput = update;
     update();
     launch.onclick = () => {
       store(name, vault.value.trim());
-      store(pending(record.passage_id), String(Date.now()));
+      store(pending(record.passage_id), JSON.stringify({time: Date.now(), vault: vault.value.trim()}));
     };
     dialog.append(panel);
   });
+
+  function getReturn(id) {
+    try { return JSON.parse(read(key(id))); } catch { return null; }
+  }
 
   // Accept a callback only after Rill has resolved the passage for this
   // reader. On a different device or host, ask before showing a pencil.
@@ -65,10 +69,14 @@
   document.addEventListener("rill:passage", ({detail: record}) => {
     if (!landing || landing[1] !== record.passage_id) return;
     const id = record.passage_id;
-    const time = Number(read(pending(id)));
+    let handoff;
+    try { handoff = JSON.parse(read(pending(id))); } catch { /* Offer confirmation. */ }
+    const time = handoff?.time;
     store(pending(id), null);
     if (time && Date.now() - time < 30 * 60 * 1000) {
-      store(key(id), record.reader + ":" + record.document_id);
+      store(key(id), JSON.stringify({
+        scope: record.reader + ":" + record.document_id, vault: handoff.vault
+      }));
     } else {
       offered = record;
     }
@@ -87,7 +95,7 @@
       const add = document.createElement("button");
       add.textContent = "Show the Obsidian return link here";
       add.onclick = () => {
-        if (!store(key(offered.passage_id), scope)) return;
+        if (!store(key(offered.passage_id), JSON.stringify({scope, vault: ""}))) return;
         offered = null;
         render();
       };
@@ -98,12 +106,15 @@
     catch { return; }
     for (const name of keys) {
       const id = name.slice("rill-return:".length);
-      if (!token.test(id) || read(name) !== scope) continue;
+      if (!token.test(id)) continue;
+      const saved = getReturn(id);
+      if (saved?.scope !== scope && read(name) !== scope) continue;
       const row = document.createElement("div");
       const open = document.createElement("a");
       const base = document.querySelector('meta[name="rill-link-base"]')?.content;
       const link = new URL("#passage=" + id, base || location.origin + location.pathname);
-      open.href = protocol(link.href, read("rill-vault:" + reader));
+      open.href = protocol(link.href, saved?.vault || "");
+      if (saved?.vault) open.title = "Open in " + saved.vault;
       open.textContent = "✎ Written about in Obsidian";
       const hide = document.createElement("button");
       hide.textContent = "Hide";

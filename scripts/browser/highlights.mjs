@@ -497,6 +497,11 @@ async function passageLinks(width) {
   // written=1 only when the writer checks the box and saves the paragraph.
   await send.evaluate(a=>a.addEventListener('click', e=>e.preventDefault(),{once:true}));
   await send.click();
+  // A second handoff to another vault must not redirect the first pencil.
+  await page.evaluate(() => {
+    const preference = Object.keys(localStorage).find(key => key.startsWith('rill-vault:'));
+    localStorage.setItem(preference, 'Another vault');
+  });
   await page.shot('passage-link');
   await dialog.getByText('Done').click();
   await press(page, 'ferry is late');
