@@ -456,7 +456,9 @@ rill_config <- function() {
       "OTEL_EXPORTER_OTLP_ENDPOINT",
       unset = ""
     )),
-    refresh_on_start = env_flag("RILL_REFRESH_ON_START", FALSE)
+    refresh_on_start = env_flag("RILL_REFRESH_ON_START", FALSE),
+    # Only the Mac service sets this, and it restarts Rill whenever it stops.
+    always_on = nzchar(Sys.getenv("RILL_SERVICE", unset = ""))
   )
 }
 

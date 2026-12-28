@@ -226,9 +226,16 @@ the provider's policy in `RILL_AGENT_POLICY_URL`, and it doesn't depend on
 issue in progress and keeps the ones you have.
 
 Rill writes the first issue as soon as you turn it on. After that, one is due
-every Sunday at 5 am in your time zone. Rill writes only while you have it open,
-so an issue may start when you first look that day. It usually takes one or two
-minutes, and a dot beside **Newsletter** says when it's ready.
+every Sunday at 5 am. It usually takes one or two minutes, and a dot beside
+**Newsletter** says when it's ready.
+
+If [Rill runs on your Mac](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md),
+it doesn't need to be open. The first feed check after 5 am, by the Mac's clock,
+also brings the issue. If the Mac was asleep, that's the first check after it
+wakes. When you leave two issues unopened, Rill stops writing. It writes again
+when you come back, about the last two weeks at most. Anywhere else, Rill writes
+only while you have it open, so an issue may start when you first look that day,
+in your own time zone.
 
 At the end of an issue, choose **More like this** or **Less like this**. One tap
 saves it, and **Undo** takes it back. A writer you liked comes back sooner, in
@@ -257,7 +264,8 @@ finds nothing worth writing about, there is no issue that week.
 
 In trials, an issue used about 100,000 tokens. Each step may use up to 150,000
 tokens and US$2, and the whole issue has 15 minutes. If it fails, Rill tries
-again six hours later, or when you choose **Try again**.
+again six hours later. After three failures, or when your sign-in or key no
+longer works, it waits until the next Sunday or until you choose **Try again**.
 
 An issue is the agent's writing. Rill keeps it apart from your stories, so Ask
 Rill and Orientation never use it as a source.

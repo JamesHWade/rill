@@ -88,8 +88,9 @@ testthat::test_that("turning it off stops the issue in progress", {
   config <- newsletter_server_config()
   store <- newsletter_test_store()
   set_newsletter_enabled(store, "reader-1", TRUE, config)
+  finish <- NULL
   agents <- newsletter_test_agents(list(
-    \() promises::promise(\(resolve, reject) NULL)
+    \() promises::promise(\(resolve, reject) finish <<- resolve)
   ))
   local_newsletter_agents(agents)
 
@@ -98,10 +99,84 @@ testthat::test_that("turning it off stops the issue in progress", {
     wait_until(\() length(agents$log$steps) == 1L, session)
     session$setInputs(newsletter_disable = 1)
     testthat::expect_identical(agents$log$interrupts, "newsletter_disabled")
+    finish(newsletter_test_result("", "interrupted"))
     testthat::expect_match(
       as.character(output$newsletter_destination_settings$html),
       "Newsletter off"
     )
+  })
+})
+
+testthat::test_that("a session joins an issue that began without it", {
+  config <- newsletter_server_config(always_on = TRUE)
+  start <- function(agents, env = parent.frame()) {
+    store <- newsletter_test_store(env = env)
+    set_newsletter_enabled(store, "reader-1", TRUE, config)
+    add_test_feed_check(store)
+    local_newsletter_agents(agents, env)
+    start_due_newsletters(store, config, "schedule")
+    store
+  }
+
+  agents <- newsletter_test_agents()
+  store <- start(agents)
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_newsletter(session)
+    wait_until(
+      \() is.null(live_agent_run(store, "reader-1", "newsletter")),
+      session
+    )
+    testthat::expect_match(
+      newsletter_page_html(output),
+      "The goat had receipts"
+    )
+    testthat::expect_identical(agents$log$steps, c("pick", "write", "edit"))
+  })
+
+  finish <- NULL
+  agents <- newsletter_test_agents(list(
+    \() promises::promise(\(resolve, reject) finish <<- resolve)
+  ))
+  store <- start(agents)
+  wait_until(\() length(agents$log$steps) == 1L)
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    session$setInputs(newsletter_disable = 1)
+    testthat::expect_identical(agents$log$interrupts, "newsletter_disabled")
+    finish(newsletter_test_result("", "interrupted"))
+  })
+  wait_until(\() is.null(live_agent_run(store, "reader-1", "newsletter")))
+  run <- store_get_latest_agent_run(store, "reader-1", "newsletter")
+  testthat::expect_identical(run$status, "cancelled")
+})
+
+testthat::test_that("coming back brings the issue that Rill held back", {
+  config <- newsletter_server_config(always_on = TRUE)
+  store <- newsletter_test_store()
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  for (weeks in 3:4) {
+    store_save_newsletter_issue(
+      store,
+      newsletter_test_issue(
+        issue_id = paste(weeks),
+        written_at = Sys.time() - weeks * 7 * 86400
+      )
+    )
+  }
+  add_test_feed_check(store)
+  agents <- newsletter_test_agents()
+  local_newsletter_agents(agents)
+  start_due_newsletters(store, config, "schedule")
+  testthat::expect_length(agents$log$steps, 0L)
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    wait_until(
+      \() length(store_list_newsletter_issues(store, "reader-1")) == 3L,
+      session
+    )
+    testthat::expect_identical(agents$log$steps, c("pick", "write", "edit"))
   })
 })
 

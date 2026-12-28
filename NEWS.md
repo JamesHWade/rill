@@ -20,6 +20,8 @@
 
 * The newsletter writes to you once a week about the stories that came in, each time in the manner of a different writer you might like: Matt Levine, Tyler Cowen, Hank Green, Patrick Collison, John Green or Ben Thompson. Rill checks every quotation and link against the stories first, and a week without good stories gets no issue. It is off until you turn it on from its page (#118).
 
+* The newsletter arrives on Sunday morning even if Rill isn't open, when Rill runs on your Mac. It writes after the first feed check past 5 am, stops after two issues you haven't opened, and catches up when you come back. An issue that fails is tried again up to two times that week, and not at all if you need to sign in first (#118).
+
 * The newsletter asks at the end of each issue whether you want **More like this** or **Less like this**. A writer you liked comes back sooner, one you didn't sits out the next round, and your recent choices give the next issue a hint about stories. **Undo** takes a choice back, and the page says which provider will see it (#118).
 
 * Archiving a feed replaces unsubscribing. New stories stop, but the ones you opened, starred, or saved now stay in your Library, and you can restore the feed at any time (#118).

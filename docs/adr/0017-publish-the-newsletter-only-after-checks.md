@@ -53,7 +53,8 @@ not, and longer texts.
   its story, so the Reader can look.
 - Issues don't expire with the Agent Runs that wrote them. They are deleted with
   the Reader.
-- Rill writes only while it's running and the Reader has it open, as with
-  Orientation. An issue due on Sunday morning may start when they first look.
+- Rill writes only while it's running. On the Reader's own Mac it doesn't need to
+  be open ([ADR 0019](0019-write-the-newsletter-while-nobody-has-rill-open.md)).
+  Elsewhere, an issue due on Sunday morning may start when they first look.
 - An issue names the writer whose form it borrows and says that they had nothing
   to do with it.

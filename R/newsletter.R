@@ -41,6 +41,7 @@ newsletter_next_style <- function(issues, ratings = character()) {
 # "unconfirmed" before they agree to this exact provider, "unconfigured" when a
 # setting is missing, or "unavailable" in the demo. It sends stories without
 # being asked, so even a model inside the installation waits for a yes.
+# `always_on` says that it also does so while nobody has Rill open.
 newsletter_destination_state <- function(store, reader_id, config) {
   destination <- rill_agent_data_destination_details(
     config$agent_model,
@@ -52,6 +53,7 @@ newsletter_destination_state <- function(store, reader_id, config) {
   list(
     destination = destination,
     missing = missing,
+    always_on = isTRUE(config$always_on),
     status = if (isTRUE(config$demo_mode)) {
       "unavailable"
     } else if (!is.null(missing)) {
@@ -106,36 +108,7 @@ set_newsletter_enabled <- function(store, reader_id, enabled, config) {
   newsletter_destination_state(store, reader_id, config)
 }
 
-# Schedule --------------------------------------------------------------------
-
-# A new edition is due on Sunday at 5 in the morning where the Reader is, but
-# never within three days of the last one.
-newsletter_next_edition <- function(written_at, timezone = Sys.timezone()) {
-  earliest <- as.POSIXlt(written_at + 3 * 86400, tz = timezone)
-  edition <- function(day) as.POSIXct(paste(day, "05:00:00"), tz = timezone)
-  sunday <- as.Date(earliest) + (7 - earliest$wday) %% 7
-  if (edition(sunday) < as.POSIXct(earliest)) {
-    sunday <- sunday + 7
-  }
-  edition(sunday)
-}
-
-# When Rill should next write without being asked. A run that failed is tried
-# again later the same day.
-newsletter_due_at <- function(store, reader_id, timezone = Sys.timezone()) {
-  latest <- store_list_newsletter_issues(store, reader_id, limit = 1L)
-  due <- if (length(latest)) {
-    newsletter_next_edition(latest[[1L]]$written_at, timezone)
-  } else {
-    .POSIXct(0, tz = "UTC")
-  }
-  run <- store_get_latest_agent_run(store, reader_id, "newsletter")
-  if (isTRUE(run$status %in% c("failed", "interrupted"))) {
-    ended_at <- as.POSIXct(run$terminal_at %||% run$requested_at, tz = "UTC")
-    due <- max(due, ended_at + 6 * 3600)
-  }
-  due
-}
+# The page ---------------------------------------------------------------------
 
 # What the newsletter's page needs to know. `issue` is the one with `issue_id`,
 # or else the latest. `history` has the weeks without an issue too, since those
@@ -189,8 +162,8 @@ newsletter_story_limit <- function() {
 }
 
 # An issue covers what came in since the last one, and the first covers a week.
-# Rill writes only while it's open, so an issue can be days late. After a longer
-# break it covers two weeks.
+# It can be days late if Rill was closed. After a longer break it covers two
+# weeks.
 newsletter_covers_from <- function(issues, now = Sys.time()) {
   written <- Filter(\(issue) is.null(issue$skipped), issues)
   if (!length(written)) {
