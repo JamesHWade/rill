@@ -1468,6 +1468,7 @@ rill_server <- function(
         telemetry_local_span("article.selection")
         position <- as.integer(request$position %||% NA_integer_)
         pinned_document_id <- NULL
+        cited_copy <- NULL
         provenance <- NULL
         # An issue or a highlight keeps its story after the Reader archives the
         # feed. There is no reading state to change once the Library drops it.
@@ -1541,6 +1542,7 @@ rill_server <- function(
                   }
                   return(list(
                     entry_id = link$entry_id,
+                    cited_copy = current,
                     pinned = if (
                       !identical(current$document_id, link$document_id)
                     ) {
@@ -1565,6 +1567,7 @@ rill_server <- function(
           }
           entry_id <- selection$entry_id
           pinned_document_id <- selection$pinned
+          cited_copy <- selection$cited_copy
           outside_library <- selection$outside_library
         }
         was_unread <- TRUE
@@ -1588,6 +1591,11 @@ rill_server <- function(
         ) {
           reading_copy(NULL)
           cached_reading_copy <<- NULL
+        }
+        # Another tab may have refreshed this story while we were reading it.
+        # Replace the cached copy even when the entry and pin are unchanged.
+        if (!is.null(cited_copy) && is.null(pinned_document_id)) {
+          reading_copy(cited_copy)
         }
         retain_entry(entry_id)
         selected_id(entry_id)
