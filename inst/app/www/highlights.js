@@ -261,6 +261,8 @@
       : sent?.dataset.documentId === article.dataset.documentId ? sent : null;
     if (article !== story) {
       closeMenu();
+      // Neither the passages nor the cursor's place are there anymore.
+      ranges = new Map();
       cursor = null;
       story = article;
       // A box left open without a word in it closes with its story.

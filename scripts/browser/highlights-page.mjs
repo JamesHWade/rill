@@ -154,6 +154,16 @@ async function check(width) {
     Math.abs(document.querySelector('.reader-scroll').scrollTop - top) < 2, top);
   await focused(page, 'On crossing 12 she');
 
+  // The list has the cursor again, not the story that was open.
+  await row('On crossing 12 she').getByRole('button', {name: 'Add a note'}).click();
+  await page.keyboard.type('Never mind.');
+  await page.keyboard.press('Escape');
+  await notice(page).getByText('Note discarded.').waitFor();
+  await focused(page, 'On crossing 12 she');
+  await undo(page);
+  assert.equal(await page.locator('.my-note-editor textarea').inputValue(), 'Never mind.');
+  await page.getByRole('button', {name: 'Cancel'}).click();
+
   // Removing one in the middle of the list leaves the page where it is.
   const before = await clickFrom(page,
     row('On crossing 4 she').getByRole('button', {name: 'Remove'}));
