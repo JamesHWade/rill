@@ -21,8 +21,8 @@
   const panels = () => Array.from(document.querySelectorAll("[data-verdict]"));
   const isTold = panel => panel.classList.contains("verdict-told");
   const isEmpty = said => !said.stories && !said.notes && !said.words;
-  const unsaved = state => state.draft !== null && state.draft.trim() !== state.shown.words &&
-    (state.draft.trim() !== "" || state.editing);
+  // An empty draft counts, too: it's an edit that takes saved words out.
+  const unsaved = state => state.draft !== null && state.draft.trim() !== state.shown.words;
 
   function stateFor(about) {
     if (!states.has(about)) {
@@ -53,7 +53,7 @@
     const state = panel && stateFor(panel.dataset.verdict);
     // They wait while that box has other words.
     if (!state || state.about === about || state.draft?.trim() || state.shown.words) return;
-    state.draft = words;
+    if (words.trim()) state.draft = words;
     states.delete(about);
     delete kept[about];
     keepDrafts();
@@ -135,6 +135,11 @@
   function saveWords(state, panel) {
     if (state.saving || !unsaved(state)) return;
     state.fromTold = Boolean(panel) && isTold(panel);
+    // Saving an empty box deletes the words, which Undo can bring back.
+    if (!state.draft.trim()) {
+      takeBack(state, { words: "" });
+      return;
+    }
     state.saving = true;
     answer(state, { words: state.draft.trim() });
   }
@@ -376,7 +381,7 @@
     if (name === "save") {
       saveWords(state, panel);
       // The box gives way to the words, so the cursor goes with them.
-      focus(panel, "textarea");
+      focus(panel, state.cleared ? '[data-verdict-do="undo"]' : "textarea");
     } else if (name === "edit") edit(panel, state);
     else if (name === "cancel") cancel(panel, state);
     else if (name === "clear" || name === "delete") {
@@ -411,7 +416,7 @@
     const panel = panelOf(event.target);
     if (!panel) return;
     const state = stateOf(panel);
-    state.draft = event.target.value;
+    state.draft = event.target.value || (state.editing ? "" : null);
     state.problem = null;
     state.cleared = null;
     keepDrafts();
@@ -425,7 +430,7 @@
     const state = stateOf(panel);
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      saveWords(state, panel);
+      act("save", panel, state);
     } else if (event.key === "Escape" && state.editing) {
       event.preventDefault();
       event.stopPropagation();

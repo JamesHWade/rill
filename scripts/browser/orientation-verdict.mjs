@@ -142,6 +142,20 @@ async function answers(name, options) {
   await panel.getByText(words, {exact: true}).waitFor();
   await status(saved);
 
+  // Taking all the words out is a change like any other, and Undo works on it.
+  await edit.click();
+  await box.fill('');
+  await load();
+  assert.equal(await box.inputValue(), '');
+  await status('Choose Save to keep your change.');
+  await button('Save').click();
+  await status('Cleared.');
+  assert.equal(await focused(), 'Undo');
+  assert.deepEqual(await pressed(), ['Some', 'Welcome to Rill', 'No']);
+  await page.keyboard.press('Enter');
+  await panel.getByText(words, {exact: true}).waitFor();
+  await status(saved);
+
   await button('Clear').click();
   await status('Cleared.');
   assert.deepEqual(await pressed(), []);
