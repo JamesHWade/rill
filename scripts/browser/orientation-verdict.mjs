@@ -223,7 +223,8 @@ async function newPicks(name, options) {
   await box.fill(words);
   await box.evaluate(el => el.setSelectionRange(5, 5));
   await nextPicks(next);
-  await told.getByText('You were writing this about the picks before these.').waitFor();
+  const late = 'You were writing this about the picks before these.';
+  await told.getByText(late).waitFor();
   assert.deepEqual(await pressed(), []);
   assert.equal(await box.inputValue(), '');
   const lateBox = told.locator('textarea');
@@ -246,8 +247,22 @@ async function newPicks(name, options) {
   assert.equal(await told.getByRole('status').textContent(), '');
   await page.locator('.reader-scroll').first().evaluate(el => el.scrollTo(0, 0));
   await audit('told');
+
+  // An unfinished edit outlasts new picks, even with newer words to show.
+  await page.waitForTimeout(1100);
+  await box.fill('Newest words.');
+  await box.press('Enter');
+  await panel.getByText('Newest words.', {exact: true}).waitFor();
   await told.getByRole('button', {name: '“Newer words.”'}).click();
-  assert.equal(await lateBox.inputValue(), 'Newer words.');
+  await lateBox.fill('Half an edit');
+  await status('Choose Save to keep your change.', told);
+  assert.equal(await told.getByText(late).isVisible(), false);
+  await nextPicks(next);
+  await told.getByText(late).waitFor();
+  assert.equal(await lateBox.inputValue(), 'Half an edit');
+  await told.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await told.getByRole('button', {name: '“Newest words.”'}).click();
+  assert.equal(await lateBox.inputValue(), 'Newest words.');
   await lateBox.fill('More craft.');
   await told.getByRole('button', {name: 'Save', exact: true}).click();
   await told.getByRole('button', {name: '“More craft.”'}).waitFor();
@@ -260,9 +275,9 @@ async function newPicks(name, options) {
   await told.getByRole('button', {name: '“More craft.”'}).waitFor();
   // These picks came before that change, so a reload shows what they were given.
   await load();
-  await told.getByRole('button', {name: `“${words}”`}).waitFor();
+  await told.getByRole('button', {name: '“Newer words.”'}).waitFor();
   await nextPicks(next);
-  for (const said of ['More craft.', words]) {
+  for (const said of ['More craft.', 'Newer words.', words]) {
     await told.getByRole('button', {name: `“${said}”`}).click();
     await told.getByRole('button', {name: 'Delete', exact: true}).click();
     await status('Deleted.', told);

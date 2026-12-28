@@ -251,18 +251,16 @@
     const showsLate = told && Boolean(lateState);
     const about = showsLate ? lateState.about : panel.dataset.verdict;
     if (told) {
-      hide(panel.querySelector(".verdict-late"),
-        !showsLate || !(lateState.saving || unsaved(lateState)));
+      hide(panel.querySelector(".verdict-late"), !showsLate ||
+        about === panel.dataset.verdict || !(lateState.saving || unsaved(lateState)));
       if (!about) {
         hide(panel, true);
         return;
       }
     }
     const state = stateFor(about);
-    if (!told) {
-      state.wasHere = true;
-      drawAnswers(panel, state);
-    }
+    state.wasHere = true;
+    if (!told) drawAnswers(panel, state);
     drawWords(panel, state);
     drawFoot(panel, state);
     if (told) {
