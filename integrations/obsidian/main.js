@@ -100,6 +100,24 @@ function append(body, at, value) {
   return before + prefix + value + (after ? pad(after) + after : eol);
 }
 
+// Shorten our own links before clipping the context. The save still compares
+// the original Markdown, including the full URL and block ID.
+function previewContext(body, at) {
+  const compact = (text) =>
+    text
+      .replace(
+        /\[Source in Rill\]\([^\n)]*#passage=([a-f0-9]{64})\)(?:\s+\^rill-\1)?/g,
+        "Source in Rill ↗",
+      )
+      .trim();
+  const left = compact(body.slice(0, at));
+  const right = compact(body.slice(at));
+  return {
+    before: left.length > 300 ? "…" + left.slice(-300) : left,
+    after: right.length > 120 ? right.slice(0, 120) + "…" : right,
+  };
+}
+
 function related(app, request) {
   const files = app.vault.getMarkdownFiles();
   const sources = new Set();
@@ -276,12 +294,11 @@ class Develop extends Modal {
       text: target.file?.path || "New file · Writing Inbox.md",
       attr: { tabindex: "-1" },
     });
-    const before = body.slice(Math.max(0, at - 300), at).trim();
+    const { before, after } = previewContext(body, at);
     if (before) el.createEl("p", { text: before, cls: "rill-context" });
     const added = el.createDiv({ text: this.thought.trim() + " ", cls: "rill-addition" });
     added.createEl("span", { text: "Source in Rill ↗", cls: "rill-citation" });
-    if (body.slice(at).trim())
-      el.createEl("p", { text: body.slice(at, at + 120).trim(), cls: "rill-context" });
+    if (after) el.createEl("p", { text: after, cls: "rill-context" });
     const label = el.createEl("label");
     const check = label.createEl("input", { type: "checkbox" });
     check.checked = this.share;

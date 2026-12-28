@@ -14,7 +14,7 @@ const api = new Function(
   "require",
   "module",
   source +
-    "\nreturn {readerBase,parseRequest,related,insertion,append,paragraph,citations,RillPassages}",
+    "\nreturn {readerBase,parseRequest,related,insertion,append,paragraph,citations,previewContext,RillPassages}",
 )((name) => {
   assert.equal(name, "obsidian");
   return types;
@@ -106,6 +106,13 @@ test("conflicts stop a save, a retry reuses it and a second click cannot race", 
   assert.equal(await p.find(id), draft);
   files.push({ ...draft, path: "Second.md" });
   await assert.rejects(p.find(id), /duplicate/);
+});
+test("preview context shows the thought without cutting through a citation", () => {
+  assert.equal(api.previewContext(value, 0).after, "A useful contradiction. Source in Rill ↗");
+  assert.equal(
+    api.previewContext(value, value.length).before,
+    "A useful contradiction. Source in Rill ↗",
+  );
 });
 test("wrapped paragraphs and standalone block IDs keep their citations", async () => {
   const { p, draft, cache } = fixture();
