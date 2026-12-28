@@ -31,6 +31,8 @@
   --sidebar-hover: rgba(255, 255, 255, 0.5);
   --sidebar-active: rgba(255, 255, 255, 0.82);
   --hover: rgba(36, 57, 54, 0.055);
+  --scrollbar: rgba(36, 57, 54, 0.22);
+  --scrollbar-active: rgba(36, 57, 54, 0.5);
   --reader-copy: #2c3e39;
   --code-background: #f3efe4;
   --quote-border: #9eb5a8;
@@ -110,6 +112,8 @@
   --sidebar-hover: rgba(230, 215, 195, 0.07);
   --sidebar-active: rgba(230, 215, 195, 0.13);
   --hover: rgba(230, 215, 195, 0.07);
+  --scrollbar: rgba(230, 215, 195, 0.22);
+  --scrollbar-active: rgba(230, 215, 195, 0.5);
   --reader-copy: #d6cab9;
   --code-background: #171915;
   --quote-border: #718060;
@@ -168,6 +172,30 @@ body.bslib-page-fill {
 
 [hidden] {
   display: none !important;
+}
+
+/* A slim bar with no track, so a pane doesn't end in a gray stripe. It darkens
+   while the pointer is over the pane. */
+* {
+  scrollbar-width: thin;
+}
+
+:root {
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+:is(
+  .feed-scroll,
+  .story-list,
+  .reader-scroll,
+  .sidebar-content,
+  .dropdown-menu,
+  .modal,
+  .modal-body,
+  .passage-link,
+  .shiny-chat-messages
+):hover {
+  scrollbar-color: var(--scrollbar-active) transparent;
 }
 
 :where(button, a, summary, input, select, textarea, [tabindex]):focus-visible {
