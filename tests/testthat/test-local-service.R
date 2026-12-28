@@ -22,6 +22,30 @@ testthat::test_that("the Mac service writes private settings once", {
   testthat::expect_in("library", list.files(service$home))
 })
 
+testthat::test_that("the Mac service finds versioned Homebrew Node for Defuddle", {
+  testthat::skip_on_os("windows")
+  brew <- withr::local_tempdir()
+  withr::local_envvar(HOMEBREW_PREFIX = brew)
+  bins <- file.path(brew, "opt", c("node@20", "node@24", "node@26"), "bin")
+  for (bin in bins) {
+    dir.create(bin, recursive = TRUE)
+  }
+  nodes <- file.path(bins[1:2], "node")
+  file.create(nodes)
+  Sys.chmod(nodes, "0755")
+  service <- local_service(list(Rscript = 'echo "$PATH"'))
+  dir.create(service$home)
+
+  result <- service$run("web")
+  testthat::expect_identical(result$status, 0L)
+  paths <- strsplit(result$output, ":", fixed = TRUE)[[1L]]
+  testthat::expect_identical(intersect(paths, bins), bins[[2L]])
+  testthat::expect_identical(
+    paths[[1L]],
+    file.path(dirname(service$home), "bin")
+  )
+})
+
 testthat::test_that("restarting the Mac service shares a changed port", {
   testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
   service <- local_service(list(

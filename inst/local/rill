@@ -5,6 +5,29 @@ set -euo pipefail
 
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+# A restart from outside the login shell can leave launchd without Node.
+# Homebrew's versioned formulas don't link it into the usual bin directory.
+add_homebrew_node() {
+  local node major best=0 found="" prefix="${HOMEBREW_PREFIX:-}"
+  if [[ -z "$prefix" ]]; then
+    prefix=/opt/homebrew
+    [[ -d "$prefix" ]] || prefix=/usr/local
+  fi
+  for node in "$prefix"/opt/node@*/bin/node; do
+    [[ -f "$node" && -x "$node" ]] || continue
+    major=${node%/bin/node}
+    major=${major##*@}
+    if [[ "$major" =~ ^[1-9][0-9]*$ ]] && ((major >= 18 && major > best)); then
+      best=$major
+      found=${node%/node}
+    fi
+  done
+  if [[ -n "$found" && ":$PATH:" != *":$found:"* ]]; then
+    PATH="$PATH:$found"
+  fi
+}
+add_homebrew_node
+
 home="${RILL_HOME:-$HOME/.rill}"
 agents="${RILL_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
 label="${RILL_LABEL:-com.jameshwade.rill}"
