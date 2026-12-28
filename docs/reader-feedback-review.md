@@ -26,11 +26,18 @@ answer text explicitly. A restored partial is the last saved checkpoint, which
 may precede the final streamed token; do not treat it as a completed answer.
 
 Feedback is private generated-output assessment, separate from Source Evidence
-and Reader Memory. Unrated outputs are unknown. Ratings of an Orientation or an
-answer do not cause automatic learning, alter live behavior, or infer persistent
-Reader preferences. Ratings of a single pick, or of a note on it, do one thing
-more: recent ones go with the next Orientation request as a hint, as
-[ADR 0014](adr/0014-let-ratings-of-picks-steer-orientation.md) describes.
+and Reader Memory. Unrated outputs are unknown. Ratings of an answer do not cause
+automatic learning, alter live behavior, or infer persistent Reader preferences.
+Ratings of a single pick, or of a note on it, do one thing more: recent ones go
+with the next Orientation request as a hint, as
+[ADR 0014](adr/0014-let-ratings-of-picks-steer-orientation.md) describes. So does
+what the Reader says about a whole Orientation, including what they wrote
+([ADR 0022](adr/0022-let-the-reader-say-how-an-orientation-did.md)).
+
+A judged Orientation has two answers instead of one rating: `stories` says
+whether the picks were the right ones, and `notes` whether Rill's notes helped.
+Review them apart. A weak `stories` answer points to selection, and `missed` names
+the picks to look at. A weak `notes` answer points to the writing.
 
 ## Weekly review
 
