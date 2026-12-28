@@ -2984,7 +2984,7 @@
       "checksum": "24c8f1cc030abfffc8f6a72f25b45b7d"
     },
     "R/orientation.R": {
-      "checksum": "62f7cacfa20cfe9c233f4dec285d66a8"
+      "checksum": "049364f14b02bcd2b30144038e141099"
     },
     "R/polling.R": {
       "checksum": "90eed5097050e5370eae7c4ac0b76166"
@@ -3119,7 +3119,7 @@
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
     },
     "R/db-library.R": {
-      "checksum": "5db2671bf06d190dc95c7ef727caba67"
+      "checksum": "f01cf5613be44f82347f7eacf6f276cc"
     },
     "inst/sql/018_fast_library.sql": {
       "checksum": "88814a82ae0df81fe463e7707e13c9bf"

@@ -66,6 +66,42 @@ testthat::test_that("an open pick goes when its story leaves Unread, and a finis
   }
 })
 
+testthat::test_that("an open page notices when any story grows too old for Unread", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    entries <- sample_rill_data()$entries
+    # An open page also watches the newest 100 stories. These keep the old one
+    # out of that list.
+    newer <- entries[rep(1L, 100L), ]
+    newer$entry_id <- newer$external_id <- paste0("newer-", 1:100)
+    newer$published_at <- utc_now()
+    store_upsert_entries(store, newer)
+    old <- format(Sys.time() - 29.5 * 86400, "%F %T UTC", tz = "UTC")
+    add_library_story(store, "old", published_at = old)
+
+    unread <- store_count_unread(store, "reader")
+    token <- store_orientation_poll_token(store, "reader")
+    testthat::expect_identical(
+      store_orientation_poll_token(store, "reader"),
+      token
+    )
+    # The same as waiting a day.
+    testthat::with_mocked_bindings(
+      {
+        testthat::expect_equal(
+          store_count_unread(store, "reader"),
+          unread - 1L
+        )
+        testthat::expect_length(
+          unique(c(token, store_orientation_poll_token(store, "reader"))),
+          2L
+        )
+      },
+      unread_days = 29L
+    )
+  }
+})
+
 testthat::test_that("an Orientation whose picks all left Unread says so and is due", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader")

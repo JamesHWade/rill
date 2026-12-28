@@ -371,9 +371,9 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
   }
 
   # An open session asks every few seconds, so this has to cost far less than the
-  # state it guards. Read stories, arrivals, and Subscriptions stand in for the
-  # unread total. Only the newest unread stories and the picks, which may be read,
-  # are watched for a new copy, and the picks for leaving Unread.
+  # state it guards. Read stories, arrivals, Subscriptions, and the last story to
+  # grow too old for Unread stand in for the unread total. Only the newest unread
+  # stories and the picks, which may be read, are watched for a new copy.
   rows <- DBI::dbGetQuery(
     store$pool,
     paste(
@@ -389,6 +389,13 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       "WHERE",
       library_followed_sql(),
       "ORDER BY e.inserted_at DESC LIMIT 1),",
+      "(SELECT max(",
+      entry_date_sql(),
+      ") FROM entries e WHERE",
+      entry_date_sql(),
+      "<",
+      unread_cutoff_sql(),
+      "),",
       "(SELECT string_agg(COALESCE(document_id, ''), ',') FROM (SELECT",
       library_document_sql(),
       "AS document_id",
@@ -403,13 +410,11 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       "ORDER BY",
       entry_sort_sql("newest"),
       "LIMIT 100) watched),",
-      "(SELECT string_agg(concat(document_id, unread), ',' ORDER BY entry_id)",
+      "(SELECT string_agg(COALESCE(document_id, ''), ',' ORDER BY entry_id)",
       "FROM (SELECT e.entry_id,",
       library_document_sql(),
-      "AS document_id,",
-      library_unread_sql(),
-      "AS unread",
-      library_from_sql(state = TRUE),
+      "AS document_id",
+      library_from_sql(),
       library_document_joins_sql(),
       "WHERE",
       library_visible_sql(),

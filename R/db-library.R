@@ -74,15 +74,19 @@ library_captured_sql <- function(reader = "$1") {
 # or captured waits until they read it (ADR 0023).
 unread_days <- 30L
 
+unread_cutoff_sql <- function() {
+  paste0("(now() - interval '", unread_days, " days')")
+}
+
 # COALESCE hides the test from the planner. Its statistics say that a Reader who
 # has caught up has nothing unread, and it then reads new stories the slow way.
 library_unread_sql <- function(reader = "$1") {
   paste0(
     "(COALESCE(s.read_at IS NULL, true) AND (",
     entry_date_sql(),
-    " >= now() - interval '",
-    unread_days,
-    " days' OR ",
+    " >= ",
+    unread_cutoff_sql(),
+    " OR ",
     kept_state_sql("s"),
     " OR ",
     library_captured_sql(reader),
