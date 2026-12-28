@@ -4,6 +4,8 @@
 
 * Open a passage in Obsidian or a configured Notes browser tab. Write directly in the note and choose **Add citation** to link the paragraph to the words you read. Rill Passages finds the paragraph again after you rename the note.
 
+* On a Mac, Rill can find a versioned Homebrew installation of Node.js after a restart, so local Defuddle can keep preparing full articles.
+
 * Choose **Link to passage** on a highlight to cite the exact words and reading copy, even after the story changes or the highlight is removed.
 
 * Highlight passages in any story and write notes on them. Select some text and choose **Highlight** or **Add a note**, or press H. Choose a highlight to edit its note, copy it, or remove it, and **Undo** takes back anything you delete. Your highlights stay with the copy you read, so when a story changes, Rill says which ones the new text no longer has and shows you the old one (#231).
