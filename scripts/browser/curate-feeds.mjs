@@ -18,6 +18,7 @@ try {
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
     if (doubled) await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
     await page.locator('[data-rill-skip="navigation_sidebar"]').press('Enter');
+    await page.waitForFunction(() => document.activeElement.matches('.library-heading'));
     await page.locator('#manage_feeds').press('Enter');
 
     // The list is there when the dialog opens, with a reason for each feed.
