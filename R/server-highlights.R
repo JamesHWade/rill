@@ -130,7 +130,7 @@ highlight_problem <- function(error, action) {
   if (!inherits(error, "rill_highlight_not_found")) {
     return(NULL)
   }
-  if (identical(action, "save")) {
+  if (action %in% c("save", "undo")) {
     "Rill couldn't find that passage in its copy of this story."
   } else {
     "You removed that highlight somewhere else."
