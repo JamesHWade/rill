@@ -58,6 +58,11 @@ testthat::test_that("a question leaves a record only when records are on", {
   record <- read_run_record(path)
   testthat::expect_identical(record$run_id, run$run_id)
   testthat::expect_identical(record$status, "completed")
+  testthat::expect_match(
+    run_citation_report(directory),
+    "Recorded | no quotations requested | 0/1 statements passed, 1 uncited",
+    fixed = TRUE
+  )
   testthat::expect_identical(
     vapply(record$turns, \(turn) turn@text, ""),
     c("Instructions.", "What is the main point?")
@@ -67,6 +72,132 @@ testthat::test_that("a question leaves a record only when records are on", {
     format(file.mode(c(directory, path))),
     c("700", "600")
   )
+})
+
+testthat::test_that("the record counts statements before rejected text disappears", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  directory <- withr::local_tempdir()
+  config$run_records <- list(days = 1L, directory = directory)
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  fakes <- local_fake_reader_agents()
+  asked <- ask_rill(
+    store,
+    config,
+    config$actor_id,
+    "session",
+    store$memory$documents[[1L]],
+    "Private question",
+    "key"
+  )
+  wait_until(\() length(fakes$latest()$asked) > 0L)
+  agent <- fakes$latest()
+  agent$cite("Rill is a feed reader.", "Rill has three columns.", "Missing.")
+  agent$say(paste(
+    "A reader. [^1] [^2]",
+    "Private statement.",
+    "No reader. [^1]",
+    "There are 12 columns. [^2]",
+    'It says "six columns". [^2]',
+    "Unknown marker. [^3]",
+    "My reading is different.",
+    "The story does not say when."
+  ))
+  agent$end()
+  wait_until(asked$live$ended)
+
+  record <- read_run_record(run_record_files(directory))
+  testthat::expect_identical(
+    record$citations,
+    c(
+      requested = 3L,
+      matched = 2L,
+      accepted = 1L,
+      missing = 1L,
+      marker = 1L,
+      negation = 1L,
+      quantity = 1L,
+      quotation = 1L
+    )
+  )
+  testthat::expect_match(asked$live$run$response_text, "Passage unavailable")
+  testthat::expect_null(asked$live$run$citations)
+  report <- run_citation_report(directory)
+  testthat::expect_match(
+    report,
+    "1/6 statements passed, 1 uncited, 4 rejected",
+    fixed = TRUE
+  )
+  testthat::expect_no_match(report, "Private|Rill|reader|columns")
+})
+
+testthat::test_that("replay uses the supplied story and requires matching lookups", {
+  directory <- withr::local_tempdir()
+  doc <- sample_rill_data()$documents[[1L]]
+  request <- ellmer::ContentToolRequest(
+    "call",
+    "cite_passages",
+    list(quotes = list("Rill is a feed reader."))
+  )
+  turns <- function(reply) {
+    list(
+      ellmer::SystemTurn(rill_agent_system_prompt(doc)),
+      ellmer::UserTurn("Private question"),
+      ellmer::AssistantTurn(list(request)),
+      ellmer::UserTurn(list(ellmer::ContentToolResult(
+        reply,
+        request = request
+      ))),
+      ellmer::AssistantTurn("Rill is not a reader. [^1]")
+    )
+  }
+  run <- list(
+    kind = "question",
+    status = "completed",
+    terminal_reason = "complete",
+    run_id = strrep("b", 64L)
+  )
+  path <- write_run_record(directory, run, turns("Quotation 1: [^1]"))
+  testthat::expect_match(
+    run_citation_report(directory),
+    "Replayed | 1/1 quotations found | 0/1 statements passed, 0 uncited, 1 rejected (negation 1)",
+    fixed = TRUE
+  )
+  testthat::expect_null(readRDS(path)$citations)
+  record <- readRDS(path)
+  record$terminal_reason <- "request_limit"
+  testthat::expect_match(citation_summary(record), "1 rejected")
+  testthat::expect_null(replay_citation_counts(turns("Quotation 1: [^2]")))
+})
+
+testthat::test_that("unscored records do not look like successes or hide other runs", {
+  directory <- withr::local_tempdir()
+  testthat::expect_identical(
+    run_citation_report(directory),
+    "No question records found."
+  )
+  run <- list(
+    kind = "question",
+    status = "completed",
+    terminal_reason = "max_tokens"
+  )
+  testthat::expect_identical(
+    citation_summary(run),
+    "Partial answer. Citations unchecked."
+  )
+  run$status <- "failed"
+  run$run_id <- strrep("a", 64L)
+  write_run_record(directory, run, list())
+  writeLines(
+    "Private text",
+    file.path(directory, "20000101T000000Z-question-bbbbbbbbbbbb.rds")
+  )
+  report <- run_citation_report(directory)
+  testthat::expect_length(report, 2L)
+  testthat::expect_match(report[[1]], "Failed. No complete answer to check")
+  testthat::expect_match(report[[2]], "Citation counts unavailable")
+  testthat::expect_no_match(report, "Private")
 })
 
 testthat::test_that("an Orientation leaves a record, even when it fails", {
@@ -85,6 +216,11 @@ testthat::test_that("an Orientation leaves a record, even when it fails", {
   )
   record <- read_run_record(run_record_files(records$directory))
   testthat::expect_identical(record$kind, "orientation")
+  testthat::expect_null(record$citations)
+  testthat::expect_identical(
+    run_citation_report(records$directory),
+    "No question records found."
+  )
   testthat::expect_identical(record$status, "failed")
   testthat::expect_identical(record$run_id, ended$run$run_id)
 })

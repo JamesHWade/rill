@@ -2789,7 +2789,7 @@
   },
   "files": {
     "R/run-records.R": {
-      "checksum": "675a2baa0c1a178309c176eceda4afcd"
+      "checksum": "4a03e5feff1fad0917ce7378780d0914"
     },
     "R/run-scans.R": {
       "checksum": "0bc19ffdb065e38391d5c618f3d4c2cc"
@@ -2861,7 +2861,7 @@
       "checksum": "10073f8685c4483e267a8544c7bcd880"
     },
     "inst/local/rill": {
-      "checksum": "b2344c710049ea603a09bcff59650c59"
+      "checksum": "4b9b9b1ae1b2da4d8f073f92d6a2f6fc"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "49113cbf55e669392e29faf10c853d84"
@@ -3131,7 +3131,7 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "ec8dda624b66a06c34d8e5f8578e4f61"
+      "checksum": "b72726eca369e8238ddb111de997e5f4"
     },
     "R/server-ask-rill.R": {
       "checksum": "3cec4c6f6146bc3ace2ee897cff413a3"
@@ -3140,7 +3140,7 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "bdcde6783530264588ddde1a4deb321f"
+      "checksum": "7582ccf46e8c7d24595a77166e917bf0"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"

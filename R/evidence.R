@@ -109,7 +109,10 @@ answer_evidence <- function(document) {
   locate <- answer_locator(document)
   saved <- new.env(parent = emptyenv())
   saved$passages <- list()
+  saved$requested <- 0L
+  saved$matched <- 0L
   cite_one <- function(quote) {
+    saved$requested <- saved$requested + 1L
     if (nchar(quote) > evidence_quote_max_characters()) {
       return("Too long. Quote one or two sentences.")
     }
@@ -120,6 +123,7 @@ answer_evidence <- function(document) {
         "leave the point out."
       ))
     }
+    saved$matched <- saved$matched + 1L
     id <- match(passage$quote, vapply(saved$passages, `[[`, "", "quote"))
     if (is.na(id)) {
       id <- length(saved$passages) + 1L
@@ -132,7 +136,8 @@ answer_evidence <- function(document) {
       results <- vapply(as.character(requested), cite_one, character(1))
       paste0("Quotation ", seq_along(results), ": ", results, collapse = "\n")
     },
-    passages = \() saved$passages
+    passages = \() saved$passages,
+    lookups = \() c(requested = saved$requested, matched = saved$matched)
   )
 }
 
@@ -372,17 +377,22 @@ answer_negation_matches <- function(statement, quotes) {
 # Check only the passages cited in this statement. Passing these checks
 # cannot prove that an arbitrary paraphrase is faithful.
 answer_evidence_matches <- function(statement, passages) {
+  answer_evidence_check(statement, passages) %in% c("unmarked", "accepted")
+}
+
+# Report the first check that failed, before the chat replaces the statement.
+answer_evidence_check <- function(statement, passages) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(regmatches(statement, markers)[[1L]])
   if (!length(ids)) {
-    return(TRUE)
+    return("unmarked")
   }
   cited <- cited_evidence(statement, passages)
   if (
     length(cited) != length(ids) ||
       anyDuplicated(vapply(cited, \(x) as.character(x$id), "")) > 0L
   ) {
-    return(FALSE)
+    return("marker")
   }
   quotes <- vapply(cited, `[[`, "", "quote")
   plain <- sub(
@@ -390,24 +400,24 @@ answer_evidence_matches <- function(statement, passages) {
     "",
     answer_plain_text(answer_unwrap(statement))
   )
-  if (
-    !answer_negation_matches(plain, quotes) ||
-      !all(answer_quantities(plain) %in% answer_quantities(quotes))
-  ) {
-    return(FALSE)
+  if (!answer_negation_matches(plain, quotes)) {
+    return("negation")
+  }
+  if (!all(answer_quantities(plain) %in% answer_quantities(quotes))) {
+    return("quantity")
   }
   quoted <- answer_quotations(plain)
   outside <- regmatches(plain, quoted, invert = TRUE)[[1L]]
   if (any(grepl('["\u201c\u201d]', outside))) {
-    return(FALSE)
+    return("quotation")
   }
   for (literal in regmatches(plain, quoted)[[1L]]) {
     words <- substr(literal, 2L, nchar(literal) - 1L)
     if (!any(grepl(words, quotes, fixed = TRUE))) {
-      return(FALSE)
+      return("quotation")
     }
   }
-  TRUE
+  "accepted"
 }
 
 answer_checked_text <- function(text, passages) {
@@ -423,18 +433,22 @@ answer_checked_text <- function(text, passages) {
   text
 }
 
+answer_missing_citations <- function(statements, marked) {
+  plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", answer_unwrap(statements)))
+  !marked &
+    grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) &
+    !answer_is_reading(plain) &
+    !answer_is_gap(plain) &
+    !grepl("^[0-9]+\\.$", plain)
+}
+
 # In a mixed answer the footer for a wholly uncited reply isn't enough.
 # This identifies missing markers, not whether the prose follows from a quote.
 answer_with_gaps <- function(text, passages, document, plain_text = FALSE) {
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", answer_unwrap(statements)))
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
-  missing <- !marked &
-    grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) &
-    !answer_is_reading(plain) &
-    !answer_is_gap(plain) &
-    !grepl("^[0-9]+\\.$", plain)
+  missing <- answer_missing_citations(statements, marked)
   if (any(missing)) {
     label <- if (plain_text) " [No passage cited]" else " *[No passage cited]*"
     statements[missing] <- paste0(statements[missing], label)

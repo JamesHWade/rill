@@ -43,8 +43,14 @@ testthat::test_that("the agent gets a marker for each quotation in the story", {
       strrep("Fire is hot. ", 60L)
     )))
   )
-  testthat::expect_match(tool("Fire is hot"), "[^3]", fixed = TRUE)
-  testthat::expect_match(tool("Water is wet."), "[^2]", fixed = TRUE)
+  new_quote <- tool("Fire is hot")
+  repeated <- tool("Water is wet.")
+  testthat::expect_match(new_quote, "[^3]", fixed = TRUE)
+  testthat::expect_match(repeated, "[^2]", fixed = TRUE)
+  testthat::expect_identical(
+    evidence$lookups(),
+    c(requested = 6L, matched = 4L)
+  )
   testthat::expect_identical(
     cited_evidence("Hot [^1], or \"hot\" [^3].", evidence$passages()),
     list(

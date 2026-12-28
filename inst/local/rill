@@ -359,8 +359,9 @@ case "${1:-}" in
   update) update ;;
   restart) stop && start ;;
   status) status ;;
+  citations) run_r -e 'writeLines(rill:::run_citation_report(Sys.getenv("RILL_RUN_RECORDS_DIR")))' ;;
   uninstall) uninstall ;;
   chatgpt) chatgpt "${2:-login}" ;;
   web | poll | backup) "$1" ;;
-  *) fail "Usage: rill configure|install|update|restart|status|backup|chatgpt|uninstall" ;;
+  *) fail "Usage: rill configure|install|update|restart|status|citations|backup|chatgpt|uninstall" ;;
 esac

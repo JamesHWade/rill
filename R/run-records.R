@@ -27,7 +27,7 @@ run_records_config <- function(identity_mode) {
 
 # Save what `agent` did once its run ends. A record that can't be saved never
 # gets in the way of the answer.
-keep_run_record <- function(live, agent, records) {
+keep_run_record <- function(live, agent, records, evidence = NULL) {
   if (!isTRUE(records$days > 0L) || inherits(agent, "error")) {
     return(invisible(NULL))
   }
@@ -40,7 +40,15 @@ keep_run_record <- function(live, agent, records) {
         # A question's story reaches the model in its instructions, so a record
         # without them can't show what the answer was based on.
         turns <- agent$get_turns(include_system_prompt = TRUE)
-        write_run_record(records$directory, run, turns)
+        # Count the original statements. By now the saved answer has already
+        # replaced rejected claims and dropped the passages they cited.
+        citations <- if (!is.null(evidence) && complete_question(run)) {
+          tryCatch(
+            citation_counts(live$text, live$evidence, evidence$lookups()),
+            error = \(error) NULL
+          )
+        }
+        write_run_record(records$directory, run, turns, citations)
         delete_old_run_records(records)
       },
       error = function(error) {
@@ -59,7 +67,7 @@ keep_run_record <- function(live, agent, records) {
   invisible(NULL)
 }
 
-write_run_record <- function(directory, run, turns) {
+write_run_record <- function(directory, run, turns, citations = NULL) {
   record <- list(
     run_id = run$run_id,
     kind = run$kind,
@@ -70,6 +78,7 @@ write_run_record <- function(directory, run, turns) {
       plain_run_record(ellmer::contents_record(turn))
     })
   )
+  record$citations <- citations
   name <- paste0(
     format(Sys.time(), "%Y%m%dT%H%M%SZ", tz = "UTC"),
     "-",
@@ -85,6 +94,157 @@ write_run_record <- function(directory, run, turns) {
   path <- file.path(directory, name)
   saveRDS(record, path)
   path
+}
+
+complete_question <- function(run) {
+  # A limit can be reached on the same request that finished the answer.
+  identical(run$kind, "question") &&
+    identical(run$status, "completed") &&
+    !answer_is_partial(run)
+}
+
+# Counts have fixed names. Neither the model's words nor its marker IDs belong
+# in the summary. A statement with several citations still counts only once.
+citation_counts <- function(text, passages, lookups) {
+  text <- without_footnotes(text)
+  statements <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
+  checks <- vapply(
+    statements,
+    answer_evidence_check,
+    "",
+    passages = passages,
+    USE.NAMES = FALSE
+  )
+  missing <- answer_missing_citations(statements, checks != "unmarked")
+  c(
+    lookups,
+    accepted = sum(checks == "accepted"),
+    missing = sum(missing),
+    marker = sum(checks == "marker"),
+    negation = sum(checks == "negation"),
+    quantity = sum(checks == "quantity"),
+    quotation = sum(checks == "quotation")
+  )
+}
+
+# Older records retain the supplied story and tool results. Only use a replay
+# when lookup results agree, including the numbers assigned to the passages.
+replay_citation_counts <- function(turns) {
+  prompt <- turns[[1L]]
+  answer <- turns[[length(turns)]]
+  if (
+    !inherits(prompt, "ellmer::SystemTurn") ||
+      !inherits(answer, "ellmer::AssistantTurn") ||
+      !store_scalar_string(answer@text)
+  ) {
+    return(NULL)
+  }
+  source <- reading_eval_sent_document(prompt@text)
+  if (!store_scalar_string(source)) {
+    return(NULL)
+  }
+  evidence <- answer_evidence(list(markdown = source))
+  for (turn in turns) {
+    for (result in turn@contents) {
+      if (
+        !inherits(result, "ellmer::ContentToolResult") ||
+          !identical(result@request@name, "cite_passages")
+      ) {
+        next
+      }
+      if (
+        !is.null(result@error) ||
+          !identical(
+            evidence$cite(result@request@arguments$quotes),
+            result@value
+          )
+      ) {
+        return(NULL)
+      }
+    }
+  }
+  citation_counts(answer@text, evidence$passages(), evidence$lookups())
+}
+
+citation_summary <- function(record) {
+  if (!complete_question(record)) {
+    return(switch(
+      record$status,
+      failed = "Failed. No complete answer to check.",
+      interrupted = "Interrupted. No complete answer to check.",
+      cancelled = "Cancelled. No complete answer to check.",
+      completed = "Partial answer. Citations unchecked.",
+      "Citation counts unavailable."
+    ))
+  }
+  counts <- record$citations
+  replay <- is.null(counts)
+  if (replay) {
+    counts <- replay_citation_counts(lapply(
+      record$turns,
+      ellmer::contents_replay
+    ))
+  }
+  if (!is.integer(counts) || anyNA(counts) || any(counts < 0L)) {
+    return("Citation counts unavailable.")
+  }
+  reasons <- counts[c("marker", "negation", "quantity", "quotation")]
+  rejected <- sum(reasons)
+  reasons <- reasons[reasons > 0L]
+  total <- counts[["accepted"]] + counts[["missing"]] + rejected
+  lookups <- if (counts[["requested"]]) {
+    sprintf(
+      "%d/%d quotations found",
+      counts[["matched"]],
+      counts[["requested"]]
+    )
+  } else {
+    "no quotations requested"
+  }
+  statements <- if (total) {
+    sprintf(
+      "%d/%d statements passed, %d uncited, %d rejected%s",
+      counts[["accepted"]],
+      total,
+      counts[["missing"]],
+      rejected,
+      if (rejected) {
+        paste0(" (", toString(paste(names(reasons), reasons)), ")")
+      } else {
+        ""
+      }
+    )
+  } else {
+    "no statements to check"
+  }
+  paste(
+    if (replay) "Replayed" else "Recorded",
+    lookups,
+    statements,
+    sep = " | "
+  )
+}
+
+run_citation_report <- function(directory) {
+  files <- run_record_files(directory)
+  files <- files[grepl("-question-", basename(files), fixed = TRUE)]
+  if (!length(files)) {
+    return("No question records found.")
+  }
+  vapply(
+    rev(files),
+    function(path) {
+      # An unreadable or incompatible record must not print private error text
+      # or hide results from the other runs.
+      summary <- tryCatch(
+        suppressWarnings(citation_summary(readRDS(path))),
+        error = \(error) "Citation counts unavailable."
+      )
+      paste(tools::file_path_sans_ext(basename(path)), summary)
+    },
+    "",
+    USE.NAMES = FALSE
+  )
 }
 
 # A tool's error carries a backtrace, and with it the functions and settings
