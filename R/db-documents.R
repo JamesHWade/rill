@@ -43,6 +43,14 @@ newsletter_pin_sql <- function() {
   )
 }
 
+# A highlight keeps the copy it was made in, too.
+highlight_pin_sql <- function() {
+  paste(
+    "OR EXISTS (SELECT 1 FROM highlights h WHERE h.reader_id = $1",
+    "AND h.document_id = d.document_id)"
+  )
+}
+
 memory_document_is_pinned <- function(store, reader_id, document_id) {
   agent_run_pin <- any(vapply(
     store$memory$agent_runs,
@@ -82,9 +90,15 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
     },
     logical(1)
   ))
+  highlight_pin <- any(vapply(
+    store$memory$highlights[[reader_id]],
+    \(highlight) identical(highlight$document_id, document_id),
+    logical(1)
+  ))
   agent_run_pin ||
     orientation_pin ||
     newsletter_pin ||
+    highlight_pin ||
     any(vapply(
       store$memory$exchanges,
       function(x) {
@@ -141,6 +155,7 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
           "jsonb_build_object('document_id', d.document_id)))"
         ),
         newsletter_pin_sql(),
+        highlight_pin_sql(),
         ")))"
       ),
       params = list(reader_id, document_id)

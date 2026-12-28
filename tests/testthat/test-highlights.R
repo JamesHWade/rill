@@ -1,0 +1,149 @@
+testthat::test_that("memory keeps highlights", {
+  expect_highlight_store_contract(highlight_test_store())
+})
+
+testthat::test_that("PostgreSQL keeps highlights", {
+  expect_highlight_store_contract(highlight_test_store("postgres"))
+})
+
+testthat::test_that("memory joins highlights that overlap", {
+  expect_highlight_joining_contract(highlight_test_store())
+})
+
+testthat::test_that("PostgreSQL joins highlights that overlap", {
+  expect_highlight_joining_contract(highlight_test_store("postgres"))
+})
+
+testthat::test_that("memory keeps the copy behind a highlight", {
+  expect_highlight_pin_contract(highlight_test_store())
+})
+
+testthat::test_that("PostgreSQL keeps the copy behind a highlight", {
+  expect_highlight_pin_contract(highlight_test_store("postgres"))
+})
+
+testthat::test_that("merging two feeds keeps their highlights", {
+  for (backend in c("memory", "postgres")) {
+    store <- highlight_test_store(backend)
+    mark_test_passage(store, "captain waved")
+    from <- store_get_entry(store, "reader-1", "story-1")$feed_id
+    into <- setdiff(store_list_feeds(store, "reader-1")$feed_id, from)[[1L]]
+    copy <- sample_rill_data()$entries[1L, , drop = FALSE]
+    copy$entry_id <- "story-1-kept"
+    copy$external_id <- "story-1"
+    copy$feed_id <- into
+    store_upsert_entries(store, copy)
+
+    store_merge_feed(store, from, into)
+
+    testthat::expect_identical(
+      store_list_highlights(store, "reader-1")[[1L]]$entry_id,
+      "story-1-kept"
+    )
+  }
+})
+
+testthat::test_that("the browser can ask to save the same highlight twice", {
+  store <- highlight_test_store()
+  first <- mark_test_passage(store, "Nobody minded", note = "One", id = "a")
+  again <- mark_test_passage(store, "Nobody minded", note = "One", id = "a")
+
+  testthat::expect_identical(again$highlight$note, "One")
+  testthat::expect_null(again$undo)
+  testthat::expect_length(store_list_highlights(store, "reader-1"), 1L)
+})
+
+testthat::test_that("highlighting inside a highlight changes nothing", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "Nobody minded", id = "a")
+
+  testthat::expect_identical(
+    mark_test_passage(store, "minded", id = "b")$highlight$highlight_id,
+    "a"
+  )
+  testthat::expect_identical(highlight_test_passages(store), "Nobody minded")
+  mark_test_passage(store, "minded", id = "c", note = "Really?")
+  testthat::expect_identical(highlight_test_passages(store), "Nobody minded")
+})
+
+testthat::test_that("a highlight crosses markup, lists and odd spacing", {
+  store <- highlight_test_store()
+  mark_test_passage(
+    store,
+    "the captain\nwaved.\n\n  Bring a coat.Bring a\u00a0map.",
+    id = "a"
+  )
+
+  testthat::expect_identical(
+    highlight_test_passages(store),
+    "the captain waved. Bring a coat. Bring a map."
+  )
+})
+
+testthat::test_that("only passages of the story can be highlighted", {
+  store <- highlight_test_store()
+  refused <- function(...) {
+    testthat::expect_error(
+      mark_test_passage(store, ..., id = "a"),
+      class = "rill_highlight_not_found"
+    )
+  }
+  refused("The train was late")
+  refused("ferry was late", occurrence = 3L)
+  refused("ferry was late", occurrence = NA)
+  refused("  ")
+  testthat::expect_error(
+    mark_test_passage(store, "captain", note = strrep("a", 5001L)),
+    class = "rill_highlight_note_too_long"
+  )
+  testthat::expect_error(
+    mark_test_passage(store, "captain", note = 1),
+    class = "rill_highlight_invalid"
+  )
+  testthat::expect_length(store_list_highlights(store, "reader-1"), 0L)
+})
+
+testthat::test_that("highlights move to a newer copy that still has the passage", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "moved")
+  mark_test_passage(store, "ferry was late", occurrence = 2L, id = "second")
+  mark_test_passage(store, "Bring a coat", id = "gone")
+  newer <- save_highlight_test_copy(
+    store,
+    paste(
+      "A new opening.",
+      sub("- Bring a coat.\n", "", highlight_test_markdown(), fixed = TRUE)
+    )
+  )
+
+  shown <- highlights_in_copy(store_list_highlights(store, "reader-1"), newer)
+
+  ids <- \(highlights) vapply(highlights, `[[`, "", "highlight_id")
+  testthat::expect_identical(ids(shown$here), c("moved", "second"))
+  testthat::expect_identical(shown$here[[2L]]$occurrence, 2L)
+  testthat::expect_identical(ids(shown$missing), "gone")
+
+  # Three places now say it, so there's no telling which one was meant.
+  newest <- save_highlight_test_copy(
+    store,
+    highlight_test_markdown("The ferry was late once more.")
+  )
+  shown <- highlights_in_copy(store_list_highlights(store, "reader-1"), newest)
+  testthat::expect_identical(ids(shown$missing), "second")
+})
+
+testthat::test_that("a new highlight can join one from an older copy", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "old", note = "Kind.")
+  newer <- save_highlight_test_copy(
+    store,
+    paste("A new opening.", highlight_test_markdown())
+  )
+
+  mark_test_passage(store, "minded, and the captain", id = "new")
+
+  highlight <- store_list_highlights(store, "reader-1")[[1L]]
+  testthat::expect_identical(highlight$document_id, newer$document_id)
+  testthat::expect_identical(highlight$passage, "minded, and the captain waved")
+  testthat::expect_identical(highlight$note, "Kind.")
+})
