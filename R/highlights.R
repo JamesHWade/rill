@@ -366,16 +366,18 @@ highlight_undo <- function(store, reader_id, undo) {
         class = "rill_highlight_changed"
       )
     }
-    # Nothing kept others off a removed highlight's words.
-    if (is.null(undo$left)) {
-      return(highlight_put(store, reader_id, undo$restore[[1L]]))
-    }
     store_change_highlights(
       store,
       reader_id,
       remove = undo$remove %||% character(),
       save = undo$restore
     )
+    # Nothing kept others off a removed highlight's words, so any there now join
+    # it. It has to be back first: it may be all that keeps its copy readable.
+    if (is.null(undo$left)) {
+      highlight_put(store, reader_id, undo$restore[[1L]])
+    }
+    list()
   })
 }
 

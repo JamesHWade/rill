@@ -172,6 +172,8 @@ expect_highlight_pin_contract <- function(store) {
   testthat::expect_null(store_get_entry(store, "reader-1", "story-1"))
   testthat::expect_identical(readable(), c("story-1", "story-1"))
   testthat::expect_null(readable("reader-2"))
-  highlight_remove(store, "reader-1", "captain waved")
+  removed <- highlight_remove(store, "reader-1", "captain waved")
   testthat::expect_null(readable())
+  highlight_undo(store, "reader-1", removed$undo)
+  testthat::expect_identical(readable(), c("story-1", "story-1"))
 }
