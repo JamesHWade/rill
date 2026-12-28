@@ -74,6 +74,10 @@ that nothing is lost when a change can't be saved, the connection drops, or the
 story changes. `?highlights=<name>` keeps one story and its highlights between
 page loads. Screenshots go to `artifacts/highlights/`.
 
+Run `node highlights-page.mjs` to check the Highlights page at 320, 390, and 1440
+pixels: its order, search, download, changes in place, and the way to a story and back.
+`&highlighted=yes` starts a store with highlights in three stories.
+
 Run `node search.mjs` to check search at phone, tablet, and desktop widths: the
 <kbd>/</kbd> shortcut with the queue open or folded away, moving to the first
 result, clearing and closing, and searching everywhere from an empty view.

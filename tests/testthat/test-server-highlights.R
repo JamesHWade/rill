@@ -184,3 +184,134 @@ testthat::test_that("a changed story leads to the copy the Reader highlighted", 
     testthat::expect_identical(c(state$starred, state$saved), c(FALSE, FALSE))
   })
 })
+
+testthat::test_that("the Highlights page opens a story and takes it back", {
+  store <- highlight_test_store()
+  older <- store_get_document(store, "reader-1", "story-1")
+  mark_test_passage(store, "captain waved", note = "Twice.")
+  mark_test_passage(store, "Bring a coat")
+  html <- \(value) as.character(value$html)
+
+  shiny::testServer(rill_server(newsletter_server_config(), store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_highlights(session)
+    testthat::expect_match(html(output$reader_header), 'id="rill-highlights"')
+    testthat::expect_identical(
+      output$highlights_count,
+      "2 passages from 1 story"
+    )
+    session$setInputs(highlight_search = " twice ")
+    testthat::expect_identical(output$highlights_count, "1 of 2 passages")
+    testthat::expect_no_match(html(output$highlights_list), "Bring a coat")
+    file <- readLines(output$download_highlights, encoding = "UTF-8")
+    testthat::expect_identical(
+      utils::tail(file, 3L),
+      c("> captain waved", "", "Twice.")
+    )
+
+    # The passage is in the story as it is now.
+    save_highlight_test_copy(store, highlight_test_markdown("One more line."))
+    current <- store_get_document(store, "reader-1", "story-1")
+    open_highlight(session, "captain waved")
+    testthat::expect_match(html(output$reader_body), current$document_id)
+    testthat::expect_match(html(output$reader_body), 'surface="highlights"')
+    testthat::expect_match(
+      html(output$reader_toolbar),
+      "rillShowHighlights()",
+      fixed = TRUE
+    )
+    testthat::expect_match(html(output$story_highlights), "captain waved")
+
+    session$setInputs(close_reader = list(nonce = 1))
+    testthat::expect_match(html(output$reader_header), 'value="twice"')
+
+    # Now only the copy the Reader marked has it.
+    save_highlight_test_copy(store, "Something else entirely.")
+    open_highlight(session, "captain waved")
+    testthat::expect_match(html(output$reader_body), older$document_id)
+    testthat::expect_match(
+      html(output$reader_header),
+      "The copy you highlighted"
+    )
+    session$setInputs(read_current_copy = 1)
+    testthat::expect_match(html(output$reader_body), "Something else entirely")
+
+    # A story from the queue closes to Orientation, and the search has gone.
+    session$setInputs(
+      select_entry = list(id = "story-1", surface = "story_list")
+    )
+    session$setInputs(close_reader = list(nonce = 2))
+    testthat::expect_no_match(html(output$reader_header), "rill-highlights")
+    show_highlights(session)
+    testthat::expect_identical(
+      output$highlights_count,
+      "2 passages from 1 story"
+    )
+    show_newsletter(session)
+    testthat::expect_match(html(output$reader_header), "rill-newsletter")
+  })
+})
+
+testthat::test_that("a highlighted story opens after its feed is archived", {
+  store <- highlight_test_store()
+  document <- store_get_document(store, "reader-1", "story-1")
+  mark_test_passage(store, "captain waved")
+  feed_id <- store_get_entry(store, "reader-1", "story-1")$feed_id
+  store_unsubscribe_feed(store, "reader-1", feed_id)
+
+  shiny::testServer(rill_server(newsletter_server_config(), store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_highlights(session)
+    open_highlight(session, "captain waved")
+    testthat::expect_match(
+      as.character(output$reader_body$html),
+      document$document_id
+    )
+  })
+})
+
+testthat::test_that("the page keeps up with other devices", {
+  store <- highlight_test_store()
+  shiny::testServer(rill_server(newsletter_server_config(), store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_highlights(session)
+    page <- \() as.character(output$reader_header$html)
+    testthat::expect_match(page(), "Nothing highlighted yet")
+    mark_test_passage(store, "captain waved")
+    show_highlights(session)
+    testthat::expect_no_match(page(), "Nothing highlighted yet")
+
+    highlight_remove(store, "reader-1", "captain waved")
+    open_highlight(session, "captain waved")
+    testthat::expect_match(page(), "Nothing highlighted yet")
+  })
+})
+
+testthat::test_that("the page says when it can't get the highlights", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved")
+  down <- TRUE
+  stories <- highlighted_stories
+  testthat::local_mocked_bindings(
+    highlighted_stories = function(...) {
+      if (down) stop("no database for 'captain waved'") else stories(...)
+    },
+    telemetry_log = function(level, name, attributes) {
+      if (identical(name, "highlights.failed")) logged <<- attributes
+    }
+  )
+  logged <- NULL
+  shiny::testServer(rill_server(newsletter_server_config(), store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_highlights(session)
+    page <- \() as.character(output$reader_header$html)
+    testthat::expect_match(page(), "get your highlights")
+    down <<- FALSE
+    session$setInputs(retry_highlights = 1)
+    testthat::expect_match(page(), "highlights_list")
+  })
+  testthat::expect_identical(
+    logged,
+    list("highlights.action" = "list", "error.type" = "simpleError")
+  )
+})

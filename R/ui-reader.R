@@ -221,13 +221,17 @@ reader_toolbar_ui <- function(
     class = "reader-toolbar",
     role = "group",
     `aria-label` = "Story actions",
-    if (identical(page, "newsletter")) {
+    if (!is.null(page)) {
       action(
-        "Newsletter",
+        switch(page, newsletter = "Newsletter", highlights = "Highlights"),
         "arrow-left",
         class = "path-return",
         key = "Escape",
-        onclick = "rillShowNewsletter()"
+        onclick = switch(
+          page,
+          newsletter = "rillShowNewsletter()",
+          highlights = "rillShowHighlights()"
+        )
       )
     } else if (is.null(path)) {
       action(

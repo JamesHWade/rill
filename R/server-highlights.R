@@ -1,6 +1,6 @@
-# The Reader's highlights for one browser session. `document` is the copy on
-# screen, or NULL. `older` says that the Reader asked for a copy other than the
-# story's current one.
+# The Reader's highlights for one browser session, in the open story and on their
+# own page. `document` is the copy on screen, or NULL. `older` says that the
+# Reader asked for a copy other than the story's current one.
 highlights_server <- function(
   input,
   output,
@@ -117,7 +117,106 @@ highlights_server <- function(
     session$sendCustomMessage("rill-highlight-result", answer)
   })
 
-  list(changed = tick)
+  c(
+    list(changed = tick),
+    highlights_page_server(input, output, store, reader_id, tick)
+  )
+}
+
+# The Highlights page, which a story covers. `tick` changes with the highlights.
+highlights_page_server <- function(input, output, store, reader_id, tick) {
+  on_page <- shiny::reactiveVal(FALSE)
+  query <- shiny::reactiveVal("")
+  # The page is only drawn again when it has something else to show. Drawing it
+  # for each change would take the Reader out of the search.
+  kind <- shiny::reactiveVal("none")
+  timezone <- shiny::reactive(normalize_reader_timezone(input$reader_timezone))
+
+  stories <- shiny::reactive({
+    tick()
+    if (!on_page()) {
+      return(list())
+    }
+    tryCatch(
+      highlighted_stories(store, reader_id),
+      error = function(error) {
+        log_highlight_failure("list", error)
+        NULL
+      }
+    )
+  })
+  listed <- shiny::reactive(search_highlighted_stories(stories(), query()))
+
+  shiny::observe(
+    if (on_page()) {
+      stories <- stories()
+      kind(
+        if (is.null(stories)) {
+          "problem"
+        } else if (length(stories)) {
+          "some"
+        } else {
+          "none"
+        }
+      )
+    },
+    priority = 100
+  )
+  shiny::observeEvent(input$highlight_search, {
+    query(trimws(input$highlight_search))
+  })
+  shiny::observeEvent(input$retry_highlights, {
+    tick(shiny::isolate(tick()) + 1L)
+  })
+
+  output$highlights_count <- shiny::renderText({
+    highlights_count_text(listed(), stories(), query())
+  })
+  output$highlights_list <- shiny::renderUI({
+    highlights_list_ui(listed(), reader_id, timezone())
+  })
+  output$download_highlights <- shiny::downloadHandler(
+    filename = function() {
+      paste0(
+        "rill-highlights-",
+        format(Sys.time(), "%Y-%m-%d", tz = timezone()),
+        ".md"
+      )
+    },
+    content = function(file) {
+      text <- highlights_markdown(listed(), query(), timezone())
+      writeLines(enc2utf8(text), file, sep = "", useBytes = TRUE)
+    },
+    contentType = "text/markdown"
+  )
+
+  list(
+    on_page = on_page,
+    # The Reader may have marked something on another device.
+    show = function() {
+      tick(shiny::isolate(tick()) + 1L)
+      on_page(TRUE)
+    },
+    hide = function() {
+      query("")
+      on_page(FALSE)
+    },
+    # What to open for a passage on the page, or NULL when it has gone.
+    select = function(highlight_id) {
+      tryCatch(
+        highlight_selection(store, reader_id, highlight_id),
+        rill_highlight_not_found = function(error) {
+          shiny::showNotification(
+            highlight_problem(error, "open"),
+            type = "warning"
+          )
+          tick(shiny::isolate(tick()) + 1L)
+          NULL
+        }
+      )
+    },
+    ui = \() highlights_page_ui(kind(), shiny::isolate(query()))
+  )
 }
 
 # What to tell the Reader about a change that trying again won't fix.

@@ -165,6 +165,14 @@ navigation_sidebar_ui <- function(config) {
         shiny::tags$span("Newsletter"),
         shiny::uiOutput("newsletter_badge", inline = TRUE)
       ),
+      shiny::tags$button(
+        type = "button",
+        class = "feed-link",
+        `data-rill-page` = "highlights",
+        onclick = "rillShowHighlights()",
+        bsicons::bs_icon("pencil"),
+        shiny::tags$span("Highlights")
+      ),
       shiny::radioButtons(
         "view",
         label = shiny::tags$span(class = "visually-hidden", "Stories to show"),

@@ -202,3 +202,99 @@ capture_highlight_answers <- function(session) {
   }
   \() answers
 }
+
+highlighted_test_story <- function(
+  title = "Story 1",
+  passages = "The captain waved.",
+  notes = NA,
+  author = "",
+  site = "",
+  url = "https://example.com/1"
+) {
+  list(
+    entry_id = title,
+    title = title,
+    author = author,
+    site = site,
+    url = url,
+    published_at = as.POSIXct("2026-12-01", tz = "UTC"),
+    highlights = Map(
+      function(passage, note) {
+        list(
+          highlight_id = passage,
+          entry_id = title,
+          passage = passage,
+          note = if (!is.na(note)) note,
+          created_at = as.POSIXct("2026-12-24 15:00", tz = "UTC")
+        )
+      },
+      passages,
+      notes,
+      USE.NAMES = FALSE
+    )
+  )
+}
+
+expect_highlighted_stories_contract <- function(store) {
+  now <- as.POSIXct("2026-12-27 15:00:00", tz = "UTC")
+  testthat::expect_identical(highlighted_stories(store, "reader-1"), list())
+  add_newsletter_test_story(store, 2L)
+  second <- store_get_document(store, "reader-1", "story-2")
+  mark_test_passage(store, "captain waved", now = now)
+  mark_test_passage(store, "Nobody minded", note = "One", now = now + 10)
+  highlight_save(
+    store,
+    "reader-1",
+    "other",
+    second$document_id,
+    substr(evidence_text(second$markdown), 1L, 20L),
+    now = now + 5
+  )
+
+  stories <- highlighted_stories(store, "reader-1")
+  testthat::expect_identical(
+    vapply(stories, `[[`, "", "entry_id"),
+    c("story-1", "story-2")
+  )
+  first <- stories[[1L]]
+  entry <- store_get_entry(store, "reader-1", "story-1")
+  testthat::expect_identical(first$title, entry$title)
+  testthat::expect_identical(first$site, entry$feed_title)
+  testthat::expect_equal(
+    first$published_at,
+    parse_story_time(entry$published_at)
+  )
+  testthat::expect_identical(
+    vapply(first$highlights, `[[`, "", "passage"),
+    c("Nobody minded", "captain waved")
+  )
+  testthat::expect_identical(highlighted_stories(store, "reader-2"), list())
+
+  # Editing a note leaves the order alone. Archiving the feed drops nothing.
+  highlight_set_note(store, "reader-1", "other", "Two", now + 60)
+  store_unsubscribe_feed(store, "reader-1", entry$feed_id)
+  testthat::expect_identical(
+    lapply(highlighted_stories(store, "reader-1"), `[[`, "title"),
+    lapply(stories, `[[`, "title")
+  )
+}
+
+show_highlights <- function(session) {
+  session$setInputs(
+    show_highlights = list(
+      destination = "highlights",
+      request_id = rill_id(stats::runif(1))
+    )
+  )
+}
+
+open_highlight <- function(session, highlight_id) {
+  session$setInputs(
+    select_entry = list(
+      id = "story-1",
+      surface = "highlights",
+      highlight_id = highlight_id,
+      nonce = stats::runif(1)
+    )
+  )
+}

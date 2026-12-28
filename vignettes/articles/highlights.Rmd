@@ -32,12 +32,25 @@ toolbar hides every note and mark.
 
 Marking a passage doesn't star a story, save it, or mark it as read.
 
+## Find them again
+
+**Highlights**, under **Newsletter** in the Library, lists every passage you marked,
+with its note. The story you marked last comes first. Choose a passage to open its
+story there, or a title to open the story from the top. Going back returns you to the
+same place in the list. You can also change a note or remove a highlight from the
+list.
+
+Search looks for each word in your passages, notes, and story titles. **Download**
+saves what's listed as a Markdown file, with each story's title, author, link and
+date, and each passage as a quotation with your note below it.
+
 ## When a story changes
 
 A highlight belongs to the [reading copy](reading-copies.html) you made it in, and
 Rill keeps that copy. When a story has a newer copy, your highlights show wherever
 the same words are still there. If some aren't, a line under the title says so and
-opens the copy you highlighted.
+opens the copy you highlighted. The Highlights page always shows the passage as you
+marked it.
 
 Archiving a feed keeps the stories you highlighted.
 

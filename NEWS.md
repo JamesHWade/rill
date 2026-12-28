@@ -2,6 +2,8 @@
 
 * Highlight passages in any story and write notes on them. Select some text and choose **Highlight** or **Add a note**, or press H. Choose a highlight to edit its note, copy it, or remove it, and **Undo** takes back anything you delete. Your highlights stay with the copy you read, so when a story changes, Rill says which ones the new text no longer has and shows you the old one (#231).
 
+* The new **Highlights** page in the Library lists every passage you marked, by story, with your notes. Choose one to open the story there. Search as you type, change or remove a highlight in place, and **Download** what's listed as a Markdown file (#231).
+
 * Rill's marks in a story are now a blue-green underline that matches its notes, and so is the passage that Ask Rill shows you. Yellow is only for your own highlights. The **Notes** button hides both kinds (#231).
 
 * Orientation has a new page. Each pick shows its whole passage on a marker, with Rill's note beside it, and a stream runs past them to your other unread topics. The page takes the full width and the unread list folds away until you choose **Browse all unread** or a view. There are new pages for when Rill is looking, when you've finished, when nothing stands out, and when an update fails (#118).

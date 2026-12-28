@@ -1083,12 +1083,25 @@ rill_server <- function(
       older = shiny::reactive(!is.null(older_copy()))
     )
 
+    # A story covers the page it was opened from. Anything else leaves the page.
+    hide_pages <- function(except = "") {
+      if (!identical(except, "newsletter")) {
+        newsletter_session$hide()
+      }
+      if (!identical(except, "highlights")) {
+        highlights_session$hide()
+      }
+    }
+
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")
       if (is.null(selected_id()) && newsletter_session$on_page()) {
         # A rating may have changed under My saved ratings.
         feedback_controller$edited()
         return(newsletter_session$ui())
+      }
+      if (is.null(selected_id()) && highlights_session$on_page()) {
+        return(highlights_session$ui())
       }
       if (is.null(selected_id())) {
         state <- orientation_session$state()
@@ -1432,7 +1445,10 @@ rill_server <- function(
         previous_id <- selected_id()
         previous_document_id <- selected_document_id()
         surface <- request$surface %||% "story_list"
-        if (!surface %in% c("story_list", "orientation", "newsletter")) {
+        if (
+          !surface %in%
+            c("story_list", "orientation", "newsletter", "highlights")
+        ) {
           surface <- "story_list"
         }
         opening_telemetry$begin(request$telemetry_id, surface)
@@ -1446,8 +1462,8 @@ rill_server <- function(
         position <- as.integer(request$position %||% NA_integer_)
         pinned_document_id <- NULL
         provenance <- NULL
-        # An issue keeps its stories after the Reader archives their feeds.
-        # There is no reading state to change once the Library drops one.
+        # An issue or a highlight keeps its story after the Reader archives the
+        # feed. There is no reading state to change once the Library drops it.
         outside_library <- FALSE
         if (identical(surface, "orientation")) {
           pinned_document_id <- request$document_id %||% NULL
@@ -1506,9 +1522,12 @@ rill_server <- function(
           position <- selection$position
           provenance <- selection$provenance
         }
-        if (identical(surface, "newsletter")) {
+        if (surface %in% c("newsletter", "highlights")) {
           selection <- attempt_reader_action(
             \() {
+              if (identical(surface, "highlights")) {
+                return(highlights_session$select(request$highlight_id))
+              }
               newsletter_selection(
                 store,
                 actor_id,
@@ -1551,17 +1570,17 @@ rill_server <- function(
         selected_id(entry_id)
         selected_document_id(pinned_document_id)
         selected_orientation_provenance(provenance)
-        selected_page(if (identical(surface, "newsletter")) surface)
+        selected_page(if (surface %in% c("newsletter", "highlights")) surface)
         older_copy(
-          if (
-            identical(surface, "newsletter") && !is.null(pinned_document_id)
-          ) {
-            "newsletter"
+          if (!is.null(pinned_document_id)) {
+            switch(
+              surface,
+              newsletter = "newsletter",
+              highlights = "highlight"
+            )
           }
         )
-        if (!identical(surface, "newsletter")) {
-          newsletter_session$hide()
-        }
+        hide_pages(except = surface)
         selected_position(position)
         if (!identical(surface, "orientation") && !outside_library) {
           telemetry_span(
@@ -1698,7 +1717,7 @@ rill_server <- function(
         }
         request_id <- request$request_id
         clear_selection(clear_retained = FALSE)
-        newsletter_session$hide()
+        hide_pages()
         orientation_requested(TRUE)
         library_state_tick(shiny::isolate(library_state_tick()) + 1L)
         session$onFlushed(
@@ -1727,6 +1746,7 @@ rill_server <- function(
         }
         request_id <- request$request_id
         clear_selection(clear_retained = FALSE)
+        hide_pages(except = "newsletter")
         newsletter_session$show(request$issue_id)
         session$onFlushed(
           function() {
@@ -1734,6 +1754,34 @@ rill_server <- function(
               "rill-reader-destination",
               list(
                 destination = "newsletter",
+                request_id = request_id,
+                ok = TRUE
+              )
+            )
+          },
+          once = TRUE
+        )
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$show_highlights,
+      {
+        request <- input$show_highlights
+        if (!is.list(request) || !store_scalar_string(request$request_id)) {
+          return()
+        }
+        request_id <- request$request_id
+        clear_selection(clear_retained = FALSE)
+        hide_pages(except = "highlights")
+        highlights_session$show()
+        session$onFlushed(
+          function() {
+            session$sendCustomMessage(
+              "rill-reader-destination",
+              list(
+                destination = "highlights",
                 request_id = request_id,
                 ok = TRUE
               )
@@ -1798,7 +1846,7 @@ rill_server <- function(
         selected_orientation_provenance(NULL)
         selected_page(NULL)
         older_copy(NULL)
-        newsletter_session$hide()
+        hide_pages()
         selected_id(document$entry_id)
         selected_document_id(document$document_id)
         selected_position(NA_integer_)
