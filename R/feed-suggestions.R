@@ -63,6 +63,24 @@ shared_hosts <- c(
   "ycombinator.com"
 )
 
+# What usually names a page after the "?". Anything else there is as likely to
+# say where the link was, so a sponsor's link would look new in every story.
+page_parameters <- c(
+  "article",
+  "article_id",
+  "articleid",
+  "id",
+  "item",
+  "nid",
+  "p",
+  "page_id",
+  "post",
+  "post_id",
+  "story",
+  "story_id",
+  "storyid"
+)
+
 site_host <- function(urls) {
   hosts <- sub("^https?://([^/?#]*).*$", "\\1", tolower(trimws(urls)))
   hosts[!grepl("^https?://", tolower(trimws(urls)))] <- NA_character_
@@ -70,6 +88,30 @@ site_host <- function(urls) {
   hosts <- sub("[.]$", "", sub("^www[.]", "", hosts))
   hosts[!grepl("^[a-z0-9-]+([.][a-z0-9-]+)+$", hosts)] <- NA_character_
   hosts
+}
+
+# The path of each link, and the page it goes to.
+link_pages <- function(urls) {
+  urls <- gsub("&(amp|#0*38);", "&", urls, ignore.case = TRUE)
+  urls <- sub("#.*$", "", urls)
+  path <- sub(
+    "^https?://[^/]*",
+    "",
+    sub("[?].*$", "", urls),
+    ignore.case = TRUE
+  )
+  path <- sub("/+$", "", path)
+  query <- character(length(urls))
+  asks <- grepl("?", urls, fixed = TRUE)
+  query[asks] <- vapply(
+    strsplit(sub("^[^?]*[?]", "", urls[asks]), "&", fixed = TRUE),
+    function(parts) {
+      named <- tolower(sub("=.*$", "", parts)) %in% page_parameters
+      paste(sort(unique(parts[named])), collapse = "&")
+    },
+    character(1)
+  )
+  data.frame(path = path, page = paste0(path, "?", query, recycle0 = TRUE))
 }
 
 # Whether each host is one of `sites`, or belongs to the same site as one.
@@ -176,11 +218,10 @@ store_opened_links <- function(store, reader_id, now = Sys.time()) {
 # pages, so a sponsor in every footer doesn't count.
 sites_to_follow <- function(links, followed = character(), limit = 5L) {
   links$host <- site_host(links$url)
-  links$page <- sub("^https?://[^/]*", "", sub("[?#].*$", "", links$url))
-  links$page <- sub("/+$", "", links$page)
+  links[c("path", "page")] <- link_pages(links$url)
   image <- "[.](avif|gif|jpe?g|png|svg|webp|mp[34]|pdf)$"
   links <- links[
-    !is.na(links$host) & !grepl(image, links$page, ignore.case = TRUE),
+    !is.na(links$host) & !grepl(image, links$path, ignore.case = TRUE),
     ,
     drop = FALSE
   ]

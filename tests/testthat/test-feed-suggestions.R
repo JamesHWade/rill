@@ -19,6 +19,34 @@ testthat::test_that("a link's site is its host without the parts that vary", {
   )
 })
 
+testthat::test_that("a page is known by its path and what names it", {
+  pages <- \(...) link_pages(c(...))$page
+  testthat::expect_length(
+    unique(pages(
+      "https://press.example/?p=123",
+      "https://press.example?utm_source=a&p=123#comments",
+      "HTTPS://press.example/?p=123&amp;from=b",
+      "https://press.example/?ref=c&#038;p=123"
+    )),
+    1L
+  )
+  testthat::expect_length(
+    unique(pages(
+      "https://press.example/",
+      "https://press.example/?p=123",
+      "https://press.example/?p=456",
+      "https://press.example/story.php?ID=456",
+      "https://press.example/story.php"
+    )),
+    5L
+  )
+  testthat::expect_identical(
+    link_pages("https://press.example/a.png?id=1")$path,
+    "/a.png"
+  )
+  testthat::expect_identical(nrow(link_pages(character())), 0L)
+})
+
 testthat::test_that("suggested sites are ones a Reader's stories keep linking to", {
   link <- function(story, ..., feed = "one") {
     data.frame(
@@ -37,7 +65,8 @@ testthat::test_that("suggested sites are ones a Reader's stories keep linking to
       "https://sponsor.example/offer?from=a",
       "https://once.example/1",
       "https://once.example/2",
-      "https://pictures.example/a.png",
+      "https://pictures.example/a.png?id=1",
+      "https://queried.example/?p=123&utm_source=a",
       "https://followed.example/a",
       "https://one.substack.com/p/a",
       "https://substack.com/a",
@@ -49,7 +78,8 @@ testthat::test_that("suggested sites are ones a Reader's stories keep linking to
       "https://www.often.example/second/",
       "https://widely.example/1",
       "https://sponsor.example/offer/?from=b",
-      "https://pictures.example/b.png",
+      "https://pictures.example/b.png?id=2",
+      "https://queried.example/?p=456&utm_source=b",
       "https://blog.followed.example/b",
       "https://one.substack.com/p/b",
       "https://substack.com/b",
@@ -62,7 +92,12 @@ testthat::test_that("suggested sites are ones a Reader's stories keep linking to
   sites <- sites_to_follow(links, c("followed.example", "substack.com", NA))
   testthat::expect_identical(
     sites$host,
-    c("widely.example", "often.example", "one.substack.com")
+    c(
+      "widely.example",
+      "often.example",
+      "one.substack.com",
+      "queried.example"
+    )
   )
   testthat::expect_identical(sites$titles[[2L]], c("Story a", "Story b"))
   testthat::expect_identical(nrow(sites_to_follow(links, limit = 1L)), 1L)

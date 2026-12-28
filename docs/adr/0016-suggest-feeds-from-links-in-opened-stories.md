@@ -11,6 +11,10 @@ those links go to at least two different pages. The second rule leaves out a
 sponsor or a sign-up page repeated in every footer. The row names the stories,
 so the Reader can judge the suggestion by who made it.
 
+Two links that differ only after the `?` are usually one page, since a sponsor's
+link often says which story it was in. The exceptions are parameters that name a
+page, such as WordPress's `p`, which Rill keeps in a short list.
+
 Rill reads the links from reading copies it already has. It doesn't contact a
 suggested site, load its icon, or send its address anywhere until the Reader
 presses **Add feed**, which looks for a Feed the way a typed address does.
