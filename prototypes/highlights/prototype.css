@@ -1,0 +1,82 @@
+/* PROTOTYPE. Yellow is yours, and blue-green is Rill's. */
+::highlight(rill-note) {
+  background-color: var(--bank);
+  text-decoration: underline 2px var(--water);
+}
+::highlight(rill-note-active) { background-color: var(--water); }
+::highlight(mine) { background-color: var(--mark); }
+::highlight(mine-active) { background-color: color-mix(in srgb, var(--amber) 45%, var(--mark)); color: var(--ink); }
+
+.story-note.is-mine { border-left-color: var(--amber); background: color-mix(in srgb, var(--mark-faint) 70%, transparent); }
+.notes-beside .story-note.is-mine { background: none; }
+.story-note.is-mine .story-note-label { color: var(--warning); }
+.story-note.is-mine .story-note-text { white-space: pre-wrap; }
+.story-note.is-mine svg { width: 14px; height: 14px; fill: currentcolor; }
+.my-note-actions { display: flex; gap: 14px; margin-top: 0.3rem; }
+.my-note-actions button, .hl-row-actions button {
+  padding: 0; border: 0; color: var(--muted); background: none; font-size: 0.8125rem;
+  text-decoration: underline; text-decoration-color: var(--link-underline); text-underline-offset: 3px;
+}
+.my-note-actions button:hover, .hl-row-actions button:hover { color: var(--green-deep); }
+@media (hover: hover) {
+  .story-note.is-mine:not(:hover, :focus-within, .show-actions) .my-note-actions { opacity: 0; }
+}
+.story-note.is-mine textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 5.5rem; padding: 8px 10px;
+  border: 1px solid var(--quote-border); border-radius: 6px; resize: vertical;
+  color: var(--ink); background: var(--paper); font: inherit;
+}
+.my-note-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.my-note-form button { min-height: 2.125rem; padding: 4px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: transparent; font-size: 0.875rem; }
+.my-note-form button.save { border-color: var(--green); color: var(--on-primary); background: var(--green); font-weight: 700; }
+.my-note-form small { color: var(--muted); font-size: 0.75rem; }
+.my-note-problem { margin: 8px 0 0 !important; color: var(--danger); font-size: 0.8125rem; }
+
+.passage-actions .short { display: none; }
+@media (max-width: 767px) {
+  .passage-actions .long { display: none; }
+  .passage-actions .short { display: inline; }
+  .passage-actions button { min-height: 2.75rem; }
+}
+.passage-actions button svg { width: 1em; height: 1em; fill: currentcolor; }
+.passage-actions .swatch { width: 14px; height: 14px; border-radius: 3px; background: #ffcf7a; }
+.passage-actions .gap { border-left-width: 1px; }
+
+.hl-notice {
+  position: absolute; z-index: 8; bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 16px; border-radius: 10px;
+  color: var(--notice-ink); background: var(--notice-background); box-shadow: var(--shadow); font-size: 0.9375rem; white-space: nowrap;
+}
+.hl-notice button { min-width: 44px; min-height: 40px; padding: 6px 8px; border: 0; color: var(--notice-action); background: transparent; font-weight: 700; }
+
+.copy-highlights { display: block; margin-top: 10px; font-size: 0.875rem; color: var(--reader-copy); }
+.copy-highlights button { padding: 0; border: 0; color: var(--green-deep); background: none; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The page that lists them. */
+.highlights { min-height: 100%; padding-bottom: 4rem; font-family: var(--ui-font); }
+.highlights > * { width: min(var(--measure), 100% - 2 * var(--gutter)); margin-inline: auto; }
+.highlights-head { padding: clamp(1.5rem, 5cqi, 2.75rem) 0 1.25rem; border-bottom: 1px solid var(--line); }
+.highlights-head h1 { margin: 0 0 0.35rem; font-family: var(--reading-font); font-size: clamp(1.75rem, 6cqi, 2.5rem); font-weight: 500; letter-spacing: -0.02em; }
+.highlights-head p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.highlights-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1rem; }
+.highlights-tools label { flex: 1 1 11rem; display: flex; align-items: center; gap: 8px; min-height: 2.5rem; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+.highlights-tools input { flex: 1; min-width: 0; border: 0; color: var(--ink); background: none; outline: none; font-size: 0.9375rem; }
+.highlights-tools > button { display: flex; align-items: center; gap: 8px; min-height: 2.5rem; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: transparent; font-size: 0.9375rem; }
+.highlights svg { width: 1em; height: 1em; fill: currentcolor; }
+.hl-story { padding: 1.75rem 0 0.5rem; }
+.hl-story + .hl-story { border-top: 1px solid var(--line); }
+.hl-story h2 { margin: 0; font-family: var(--reading-font); font-size: 1.3125rem; font-weight: 600; line-height: 1.3; }
+.hl-story h2 button { padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; }
+.hl-story > p { margin: 2px 0 1rem; color: var(--muted); font-size: 0.875rem; }
+.hl-row { position: relative; margin: 0 0 1.25rem; }
+.hl-row > button { display: block; padding: 0; border: 0; color: var(--reader-copy); background: none; font-family: var(--reading-font); font-size: 1.0625rem; line-height: 1.6; text-align: left; }
+.hl-row > button span { background: var(--mark); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 0; }
+.hl-row > button:hover span { background: color-mix(in srgb, var(--amber) 45%, var(--mark)); }
+.hl-row .hl-note { margin: 0.5rem 0 0; padding-left: 0.875rem; border-left: 3px solid var(--amber); font-size: 0.9375rem; line-height: 1.5; color: var(--reader-copy); }
+.hl-row-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 0.4rem; color: var(--muted); font-size: 0.8125rem; }
+.highlights-empty { padding: 4rem 0; text-align: center; color: var(--muted); }
+.highlights-empty img { width: 130px; height: auto; margin-bottom: 14px; }
+.highlights-empty h1 { margin: 0 0 8px; color: var(--ink); font-family: var(--reading-font); font-size: 1.625rem; font-weight: 500; }
+.highlights-empty p { max-width: 26rem; margin: 0 auto; line-height: 1.5; }
+.library-views > .feed-link:nth-of-type(2) { margin-bottom: 0; }
+.library-views > .feed-link:nth-of-type(3) { margin-bottom: 6px; }
