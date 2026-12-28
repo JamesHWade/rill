@@ -2996,7 +2996,7 @@
       "checksum": "b61973fd0d04b387f327f443969ebc9a"
     },
     "R/server.R": {
-      "checksum": "f3fb55d180b0942789289ac2e9dedb19"
+      "checksum": "d5508332aed6d4b63a7ac7fe99ecf74d"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3212,7 +3212,7 @@
       "checksum": "323cb4b3bc60b8f1b7a4f8df7cdfc346"
     },
     "R/server-newsletter.R": {
-      "checksum": "50c0d8e93919431441985c0c4fb33776"
+      "checksum": "188e19918b1bf682cbd15bdaaf3fcd1f"
     },
     "R/ui-newsletter.R": {
       "checksum": "a71296b16034c3d57daba5f5a9de169e"

@@ -133,7 +133,7 @@ rill_server <- function(
 
     # An error in an observer ends the session, so reading actions report
     # store failures instead. A story can leave the Library while its queue
-    # is on screen, for example after unsubscribing on another device.
+    # is on screen, for example after archiving on another device.
     attempt_reader_action <- function(action, failure) {
       tryCatch(action(), error = function(error) {
         if (inherits(error, "rill_entry_forbidden")) {
@@ -1422,8 +1422,8 @@ rill_server <- function(
         position <- as.integer(request$position %||% NA_integer_)
         pinned_document_id <- NULL
         provenance <- NULL
-        # An issue keeps stories from feeds the Reader has left. There is no
-        # reading state to change for those.
+        # An issue keeps its stories after the Reader archives their feeds.
+        # There is no reading state to change once the Library drops one.
         outside_library <- FALSE
         if (identical(surface, "orientation")) {
           pinned_document_id <- request$document_id %||% NULL

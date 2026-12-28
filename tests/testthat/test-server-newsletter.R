@@ -222,7 +222,41 @@ testthat::test_that("a link pins a copy only when it has to", {
   }
 })
 
-testthat::test_that("a link still opens after the Reader leaves the feed", {
+testthat::test_that("a kept story in an archived feed opens as usual", {
+  for (backend in c("memory", "postgres")) {
+    store <- newsletter_test_store(backend, count = 2L)
+    store_set_entry_flag(store, "reader-1", "story-1", "starred", TRUE)
+    ids <- c(kept = "story-1", dropped = "story-2")
+    copies <- lapply(ids, \(id) store_get_document(store, "reader-1", id))
+    issue <- newsletter_test_issue()
+    issue$sources <- unname(Map(
+      \(id, copy) list(id = id, entry_id = id, document_id = copy$document_id),
+      ids,
+      copies
+    ))
+    store_save_newsletter_issue(store, issue)
+    feed_id <- store_get_entry(store, "reader-1", "story-1")$feed_id
+    store_unsubscribe_feed(store, "reader-1", feed_id)
+    opens <- function(which) {
+      newsletter_selection(
+        store,
+        "reader-1",
+        ids[[which]],
+        copies[[which]]$document_id
+      )
+    }
+
+    testthat::expect_null(opens("kept")$pinned)
+    testthat::expect_identical(opens("kept")$outside_library, FALSE)
+    testthat::expect_identical(
+      opens("dropped")$pinned,
+      copies$dropped$document_id
+    )
+    testthat::expect_identical(opens("dropped")$outside_library, TRUE)
+  }
+})
+
+testthat::test_that("a link still opens after the Reader archives the feed", {
   config <- newsletter_server_config()
   store <- newsletter_test_store(count = 1L)
   set_newsletter_enabled(store, "reader-1", FALSE, config)
