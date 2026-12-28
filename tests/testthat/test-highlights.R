@@ -125,6 +125,23 @@ testthat::test_that("joined notes keep everything, however long that is", {
   testthat::expect_identical(again$highlight$note, sub("b", "", shorter))
 })
 
+testthat::test_that("a note keeps what another device wrote since", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "a")
+  change <- function(note, was) {
+    changed <- highlight_set_note(store, "reader-1", "a", note, was = was)
+    changed$highlight$note
+  }
+
+  testthat::expect_identical(change("One", list()), "One")
+  testthat::expect_identical(change("Two", list()), "One\n\nTwo")
+  testthat::expect_identical(change("1", "One"), "1\n\nTwo")
+  testthat::expect_identical(change("Uno", "One"), "1\n\nTwo\n\nUno")
+  testthat::expect_identical(change("", "One"), "1\n\nTwo\n\nUno")
+  testthat::expect_identical(change("", c("One", "Uno")), "1\n\nTwo")
+  testthat::expect_null(change("", "1\n\nTwo"))
+})
+
 testthat::test_that("saving again after another device joined it adds nothing", {
   store <- highlight_test_store()
   mark_test_passage(store, "captain waved", id = "a", note = "One")

@@ -24,7 +24,8 @@ the Document before it saves anything, so the browser can't record words the
 source doesn't have.
 
 Two Highlights can't overlap. Marking across an earlier one makes a longer one
-that keeps both notes. Each Highlight has one Note.
+that keeps both notes. Each Highlight has one Note. If two devices change it at
+once, the Note keeps both versions.
 
 A Highlight and its Note are the Reader's words about a source. They aren't Source
 Evidence, Reader Memory, User Engagement or a Reading Artifact, and nothing

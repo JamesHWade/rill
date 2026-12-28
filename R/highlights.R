@@ -299,18 +299,26 @@ highlight_notes <- function(notes, note, was = NULL) {
   highlight_note(paste(notes[nzchar(notes)], collapse = "\n\n"), longest = Inf)
 }
 
-# Write, change, or delete the note on a highlight. NULL or blank deletes it.
+# Write, change, or delete the note on a highlight. NULL or blank deletes it. With
+# `was`, as in `highlight_save()`, only those words are changed or deleted, so
+# what another device has written since stays.
 highlight_set_note <- function(
   store,
   reader_id,
   highlight_id,
   note,
-  now = Sys.time()
+  now = Sys.time(),
+  was = NULL
 ) {
   highlight_change(store, reader_id, function(store) {
     before <- highlight_get(store, reader_id, highlight_id)
     highlight <- before
-    highlight$note <- highlight_note(note, highlight_note_longest(before$note))
+    note <- highlight_note(note, highlight_note_longest(c(before$note, was)))
+    if (!is.null(was)) {
+      was <- unlist(lapply(was, highlight_note, longest = Inf))
+      note <- highlight_notes(before$note, note, was)
+    }
+    highlight$note <- note
     if (identical(highlight$note, before$note)) {
       return(list(highlight = before, undo = NULL))
     }
