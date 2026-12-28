@@ -95,6 +95,45 @@ testthat::test_that("an open note goes to the highlight that took its own in", {
   )
 })
 
+testthat::test_that("saving again after another device joined it adds nothing", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "a", note = "One")
+  mark_test_passage(store, "minded, and the captain", id = "b", note = "Two")
+
+  mark_test_passage(store, "captain waved", id = "a", note = "One")
+
+  highlight <- store_list_highlights(store, "reader-1")
+  testthat::expect_length(highlight, 1L)
+  testthat::expect_identical(highlight[[1L]]$highlight_id, "b")
+  testthat::expect_identical(highlight[[1L]]$note, "One\n\nTwo")
+})
+
+testthat::test_that("a change isn't undone when there's something newer", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "a", note = "One")
+  joined <- mark_test_passage(store, "minded, and the captain", id = "b")
+  highlight_set_note(store, "reader-1", "b", "One, and more.")
+  deleted <- highlight_set_note(store, "reader-1", "b", NULL)
+  highlight_set_note(store, "reader-1", "b", "Something new.")
+  removed <- highlight_remove(store, "reader-1", "b")
+  highlight_undo(store, "reader-1", removed$undo)
+
+  # This one is undone already.
+  testthat::expect_identical(
+    highlight_undo(store, "reader-1", removed$undo),
+    list()
+  )
+  highlight_set_note(store, "reader-1", "b", "Newer.")
+  before <- store_list_highlights(store, "reader-1")
+  for (change in list(joined, deleted, removed)) {
+    testthat::expect_error(
+      highlight_undo(store, "reader-1", change$undo),
+      class = "rill_highlight_changed"
+    )
+  }
+  testthat::expect_identical(store_list_highlights(store, "reader-1"), before)
+})
+
 testthat::test_that("highlighting inside a highlight changes nothing", {
   store <- highlight_test_store()
   mark_test_passage(store, "Nobody minded", id = "a")

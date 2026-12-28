@@ -178,7 +178,7 @@ highlight_save <- function(
     # changed the note by then.
     saved <- Find(\(one) identical(one$highlight_id, highlight_id), existing)
     if (!is.null(saved)) {
-      notes <- highlight_notes(saved$note, note, c(was, note))
+      notes <- highlight_notes(saved$note, note, was)
       if (!identical(notes, saved$note)) {
         saved$note <- notes
         saved$updated_at <- now
@@ -238,17 +238,18 @@ highlight_save <- function(
     list(
       highlight = highlight,
       undo = if (length(joined)) {
-        list(remove = highlight_id, restore = joined)
+        list(remove = highlight_id, restore = joined, left = highlight)
       }
     )
   })
 }
 
 # One note from those on joined highlights and the new one, which goes last. If a
-# note has the words in `was` as a part of its own, the new one replaces them.
+# note has the words in `was` as a part of its own, the new one replaces them. If
+# one has the new words already, there's nothing to add.
 highlight_notes <- function(notes, note, was = NULL) {
   apart <- \(text) paste0("\n\n", text, "\n\n")
-  for (words in was) {
+  for (words in c(was, note)) {
     at <- which(grepl(apart(words), apart(notes), fixed = TRUE))
     if (length(at)) {
       notes[[at[[1L]]]] <- sub(
@@ -284,7 +285,9 @@ highlight_set_note <- function(
     store_change_highlights(store, reader_id, save = list(highlight))
     list(
       highlight = highlight,
-      undo = if (is.null(highlight$note)) list(restore = list(before))
+      undo = if (is.null(highlight$note)) {
+        list(restore = list(before), left = highlight)
+      }
     )
   })
 }
@@ -297,8 +300,31 @@ highlight_remove <- function(store, reader_id, highlight_id) {
   })
 }
 
+# `left` is what the change left behind. If that isn't what's there now, someone
+# has changed it since, and taking the change back would lose what they wrote.
 highlight_undo <- function(store, reader_id, undo) {
   highlight_change(store, reader_id, function(store) {
+    ids <- vapply(undo$restore, `[[`, "", "highlight_id")
+    found <- lapply(unique(c(undo$left$highlight_id, ids)), function(id) {
+      store_list_highlights(store, reader_id, highlight_id = id)
+    })
+    found <- unlist(found, recursive = FALSE)
+    said <- function(highlights) {
+      lapply(highlights, \(one) {
+        list(one$highlight_id, one$passage, one$note)
+      })
+    }
+    # The answer to an earlier try may not have reached the Reader.
+    if (identical(said(found), said(undo$restore))) {
+      return(list())
+    }
+    left <- if (!is.null(undo$left)) list(undo$left)
+    if (!identical(said(found), said(left))) {
+      cli::cli_abort(
+        "That highlight has changed since.",
+        class = "rill_highlight_changed"
+      )
+    }
     store_change_highlights(
       store,
       reader_id,
