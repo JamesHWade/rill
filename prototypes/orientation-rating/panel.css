@@ -1,0 +1,36 @@
+/* PROTOTYPE for rating an Orientation. Not production code. */
+.how { container-type: inline-size; width: 100%; max-width: 40rem; margin: 0 auto 2.25rem; text-align: left; text-wrap: initial; }
+.stream-mouth > .how { margin: 0 0 2.75rem; }
+.how-rows { display: grid; gap: .625rem; }
+.how-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1.25rem; }
+.how-row > span { color: var(--ink); font-size: 1.0625rem; font-weight: 700; }
+.how-pick { position: relative; display: grid; flex: none; grid-template-columns: repeat(var(--n, 3), 4.75rem); border-radius: 999px; background: var(--bank); }
+.how-pick::before { position: absolute; inset: 0 auto 0 0; width: calc(100% / var(--n, 3)); border-radius: 999px; background: var(--water); content: ""; opacity: 0; translate: calc(var(--at, 0) * 100%) 0; transition: translate 380ms var(--drift), opacity 200ms; }
+.how-pick[data-at]::before { opacity: 1; }
+.how-pick button { position: relative; min-height: 2.75rem; border: 0; border-radius: 999px; color: var(--green-deep); background: transparent; font: inherit; font-size: .9375rem; font-weight: 700; }
+.how-pick button:hover { box-shadow: inset 0 0 0 1.5px var(--current); }
+.how-pick button[aria-pressed="true"] { color: var(--stone-ink); }
+.how-pick button:focus-visible, .how-miss button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.how-pick button::after { position: absolute; inset: 0; border-radius: 999px; content: ""; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .how-pick button.just::after { animation: how-ring 620ms ease-out; } .how-in { animation: how-in 320ms var(--drift); } }
+@keyframes how-ring { from { box-shadow: 0 0 0 0 var(--current); opacity: .8; } to { box-shadow: 0 0 0 .75rem var(--water); opacity: 0; } }
+@keyframes how-in { from { opacity: 0; translate: 0 -6px; } }
+.how-miss { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: 0 0 .5rem; color: var(--muted); font-size: .9375rem; }
+.how-miss > span { flex-basis: 100%; }
+.how-miss button { max-width: 100%; min-height: 2.5rem; overflow: hidden; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: transparent; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.how-miss button:hover { border-color: var(--green); }
+.how-miss button[aria-pressed="true"] { border-color: var(--stone); background: var(--stone); text-decoration: line-through; text-decoration-color: var(--amber); text-decoration-thickness: 2px; }
+.how-words { position: relative; display: flex; align-items: flex-end; margin-top: .875rem; border: 1px solid var(--quote-border); border-radius: 12px; background: var(--paper); }
+.how-words:focus-within { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+.how-words textarea { flex: 1; min-width: 0; field-sizing: content; min-height: 3rem; max-height: 12rem; padding: .7rem .25rem .7rem 1rem; resize: none; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 1rem; line-height: 1.5; }
+.how-words textarea::placeholder { color: var(--muted); opacity: 1; }
+.how-words button { flex: none; min-height: 2.25rem; margin: .375rem; padding: 0 1rem; border: 0; border-radius: 8px; color: var(--on-primary); background: var(--green); font: inherit; font-size: .9375rem; font-weight: 700; }
+.how p.how-said { margin: 1rem 0 0; padding-left: 1rem; border-left: 3px solid var(--water); color: var(--ink); font-size: 1.0625rem; line-height: 1.5; }
+.how p.how-foot { margin: .625rem 0 0; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.how p.how-foot.is-wrong { color: var(--danger); font-size: .9375rem; font-weight: 700; }
+.how button.how-link { min-height: 1.5rem; margin-left: .75ch; padding: 0; border: 0; color: var(--green-deep); background: none; font: inherit; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+@container (max-width: 30rem) { .how-row { flex-direction: column; align-items: stretch; } .how-pick { grid-template-columns: repeat(var(--n, 3), 1fr); } .how-row + .how-row { margin-top: .375rem; } }
+.how-again { max-width: 40rem; margin: -0.75rem auto 2.25rem; color: var(--muted); text-align: center; }
+.how-again .btn { margin-top: .625rem; }
+.how-told { margin: .75rem 0 0; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+.how-told button { padding: 0; border: 0; color: var(--ink); background: none; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--link-underline); text-underline-offset: 3px; }
