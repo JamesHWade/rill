@@ -2819,7 +2819,7 @@
       "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
     },
     "R/reader-feedback-eval.R": {
-      "checksum": "d3dc64101630031bf36ff83e921d2d38"
+      "checksum": "583fed0c3681ecdf5cb2bbd3f38b6662"
     },
     "R/queue-preview.R": {
       "checksum": "5f4c81960cedbc993c162dd25de049ad"
@@ -2980,6 +2980,9 @@
     "R/orientation-maintenance.R": {
       "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
     },
+    "R/orientation-verdicts.R": {
+      "checksum": "fc86521b2a03db33e7908a753d6dd131"
+    },
     "R/orientation.R": {
       "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
     },
@@ -3011,7 +3014,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "a9bfabc8d7de8bd72a549d264d94bb78"
+      "checksum": "f5271eb4a4a7cacb4950dd21d22bd3c5"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"

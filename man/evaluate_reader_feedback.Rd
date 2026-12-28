@@ -24,7 +24,7 @@ agreement with the Reader; it does not invoke a judge.}
 \value{
 \code{reader_feedback_samples()} returns a data frame, one row per rated
 output. \code{evaluate_reader_feedback()} returns a vitals Task and requires at
-least one rated output.
+least one output rated for helpfulness.
 }
 \description{
 Review explicit human ratings of the exact outputs retained by Rill. These
@@ -40,9 +40,17 @@ rating, reasons, and comment, so it can be used for independent judging.
 \code{target} is the human helpfulness label, not a reference answer. Missing
 historical provenance stays missing. An empty list produces zero rows.
 
+A Reader judges an Orientation's stories and its notes separately, so there
+is no single helpfulness label for it. Its \code{human_rating} is \code{NA}. The columns
+\code{stories} and \code{notes} hold the answers (\code{"yes"}, \code{"some"}, or \code{"no"}, or \code{NA}
+if the Reader didn't say), \code{missed} lists the documents of the picks they
+crossed out, and \code{comment} holds what they wrote.
+
 \code{evaluate_reader_feedback()} requires the optional vitals package. It returns
 a solved, scored, and measured \link[vitals:Task]{vitals::Task}. Human helpfulness scores are
 numeric: 1 for helpful and 0 for not helpful. They are not correctness scores.
+It leaves out Orientations judged on their stories and notes, and says how
+many. Use the columns of \code{reader_feedback_samples()} for those.
 With \code{judgments}, scores instead measure agreement with the human rating;
 unmatched samples receive \code{NA}. Metrics include coverage and denominators.
 A changed result cannot be scored using the original human rating.
