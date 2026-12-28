@@ -712,6 +712,7 @@
       }
     }
     activeModal = null;
+    window.rillSetLinkPreviewReadingPaused?.(false);
     window.clearTimeout(copyTimer);
     const opener = modalReturnFocus;
     modalReturnFocus = null;
@@ -747,12 +748,13 @@
     const fallback = dialog.querySelector(".link-preview-dialog-fallback");
 
     if (cachedModal) {
+      if (!dialog.open) dialog.showModal();
+      window.rillSetLinkPreviewReadingPaused?.(true);
       renderModalResult(target, {
         ...cachedModal,
         original_url: target.href,
         fragment: extractFragment(target.href)
       });
-      if (!dialog.open) dialog.showModal();
       dialog
         .querySelector(".link-preview-dialog-scroll")
         ?.focus({ preventScroll: true });
@@ -773,6 +775,7 @@
     dialog.querySelector(".link-preview-dialog-scroll").scrollTop = 0;
 
     if (!dialog.open) dialog.showModal();
+    window.rillSetLinkPreviewReadingPaused?.(true);
     dialog
       .querySelector(".link-preview-dialog-scroll")
       ?.focus({ preventScroll: true });

@@ -77,6 +77,7 @@
   let readingTelemetryPaused = false;
   let compactReadingTelemetryPaused = false;
   let askRillReadingTelemetryPaused = false;
+  let linkPreviewReadingTelemetryPaused = false;
   let milestones = new Set();
   let fileResetRegistered = false;
   let chatSubmissionRegistered = false;
@@ -1009,9 +1010,15 @@
 
   function syncReadingTelemetryPaused() {
     setReadingTelemetryPaused(
-      compactReadingTelemetryPaused || askRillReadingTelemetryPaused
+      compactReadingTelemetryPaused || askRillReadingTelemetryPaused ||
+        linkPreviewReadingTelemetryPaused
     );
   }
+
+  window.rillSetLinkPreviewReadingPaused = function (paused) {
+    linkPreviewReadingTelemetryPaused = Boolean(paused);
+    syncReadingTelemetryPaused();
+  };
 
   function readingTelemetryActive() {
     return Boolean(

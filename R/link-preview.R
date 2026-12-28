@@ -1294,7 +1294,7 @@ link_preview_fetch_external <- function(
         list(
           status_code = cached_page$status_code %||% 200L,
           headers = list(),
-          content_type = cached_page$content_type %||% "text/html",
+          content_type = "text/html; charset=utf-8",
           content = charToRaw(enc2utf8(cached_page$html)),
           truncated = FALSE,
           too_large = FALSE,
@@ -1338,18 +1338,14 @@ link_preview_fetch_external <- function(
 
 # Async worker & Shiny session controller -------------------------------------
 
-link_preview_fetch_async <- function(
+link_preview_launch_worker <- function(
   url,
   mode,
-  config,
-  cached_page = NULL
+  settings,
+  cached_page,
+  package_path
 ) {
-  package_path <- getNamespaceInfo(asNamespace("rill"), "path")
-  settings <- config[intersect(
-    names(config),
-    c("defuddle_backend", "defuddle_base_url", "defuddle_api_key")
-  )]
-  process <- callr::r_bg(
+  callr::r_bg(
     function(url, mode, settings, cached_page, package_path) {
       if (file.exists(file.path(package_path, "R", "link-preview.R"))) {
         pkgload::load_all(
@@ -1373,6 +1369,26 @@ link_preview_fetch_async <- function(
     supervise = TRUE,
     user_profile = FALSE
   )
+}
+
+link_preview_fetch_async <- function(
+  url,
+  mode,
+  config,
+  cached_page = NULL
+) {
+  package_path <- getNamespaceInfo(asNamespace("rill"), "path")
+  settings <- config[intersect(
+    names(config),
+    c("defuddle_backend", "defuddle_base_url", "defuddle_api_key")
+  )]
+  process <- link_preview_launch_worker(
+    url,
+    mode,
+    settings,
+    cached_page,
+    package_path
+  )
   started_at <- Sys.time()
   timeout <- if (identical(mode, "card")) 7 else 18
   list(
@@ -1381,10 +1397,11 @@ link_preview_fetch_async <- function(
     timeout = timeout,
     poll = function() {
       if (!process$is_alive()) {
-        return(tryCatch(
+        result <- tryCatch(
           process$get_result(),
-          error = \(error) NULL
-        ))
+          error = \(error) list(payload = NULL, cached_page = NULL)
+        )
+        return(result %||% list(payload = NULL, cached_page = NULL))
       }
       elapsed <- as.numeric(difftime(Sys.time(), started_at, units = "secs"))
       if (elapsed >= timeout) {

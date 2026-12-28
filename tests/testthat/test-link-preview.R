@@ -412,6 +412,74 @@ testthat::test_that("modal extraction sanitizes markup, isolates IDs, and handle
   testthat::expect_match(denied$payload$note, "requires opening", fixed = TRUE)
 })
 
+testthat::test_that("reused cached HTML preserves non-UTF-8 characters as UTF-8", {
+  win1252_html <- iconv(
+    paste0(
+      "<html><head><title>Caf\u00e9 Notes</title></head><body><article><p>",
+      paste(
+        rep("Freshly brewed Caf\u00e9 prose for readers.", 8L),
+        collapse = " "
+      ),
+      "</p></article></body></html>"
+    ),
+    from = "UTF-8",
+    to = "windows-1252",
+    toRaw = TRUE
+  )[[1L]]
+
+  testthat::local_mocked_bindings(
+    link_preview_fetch_raw = function(url, mode = "card") {
+      list(
+        status_code = 200L,
+        headers = list(),
+        content_type = "text/html; charset=windows-1252",
+        content = win1252_html,
+        truncated = FALSE,
+        too_large = FALSE,
+        url = url
+      )
+    },
+    link_preview_defuddle_html = function(...) NULL
+  )
+
+  card <- link_preview_fetch_external(
+    "https://cafe.example/post",
+    mode = "card"
+  )
+  testthat::expect_identical(card$payload$title, "Caf\u00e9 Notes")
+  testthat::expect_false(is.null(card$cached_page))
+
+  modal <- link_preview_fetch_external(
+    "https://cafe.example/post",
+    mode = "modal",
+    cached_page = card$cached_page
+  )
+  testthat::expect_identical(modal$payload$title, "Caf\u00e9 Notes")
+  testthat::expect_match(modal$payload$html, "Caf\u00e9 prose", fixed = TRUE)
+  testthat::expect_no_match(modal$payload$html, "Caf\u00c3", fixed = TRUE)
+})
+
+testthat::test_that("exited preview workers that throw return a terminal failure result", {
+  testthat::local_mocked_bindings(
+    link_preview_launch_worker = function(...) {
+      list(
+        is_alive = function() FALSE,
+        get_result = function() stop("worker crashed"),
+        kill = function() invisible(NULL)
+      )
+    }
+  )
+
+  job <- link_preview_fetch_async(
+    "https://docs.example/post",
+    mode = "card",
+    config = list(defuddle_backend = "local")
+  )
+  result <- job$poll()
+  testthat::expect_type(result, "list")
+  testthat::expect_null(result$payload)
+})
+
 testthat::test_that("link preview server enforces authorization, caches results, and serves Library links locally", {
   config <- rill_config()
   config$demo_mode <- TRUE

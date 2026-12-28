@@ -299,6 +299,8 @@ const winListeners = new Map();
 const shinyInputs = [];
 const shinyHandlers = {};
 const selectedEntries = [];
+const telemetryPauses = [];
+let fragmentScrollWasOpen = null;
 let selectionCollapsed = true;
 
 const documentStub = {
@@ -340,7 +342,8 @@ const windowStub = {
     addCustomMessageHandler: (name, fn) => (shinyHandlers[name] = fn)
   },
   rillUiAudit: () => ({ connectionState: "connected" }),
-  rillSelectEntry: (...args) => selectedEntries.push(args)
+  rillSelectEntry: (...args) => selectedEntries.push(args),
+  rillSetLinkPreviewReadingPaused: paused => telemetryPauses.push(Boolean(paused))
 };
 
 function flushTimers() {
@@ -457,7 +460,7 @@ shinyHandlers["rill-link-preview"]({
   assert.equal(selPrevented, false, "Active text selection must not open modal");
   selectionCollapsed = true;
 
-  // 6. Plain left-click opens the reading modal and fetches modal HTML
+  // 6. Plain left-click opens the reading modal, pauses parent reading telemetry, and fetches modal HTML
   let plainPrevented = false;
   documentStub.dispatch("click", {
     target: extSpan,
@@ -466,6 +469,7 @@ shinyHandlers["rill-link-preview"]({
   });
   assert.equal(plainPrevented, true);
   assert.equal(dialog.open, true);
+  assert.deepEqual(telemetryPauses, [true], "Opening preview modal pauses parent reading clock");
   assert.equal(dlgScroll.focused, true, "Scroll region takes focus so Space/Arrows scroll immediately");
   const modalReq = shinyInputs[shinyInputs.length - 1];
   assert.equal(modalReq.value.mode, "modal");
@@ -490,11 +494,33 @@ shinyHandlers["rill-link-preview"]({
   assert.equal(body.hidden, false);
   assert.equal(body.innerHTML, "<p>Rendered clean reading view.</p>");
 
-  // 7. Closing modal clears body (stopping embeds) and returns focus to clicked link
+  // 7. Closing modal clears body (stopping embeds), resumes reading clock, and returns focus
   assert.equal(api.closeModal(), true);
   assert.equal(dialog.open, false);
   assert.equal(body.innerHTML, "");
   assert.equal(extLink.focused, true);
+  assert.deepEqual(telemetryPauses, [true, false], "Closing preview modal resumes parent reading clock");
+
+  // 8. Reopening a cached modal opens the dialog before scrolling to its fragment
+  const sec2 = new NodeStub("h2", { id: "preview-content-sec2", text: "Section 2" }, body);
+  sec2.scrollIntoView = function () {
+    fragmentScrollWasOpen = dialog.open;
+  };
+  const origQuerySelector = dialog.querySelector.bind(dialog);
+  dialog.querySelector = function (sel) {
+    if (sel === "#preview-content-sec2") return sec2;
+    return origQuerySelector(sel);
+  };
+  documentStub.dispatch("click", {
+    target: extLink,
+    button: 0,
+    preventDefault: () => {}
+  });
+  assert.equal(dialog.open, true);
+  assert.equal(fragmentScrollWasOpen, true, "Cached modal opens before scrolling to fragment");
+  assert.deepEqual(telemetryPauses, [true, false, true]);
+  assert.equal(api.closeModal(), true);
+  assert.deepEqual(telemetryPauses, [true, false, true, false]);
 })().catch(err => {
   console.error(err);
   process.exit(1);

@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "9cac67b4e0acb9f4e9bf9ac039469ec3"
+      "checksum": "2d033de372db324532e9ad671573a76a"
     },
     "inst/local/rill": {
       "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
@@ -3332,10 +3332,10 @@
       "checksum": "e60e36cc6e223193dcab42b90b325430"
     },
     "R/link-preview.R": {
-      "checksum": "23e2bd3905277a17539918c479502cc3"
+      "checksum": "65eff6fdb189a1dd37a2f98ae0aec7f8"
     },
     "inst/app/www/link-preview.js": {
-      "checksum": "375cdfa8261e66ee97bbb6ba056d19ba"
+      "checksum": "7fadae74f3144df42b8c06f44c68d8bc"
     }
   },
   "users": null
