@@ -818,6 +818,11 @@ ask_rill_server <- function(
         document_for(latest)
       }
     },
-    partial = \(run_id) panel$partials[[run_id]]
+    partial = \(run_id) panel$partials[[run_id]],
+    # Read each time, for a choice made in another session.
+    destination = function() {
+      destination_changes()
+      destination_state()
+    }
   )
 }

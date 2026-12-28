@@ -27,11 +27,18 @@ testthat::test_that("the longest highlight still goes with a question", {
   store <- highlight_test_store()
   passage <- strrep("\u6f22", 2000L)
   document <- save_highlight_test_copy(store, passage)
-  mark_test_passage(store, passage, note = strrep("\u5b57", 5000L))
-  testthat::expect_length(
-    question_highlights(store, "reader-1", document),
-    1L
-  )
+  mark_test_passage(store, passage, id = "long", note = strrep("\u5b57", 5000L))
+  sent <- \() question_highlights(store, "reader-1", document)
+  testthat::expect_length(sent(), 1L)
+
+  # Joined ones are longer still. Their beginnings go.
+  document <- save_highlight_test_copy(store, strrep(passage, 2L))
+  mark_test_passage(store, strrep(passage, 2L), id = "longer", note = "More.")
+  highlight_set_note(store, "reader-1", "longer", strrep("\u5b57", 5000L))
+  mark_test_passage(store, passage, id = "again", note = passage)
+  testthat::expect_length(sent(), 1L)
+  testthat::expect_identical(nchar(sent()[[1L]]$passage), 2001L)
+  testthat::expect_identical(nchar(sent()[[1L]]$sent_note), 5001L)
 })
 
 testthat::test_that("the newsletter sees what was marked since the last issue", {

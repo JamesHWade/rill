@@ -1083,7 +1083,7 @@ rill_server <- function(
       older = shiny::reactive(!is.null(older_copy())),
       uses = function() {
         highlight_uses_text(
-          question_destination_state(store, actor_id, config),
+          ask_rill_session$destination(),
           newsletter_session$destination()
         )
       }

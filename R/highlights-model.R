@@ -4,7 +4,8 @@
 
 # The highlights in the open copy, as they are now. Asking again after a failure
 # sends no more of them than the first try did. There's room for the longest
-# passage and note in any script.
+# passage and note in any script. Ones that were joined can be longer, and only
+# their beginnings go.
 question_highlights <- function(store, reader_id, document, pinned = NULL) {
   highlights <- highlights_in_copy(
     store_list_highlights(store, reader_id, entry_id = document$entry_id),
@@ -16,6 +17,12 @@ question_highlights <- function(store, reader_id, document, pinned = NULL) {
       highlights
     )
   }
+  highlights <- lapply(
+    highlights,
+    shorten_highlight,
+    passage = passage_question_max_characters(),
+    note = highlight_note_max_characters()
+  )
   recent_highlights(highlights, max_bytes = 32000L)
 }
 
@@ -30,13 +37,18 @@ newsletter_highlights <- function(store, reader_id, since) {
   highlights <- lapply(highlights, function(highlight) {
     title <- entries$title[match(highlight$entry_id, entries$entry_id)]
     highlight$story <- substr(newsletter_label(title, "Untitled"), 1L, 200L)
-    highlight$passage <- highlight_opening(highlight$passage, 300L)
-    if (!is.null(highlight$note)) {
-      highlight$sent_note <- highlight_opening(highlight$note, 500L)
-    }
-    highlight
+    shorten_highlight(highlight, passage = 300L, note = 500L)
   })
   recent_highlights(highlights, max_bytes = 12000L)
+}
+
+# `sent_note` is as much of the note as goes to a model.
+shorten_highlight <- function(highlight, passage, note) {
+  highlight$passage <- highlight_opening(highlight$passage, passage)
+  if (!is.null(highlight$note)) {
+    highlight$sent_note <- highlight_opening(highlight$note, note)
+  }
+  highlight
 }
 
 highlight_opening <- function(text, limit) {
