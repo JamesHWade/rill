@@ -35,7 +35,10 @@ async function audit(page) {
 
 async function showHighlights(page) {
   if (await page.evaluate(() => matchMedia('(max-width: 767px)').matches)) {
-    await page.locator('[data-rill-nav="library"]').click();
+    // A story covers the tab bar.
+    if (await page.locator('#reader-document').isVisible()) {
+      await page.evaluate(() => window.rillOpenLibrary());
+    } else await page.locator('[data-rill-nav="library"]').click();
   }
   await page.locator('[data-rill-page="highlights"]').click();
   await page.locator('#rill-highlights').waitFor();
@@ -273,6 +276,35 @@ async function check(width) {
   await empty.getByRole('heading', {name: 'Nothing highlighted yet'}).waitFor();
   await empty.shot('page-empty');
   await audit(empty);
+
+  // A note that's being written in a story keeps its box here, and there again.
+  const box = empty.locator('.my-note-editor');
+  await empty.evaluate(() => window.rillQueueView('all'));
+  await empty.locator('.story-card', {hasText: 'other logbook'}).click();
+  await empty.locator('#story-highlights').waitFor({state: 'attached'});
+  await quiet(empty);
+  await empty.evaluate(() => {
+    const walker = document.createTreeWalker(
+      document.getElementById('reader-document'), NodeFilter.SHOW_TEXT);
+    while (!walker.nextNode().data.includes('On crossing 3 she'));
+    const at = walker.currentNode.data.indexOf('On crossing 3 she');
+    getSelection().setBaseAndExtent(walker.currentNode, at, walker.currentNode, at + 17);
+  });
+  await empty.locator('#passage-actions').getByRole('button', {name: 'Add a note'}).click();
+  await empty.keyboard.type('Not yet.');
+  await showHighlights(empty);
+  await empty.locator('.unsaved-note .my-note-editor').waitFor();
+  assert.equal(await box.locator('textarea').inputValue(), 'Not yet.');
+  await empty.shot('page-unsaved-only');
+  await audit(empty);
+  await empty.evaluate(() => window.rillQueueView('all'));
+  await empty.locator('.story-card', {hasText: 'other logbook'}).click();
+  await empty.locator('#reader-document .my-note-editor').waitFor();
+  await showHighlights(empty);
+  await box.getByRole('button', {name: 'Save'}).click();
+  await empty.locator('.highlight-row').getByText('Not yet.', {exact: true}).waitFor();
+  await empty.getByText('1 passage from 1 story', {exact: true}).waitFor();
+  assert.equal(await box.count(), 0);
   await empty.context().close();
   console.log(`${width}: ok`);
 }
