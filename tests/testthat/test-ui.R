@@ -282,6 +282,18 @@ testthat::test_that("populated story output remains a scroll container", {
   testthat::expect_match(styles, "display: block !important", fixed = TRUE)
 })
 
+testthat::test_that("scrollbars are slim and take each theme's colors", {
+  styles <- readLines(rill_package_file("app", "www", "styles.css"))
+
+  testthat::expect_in("  scrollbar-width: thin;", styles)
+  testthat::expect_in(
+    "  scrollbar-color: var(--scrollbar) transparent;",
+    styles
+  )
+  testthat::expect_length(grep("^  --scrollbar: ", styles), 2L)
+  testthat::expect_length(grep("^  --scrollbar-active: ", styles), 2L)
+})
+
 testthat::test_that("the reading queue offers story sort dimensions", {
   html <- htmltools::renderTags(story_sidebar_ui())$html
 
