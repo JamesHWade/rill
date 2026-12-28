@@ -35,7 +35,7 @@ newsletter_due_at <- function(
     rested <- latest[[1L]]$written_at + 3 * 86400
     newsletter_edition(rested, timezone, weeks = 1L)
   } else {
-    .POSIXct(0, tz = "UTC")
+    .POSIXct(0, tz = timezone)
   }
   if (due > now) {
     return(due)
@@ -49,7 +49,8 @@ newsletter_due_at <- function(
     return(newsletter_edition(now, timezone, weeks = 1L))
   }
   last <- failed[[1L]]
-  as.POSIXct(last$terminal_at %||% last$requested_at, tz = "UTC") + 6 * 3600
+  ended_at <- as.POSIXct(last$terminal_at %||% last$requested_at, tz = "UTC")
+  .POSIXct(as.numeric(ended_at) + 6 * 3600, tz = timezone)
 }
 
 newsletter_signed_out <- function(run) {
@@ -211,8 +212,9 @@ start_due_newsletter <- function(
           return(list(status = "unopened"))
         }
         # A computer that was asleep on Sunday morning first collects the
-        # stories.
-        if (!store_checked_feeds_since(store, due_at)) {
+        # stories, even if the issue was due weeks ago.
+        since <- max(due_at, newsletter_edition(now, timezone))
+        if (!store_checked_feeds_since(store, since)) {
           return(list(status = "waiting"))
         }
       }

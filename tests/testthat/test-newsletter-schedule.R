@@ -143,6 +143,39 @@ testthat::test_that("an issue is written while nobody has Rill open", {
   testthat::expect_identical(agents$log$steps, c("pick", "write", "edit"))
 })
 
+testthat::test_that("an overdue issue also waits for Sunday's stories", {
+  store <- newsletter_test_store()
+  config <- newsletter_test_config(always_on = TRUE)
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  local_newsletter_agents(newsletter_test_agents())
+  now <- Sys.time()
+  store_save_newsletter_issue(
+    store,
+    newsletter_test_issue(written_at = now - 30 * 86400)
+  )
+  start <- function(returning) {
+    start_due_newsletter(
+      store,
+      "reader-1",
+      "schedule",
+      config,
+      returning = returning,
+      now = now
+    )
+  }
+
+  # It was due weeks ago, and Rill last checked the feeds on Saturday.
+  sunday <- newsletter_edition(now, newsletter_timezone(config))
+  add_test_feed_check(store, sunday - 3600)
+  testthat::expect_identical(start(FALSE)$status, "waiting")
+  testthat::expect_identical(start(TRUE)$status, "waiting")
+
+  add_test_feed_check(store, now)
+  control <- start(FALSE)
+  testthat::expect_identical(control$status, "running")
+  testthat::expect_null(await_orientation(control)$error)
+})
+
 testthat::test_that("nothing is sent for a newsletter that is off", {
   store <- newsletter_test_store()
   config <- newsletter_test_config(always_on = TRUE)
