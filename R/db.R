@@ -181,6 +181,7 @@ rill_store <- function(config) {
     memory$reader_feedback <- list()
     memory$highlights <- list()
     memory$passage_links <- list()
+    memory$reading_questions <- list()
     memory$orientations <- list()
     memory$data_destination_settings <- list()
     created_at <- utc_now()

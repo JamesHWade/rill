@@ -329,6 +329,62 @@ class Develop extends Modal {
   }
 }
 
+// Keep the question out of URLs and opening requests. The reader decides
+// what to paste and whether to replace the active question.
+async function copyQuestion(base, value) {
+  if (!base) throw Error("Set your Rill address first.");
+  const question = value.trim();
+  if (!question || question.length > 400) throw Error("Choose a question of up to 400 characters.");
+  try {
+    await navigator.clipboard.writeText(question);
+  } catch {
+    throw Error("Clipboard unavailable. Copy the question and paste it in Highlights.");
+  }
+  new Notice("Question copied.");
+  window.open(base + "#question", "_blank", "noopener,noreferrer");
+}
+
+class AskAboutIdea extends Modal {
+  constructor(plugin, thought) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.thought = thought;
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.addClass("rill-compose");
+    this.setTitle("Follow a question");
+    el.createEl("blockquote", { text: this.thought });
+    const field = el.createEl("textarea", {
+      attr: {
+        maxlength: 400,
+        rows: 3,
+        "aria-label": "Question to follow",
+      },
+    });
+    if (this.thought.endsWith("?") && this.thought.length <= 400) field.value = this.thought;
+    const actions = el.createDiv({ cls: "rill-controls" });
+    const open = control(
+      actions,
+      "Copy and open Rill",
+      async () => {
+        await copyQuestion(this.plugin.base, field.value);
+        this.close();
+      },
+      true,
+    );
+    control(actions, "Cancel", () => this.close());
+    field.oninput = () => {
+      open.disabled = !field.value?.trim();
+    };
+    field.oninput();
+    field.focus();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
 class RillView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
@@ -382,6 +438,7 @@ class RillView extends ItemView {
         href: item.link,
         cls: "external-link",
       });
+      control(card, "Follow a question…", () => new AskAboutIdea(this.plugin, item.thought).open());
     }
   }
 }
@@ -476,6 +533,17 @@ class RillPassages extends Plugin {
         if (!leaf) return;
         await leaf.setViewState({ type: VIEW, active: true });
         await ws.revealLeaf(leaf);
+      },
+    });
+    this.addCommand({
+      id: "follow-question",
+      name: "Copy selected question and open Rill",
+      editorCallback: async (editor) => {
+        try {
+          await copyQuestion(this.base, editor.getSelection());
+        } catch (error) {
+          new Notice(error.message);
+        }
       },
     });
     this.registerObsidianProtocolHandler("rill-passage", (params) => {

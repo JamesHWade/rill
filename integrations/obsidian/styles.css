@@ -46,6 +46,17 @@
   text-underline-offset: 0.2em;
   font-size: var(--font-ui-small);
 }
+.rill-source button {
+  border: 1px solid var(--background-modifier-border-hover);
+  background: var(--background-secondary);
+  display: block;
+  margin-top: 0.6rem;
+  max-width: 100%;
+  height: auto;
+  padding: 0.4rem 0.6rem;
+  white-space: normal;
+  font-size: var(--font-ui-small);
+}
 .rill-citation {
   color: var(--text-accent);
   text-decoration: underline;

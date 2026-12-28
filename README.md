@@ -33,6 +33,9 @@ and Orientation say when they go beyond its text.
 - [Link to a passage](docs/deployment/local.md#cite-a-passage) in an exact
   reading copy. The optional [Rill Passages plugin](integrations/obsidian/)
   lets you develop it in Obsidian and jump back to your paragraph.
+- Follow one reading question from Highlights. Rill finds related stories in
+  your Library. You can also let the question guide Orientation or the
+  newsletter. Each has its own sharing choice.
 - Ask Rill answers questions about the open story, or a passage you select in
   it, and links its answers to the exact words they rest on.
 - Orientation, when turned on, picks up to three unread stories and shows the

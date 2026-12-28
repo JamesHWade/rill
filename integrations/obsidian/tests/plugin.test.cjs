@@ -4,21 +4,31 @@ const fs = require("node:fs");
 const Plugin = class {};
 const types = {
   Plugin,
+  Notice: class {},
   PluginSettingTab: Plugin,
   Modal: Plugin,
   ItemView: Plugin,
   FuzzySuggestModal: Plugin,
 };
 const source = fs.readFileSync(require.resolve("../main.js"), "utf8");
+const clipboard = {};
+const launches = [];
 const api = new Function(
+  "navigator",
+  "window",
   "require",
   "module",
   source +
-    "\nreturn {readerBase,parseRequest,related,insertion,append,paragraph,citations,previewContext,RillPassages}",
-)((name) => {
-  assert.equal(name, "obsidian");
-  return types;
-}, {});
+    "\nreturn {readerBase,parseRequest,related,insertion,append,paragraph,citations,previewContext,copyQuestion,RillPassages}",
+)(
+  { clipboard },
+  { open: (...args) => launches.push(args) },
+  (name) => {
+    assert.equal(name, "obsidian");
+    return types;
+  },
+  {},
+);
 const base = "https://reader.example.org/";
 const id = "a".repeat(64);
 const input = {
@@ -151,4 +161,78 @@ test("wrapped paragraphs and standalone block IDs keep their citations", async (
   assert.deepEqual(api.citations(link + "\n\nUnrelated thought. " + anchor, base), []);
   draft.text = "A short thought. " + link + "\n\n" + anchor;
   assert.equal(await p.find(id), draft);
+});
+test("only a reviewed selection can reach the clipboard and no private words enter the URL", async () => {
+  const copied = [];
+  clipboard.writeText = async (value) => copied.push(value);
+  await assert.rejects(api.copyQuestion("", "Where?"), /address/);
+  await assert.rejects(api.copyQuestion(base, "   "), /400/);
+  await assert.rejects(api.copyQuestion(base, "A".repeat(401)), /400/);
+  await api.copyQuestion(base, "  Which [[ledger]] had the missing page?  ");
+  assert.deepEqual(copied, ["Which [[ledger]] had the missing page?"]);
+  assert.deepEqual(launches, [[base + "#question", "_blank", "noopener,noreferrer"]]);
+  clipboard.writeText = async () => {
+    throw Error("Denied");
+  };
+  await assert.rejects(api.copyQuestion(base, "Private?"), /Clipboard unavailable/);
+  assert.equal(launches.length, 1);
+});
+
+test("opening the sidebar and composing a question never shares the paragraph", async () => {
+  const { p, draft, app } = fixture();
+  draft.extension = "md";
+  draft.text = value;
+  app.workspace = { getActiveFile: () => draft };
+  app.vault.cachedRead = async (file) => file.text;
+  const commands = {};
+  let makeView;
+  Object.assign(p, {
+    loadData: async () => ({ base }),
+    addSettingTab() {},
+    registerView: (_, make) => (makeView = make),
+    registerObsidianProtocolHandler() {},
+    addCommand: (command) => (commands[command.id] = command),
+  });
+  const copied = [];
+  clipboard.writeText = async (text) => copied.push(text);
+  launches.length = 0;
+  await p.onload();
+  const ui = {};
+  const node = () => ({
+    empty() {},
+    addClass() {},
+    focus() {},
+    createDiv: node,
+    createEl(tag, options) {
+      return (ui[options.text || tag] = node());
+    },
+  });
+  // Stand in for the app's modal lifecycle, keeping the real view and controls.
+  Plugin.prototype.open = function () {
+    this.setTitle = () => {};
+    this.contentEl = node();
+    this.close = () => this.onClose();
+    this.onOpen();
+  };
+  try {
+    const view = Object.assign(makeView({}), { app, contentEl: node() });
+    await view.render();
+    await ui["Follow a question…"].onclick();
+    assert.ok(ui["A useful contradiction."]);
+    assert.deepEqual(launches, []);
+    assert.deepEqual(copied, []);
+    assert.equal(ui["Copy and open Rill"].disabled, true);
+    ui.textarea.value = "Who else checked the record?";
+    ui.textarea.oninput();
+    await ui["Copy and open Rill"].onclick();
+    await commands["follow-question"].editorCallback({ getSelection: () => "What happened next?" });
+    assert.deepEqual(copied, ["Who else checked the record?", "What happened next?"]);
+    assert.deepEqual(
+      launches.map((args) => args[0]),
+      [base + "#question", base + "#question"],
+    );
+    assert.equal(draft.text, value);
+  } finally {
+    delete Plugin.prototype.open;
+  }
 });

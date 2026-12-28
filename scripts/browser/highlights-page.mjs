@@ -338,8 +338,75 @@ async function check(width) {
   console.log(`${width}: ok`);
 }
 
+async function sharing() {
+  const page = await visit(1440, '-consent&newsletter=issues#question');
+  const panel = page.locator('.reading-question');
+  const text = panel.locator('textarea');
+  const share = panel.locator('[name="newsletter"]');
+  const save = panel.locator('.question-save');
+  await text.fill('What did the captain record?');
+  await share.waitFor();
+  assert.equal(await share.isChecked(), false);
+  await share.check();
+  await save.click();
+  await panel.getByText('Edit or stop following').click();
+  assert.equal(await share.isChecked(), true);
+  await text.fill('What was missing from the ledger?');
+  assert.equal(await share.isChecked(), false, 'new words need a fresh choice');
+  await save.click();
+  await panel.getByRole('heading', {name: 'What was missing from the ledger?'}).waitFor();
+  await panel.getByText('Edit or stop following').click();
+  assert.equal(await share.isChecked(), false);
+  await page.context().close();
+  console.log('sharing stays with the original question: ok');
+}
+
+async function question(width) {
+  const page = await visit(width,'-question&highlighted=yes#question',width===320?'dark':'light');
+  const panel = page.locator('.reading-question');
+  const text = panel.locator('textarea');
+  await text.waitFor();
+  assert.equal(page.url().includes('#question'), false);
+  assert.equal(await panel.locator('input[type=checkbox]').count(),0,'demo stays local');
+  assert.equal(await text.getAttribute('placeholder'), 'Paste your question');
+  assert.equal(await panel.locator('summary').count(), 1);
+  await page.shot('paste-question');
+  await audit(page);
+  const words='Who owns the ferry ledger?';
+  await text.fill(words);
+  await panel.locator('.question-save').click();
+  await panel.getByRole('heading',{name:words}).waitFor();
+  await panel.locator('.question-hit').first().waitFor();
+  assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.shot('question');
+  await audit(page);
+  const match = panel.locator('.question-hit').first();
+  const title = await match.locator('strong').innerText();
+  const entry = await match.getAttribute('data-entry-id');
+  const top = await clickFrom(page, match);
+  const story = page.locator('#reader-document');
+  await story.waitFor();
+  assert.equal(await story.getAttribute('data-entry-id'), entry);
+  assert.equal(await story.getAttribute('data-selection-surface'), 'highlights');
+  await page.waitForURL(/#story=/);
+  await page.goBack();
+  await panel.getByRole('heading',{name:words}).waitFor();
+  await page.waitForFunction(title =>
+    document.activeElement.matches('.question-hit') &&
+    document.activeElement.querySelector('strong').innerText === title, title);
+  assert.ok(Math.abs(await scrolled(page) - top) < 2);
+  await panel.getByText('Edit or stop following').click();
+  await panel.getByRole('button',{name:'Stop following'}).click();
+  await panel.getByText('Follow a question').waitFor();
+  await page.context().close();
+  console.log('reading question at '+width+': ok');
+}
 try {
-  for (const width of only || [390, 1440, 320]) await check(width);
+  await sharing();
+  for (const width of only || [320, 1440]) await question(width);
+  if (!process.env.QUESTIONS_ONLY) {
+    for (const width of only || [390, 1440, 320]) await check(width);
+  }
   assert.deepEqual(errors, []);
   console.log('highlights-page: ok');
 } finally {

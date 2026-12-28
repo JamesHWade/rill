@@ -43,6 +43,7 @@ highlights_page_ui <- function(kind, reader, query = "") {
           )
         )
       ),
+      shiny::uiOutput("reading_question"),
       unsaved,
       shiny::uiOutput("highlights_list")
     ),
@@ -65,6 +66,7 @@ highlights_page_ui <- function(kind, reader, query = "") {
     id = "rill-highlights",
     class = "highlights",
     content,
+    if (kind == "none") shiny::uiOutput("reading_question"),
     if (kind != "some") unsaved
   )
 }

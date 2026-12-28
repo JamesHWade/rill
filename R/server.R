@@ -1090,6 +1090,14 @@ rill_server <- function(
       }
     )
 
+    reading_question_server(
+      input,
+      output,
+      store,
+      actor_id,
+      config,
+      highlights_session$on_page
+    )
     # A story covers the page it was opened from. Anything else leaves the page.
     hide_pages <- function(except = "") {
       if (!identical(except, "newsletter")) {
@@ -1530,7 +1538,11 @@ rill_server <- function(
           position <- selection$position
           provenance <- selection$provenance
         }
-        if (surface %in% c("newsletter", "highlights")) {
+        # Question matches open the current Library entry. Only citations
+        # need a lookup to identify the entry and possibly pin an older copy.
+        citation <- identical(surface, "highlights") &&
+          (!is.null(request$passage_id) || !is.null(request$highlight_id))
+        if (identical(surface, "newsletter") || citation) {
           selection <- attempt_reader_action(
             \() {
               if (identical(surface, "highlights")) {

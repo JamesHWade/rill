@@ -645,8 +645,8 @@
   function returnToPagePlace(page) {
     const place = pagePlace;
     if (!place || page.id !== place.page) return false;
-    // The list of highlights comes a moment after its page.
-    const list = page.querySelector("#highlights_list");
+    // The question and the list of highlights render independently.
+    const list = page.querySelector(place.questionEntry ? "#reading_question" : "#highlights_list");
     if (list && !list.firstElementChild) {
       place.waiting = true;
       return true;
@@ -657,10 +657,14 @@
     const pane = document.querySelector(".reader-scroll");
     if (pane) pane.scrollTop = place.top;
     const links = Array.from(page.querySelectorAll(pageLinks));
-    const link = place.highlight
-      ? links.find(({ dataset, className }) =>
-        dataset.highlightId === place.highlight && className === place.kind)
-      : links[place.link];
+    let link = links[place.link];
+    if (place.highlight) {
+      link = links.find(({ dataset, className }) =>
+        dataset.highlightId === place.highlight && className === place.kind);
+    } else if (place.questionEntry) {
+      link = links.find(({ dataset, className }) =>
+        dataset.entryId === place.questionEntry && className === place.kind);
+    }
     link?.focus({ preventScroll: true });
     return Boolean(link);
   }
@@ -1509,8 +1513,9 @@
         event.ctrlKey || event.shiftKey || event.altKey))) return;
     event.preventDefault();
     const { entryId, documentId = null, highlightId = null } = link.dataset;
+    const surface = link.closest("#rill-highlights") ? "highlights" : "newsletter";
     const open = () => {
-      window.rillSelectEntry(entryId, null, highlightId ? "highlights" : "newsletter", {
+      window.rillSelectEntry(entryId, null, surface, {
         document_id: documentId, highlight_id: highlightId
       });
     };
@@ -1521,6 +1526,7 @@
       top: document.querySelector(".reader-scroll")?.scrollTop || 0,
       link: Array.from(document.querySelectorAll(pageLinks)).indexOf(link),
       highlight: highlightId,
+      questionEntry: link.matches(".question-hit") ? entryId : null,
       kind: link.className
     };
   });

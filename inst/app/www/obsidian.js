@@ -1,6 +1,55 @@
 // The vault does all matching and writing. This browser can remember a
 // return link, but never receives a note title, path, block ID or contents.
 (function () {
+  // The link to the editor never carries the question. The reader pastes
+  // only the selected words and reviews each destination before saving.
+  document.addEventListener("rill:ready", () => {
+    if (location.hash !== "#question") return;
+    history.replaceState(null,"",location.pathname + location.search);
+    window.rillShowHighlights();
+    const until = performance.now() + 10000;
+    function show() {
+      const field = document.querySelector(".question-editor textarea");
+      if (!field) {
+        if (performance.now() < until) requestAnimationFrame(show);
+        return;
+      }
+      field.closest(".reading-question").open = true;
+      const editor = field.closest("details.question-editor");
+      if (editor) editor.open = true;
+      if (!field.value) field.placeholder = "Paste your question";
+      field.select();
+      field.focus();
+      field.scrollIntoView({block:"center"});
+    }
+    requestAnimationFrame(show);
+  });
+
+  // Permission for the saved question doesn't carry over to new words.
+  document.addEventListener("input", event => {
+    if (!event.target.matches?.(".question-editor textarea")) return;
+    const field = event.target;
+    if (!field.form.dataset.version || field.dataset.edited || field.value === field.defaultValue) return;
+    field.dataset.edited = "yes";
+    for (const input of field.form.querySelectorAll('input[type="checkbox"]')) input.checked = false;
+  });
+
+  document.addEventListener("submit", event => {
+    const form = event.target;
+    if (!form.matches(".question-editor form")) return;
+    event.preventDefault();
+    const clear = event.submitter?.value === "clear";
+    const data = new FormData(form);
+    if (!clear && !data.get("question").trim()) {
+      form.querySelector("textarea").focus();
+      return;
+    }
+    window.Shiny.setInputValue("reading_question_change", {
+      version: form.dataset.version, clear,
+      ...(!clear ? Object.fromEntries(data) : {})
+    }, {priority:"event"});
+  });
+
   const key = (id) => "rill-return:" + id;
   const pending = (id) => "rill-handoff:" + id;
   const token = /^[a-f0-9]{64}$/;
