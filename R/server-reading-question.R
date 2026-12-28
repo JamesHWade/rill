@@ -33,7 +33,7 @@ reading_question_ui <- function(current, matches, orientation, newsletter) {
           tag$button(
             type = "button",
             class = "question-hit",
-            "data-story" = hit$id,
+            "data-entry-id" = hit$id,
             if (hit$new) tag$small("New since you asked"),
             tag$strong(hit$title),
             if (length(hit$excerpt)) tag$span(search_marks_ui(hit$excerpt))

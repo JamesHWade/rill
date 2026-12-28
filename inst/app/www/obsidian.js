@@ -50,11 +50,6 @@
     }, {priority:"event"});
   });
 
-  document.addEventListener("click", event => {
-    const button = event.target.closest?.(".question-hit");
-    if (button) window.rillSelectEntry(button.dataset.story, null);
-  });
-
   const key = (id) => "rill-return:" + id;
   const pending = (id) => "rill-handoff:" + id;
   const token = /^[a-f0-9]{64}$/;

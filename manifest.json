@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "acd97838a5bbae397bd4b1f12ee784d9"
+      "checksum": "cf4af72123d8dc3a1bd4996c96152970"
     },
     "inst/local/rill": {
       "checksum": "4b9b9b1ae1b2da4d8f073f92d6a2f6fc"
@@ -2996,7 +2996,7 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "83beab9a8e50a08295bb056e715bc05a"
+      "checksum": "e54c12fd0b12c26b1d4450378df58fdb"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3308,13 +3308,13 @@
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
     },
     "inst/app/www/obsidian.js": {
-      "checksum": "c849187ec03ecce62bbe07d355e56750"
+      "checksum": "a3081ba1f3b8e4234127596072261010"
     },
     "R/reading-questions.R": {
       "checksum": "3a08c626fb5fffd95afe18edae8ba611"
     },
     "R/server-reading-question.R": {
-      "checksum": "588e4851b13dd4bd03470836e37b8ddd"
+      "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "inst/sql/030_reading_questions.sql": {
       "checksum": "e60e36cc6e223193dcab42b90b325430"
