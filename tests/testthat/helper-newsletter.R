@@ -63,8 +63,14 @@ replace_newsletter_test_copy <- function(store, index) {
   older
 }
 
-newsletter_test_config <- function(demo_mode = FALSE, ...) {
-  orientation_destination_test_config(demo_mode = demo_mode, ...)
+newsletter_test_config <- function(
+  demo_mode = FALSE,
+  always_on = FALSE,
+  ...
+) {
+  config <- orientation_destination_test_config(demo_mode = demo_mode, ...)
+  config$always_on <- always_on
+  config
 }
 
 newsletter_test_issue <- function(
@@ -305,6 +311,56 @@ expect_newsletter_rating_contract <- function(store) {
   testthat::expect_null(rated())
 }
 
+# A check of the feeds that ended then.
+add_test_feed_check <- function(store, completed_at = Sys.time()) {
+  run_id <- rill_id("feed-check", completed_at)
+  text <- \(time) format(time, tz = "UTC", usetz = TRUE)
+  store_start_feed_poll_run(store, run_id, text(completed_at - 60), 1L, 5L)
+  store_finish_feed_poll_run(
+    store,
+    run_id,
+    status = "succeeded",
+    succeeded_count = 1L,
+    failed_count = 0L,
+    completed_at = text(completed_at)
+  )
+}
+
+expect_newsletter_schedule_contract <- function(store) {
+  now <- as.POSIXct("2026-12-27 12:00:00", tz = "UTC")
+  readers <- \() store_list_newsletter_readers(store)
+  testthat::expect_length(readers(), 0L)
+  config <- newsletter_test_config()
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  testthat::expect_identical(readers(), "reader-1")
+  set_newsletter_enabled(store, "reader-1", FALSE, config)
+  testthat::expect_length(readers(), 0L)
+
+  checked <- \(since) store_checked_feeds_since(store, since)
+  testthat::expect_identical(checked(now), FALSE)
+  add_test_feed_check(store, now + 60)
+  testthat::expect_identical(checked(now), TRUE)
+  testthat::expect_identical(checked(now + 61), FALSE)
+
+  failed <- function(since) {
+    runs <- store_list_newsletter_failures(store, "reader-1", since)
+    vapply(runs, `[[`, "", "terminal_reason")
+  }
+  testthat::expect_length(failed(.POSIXct(0)), 0L)
+  before <- Sys.time() - 60
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  for (reply in c("none of them", "0")) {
+    agents <- newsletter_test_agents(reply)
+    await_orientation(write_test_newsletter(store, agents, config = config))
+  }
+  testthat::expect_length(failed(before), 2L)
+  testthat::expect_length(failed(Sys.time() + 60), 0L)
+  testthat::expect_length(
+    store_list_newsletter_failures(store, "reader-2", before),
+    0L
+  )
+}
+
 expect_newsletter_run_contract <- function(store) {
   agents <- newsletter_test_agents()
   control <- write_test_newsletter(store, agents)
@@ -365,13 +421,14 @@ newsletter_test_state <- function(
 }
 
 # Run the app for a Reader with a week of stories and a fake writer.
-newsletter_server_config <- function() {
+newsletter_server_config <- function(always_on = FALSE) {
   config <- rill_config()
   config$demo_mode <- FALSE
   config$orientation_enabled <- FALSE
   config$refresh_on_start <- FALSE
   config$agent_policy_url <- "https://provider.example/privacy"
   config$actor_id <- "reader-1"
+  config$always_on <- always_on
   config
 }
 

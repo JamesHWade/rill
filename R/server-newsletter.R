@@ -43,48 +43,8 @@ newsletter_server <- function(
     )
   }
 
-  write <- function() {
-    control <- tryCatch(
-      write_newsletter_async(
-        store,
-        actor_id,
-        worker_id = session_id,
-        destination_check = \() {
-          newsletter_destination_state(store, actor_id, config)
-        },
-        model = config$orientation_model,
-        base_url = config$agent_base_url %||% "",
-        run_records = config$run_records
-      ),
-      error = \(error) error
-    )
-    if (inherits(control, "error")) {
-      telemetry_log(
-        "warn",
-        "newsletter.start_failed",
-        list("error.type" = class(control)[[1L]])
-      )
-      return(control)
-    }
-    if (identical(control$status, "running")) {
-      span <- telemetry_start("newsletter.write")
-      finish_trace <- telemetry_finalizer(span)
-      promises::then(control$promise, function(ended) {
-        failed <- !is.null(ended$error)
-        finish_trace(
-          if (failed) "error" else "ok",
-          list(
-            "newsletter.outcome" = ended$run$status,
-            "newsletter.reason" = ended$run$terminal_reason
-          )
-        )
-        NULL
-      })
-      follow(control$live)
-    }
-    bump()
-    control
-  }
+  # A Reader who has only just come back gets the issue that was waiting.
+  returning <- TRUE
 
   # Write now if the Reader asked or an edition is due.
   check <- function(asked = FALSE) {
@@ -95,22 +55,32 @@ newsletter_server <- function(
     if (!is.null(live)) {
       return(invisible(follow(live)))
     }
-    ready <- tryCatch(
-      identical(
-        newsletter_destination_state(store, actor_id, config)$status,
-        "on"
-      ) &&
-        (asked || Sys.time() >= newsletter_due_at(store, actor_id, timezone())),
-      error = \(error) FALSE
-    )
-    if (ready) {
-      started <- write()
-      if (asked && inherits(started, "error")) {
-        shiny::showNotification(
-          "Rill couldn't start the newsletter. Try again.",
-          type = "error"
-        )
-      }
+    started <- if (asked) {
+      start_newsletter(store, actor_id, session_id, config)
+    } else {
+      start_due_newsletter(
+        store,
+        actor_id,
+        session_id,
+        config,
+        newsletter_timezone(config, timezone()),
+        returning
+      )
+    }
+    if (!started$status %in% c("error", "waiting")) {
+      returning <<- FALSE
+    }
+    if (identical(started$status, "running")) {
+      follow(started$live)
+    }
+    if (started$status %in% c("running", "busy", "quiet")) {
+      bump()
+    }
+    if (asked && identical(started$status, "error")) {
+      shiny::showNotification(
+        "Rill couldn't start the newsletter. Try again.",
+        type = "error"
+      )
     }
     invisible(NULL)
   }
@@ -291,7 +261,11 @@ newsletter_server <- function(
         next_at = if (
           identical(state$destination$status, "on") && length(state$issues)
         ) {
-          newsletter_due_at(store, actor_id, timezone())
+          newsletter_due_at(
+            store,
+            actor_id,
+            newsletter_timezone(config, timezone())
+          )
         },
         reconsidering = reconsidering(),
         # Read each time, since rating an issue doesn't draw the page again.

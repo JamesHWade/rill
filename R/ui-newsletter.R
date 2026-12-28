@@ -32,7 +32,8 @@ newsletter_ui <- function(
         issue,
         timezone,
         next_at,
-        if (!is.null(rating)) newsletter_rating_ui(issue, rating, consent)
+        if (!is.null(rating)) newsletter_rating_ui(issue, rating, consent),
+        always_on = consent$always_on
       ),
       newsletter_archive_ui(state$issues, issue$issue_id, timezone)
     )
@@ -65,7 +66,8 @@ newsletter_issue_ui <- function(
   issue,
   timezone,
   next_at = NULL,
-  rating = NULL
+  rating = NULL,
+  always_on = FALSE
 ) {
   writer <- newsletter_styles()[[issue$style]]
   shiny::tags$article(
@@ -91,7 +93,7 @@ newsletter_issue_ui <- function(
     shiny::tags$footer(
       class = "newsletter-foot",
       newsletter_sources_ui(issue),
-      newsletter_colophon_ui(issue, writer, timezone, next_at)
+      newsletter_colophon_ui(issue, writer, timezone, next_at, always_on)
     )
   )
 }
@@ -177,7 +179,13 @@ newsletter_sources_ui <- function(issue) {
   )
 }
 
-newsletter_colophon_ui <- function(issue, writer, timezone, next_at = NULL) {
+newsletter_colophon_ui <- function(
+  issue,
+  writer,
+  timezone,
+  next_at = NULL,
+  always_on = FALSE
+) {
   if (is.null(issue$model)) {
     return(NULL)
   }
@@ -207,6 +215,7 @@ newsletter_colophon_ui <- function(issue, writer, timezone, next_at = NULL) {
       shiny::tags$p(paste0(
         "The next issue is due ",
         newsletter_day(next_at, timezone),
+        if (isTRUE(always_on)) ", whether or not Rill is open",
         "."
       ))
     }
@@ -401,7 +410,12 @@ newsletter_invitation_ui <- function(consent) {
           paste(utils::head(writers, -1L), collapse = ", "),
           " or ",
           utils::tail(writers, 1L),
-          ". A week without good stories gets no letter."
+          ". A week without good stories gets no letter.",
+          if (isTRUE(consent$always_on)) {
+            paste(
+              " Rill writes early on Sunday, whether or not you have it open."
+            )
+          }
         )
       ),
       if (is.null(consent$missing)) {

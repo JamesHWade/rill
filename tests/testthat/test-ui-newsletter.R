@@ -57,9 +57,33 @@ testthat::test_that("an issue says who wrote it and who didn't", {
     fixed = TRUE
   )
   testthat::expect_match(html, "Matt Levine had nothing to do with it")
-  testthat::expect_match(html, "The next issue is due Sunday, March 10, 2024")
+  testthat::expect_match(html, "The next issue is due Sunday, March 10, 2024.")
   testthat::expect_match(html, 'data-issue-id="issue-0"', fixed = TRUE)
   testthat::expect_match(html, "Tyler Cowen", fixed = TRUE)
+})
+
+testthat::test_that("the page says when Rill writes without being open", {
+  page <- function(status, always_on, issue = NULL) {
+    state <- newsletter_test_state(status, issue = issue)
+    state$destination$always_on <- always_on
+    render_newsletter(
+      state,
+      next_at = as.POSIXct("2024-03-10 10:00:00", tz = "UTC")
+    )
+  }
+  issue <- newsletter_test_issue()
+  promise <- "whether or not"
+
+  testthat::expect_match(
+    page("on", TRUE, issue),
+    "due Sunday, March 10, 2024, whether or not Rill is open."
+  )
+  testthat::expect_match(
+    page("unconfirmed", TRUE),
+    "writes early on Sunday, whether or not you have it open."
+  )
+  testthat::expect_no_match(page("on", FALSE, issue), promise)
+  testthat::expect_no_match(page("unconfirmed", FALSE), promise)
 })
 
 testthat::test_that("the invitation says what is sent, and to whom", {

@@ -2936,7 +2936,7 @@
       "checksum": "4bd21d77d3199d37d1ba07ada1dc63e8"
     },
     "R/app.R": {
-      "checksum": "b178b9e924802eed8fc95d23eab242b6"
+      "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
     },
     "R/article-preparation.R": {
       "checksum": "23fbf2e22e5fc75da460e47aa344e4d6"
@@ -2945,7 +2945,7 @@
       "checksum": "5c80cb46876bc2170eae4dc5da72ac7e"
     },
     "R/config.R": {
-      "checksum": "20a879e9ed0c65d6a14898051c1ca514"
+      "checksum": "8fecf2687010d4706fd7076e717a74ea"
     },
     "R/db.R": {
       "checksum": "5a62ae4da291fbad5caf6393e7815abb"
@@ -3209,7 +3209,7 @@
       "checksum": "cda206a778810c0016cdeedb3515399d"
     },
     "R/newsletter.R": {
-      "checksum": "3e167c2a9b476cf12b1bc23c01dcf12e"
+      "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"
     },
     "R/orientation-notes.R": {
       "checksum": "0a655abb1a7e1d8ab3e3f3d05451a1e3"
@@ -3218,10 +3218,10 @@
       "checksum": "d6fdcd78486f68a84106551f4c79931f"
     },
     "R/server-newsletter.R": {
-      "checksum": "527f71a28bed8759ac9a5fd6e63a537e"
+      "checksum": "1bee0c69080b7d5b31a1d6aa81646e88"
     },
     "R/ui-newsletter.R": {
-      "checksum": "1417cd6d56fd19dd806585cc861bfea3"
+      "checksum": "e46d28fdefd1eba4d8e3733c8093bbf5"
     },
     "R/ui-orientation-reading.R": {
       "checksum": "67ed845909161aa04b02bf3e112a1df4"
@@ -3267,6 +3267,9 @@
     },
     "R/newsletter-ratings.R": {
       "checksum": "411ec0f6d17335c7d23277e188e20d41"
+    },
+    "R/newsletter-schedule.R": {
+      "checksum": "672416fbebb286f2f20542869866ce82"
     }
   },
   "users": null

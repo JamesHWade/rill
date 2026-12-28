@@ -7,7 +7,8 @@ records why this is the default.
 
 Use a Mac that stays awake, such as a desktop. In **System Settings › Energy**,
 turn on **Prevent automatic sleeping when the display is off**. While the Mac
-sleeps, your phone can't open Rill and feeds aren't checked.
+sleeps, your phone can't open Rill, feeds aren't checked, and the newsletter
+waits.
 
 ## Set it up
 
@@ -44,7 +45,7 @@ agents start when you log in:
 
 | Agent | What it does |
 |---|---|
-| `com.jameshwade.rill.web` | Runs the app on `127.0.0.1:7455` and restarts it if it stops. |
+| `com.jameshwade.rill.web` | Runs the app on `127.0.0.1:7455` and restarts it if it stops. If you turned the newsletter on, writes it on Sundays. |
 | `com.jameshwade.rill.poll` | Checks feeds hourly, and on waking if the Mac slept through a check. |
 | `com.jameshwade.rill.backup` | Saves the database each night and keeps the newest 14 copies. |
 

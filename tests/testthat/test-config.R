@@ -24,6 +24,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
     RILL_ORIENTATION_ENABLED = NA,
     RILL_RUN_RECORDS_DAYS = NA,
     RILL_REFRESH_ON_START = NA,
+    RILL_SERVICE = NA,
     OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = NA
   ))
 
@@ -52,6 +53,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
   testthat::expect_identical(config$orientation_enabled, FALSE)
   testthat::expect_identical(config$run_records$days, 0L)
   testthat::expect_identical(config$refresh_on_start, FALSE)
+  testthat::expect_identical(config$always_on, FALSE)
 })
 
 testthat::test_that("configuration reads explicit environment settings", {
@@ -73,6 +75,7 @@ testthat::test_that("configuration reads explicit environment settings", {
     RILL_POLL_FAILURE_THRESHOLD = "3",
     RILL_ORIENTATION_ENABLED = "true",
     RILL_REFRESH_ON_START = "yes",
+    RILL_SERVICE = "/Users/reader/.rill/library/rill/local/rill",
     OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT = "false"
   ))
 
@@ -113,6 +116,7 @@ testthat::test_that("configuration reads explicit environment settings", {
   testthat::expect_identical(config$poll_failure_threshold, 3L)
   testthat::expect_identical(config$orientation_enabled, TRUE)
   testthat::expect_identical(config$refresh_on_start, TRUE)
+  testthat::expect_identical(config$always_on, TRUE)
 })
 
 testthat::test_that("polling configuration requires positive whole numbers", {
