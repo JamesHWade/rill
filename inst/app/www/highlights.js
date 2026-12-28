@@ -30,12 +30,14 @@
 
   // Drafts --------------------------------------------------------------------
 
+  // Going back to the first words is a change, too, once Rill may have saved others.
+  const written = draft => draft.text.trim() !== draft.was || Boolean(draft.tries?.length);
+
   // They stay in this tab, so reloading the page doesn't lose what was written.
   function keepDrafts() {
-    const written = drafts.filter(draft => draft.text.trim() !== draft.was)
-      .map(({ saving, problem, ...draft }) => draft);
+    const kept = drafts.filter(written).map(({ saving, problem, ...draft }) => draft);
     try {
-      if (written.length) window.sessionStorage.setItem(draftKey, JSON.stringify(written));
+      if (kept.length) window.sessionStorage.setItem(draftKey, JSON.stringify(kept));
       else window.sessionStorage.removeItem(draftKey);
     } catch (_error) {
       // Without storage, a draft lasts as long as the page.
@@ -166,7 +168,7 @@
       closeMenu();
       story = article;
       // A box left open without a word in it closes with its story.
-      drafts = drafts.filter(draft => draft.saving || draft.text.trim() !== draft.was);
+      drafts = drafts.filter(draft => draft.saving || written(draft));
       changed = true;
     }
     if (next !== source) {
@@ -351,7 +353,7 @@
     forget(draft);
     redraw();
     if (range) window.rillFocusRange(range);
-    if (draft.text.trim() !== draft.was) {
+    if (written(draft)) {
       say("Note discarded.", { undo: () => { noticeBox.hide(); write(draft); } });
     }
   }

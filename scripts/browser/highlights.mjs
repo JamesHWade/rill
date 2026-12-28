@@ -331,6 +331,8 @@ async function keepsWords(width) {
     await editor.getByRole('button', {name: 'Save'}).click();
     await saved(text);
   };
+  const loseAnswers = () => page.evaluate(() =>
+    window.Shiny.addCustomMessageHandler('rill-highlight-result', _answer => {}));
   const edit = async text => {
     await press(page, 'The numbers are');
     await choose(page, 'Edit note');
@@ -341,8 +343,7 @@ async function keepsWords(width) {
   // next try doesn't get there at all.
   await select(page, 'The numbers are for the harbor office', {mouse: false});
   await choose(page, 'Add a note');
-  await page.evaluate(() =>
-    window.Shiny.addCustomMessageHandler('rill-highlight-result', _answer => {}));
+  await loseAnswers();
   await field.fill('First try.');
   await editor.getByRole('button', {name: 'Save'}).click();
   await page.locator('#story-highlights [data-note="First try."]').waitFor({state: 'attached'});
@@ -356,6 +357,18 @@ async function keepsWords(width) {
   await field.fill('Second try.');
   await editor.getByRole('button', {name: 'Try again'}).click();
   await saved('Second try.');
+
+  // Going back to the first words counts, when Rill may have saved the others.
+  await edit('A change of mind.');
+  await loseAnswers();
+  await editor.getByRole('button', {name: 'Save'}).click();
+  await page.locator('#story-highlights [data-note="A change of mind."]').waitFor({state: 'attached'});
+  await page.evaluate(() => window.jQuery(document).trigger('shiny:disconnected.rillHighlights'));
+  await editor.getByText(/Your text is still here/).waitFor();
+  await field.fill('Second try.');
+  await open(page);
+  assert.equal(await field.inputValue(), 'Second try.');
+  await saves('Second try.');
 
   // Another highlight takes this one in while its note is open.
   await edit('Third try.');
