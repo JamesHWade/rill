@@ -4132,6 +4132,30 @@ div.story-list.shiny-html-output {
   color: var(--muted);
 }
 
+.unsaved-notes {
+  padding: 1.75rem 0 0.5rem;
+}
+
+.highlights-head ~ .unsaved-notes {
+  border-bottom: 1px solid var(--line);
+}
+
+.unsaved-notes h2 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Scrolling to one shows the heading, too. */
+.unsaved-note {
+  margin-bottom: 1.375rem;
+  scroll-margin: 4rem 0 1rem;
+}
+
+.unsaved-note .highlight-row-passage {
+  margin: 0;
+}
+
 .highlighted-story {
   padding: 1.75rem 0 0.5rem;
 }
@@ -4176,7 +4200,7 @@ div.story-list.shiny-html-output {
   margin-bottom: 1.375rem;
 }
 
-.highlight-row .highlight-row-passage {
+:is(.highlight-row, .unsaved-note) .highlight-row-passage {
   display: block;
   color: var(--reader-copy);
   font-family: var(--reading-font);
@@ -4191,7 +4215,7 @@ div.story-list.shiny-html-output {
   box-decoration-break: clone;
 }
 
-.highlight-row-passage:hover span {
+button.highlight-row-passage:hover span {
   color: var(--ink);
   background: var(--mark-strong);
 }
@@ -4231,11 +4255,11 @@ div.story-list.shiny-html-output {
   text-decoration-color: currentcolor;
 }
 
-.highlight-row .story-note {
+:is(.highlight-row, .unsaved-note) .story-note {
   margin: 0.75rem 0 0;
 }
 
-.highlights :is(.highlight-row, .highlight-row-note, .highlight-row-actions, .highlighted-story)[hidden] {
+.highlights :is(.highlight-row, .highlight-row-note, .highlight-row-actions, .highlighted-story, .unsaved-notes)[hidden] {
   display: none;
 }
 

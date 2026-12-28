@@ -57,6 +57,9 @@ async function clickFrom(page, button) {
 }
 const notice = page => page.locator('#reader-notice');
 const undo = page => notice(page).getByRole('button', {name: 'Undo'}).click();
+const database = (page, state) => page.evaluate(state =>
+  window.Shiny.setInputValue('audit_highlights', state, {priority: 'event'}), state)
+  .then(() => page.waitForTimeout(150));
 const only = process.env.WIDTHS?.split(',').map(Number);
 
 async function check(width) {
@@ -192,21 +195,73 @@ async function check(width) {
   await quiet(page);
   await row('On crossing 7 she').getByRole('button', {name: 'Add a note'}).click();
   await page.keyboard.type('Still mine.');
-  const other = await visit(width, '&highlighted=yes');
-  await showHighlights(other);
-  await other.locator('.highlight-row', {hasText: 'On crossing 7 she'})
-    .getByRole('button', {name: 'Remove'}).click();
-  await other.getByText('17 passages from 3 stories', {exact: true}).waitFor();
-  await other.context().close();
+  const removeElsewhere = async text => {
+    const other = await visit(width, '&highlighted=yes');
+    await showHighlights(other);
+    await other.locator('.highlight-row', {hasText: text})
+      .getByRole('button', {name: 'Remove'}).click();
+    await other.getByText('17 passages from 3 stories', {exact: true}).waitFor();
+    await other.context().close();
+  };
+  await removeElsewhere('On crossing 7 she');
   await page.keyboard.press('ControlOrMeta+Enter');
   await row('On crossing 7 she').getByText('Still mine.', {exact: true}).waitFor();
   await page.getByText('18 passages from 3 stories', {exact: true}).waitFor();
   await quiet(page);
 
+  // The same, but Rill can't save it. It has a place on the page until it can.
+  const unsaved = page.locator('.unsaved-note');
+  const field = unsaved.locator('textarea');
+  await row('On crossing 8 she').getByRole('button', {name: 'Add a note'}).click();
+  await page.keyboard.type('Mine as well.');
+  await removeElsewhere('On crossing 8 she');
+  await database(page, 'down');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await unsaved.getByText("Not saved. Rill couldn't reach its database. Your text is still here.").waitFor();
+  await page.getByText('17 passages from 3 stories', {exact: true}).waitFor();
+  assert.equal(await row('On crossing 8 she').count(), 0);
+  assert.equal(await field.inputValue(), 'Mine as well.');
+  assert.equal(await field.evaluate(node => node === document.activeElement), true);
+  await page.waitForFunction(() => {
+    const card = document.querySelector('.unsaved-note').getBoundingClientRect();
+    const pane = document.querySelector('.reader-scroll').getBoundingClientRect();
+    return card.top >= pane.top && card.bottom <= pane.bottom;
+  });
+  await page.shot('page-unsaved');
+  await audit(page);
+
+  // It's still there after a reload, and in its story.
+  await database(page, 'up');
+  await page.reload();
+  await quiet(page);
+  await showHighlights(page);
+  await unsaved.waitFor();
+  assert.equal(await field.inputValue(), 'Mine as well.');
+  await row('On crossing 9 she').locator('.highlight-row-passage').click();
+  await page.locator('#reader-document .my-note-editor').waitFor();
+  assert.equal(await page.locator('#reader-document .my-note-editor textarea').inputValue(), 'Mine as well.');
+  await page.getByRole('button', {name: 'Highlights', exact: true}).first().click();
+  await unsaved.waitFor();
+  await quiet(page);
+  await field.press('ControlOrMeta+Enter');
+  await row('On crossing 8 she').getByText('Mine as well.', {exact: true}).waitFor();
+  await page.getByText('18 passages from 3 stories', {exact: true}).waitFor();
+  await unsaved.waitFor({state: 'detached'});
+  await focused(page, 'On crossing 8 she');
+
+  // A box whose row the search leaves out moves there too, and back.
+  await row('A prediction costs').getByRole('button', {name: 'Add a note'}).click();
+  await page.keyboard.type('Half a thought');
+  await search.fill('flour');
+  await page.getByText('1 of 18 passages', {exact: true}).waitFor();
+  assert.equal(await field.inputValue(), 'Half a thought');
+  await search.fill('');
+  await row('A prediction costs').locator('.my-note-editor').waitFor();
+  assert.equal(await unsaved.count(), 0);
+  await row('A prediction costs').getByRole('button', {name: 'Cancel'}).click();
+
   // Nothing is lost while the database is away.
-  await page.evaluate(() =>
-    window.Shiny.setInputValue('audit_highlights', 'down', {priority: 'event'}));
-  await page.waitForTimeout(150);
+  await database(page, 'down');
   await row('A prediction costs').getByRole('button', {name: 'Add a note'}).click();
   await page.keyboard.type('Say it out loud.');
   await page.keyboard.press('ControlOrMeta+Enter');

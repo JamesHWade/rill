@@ -58,4 +58,5 @@ Archiving a feed keeps the stories you highlighted.
 
 A highlight that can't be saved disappears again, and Rill says so. A note stays in
 its box with **Try again**. If the connection drops while you're writing, reload Rill
-in the same tab and open the story. Your text is back in the box.
+in the same tab and open the story. Your text is back in the box. The Highlights page
+lists it too, under **Not saved yet**.

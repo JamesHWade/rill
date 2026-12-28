@@ -173,7 +173,7 @@ highlights_page_server <- function(input, output, store, reader_id, tick) {
     highlights_count_text(listed(), stories(), query())
   })
   output$highlights_list <- shiny::renderUI({
-    highlights_list_ui(listed(), reader_id, timezone())
+    highlights_list_ui(listed(), timezone())
   })
   output$download_highlights <- shiny::downloadHandler(
     filename = function() {
@@ -215,7 +215,7 @@ highlights_page_server <- function(input, output, store, reader_id, tick) {
         }
       )
     },
-    ui = \() highlights_page_ui(kind(), shiny::isolate(query()))
+    ui = \() highlights_page_ui(kind(), reader_id, shiny::isolate(query()))
   )
 }
 

@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "b46679d760b8ccf68e2f68ddad943cef"
+      "checksum": "9a0c6528cc957b27ba675ce14f1d114c"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3278,13 +3278,13 @@
       "checksum": "5b4eca8bfb536f04db13006577f7989f"
     },
     "R/server-highlights.R": {
-      "checksum": "e6c74a6d0ff0a51f9e5fb4bce409b1d5"
+      "checksum": "1fda654bae46718c88aba41b537e2798"
     },
     "R/ui-highlights.R": {
-      "checksum": "d1f1abd9934b4d31c462eb9456d6ad18"
+      "checksum": "f25139d1e0abf107af29c34582c774cb"
     },
     "inst/app/www/highlights.js": {
-      "checksum": "e58905cad61647a1c05ad43b24846e97"
+      "checksum": "116bbb4ab67b690df9a3a0a3b914fd98"
     },
     "inst/app/www/notice.js": {
       "checksum": "ac94ecb206e8ff053c6a2bff8ec9dadb"
@@ -3293,7 +3293,7 @@
       "checksum": "ba5ee123db9921c81f1d138b30efa69e"
     },
     "R/ui-highlights-page.R": {
-      "checksum": "0e2880ab5426ebb3127b91acd8b1df76"
+      "checksum": "72709887538803cffae0f745e729d22f"
     }
   },
   "users": null

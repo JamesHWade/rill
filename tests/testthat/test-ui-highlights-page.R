@@ -8,10 +8,9 @@ testthat::test_that("the page lists passages and notes as text", {
   ))
   html <- as.character(highlights_list_ui(
     stories,
-    "reader-1",
     now = as.POSIXct("2026-12-27", tz = "UTC")
   ))
-  testthat::expect_no_match(html, "<b>|<i>|<script>|reader-1")
+  testthat::expect_no_match(html, "<b>|<i>|<script>")
   page <- xml2::read_html(html)
   text <- \(xpath) trimws(xml2::xml_text(xml2::xml_find_all(page, xpath)))
   testthat::expect_identical(text("//h2"), "A <i>title</i>")
@@ -53,17 +52,29 @@ testthat::test_that("the page says how many passages there are", {
 
 testthat::test_that("the page has something to say without a list", {
   testthat::expect_match(
-    as.character(highlights_page_ui("none")),
+    as.character(highlights_page_ui("none", "reader-1")),
     "Nothing highlighted yet"
   )
-  problem <- as.character(highlights_page_ui("problem"))
+  problem <- as.character(highlights_page_ui("problem", "reader-1"))
   testthat::expect_match(problem, "retry_highlights")
   testthat::expect_no_match(problem, "Nothing highlighted yet")
   testthat::expect_match(
-    as.character(highlights_page_ui("some", "a \"search\"")),
+    as.character(highlights_page_ui("some", "reader-1", "a \"search\"")),
     'value="a &quot;search&quot;"',
     fixed = TRUE
   )
+})
+
+testthat::test_that("the page has one place for unsaved notes, whatever it shows", {
+  for (kind in c("some", "none", "problem")) {
+    html <- as.character(highlights_page_ui(kind, "reader-1"))
+    testthat::expect_no_match(html, "reader-1")
+    boxes <- xml2::xml_find_all(
+      xml2::read_html(html),
+      "//section[@class='unsaved-notes' and @data-reader and @hidden]"
+    )
+    testthat::expect_length(boxes, 1L)
+  }
 })
 
 testthat::test_that("highlights are dated in the Reader's timezone", {

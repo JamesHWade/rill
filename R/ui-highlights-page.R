@@ -3,7 +3,15 @@
 
 # `kind` says what there is to show: "some", "none", or "problem". The list, its
 # count, and the file come apart from the page, so a search keeps its place.
-highlights_page_ui <- function(kind, query = "") {
+# `reader` keeps an unsaved note from showing to someone else, as in a story.
+highlights_page_ui <- function(kind, reader, query = "") {
+  unsaved <- shiny::tags$section(
+    class = "unsaved-notes",
+    `aria-labelledby` = "unsaved-notes-title",
+    `data-reader` = digest::digest(reader, algo = "xxhash64"),
+    hidden = NA,
+    shiny::tags$h2(id = "unsaved-notes-title", "Not saved yet")
+  )
   content <- switch(
     kind,
     some = shiny::tagList(
@@ -31,6 +39,7 @@ highlights_page_ui <- function(kind, query = "") {
           )
         )
       ),
+      unsaved,
       shiny::uiOutput("highlights_list")
     ),
     none = highlights_message_ui(
@@ -48,7 +57,12 @@ highlights_page_ui <- function(kind, query = "") {
       shiny::actionButton("retry_highlights", "Try again")
     )
   )
-  shiny::tags$div(id = "rill-highlights", class = "highlights", content)
+  shiny::tags$div(
+    id = "rill-highlights",
+    class = "highlights",
+    content,
+    if (kind != "some") unsaved
+  )
 }
 
 highlights_search_ui <- function(query) {
@@ -99,10 +113,8 @@ passage_count <- function(count) {
   if (count == 1L) "1 passage" else sprintf("%d passages", count)
 }
 
-# `reader` keeps an unsaved note from showing to someone else, as in a story.
 highlights_list_ui <- function(
   stories,
-  reader,
   timezone = "UTC",
   now = Sys.time()
 ) {
@@ -114,7 +126,6 @@ highlights_list_ui <- function(
   }
   shiny::tags$div(
     class = "highlights-list",
-    `data-reader` = digest::digest(reader, algo = "xxhash64"),
     lapply(stories, highlighted_story_ui, timezone = timezone, now = now)
   )
 }
