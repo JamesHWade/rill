@@ -82,29 +82,91 @@
       } catch { /* A saved passage does not need a public source. */ }
     }
     // Obsidian parses URI parameters with decodeURIComponent. A plus stays a plus.
-    return "obsidian://rill-passage?" + args.toString().replaceAll("+", "%20");
+    return new URL("obsidian://rill-passage?" + args.toString().replaceAll("+", "%20"));
+  }
+
+  const notes = document.querySelector('meta[name="rill-notes-base"]');
+  const preference = reader => "rill-destination:" + reader;
+
+  function notesUrl(id, mode) {
+    const url = new URL(notes.content);
+    if (notes.dataset.vault) url.searchParams.set("vault", notes.dataset.vault);
+    url.hash = "rill-" + mode + "=" + id;
+    return url;
+  }
+
+  // The link works by ID alone. Release the excerpt only to the exact tab
+  // we opened, once the plugin has loaded there, never to a sign-in page.
+  function launchNotes(event, record, link, vault) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const id = record.passage_id;
+    const url = notesUrl(id, "write");
+    const tab = window.open(url.href, "_blank");
+    if (!tab) {
+      event.currentTarget.closest("dialog").querySelector('[role="status"]').textContent =
+        "Allow pop-ups for Notes, or copy the passage link.";
+      return;
+    }
+    store(preference(record.reader), "notes");
+    render();
+    const details = Object.fromEntries(protocol(link, "", record).searchParams);
+    const scope = record.reader + ":" + record.document_id;
+    let sent = false;
+    const cleanup = () => {
+      window.removeEventListener("message", receive);
+      clearTimeout(expiry);
+    };
+    function receive({origin, source, data}) {
+      if (origin !== url.origin || source !== tab || data?.id !== id) return;
+      if (!sent && data.type === "rill-ready") {
+        tab.postMessage({type:"rill-excerpt", id, details}, url.origin);
+        sent = true;
+      } else if (sent && data.type === "rill-written") {
+        cleanup();
+        store(key(id), JSON.stringify({scope, vault}));
+        render();
+      }
+    }
+    const expiry = setTimeout(cleanup, 30 * 60 * 1000);
+    window.addEventListener("message", receive);
   }
 
   document.addEventListener("rill:link-dialog", ({detail: {dialog, record, link}}) => {
-    const panel = document.createElement("details");
+    const panel = document.createElement(notes ? "section" : "details");
     panel.className = "obsidian-handoff";
-    panel.innerHTML = `
+    panel.innerHTML = notes ? `
+      <div class="notes-destinations">
+        <a class="notes-web" target="_blank">Open in Notes ↗</a>
+        <a class="notes-app">Open in Obsidian ↗</a>
+      </div>
+      <details><summary>Obsidian vault</summary>
+        <label>Vault on this device <input placeholder="Last active vault" autocomplete="off"></label>
+      </details>` : `
       <summary>Write in Obsidian</summary>
       <p>Rill Passages opens the title, source link and up to 420 characters
       of the passage in Obsidian. Your note stays in the vault.</p>
       <label>Vault on this device <input placeholder="Last active vault" autocomplete="off"></label>
       <a>Open in Obsidian ↗</a>`;
     const vault = panel.querySelector("input");
-    const launch = panel.querySelector("a");
+    const launch = panel.querySelector(".notes-app") || panel.querySelector("a");
     const name = "rill-vault:" + record.reader;
     vault.value = getReturn(record.passage_id)?.vault ?? read(name) ?? "";
-    const update = () => { launch.href = protocol(link, vault.value.trim(), record); };
+    const update = () => { launch.href = protocol(link, vault.value.trim(), record).href; };
     vault.oninput = update;
     update();
     launch.onclick = () => {
+      store(preference(record.reader), "app");
       store(name, vault.value.trim());
       store(pending(record.passage_id), JSON.stringify({time: Date.now(), vault: vault.value.trim()}));
+      render();
     };
+    if (notes) {
+      const web = panel.querySelector(".notes-web");
+      web.href = notesUrl(record.passage_id, "write").href;
+      web.onclick = event => launchNotes(event, record, link, vault.value.trim());
+      if (read(preference(record.reader)) === "app") launch.parentElement.prepend(launch);
+    }
     dialog.append(panel);
   });
 
@@ -142,7 +204,8 @@
     const scope = reader + ":" + documentId;
     if (offered?.reader === reader && offered.document_id === documentId) {
       const add = document.createElement("button");
-      add.textContent = "Show the Obsidian return link here";
+      add.textContent = notes && read(preference(reader)) === "notes"
+        ? "Show the Notes return link here" : "Show the Obsidian return link here";
       add.onclick = () => {
         if (!store(key(offered.passage_id), JSON.stringify({scope, vault: ""}))) return;
         offered = null;
@@ -162,9 +225,16 @@
       const open = document.createElement("a");
       const base = document.querySelector('meta[name="rill-link-base"]')?.content;
       const link = new URL("#passage=" + id, base || location.origin + location.pathname);
-      open.href = protocol(link.href, saved?.vault || "");
-      if (saved?.vault) open.title = "Open in " + saved.vault;
-      open.textContent = "✎ Written about in Obsidian";
+      if (notes && read(preference(reader)) === "notes") {
+        open.href = notesUrl(id, "open").href;
+        open.target = "_blank";
+        open.rel = "noopener noreferrer";
+        open.textContent = "✎ Open in Notes";
+      } else {
+        open.href = protocol(link.href, saved?.vault || "").href;
+        if (saved?.vault) open.title = "Open in " + saved.vault;
+        open.textContent = "✎ Written about in Obsidian";
+      }
       const hide = document.createElement("button");
       hide.textContent = "Hide";
       hide.title = "Remove the return link from this browser. Keep the paragraph.";
@@ -177,7 +247,7 @@
     const container = document.getElementById("story_highlights");
     if (container) new MutationObserver(render).observe(container,{childList:true});
     window.addEventListener("storage", event => {
-      if (!event.key || event.key.startsWith("rill-return:")) render();
+      if (!event.key || event.key.startsWith("rill-return:") || event.key.startsWith("rill-destination:")) render();
     });
   });
 })();

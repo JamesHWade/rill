@@ -25,18 +25,23 @@ The [Obsidian plugin](../../integrations/obsidian/) ships alongside Rill so a
 protocol change and both ends of its tests can travel together. The plugin
 has no database credentials or API key. Rill runs without it.
 
-The Reader hands a passage to the installed app through a local URI. Inputs
-are untrusted, even when the embedded link names the configured reader.
-Obsidian suggests notes from its local link index. The Reader chooses a
-destination and previews one paragraph. The plugin rejects a changed note
-and uses a stable Markdown block ID to find the paragraph again. It will
-ask the Reader to resolve duplicate blocks.
+The Reader opens the installed app through a local URI or a configured
+browser vault through a link with the passage ID in the fragment. In the
+browser, the two tabs check the origin, window and ID before exchanging
+the excerpt. A lost opener leaves a usable link. The plugin treats incoming
+text as display text and chooses destinations from the local vault index.
 
-An optional return link sends only the Passage Link with `&written=1`.
+The Reader writes directly in Obsidian and chooses **Add citation**. The
+plugin checks the active file, cursor and editor contents again before it
+inserts a Markdown link and stable block ID. Duplicate blocks need the
+Reader's attention.
+
+The plugin can acknowledge a citation to the opening tab by ID. An optional
+return link sends only the Passage Link with `&written=1`.
 The browser remembers a pencil for that Reader and Document. Clearing site
 data can remove the pencil. The Markdown survives. A new browser can recover
-a paragraph by choosing **Write in Obsidian** again. There is no vault
-service to expose, synchronize or monitor.
+a paragraph by opening the passage in the same vault again. Rill needs
+no access to the vault files.
 
 ## From writing to a reading question
 

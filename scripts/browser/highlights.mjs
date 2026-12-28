@@ -494,7 +494,7 @@ async function passageLinks(width) {
   assert.equal(handoff.searchParams.get('quote'),late);
   assert.equal(handoff.searchParams.has('note'),false);
   // Suppress the OS app launch. The companion returns this same link with
-  // written=1 only when the writer checks the box and saves the paragraph.
+  // written=1 when the writer chooses Show in Rill after adding a citation.
   await send.evaluate(a=>a.addEventListener('click', e=>e.preventDefault(),{once:true}));
   await send.click();
   // A second handoff to another vault must not redirect the first pencil.
@@ -532,8 +532,54 @@ async function passageLinks(width) {
   await page.close();
   console.log('passage links at ' + width + ': ok');
 }
+async function browserNotes(width) {
+  const page = await visit(width, 'light', 'notes-' + width + '-' + process.pid);
+  // A separate origin, with no network request or dependency on a live vault.
+  await page.context().route('https://notes.example.test/**', route =>
+    route.fulfill({contentType: 'text/html', body: '<title>Notes</title>'}));
+  await select(page, late, {nth: 1, mouse: false});
+  await choose(page, 'Highlight');
+  await yellow(page, late);
+  await quiet(page);
+  await press(page, 'ferry is late');
+  await choose(page, 'Link to passage');
+  const dialog = page.locator('#passage-link');
+  const link = await dialog.locator('input[readonly]').inputValue();
+  const id = new URL(link).hash.slice('#passage='.length);
+  const open = dialog.locator('.notes-web');
+  const dest = new URL(await open.getAttribute('href'));
+  assert.equal(dest.href, 'https://notes.example.test/?vault=Example+notes#rill-write=' + id);
+  assert.ok(await dialog.locator('.notes-app').isVisible());
+  const loading = page.waitForEvent('popup');
+  await open.click();
+  const tab = await loading;
+  await tab.waitForURL(dest.href);
+  const details = await tab.evaluate(({origin, id}) => new Promise(resolve => {
+    window.onmessage = e => resolve(e.data);
+    opener.postMessage({type:'rill-written', id}, origin);
+    opener.postMessage({type:'rill-ready', id:'wrong'}, origin);
+    opener.postMessage({type:'rill-ready', id}, origin);
+  }), {origin: new URL(url).origin, id});
+  assert.equal(details.id, id);
+  assert.equal(details.type, 'rill-excerpt');
+  assert.equal(details.details.link, link);
+  assert.equal(details.details.quote, late);
+  assert.equal(details.details.vault, undefined);
+  await dialog.getByText('Done').click();
+  const pencil = page.locator('#passage-returns a');
+  assert.equal(await pencil.count(), 0);
+  await tab.evaluate(({origin, id}) =>
+    opener.postMessage({type:'rill-written', id}, origin), {origin: new URL(url).origin, id});
+  assert.equal(await pencil.getAttribute('href'), dest.href.replace('rill-write=', 'rill-open='));
+  await tab.close();
+  await page.close();
+  console.log('browser Notes at ' + width + ': ok');
+}
 try {
-  for (const width of only || [320, 1440]) await passageLinks(width);
+  for (const width of only || [320, 1440]) {
+    await passageLinks(width);
+    await browserNotes(width);
+  }
   if (!process.env.PASSAGES_ONLY) {
     for (const width of only || [390, 1440, 320]) await highlights(width);
     for (const width of only || [390, 1440]) await keepsWords(width);

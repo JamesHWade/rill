@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "75ae23d010a653fee800b99443f4ad07"
+      "checksum": "47f2d1cc4cfa5eca2e558c6dbd310891"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3002,7 +3002,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "04f2069313d9f968bf8856d6fe3617b5"
+      "checksum": "8f63eb303eef288e6700a0963bc5cacb"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -3299,7 +3299,7 @@
       "checksum": "0c420b545bda54a5b73ddcd8e578b9d6"
     },
     "R/passage-links.R": {
-      "checksum": "40cbc88b9880052fc3f6434a29d3c298"
+      "checksum": "918872e8a781df9077a393bd3bec991b"
     },
     "inst/app/www/passage-links.js": {
       "checksum": "fa61df34d0c4e415357b4aa77b6c2b41"
@@ -3308,7 +3308,7 @@
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
     },
     "inst/app/www/obsidian.js": {
-      "checksum": "a3081ba1f3b8e4234127596072261010"
+      "checksum": "14a7ad11c7ffc12235cd2334a142fb36"
     },
     "R/reading-questions.R": {
       "checksum": "3a08c626fb5fffd95afe18edae8ba611"

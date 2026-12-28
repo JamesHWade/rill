@@ -18,6 +18,27 @@ passage_link_base <- function(value = Sys.getenv("RILL_LINK_BASE_URL")) {
   httr2::url_build(parsed)
 }
 
+# Browser Notes is opt-in. Only an operator-configured origin may receive text.
+notes_link_base <- function(value = Sys.getenv("RILL_NOTES_BASE_URL")) {
+  if (!nzchar(value)) {
+    return("")
+  }
+  url <- tryCatch(httr2::url_parse(value), error = function(e) NULL)
+  local <- identical(url$scheme, "http") &&
+    (url$hostname %||% "") %in% c("localhost", "127.0.0.1")
+  if (
+    !(identical(url$scheme, "https") || local) ||
+      !nzchar(url$hostname %||% "") ||
+      any(grepl("[?#@\\\\[:space:]]", value))
+  ) {
+    cli::cli_abort(
+      "Set {.envvar RILL_NOTES_BASE_URL} to the HTTPS address of Notes without credentials, query or fragment.",
+      class = "rill_notes_base_invalid"
+    )
+  }
+  httr2::url_build(url)
+}
+
 # A highlight can grow or disappear. Only the original reading copy and the
 # occurrence of the quoted words identify what someone cited.
 passage_link_create <- function(store, reader_id, highlight_id) {

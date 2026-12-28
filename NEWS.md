@@ -2,7 +2,7 @@
 
 * Follow one question from Highlights. See related stories in your Library and choose whether it can guide Orientation, the newsletter or both.
 
-* Choose **Write in Obsidian** on a passage link to add a paragraph to a note. The optional Rill Passages plugin can add a return link to this browser.
+* Open a passage in Obsidian or a configured Notes browser tab. Write directly in the note and choose **Add citation** to link the paragraph to the words you read. Rill Passages finds the paragraph again after you rename the note.
 
 * Choose **Link to passage** on a highlight to cite the exact words and reading copy, even after the story changes or the highlight is removed.
 

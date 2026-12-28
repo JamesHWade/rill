@@ -62,19 +62,35 @@ function block(id) {
   return "rill-" + id;
 }
 
-function paragraph(thought, request) {
-  const text = thought.trim();
+// Work against the editor buffer, including any words that haven't hit disk.
+// Attach to the end of the paragraph, even when the cursor is in the middle.
+function citationEdit(text, line, request) {
+  if (text.includes(request.link) || text.includes("^" + block(request.id)))
+    throw Error("This note already cites that passage.");
+  const lines = text.split("\n");
+  const plain = (s) =>
+    s.trim() && !/^(?: {4}|\t|\s*(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|~~~|\x60{3}|\||\$\$|---$|\^))/.test(s);
+  let fence = null;
+  for (let i = 0; i <= line; i++) {
+    const mark = lines[i].match(/^\s*(\x60{3,}|~{3,}|\$\$|---\s*$)/)?.[1]?.trim();
+    if (fence) {
+      if (mark === fence) fence = null;
+    } else if (mark && (mark !== "---" || i === 0)) fence = mark;
+  }
+  if (fence || !plain(lines[line])) throw Error("Place the cursor in a paragraph of text.");
+  while (line + 1 < lines.length && plain(lines[line + 1])) line++;
+  let next = line + 1;
+  while (next < lines.length && !lines[next].trim()) next++;
   if (
-    !text ||
-    text.length > 4000 ||
-    /[\r\n]|\^rill-|^\s*(?:#|>|[-*+]\s|\d+\.\s|~~~|\x60{3})/.test(text)
+    /(?:^|\s)\^[a-zA-Z0-9-]+\s*$/.test(lines[line]) ||
+    /^\^[a-zA-Z0-9-]+$/.test(lines[next]?.trim() || "")
   )
-    throw Error("Write one paragraph of up to 4,000 characters.");
-  return text + " [Source in Rill](" + request.link + ") ^" + block(request.id);
+    throw Error("This paragraph has a block ID. Use a separate paragraph.");
+  const at = { line, ch: lines[line].trimEnd().length };
+  return { at, text: " [Source in Rill](" + request.link + ") ^" + block(request.id) };
 }
 
-// Insert after a cited paragraph or under the inbox heading, preserving all
-// surrounding text. Never write through a stale preview.
+// Position the cursor without changing any text.
 function insertion(body, line, inbox) {
   const lines = body.split("\n");
   if (inbox) {
@@ -96,33 +112,6 @@ function insertion(body, line, inbox) {
     .slice(0, line + 1)
     .join("\n")
     .replace(/\r$/, "").length;
-}
-
-function append(body, at, value) {
-  const eol = body.includes("\r\n") ? "\r\n" : "\n";
-  const before = body.slice(0, at);
-  const after = body.slice(at);
-  const pad = (side) => (side.startsWith(eol + eol) ? "" : side.startsWith(eol) ? eol : eol + eol);
-  const prefix = !before || before.endsWith(eol + eol) ? "" : before.endsWith(eol) ? eol : eol + eol;
-  return before + prefix + value + (after ? pad(after) + after : eol);
-}
-
-// Shorten our own links before clipping the context. The save still compares
-// the original Markdown, including the full URL and block ID.
-function previewContext(body, at) {
-  const compact = (text) =>
-    text
-      .replace(
-        /\[Source in Rill\]\([^\n)]*#passage=([a-f0-9]{64})\)(?:\s+\^rill-\1)?/g,
-        "Source in Rill ↗",
-      )
-      .trim();
-  const left = compact(body.slice(0, at));
-  const right = compact(body.slice(at));
-  return {
-    before: left.length > 300 ? "…" + left.slice(-300) : left,
-    after: right.length > 120 ? right.slice(0, 120) + "…" : right,
-  };
 }
 
 function related(app, request) {
@@ -149,20 +138,54 @@ function related(app, request) {
   return found.sort((a, b) => b.file.stat.mtime - a.file.stat.mtime);
 }
 
+function excerpt(el, request) {
+  const source = el.createEl("a", {
+    cls: "rill-reading-title",
+    text: request.title || "Read in Rill",
+    href: request.link,
+  });
+  source.target = "_blank";
+  source.rel = "noopener noreferrer";
+  if (request.quote) el.createEl("blockquote", { text: request.quote });
+}
+
 class ChooseFile extends FuzzySuggestModal {
-  constructor(app, select) {
-    super(app);
-    this.select = select;
-    this.setPlaceholder("Choose a note to append to");
+  constructor(plugin, request) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.request = request;
+    this.setPlaceholder("Find a note…");
+  }
+  onOpen() {
+    super.onOpen();
+    const card = this.containerEl.createDiv({ cls: "rill-pick" });
+    excerpt(card, this.request);
+    this.inputEl.parentElement.before(card);
   }
   getItems() {
-    return this.app.vault.getMarkdownFiles();
+    const inbox = this.app.vault.getFileByPath("Writing Inbox.md");
+    const current = this.app.workspace.getActiveFile();
+    const options = new Map();
+    const add = (file, label, line) => {
+      if (file?.extension === "md" && !options.has(file)) options.set(file, { file, label, line });
+    };
+    for (const { file, line } of related(this.app, this.request)) add(file, "Related", line);
+    add(current, "Current");
+    if (inbox) add(inbox);
+    else options.set(null, { label: "Create Writing Inbox" });
+    for (const file of this.app.vault.getMarkdownFiles()) add(file);
+    return [...options.values()];
   }
-  getItemText(file) {
-    return file.path;
+  getItemText({ file, label }) {
+    return file?.path || label;
   }
-  onChooseItem(file) {
-    this.select({ file });
+  renderSuggestion(match, el) {
+    super.renderSuggestion(match, el);
+    if (match.item.file && match.item.label)
+      el.createEl("small", { cls: "rill-note-kind", text: match.item.label });
+  }
+  onChooseItem(target) {
+    this.plugin.writeInNote(this.request, target).catch((e) => new Notice(e.message));
   }
 }
 
@@ -182,151 +205,48 @@ function control(parent, label, action, primary = false) {
   return button;
 }
 
-class Develop extends Modal {
-  constructor(plugin, request) {
-    super(plugin.app);
-    this.plugin = plugin;
-    this.request = request;
-    this.thought = "";
-    this.share = true;
-    this.matches = related(this.app, request);
-    this.target = this.matches[0] || this.inbox();
-  }
-  inbox() {
-    return { file: this.app.vault.getFileByPath("Writing Inbox.md"), inbox: true };
-  }
-  onOpen() {
-    this.edit();
-  }
-  onClose() {
-    this.contentEl.empty();
-  }
-  header() {
-    this.contentEl.empty();
-    this.contentEl.addClass("rill-compose");
-    this.setTitle("Write in Obsidian");
-    this.contentEl.createEl("h3", { text: this.request.title });
-    this.contentEl.createEl("blockquote", { text: this.request.quote });
-  }
-  edit() {
-    this.header();
-    const el = this.contentEl;
-    const count = this.matches.length;
-    el.createEl("div", { cls: "rill-label", text: "Add to" });
-    if (!count && this.target.inbox)
-      el.createEl("p", {
-        cls: "rill-help",
-        text: "No notes link to this source.",
+// Only the passage identifier travels in the browser link. The opener may
+// supply a short excerpt after sign-in, never a note, command or file path.
+function browserRequest(win, base) {
+  const match = /^#rill-(write|open)=([a-f0-9]{64})$/.exec(win.location.hash);
+  if (!match) return;
+  if (!base) throw Error("Set your Rill address in Rill Passages, then reopen the link.");
+  const [, mode, id] = match;
+  win.history.replaceState(win.history.state, "", win.location.pathname + win.location.search);
+  const link = base + "#passage=" + id;
+  const request = { mode, link, title: "Read in Rill" };
+  const sender = win.opener;
+  if (mode === "open" || !sender) return request;
+  const origin = new URL(base).origin;
+  return new Promise((resolve) => {
+    function finish(result) {
+      win.removeEventListener("message", reply);
+      win.clearTimeout(timeout);
+      resolve(result);
+    }
+    function reply(event) {
+      const data = event.data;
+      if (
+        event.source !== sender ||
+        event.origin !== origin ||
+        data?.type !== "rill-excerpt" ||
+        data.id !== id ||
+        data.details?.link !== link
+      )
+        return;
+      const { title, quote, source } = data.details;
+      finish({
+        ...request,
+        title,
+        quote,
+        source,
+        notify: () => sender.postMessage({ type: "rill-written", id }, origin),
       });
-    const choices = el.createDiv({ cls: "rill-controls" });
-    const options = [...this.matches, this.inbox()];
-    if (!this.target.inbox && !options.some((o) => o.file === this.target.file))
-      options.push(this.target);
-    const select = choices.createEl("select", {
-      cls: "dropdown",
-      attr: { "aria-label": "Destination note" },
-    });
-    options.forEach((o, i) => {
-      const opt = select.createEl("option", { text: o.file?.path || "Create Writing Inbox.md" });
-      opt.value = String(i);
-      opt.selected = this.target.inbox ? !!o.inbox : o.file === this.target.file;
-    });
-    select.onchange = () => {
-      this.target = options[Number(select.value)];
-    };
-    control(choices, "Find a note…", () =>
-      new ChooseFile(this.app, (t) => {
-        this.target = t;
-        this.edit();
-      }).open(),
-    );
-    el.createEl("div", { cls: "rill-label", text: "Paragraph" });
-    const box = el.createEl("textarea", {
-      attr: {
-        rows: 5,
-        maxlength: 4000,
-        "aria-label": "Paragraph",
-      },
-    });
-    const hint = el.createEl("div", { cls: "rill-help", attr: { "aria-live": "polite" } });
-    hint.id = "rill-hint-" + this.request.id;
-    box.setAttribute("aria-describedby", hint.id);
-    const actions = el.createDiv({ cls: "rill-controls" });
-    const preview = control(actions, "Preview", () => this.preview(), true);
-    box.value = this.thought;
-    const validate = () => {
-      this.thought = box.value;
-      let problem = "";
-      try {
-        paragraph(box.value, this.request);
-      } catch (err) {
-        problem = /[\r\n]/.test(box.value.trim()) ? "Remove the line break." : err.message;
-      }
-      preview.disabled = !!problem;
-      box.setAttribute("aria-invalid", String(Boolean(problem && box.value.trim())));
-      hint.setText(
-        problem && box.value.trim()
-          ? problem
-          : (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + "Enter to preview",
-      );
-    };
-    box.oninput = validate;
-    validate();
-    box.onkeydown = (e) => {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.isComposing) {
-        e.preventDefault();
-        preview.click();
-      }
-    };
-    control(actions, "Cancel", () => this.close());
-    // Obsidian puts focus on the first control after onOpen returns.
-    box.ownerDocument.defaultView.requestAnimationFrame(() => {
-      if (box.isConnected) box.focus();
-    });
-  }
-  async preview() {
-    const value = paragraph(this.thought, this.request);
-    const target = this.target;
-    const body = target.file
-      ? await this.app.vault.read(target.file)
-      : "# Writing Inbox\n\n## One question\n";
-    const at = insertion(body, target.line, target.inbox);
-    this.header();
-    const el = this.contentEl;
-    this.setTitle("Preview");
-    const title = el.createEl("h4", {
-      text: target.file?.path || "New file · Writing Inbox.md",
-      attr: { tabindex: "-1" },
-    });
-    const { before, after } = previewContext(body, at);
-    if (before) el.createEl("p", { text: before, cls: "rill-context" });
-    const added = el.createDiv({ text: this.thought.trim() + " ", cls: "rill-addition" });
-    added.createEl("span", { text: "Source in Rill ↗", cls: "rill-citation" });
-    if (after) el.createEl("p", { text: after, cls: "rill-context" });
-    const label = el.createEl("label");
-    const check = label.createEl("input", { type: "checkbox" });
-    check.checked = this.share;
-    check.onchange = () => {
-      this.share = check.checked;
-    };
-    label.appendText(" Open Rill after saving to add a return link");
-    const actions = el.createDiv({ cls: "rill-controls" });
-    control(
-      actions,
-      "Save paragraph",
-      async () => {
-        const file = await this.plugin.save(this.request, target, body, at, value);
-        this.close();
-        await this.plugin.openBlock(file, this.request.id);
-        new Notice("Paragraph saved in " + file.basename + ".");
-        if (this.share) window.open(this.request.link + "&written=1", "_blank", "noopener,noreferrer");
-      },
-      true,
-    );
-    title.focus();
-    control(actions, "Edit", () => this.edit());
-    control(actions, "Cancel", () => this.close());
-  }
+    }
+    const timeout = win.setTimeout(() => finish(request), 1800);
+    win.addEventListener("message", reply);
+    sender.postMessage({ type: "rill-ready", id }, origin);
+  });
 }
 
 // Keep the question out of URLs and opening requests. The reader decides
@@ -546,6 +466,18 @@ class RillPassages extends Plugin {
         }
       },
     });
+    if (["http:", "https:"].includes(window.location?.protocol)) {
+      const open = async () => {
+        try {
+          const params = await browserRequest(window, this.base);
+          if (params) await this.receive(params, params.notify);
+        } catch (error) {
+          new Notice(error.message);
+        }
+      };
+      this.registerDomEvent(window, "hashchange", open);
+      this.app.workspace.onLayoutReady(open);
+    }
     this.registerObsidianProtocolHandler("rill-passage", (params) => {
       this.app.workspace.onLayoutReady(() =>
         this.receive(params).catch((error) => new Notice(error.message)),
@@ -567,9 +499,12 @@ class RillPassages extends Plugin {
     if (recent && this.app.vault.getFileByPath(recent.path) === recent) files.add(recent);
     let found;
     for (const file of files) {
-      const links = citations(await this.app.vault.read(file), this.base).filter(
-        (link) => link.id === id,
-      );
+      const text =
+        active?.file === file && active.editor
+          ? active.editor.getValue()
+          : await this.app.vault.read(file);
+      if (!text.includes("^" + block(id))) continue;
+      const links = citations(text, this.base).filter((link) => link.id === id);
       if (links.length !== 1 || found)
         throw Error("Check the duplicate or edited Rill block in your vault.");
       found = file;
@@ -597,39 +532,135 @@ class RillPassages extends Plugin {
     editor.setCursor(position);
     editor.scrollIntoView({ from: position, to: position }, true);
   }
-  async receive(params) {
+  async receive(params, notify) {
     const request = parseRequest(params, this.base);
+    const cache = this.app.metadataCache;
+    // A fresh browser may still be building the vault index after sign-in.
+    // Don't treat a partial index as evidence that the passage is new.
+    if (cache.initialized === false) {
+      await new Promise((resolve, reject) => {
+        const ready = cache.on("resolved", () => {
+          cache.offref(ready);
+          window.clearTimeout(timeout);
+          resolve();
+        });
+        const timeout = window.setTimeout(() => {
+          cache.offref(ready);
+          reject(Error("Notes is still indexing. Reopen the passage in a moment."));
+        }, 30000);
+      });
+    }
     const file = await this.find(request.id);
-    if (file) return this.openBlock(file, request.id);
+    if (file) {
+      await this.openBlock(file, request.id);
+      notify?.();
+      return;
+    }
     if (request.mode === "open")
       throw Error("No matching paragraph in this vault. Check the vault or the block ID.");
-    new Develop(this, request).open();
+    new ChooseFile(this, { ...request, notify }).open();
   }
-  async save(request, target, body, at, value) {
-    if (this.writing.has(request.id)) throw Error("This passage is already being saved.");
+  async writeInNote(request, { file, line }) {
+    const ws = this.app.workspace;
+    const inbox = !file || file.path === "Writing Inbox.md";
+    if (!file)
+      file =
+        this.app.vault.getFileByPath("Writing Inbox.md") ||
+        (await this.app.vault.create("Writing Inbox.md", "# Writing Inbox\n\n"));
+    const leaf = ws.getLeavesOfType("markdown").find((l) => l.view.file === file) || ws.getLeaf(false);
+    const alreadyOpen = leaf.view.file === file;
+    if (!alreadyOpen) await leaf.openFile(file);
+    await ws.revealLeaf(leaf);
+    if (leaf.view.getMode?.() === "preview") {
+      const state = leaf.getViewState();
+      state.state.mode = "source";
+      await leaf.setViewState(state);
+    }
+    const view = leaf.view,
+      editor = view.editor;
+    if (!editor || view.file !== file) throw Error("Open this note in editing mode.");
+    this.strip?.remove();
+    const strip = view.containerEl.createDiv({ cls: "rill-writing" });
+    this.strip = strip;
+    this.unregisterViewChange?.();
+    const listener = ws.on("file-open", () => {
+      if (view.file !== file) {
+        strip.remove();
+        ws.offref(listener);
+      }
+    });
+    this.unregisterViewChange = () => ws.offref(listener);
+    view.contentEl.before(strip);
+    excerpt(strip, request);
+    const actions = strip.createDiv({ cls: "rill-controls" });
+    const add = control(
+      actions,
+      "Add citation",
+      async () => {
+        await this.cite(request, view, file, strip);
+        actions.empty();
+        actions.createEl("span", { text: "Citation added.", attr: { role: "status" } });
+        const back = actions.createEl("a", {
+          text: "Show in Rill ↗",
+          href: request.link + "&written=1",
+        });
+        back.target = "_blank";
+        back.rel = "noopener noreferrer";
+        control(actions, "Done", close);
+        request.notify?.();
+      },
+      true,
+    );
+    add.title = "Add the source at the end of the current paragraph";
+    control(actions, "Change note…", () => new ChooseFile(this, request).open());
+    const close = () => {
+      this.unregisterViewChange?.();
+      strip.remove();
+      editor.focus();
+    };
+    control(actions, "Dismiss", close);
+    if (!alreadyOpen || line != null || inbox) {
+      const pos = editor.offsetToPos(insertion(editor.getValue(), line, inbox));
+      editor.setCursor(pos);
+      editor.scrollIntoView({ from: pos, to: pos }, true);
+    }
+    editor.focus();
+  }
+  async cite(request, view, file, strip) {
+    if (this.writing.has(request.id)) throw Error("This citation is already being added.");
     this.writing.add(request.id);
     try {
-      if (request.link !== this.base + "#passage=" + request.id)
-        throw Error("The reader address changed. Open the passage again.");
-      const existing = await this.find(request.id);
-      if (existing) return existing;
-      let file = target.file;
-      if (file) {
-        await this.app.vault.process(file, (current) => {
-          if (current !== body) throw Error("The note changed. Reopen the preview.");
-          if (current.includes(request.link))
-            throw Error("This note already contains the link. Check its block ID.");
-          return append(current, at, value);
-        });
-      } else {
-        if (!target.inbox) throw Error("Choose a note first.");
-        file = await this.app.vault.create("Writing Inbox.md", append(body, at, value));
-      }
+      const editor = view.editor;
+      const before = editor.getValue(),
+        cursor = editor.getCursor();
+      if (await this.find(request.id)) throw Error("This passage already has a citation.");
+      if (
+        this.base + "#passage=" + request.id !== request.link ||
+        !strip.isConnected ||
+        this.strip !== strip ||
+        view.file !== file ||
+        this.app.workspace.getActiveFile() !== file ||
+        view.getMode() !== "source" ||
+        view.editor !== editor ||
+        editor.getValue() !== before ||
+        editor.getCursor().line !== cursor.line ||
+        editor.getCursor().ch !== cursor.ch
+      )
+        throw Error("The note changed. Put the cursor in the paragraph and try again.");
+      const edit = citationEdit(before, cursor.line, request);
+      editor.replaceRange(edit.text, edit.at);
+      editor.setCursor(edit.at);
+      editor.focus();
       this.recent.set(request.id, file);
-      return file;
+      // A reader may close the tab the moment the confirmation appears.
+      await view.save();
     } finally {
       this.writing.delete(request.id);
     }
+  }
+  onunload() {
+    this.unregisterViewChange?.();
+    this.strip?.remove();
   }
 }
 module.exports = RillPassages;

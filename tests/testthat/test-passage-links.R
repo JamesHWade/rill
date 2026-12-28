@@ -1,3 +1,23 @@
+testthat::test_that("browser Notes has a separate, explicit destination", {
+  testthat::expect_identical(notes_link_base(""), "")
+  for (base in c("https://notes.example.org/", "http://127.0.0.1:8897/")) {
+    testthat::expect_identical(notes_link_base(base), base)
+  }
+  for (bad in c(
+    "malformed",
+    "http://example.org/",
+    "https://a:b@host/",
+    "https://host/?file=other",
+    "https://host/#other",
+    "javascript:alert(1)"
+  )) {
+    testthat::expect_error(
+      notes_link_base(bad),
+      class = "rill_notes_base_invalid"
+    )
+  }
+})
+
 testthat::test_that("memory keeps citations separate from changing highlights", {
   expect_passage_links_contract("memory")
 })
