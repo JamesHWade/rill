@@ -2986,6 +2986,9 @@
     "R/orientation.R": {
       "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
     },
+    "R/polling-health.R": {
+      "checksum": "c8902762612488b92b810e413bd0c533"
+    },
     "R/polling.R": {
       "checksum": "90eed5097050e5370eae7c4ac0b76166"
     },
