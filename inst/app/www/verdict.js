@@ -16,9 +16,13 @@
   let kept = {};
   let reader = null;
   let current = null;
+  // Words from before that the told line has now, if any.
+  let behind = null;
+  // The box or button the Reader is in, and the Orientation it's about.
   let last = null;
 
   const panels = () => Array.from(document.querySelectorAll("[data-verdict]"));
+  const panelOf = element => element.closest?.("[data-verdict]");
   const isTold = panel => panel.classList.contains("verdict-told");
   const isEmpty = said => !said.stories && !said.notes && !said.words;
   // An empty draft counts, too: it's an edit that takes saved words out.
@@ -41,9 +45,19 @@
   function late() {
     const here = panels().filter(panel => !isTold(panel)).map(panel => panel.dataset.verdict);
     if (!here.length) return null;
-    return Array.from(states.values()).findLast(state =>
-      state.wasHere && !here.includes(state.about) && (state.saving || unsaved(state) ||
-        (state.fromTold && (state.shown.words || state.cleared)))) || null;
+    const isIn = state => state.about === last?.about;
+    const open = state => state.saving || unsaved(state) || (state.editing && isIn(state));
+    const gone = Array.from(states.values()).filter(state =>
+      state.wasHere && !here.includes(state.about) &&
+        (open(state) || (state.fromTold && (state.shown.words || state.cleared))));
+    // There's room for one. The words the Reader is in stay, then unsaved ones.
+    return gone.find(isIn) ||
+      gone.find(state => state === behind && open(state)) ||
+      gone.findLast(open) || gone.at(-1) || null;
+  }
+
+  function stateOf(panel) {
+    return isTold(panel) && behind ? behind : stateFor(panel.dataset.verdict);
   }
 
   // Rill can't save words about an Orientation it no longer has, such as after
@@ -85,6 +99,13 @@
     }
   }
 
+  // The page says what the server has. Words the Reader is writing in place of
+  // those are an edit, so the box stays open.
+  function showSaved(state) {
+    state.shown = state.saved;
+    if (unsaved(state) && state.shown.words) state.editing = true;
+  }
+
   // Saving --------------------------------------------------------------------
 
   // Each change carries everything said so far, so the last one decides.
@@ -103,7 +124,6 @@
       if (ok) state.saved = said;
       if (state.latest !== request) return;
       state.latest = null;
-      state.shown = state.saved;
       if (!ok) {
         state.problem = state.saving ? "words" : "answer";
         state.cleared = null;
@@ -112,6 +132,7 @@
         state.editing = false;
       }
       state.saving = false;
+      showSaved(state);
       if (gone && state.draft) adoptWords(state.about, state.draft);
       keepDrafts();
       update();
@@ -180,7 +201,7 @@
       const [doing, done] = told ? ["Deleting…", "Deleted."] : ["Clearing…", "Cleared."];
       return [state.latest ? doing : done, ["undo", "Undo"]];
     }
-    const stop = state.editing || state === late() ? [["cancel", "Cancel"]] : [];
+    const stop = state.editing || state === behind ? [["cancel", "Cancel"]] : [];
     if (told && state.editing && shown.words) stop.push(["delete", "Delete"]);
     if (unsaved(state)) {
       const answered = !told && (saved.stories || saved.notes) && !state.editing;
@@ -251,25 +272,21 @@
     });
   }
 
-  function draw(panel, lateState) {
+  function draw(panel) {
     const told = isTold(panel);
-    const showsLate = told && Boolean(lateState);
-    const about = showsLate ? lateState.about : panel.dataset.verdict;
-    if (told) {
-      hide(panel.querySelector(".verdict-late"), !showsLate ||
-        about === panel.dataset.verdict || !(lateState.saving || unsaved(lateState)));
-      if (!about) {
-        hide(panel, true);
-        return;
-      }
+    if (told && !behind && !panel.dataset.verdict) {
+      hide(panel, true);
+      return;
     }
-    const state = stateFor(about);
+    const state = stateOf(panel);
     state.wasHere = true;
     if (!told) drawAnswers(panel, state);
     drawWords(panel, state);
     drawFoot(panel, state);
     if (told) {
-      hide(panel, !state.shown.words && !state.editing && !state.cleared && !showsLate);
+      hide(panel.querySelector(".verdict-late"), !behind ||
+        state.about === panel.dataset.verdict || !(state.saving || unsaved(state)));
+      hide(panel, !state.shown.words && !state.editing && !state.cleared && !behind);
     }
   }
 
@@ -285,15 +302,19 @@
     const state = stateFor(panel.dataset.verdict);
     if (!state.latest) {
       state.saved = { ...nothing, ...JSON.parse(panel.dataset.saved) };
-      state.shown = state.saved;
-      if (unsaved(state) && state.shown.words) state.editing = true;
+      showSaved(state);
     }
   }
 
-  // The same place in a panel that replaced the one the Reader was in.
+  // The same place in a panel that replaced the one the Reader was in. What they
+  // type next has to stay with the Orientation it's about.
   function followCursor() {
-    if (!last || last.isConnected) return;
-    const was = last;
+    if (!last) return;
+    const { element: was, about } = last;
+    if (was.isConnected) {
+      last.about = stateOf(panelOf(was)).about;
+      return;
+    }
     last = null;
     if (document.activeElement !== document.body &&
         !document.activeElement?.classList.contains("reader-scroll")) return;
@@ -301,9 +322,13 @@
     const inside = question ? `[data-question="${question}"][value="${was.value}"]`
       : documentId ? `[data-document-id="${CSS.escape(documentId)}"]`
         : verdictDo ? `[data-verdict-do="${verdictDo}"]` : "textarea";
-    const place = panels().filter(panel => !panel.hidden)
+    const placeIn = wanted => panels().filter(panel => !panel.hidden && wanted(panel))
       .flatMap(panel => Array.from(panel.querySelectorAll(inside)))
       .find(element => element.offsetParent);
+    // With nothing written yet, the new question takes the place of the old one.
+    const blank = question || (was.matches("textarea") && !was.value);
+    const place = placeIn(panel => stateOf(panel).about === about) ||
+      (blank && placeIn(panel => !isTold(panel)));
     if (!place) return;
     place.focus({ preventScroll: true });
     if (place.matches("textarea")) place.setSelectionRange(was.selectionStart, was.selectionEnd);
@@ -316,18 +341,13 @@
     Object.entries(kept).forEach(([about, words]) => {
       if (!states.has(about)) adoptWords(about, words);
     });
-    const lateState = late();
-    all.forEach(panel => draw(panel, lateState));
+    behind = late();
+    all.forEach(draw);
     followCursor();
   }
 
   // The Reader ---------------------------------------------------------------
 
-  const panelOf = element => element.closest?.("[data-verdict]");
-  function stateOf(panel) {
-    const lateState = isTold(panel) ? late() : null;
-    return stateFor(lateState ? lateState.about : panel.dataset.verdict);
-  }
   const focus = (panel, selector) =>
     panel.querySelector(selector)?.focus({ preventScroll: true });
 
@@ -439,7 +459,8 @@
   }, true);
 
   document.addEventListener("focusin", function (event) {
-    last = panelOf(event.target) ? event.target : null;
+    const panel = panelOf(event.target);
+    last = panel ? { element: event.target, about: stateOf(panel).about } : null;
   });
 
   document.addEventListener("DOMContentLoaded", function () {

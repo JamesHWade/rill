@@ -380,18 +380,23 @@ save_highlight_story <- function(
 # `audit_highlights` says "down" to refuse every change, as a database that has
 # gone away does.
 # `audit_verdict` says "down" to refuse what the Reader says about an
-# Orientation, "next" to bring in other picks, and "nothing" for none.
-save_feedback <- feedback_write
-assignInNamespace(
-  "feedback_write",
-  function(store, ...) {
-    if (isTRUE(store$memory$feedback_down)) {
-      stop("The fixture's database is down.")
-    }
-    save_feedback(store, ...)
-  },
-  "rill"
-)
+# Orientation, "next" to bring in other picks, "nothing" for none, and "again"
+# to draw the same ones again.
+for (change in c("feedback_write", "feedback_withdraw")) {
+  local({
+    save_feedback <- getFromNamespace(change, "rill")
+    assignInNamespace(
+      change,
+      function(store, ...) {
+        if (isTRUE(store$memory$feedback_down)) {
+          stop("The fixture's database is down.")
+        }
+        save_feedback(store, ...)
+      },
+      "rill"
+    )
+  })
+}
 # The next Orientation, from a run that was given what the Reader said.
 next_orientation <- function(store, picks = TRUE) {
   reader <- config$actor_id
@@ -683,6 +688,12 @@ app <- shiny::shinyApp(
       store$memory$feedback_down <- identical(input$audit_verdict, "down")
       if (input$audit_verdict %in% c("next", "nothing")) {
         next_orientation(store, picks = identical(input$audit_verdict, "next"))
+      }
+      if (identical(input$audit_verdict, "again")) {
+        # Rill draws them again when a topic loses its stories.
+        orientation <- store_get_orientation(store, config$actor_id)
+        orientation$themes <- list()
+        store_save_orientation(store, orientation)
       }
     })
     # Plain text that reaches the chat without answer_markdown().

@@ -210,6 +210,22 @@ async function failures(name) {
   assert.deepEqual(await pressed(), ['Some']);
   assert.equal(await panel.locator('.verdict-said > span').textContent(), words);
 
+  // Words started while a Clear is failing stay in the box.
+  await fixture('down');
+  await panel.evaluate(panel => {
+    panel.querySelector('[data-verdict-do="clear"]').click();
+    const field = panel.querySelector('textarea');
+    field.focus();
+    field.value = 'Other words.';
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  await status('Not saved. It’s back to what Rill had.');
+  assert.equal(await box.isVisible(), true);
+  assert.equal(await box.inputValue(), 'Other words.');
+  await box.press('Escape');
+  await panel.getByText(words, {exact: true}).waitFor();
+  await fixture('up');
+
   // Nothing is lost when the connection drops.
   await button('Clear').click();
   await status('Cleared.');
@@ -273,6 +289,24 @@ async function newPicks(name, options) {
   assert.equal(await told.getByText(late).isVisible(), false);
   await nextPicks(next);
   await told.getByText(late).waitFor();
+  assert.equal(await lateBox.inputValue(), 'Half an edit');
+
+  // The cursor stays with the words it was in, not in the other box.
+  const cursor = () => page.evaluate(() => {
+    const {value, selectionStart} = document.activeElement;
+    return [value, selectionStart];
+  });
+  await box.fill('About these picks');
+  await box.evaluate(el => el.setSelectionRange(5, 5));
+  await panel.evaluate(el => { el.wasHere = true; });
+  await fixture('again');
+  await page.waitForFunction(() => document.querySelector('.verdict')?.wasHere === undefined);
+  assert.deepEqual(await cursor(), ['About these picks', 5]);
+  assert.equal(await lateBox.inputValue(), 'Half an edit');
+  await nextPicks(next);
+  assert.deepEqual(await cursor(), ['About these picks', 5]);
+  assert.equal(await lateBox.inputValue(), 'About these picks');
+  await told.getByRole('button', {name: 'Cancel', exact: true}).click();
   assert.equal(await lateBox.inputValue(), 'Half an edit');
   await told.getByRole('button', {name: 'Cancel', exact: true}).click();
   await told.getByRole('button', {name: '“Newest words.”'}).click();
