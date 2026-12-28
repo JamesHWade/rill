@@ -62,14 +62,33 @@ function block(id) {
   return "rill-" + id;
 }
 
+// A solid line of dashes directly under text is a Setext heading underline.
+// A spaced rule such as "- - -" separates two independent paragraphs.
+const setextUnderline = /^ {0,3}(?:=+|-+)[ \t]*\r?$/;
+
+function paragraphLine(line) {
+  if (!line.trim() || setextUnderline.test(line)) return false;
+  if (/^(?: {4}|\t|\s*(?:#{1,6}(?:\s|$)|>|[-*+](?:\s|$)|\d+[.)]\s|~~~|\x60{3}|\||\$\$|\^))/.test(line))
+    return false;
+  return !/^(?:\*{3,}|_{3,}|-{3,})$/.test(line.replace(/[ \t\r]/g, ""));
+}
+
+function paragraphStart(lines, line) {
+  while (line > 0 && paragraphLine(lines[line - 1])) line--;
+  return line;
+}
+
+function paragraphEnd(lines, line) {
+  while (line + 1 < lines.length && paragraphLine(lines[line + 1])) line++;
+  return line;
+}
+
 // Work against the editor buffer, including any words that haven't hit disk.
 // Attach to the end of the paragraph, even when the cursor is in the middle.
 function citationEdit(text, line, request) {
   if (text.includes(request.link) || text.includes("^" + block(request.id)))
     throw Error("This note already cites that passage.");
   const lines = text.split("\n");
-  const plain = (s) =>
-    s.trim() && !/^(?: {4}|\t|\s*(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|~~~|\x60{3}|\||\$\$|---$|\^))/.test(s);
   let fence = null;
   for (let i = 0; i <= line; i++) {
     const mark = lines[i].match(/^\s*(\x60{3,}|~{3,}|\$\$|---\s*$)/)?.[1]?.trim();
@@ -77,8 +96,9 @@ function citationEdit(text, line, request) {
       if (mark === fence) fence = null;
     } else if (mark && (mark !== "---" || i === 0)) fence = mark;
   }
-  if (fence || !plain(lines[line])) throw Error("Place the cursor in a paragraph of text.");
-  while (line + 1 < lines.length && plain(lines[line + 1])) line++;
+  if (fence || !paragraphLine(lines[line])) throw Error("Place the cursor in a paragraph of text.");
+  line = paragraphEnd(lines, line);
+  if (setextUnderline.test(lines[line + 1])) throw Error("Place the cursor in a paragraph of text.");
   let next = line + 1;
   while (next < lines.length && !lines[next].trim()) next++;
   if (
@@ -101,7 +121,7 @@ function insertion(body, line, inbox) {
   } else if (line == null) {
     return body.length;
   } else {
-    while (line + 1 < lines.length && lines[line + 1].trim() && !/^#/.test(lines[line + 1])) line++;
+    line = paragraphEnd(lines, line);
     // Obsidian can put the block ID on its own line after a blank line.
     let next = line + 1;
     while (next < lines.length && !lines[next].trim()) next++;
@@ -376,8 +396,7 @@ function citations(text, base) {
         end--;
       } while (end >= 0 && !lines[end].trim());
     }
-    let start = end;
-    while (start > 0 && lines[start - 1].trim() && !/^#{1,6}\s/.test(lines[start - 1])) start--;
+    const start = paragraphStart(lines, end);
     const paragraph = lines
       .slice(start, end + 1)
       .map((s) => s.trim())
@@ -527,8 +546,7 @@ class RillPassages extends Plugin {
         /* Find the preceding paragraph. */
       }
     }
-    while (line > 0 && lines[line - 1].trim() && !/^#{1,6}\s/.test(lines[line - 1])) line--;
-    const position = { line, ch: 0 };
+    const position = { line: paragraphStart(lines, line), ch: 0 };
     editor.setCursor(position);
     editor.scrollIntoView({ from: position, to: position }, true);
   }

@@ -70,6 +70,40 @@ test("cite the whole paragraph at the cursor and leave neighboring text alone", 
   const inbox = "## One question\n\nA thought.\n\n## Next\n";
   assert.equal(api.insertion(inbox, null, true), inbox.indexOf(".") + 1);
 });
+test("a thematic break ends a paragraph in both directions", async () => {
+  for (const rule of ["***", "___", "  ****  ", "* * *", "_\t_ _", "- - -"]) {
+    for (const eol of ["\n", "\r\n"]) {
+      const body = ["First", "paragraph.", rule, "Second", "paragraph."].join(eol);
+      const edit = api.citationEdit(body, 0, request);
+      assert.deepEqual(edit.at, { line: 1, ch: 10 }, rule);
+      assert.throws(() => api.citationEdit(body, 2, request), /paragraph/, rule);
+      assert.equal(api.insertion(body, 0, false), body.indexOf(rule) - eol.length);
+      assert.equal(api.citations(body + edit.text, base)[0].thought, "Second paragraph.");
+    }
+  }
+  assert.equal(api.citationEdit("A line\n***emphasis***", 0, request).at.line, 1);
+  const { p, draft, app } = fixture();
+  const buffer = "Before.\n***\nMy thought.\n" + value;
+  let position;
+  app.workspace = {
+    openLinkText: async () => {},
+    activeEditor: {
+      file: draft,
+      editor: { getValue: () => buffer, setCursor: (pos) => (position = pos), scrollIntoView() {} },
+    },
+  };
+  await p.openBlock(draft, id);
+  assert.deepEqual(position, { line: 2, ch: 0 });
+});
+test("reject a Setext heading from either its title or its underline", () => {
+  for (const underline of ["=======", "=", "  ===\t", "-", "--", "---", " ----- "]) {
+    const body = ["Title", "continued", underline, "Prose."].join("\r\n");
+    for (const line of [0, 1, 2])
+      assert.throws(() => api.citationEdit(body, line, request), /paragraph/, underline);
+    const edit = api.citationEdit(body, 3, request);
+    assert.equal(api.citations(body + edit.text, base)[0].thought, "Prose.");
+  }
+});
 test("leave frontmatter, special blocks and existing anchors intact", () => {
   for (const [text, line = 0] of [
     ["# Heading"],
