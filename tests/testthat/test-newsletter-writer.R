@@ -97,6 +97,26 @@ testthat::test_that("the week's highlights help choose and write", {
   }
 })
 
+testthat::test_that("the reason for skipping a week never repeats a note", {
+  telling <- "SKIP: Nothing shows that a goat should run the whole town."
+  for (replies in list(
+    telling,
+    c("1, 2", telling),
+    c("1, 2", newsletter_test_draft, telling)
+  )) {
+    store <- newsletter_test_store()
+    mark_newsletter_test_passage(store, 4L, "A goat should run the whole town.")
+    ended <- await_orientation(
+      write_test_newsletter(store, newsletter_test_agents(replies))
+    )
+    testthat::expect_identical(ended$run$terminal_reason, "skipped")
+    testthat::expect_identical(
+      store_list_newsletter_issues(store, "reader-1")[[1L]]$skipped,
+      "None of this week's stories stood out."
+    )
+  }
+})
+
 testthat::test_that("an issue that repeats a note isn't published", {
   store <- newsletter_test_store()
   mark_newsletter_test_passage(store, 3L, NULL)

@@ -3206,7 +3206,7 @@
       "checksum": "0583b576f6d5465744cc2ff953fe94d3"
     },
     "R/newsletter-writer.R": {
-      "checksum": "7ab0d4ec5f9b60bfd39e17d28e77cebb"
+      "checksum": "eddd10d68b21252af65a1c5640e7e579"
     },
     "R/newsletter.R": {
       "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"
@@ -3296,7 +3296,7 @@
       "checksum": "e88c3ccb6cc3a9c5b5205b7ab01d96c3"
     },
     "R/highlights-model.R": {
-      "checksum": "774bd7b4148b99dc1b131f41d0d6ee92"
+      "checksum": "36857677aa44017dffba1d0146dc4801"
     }
   },
   "users": null

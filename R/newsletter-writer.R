@@ -186,8 +186,12 @@ newsletter_skip_reason <- function(reply) {
   found <- regmatches(reply, regexec("^\\W*SKIP\\b:?(.*)", reply))[[1L]]
   if (length(found)) {
     reason <- newsletter_label(gsub("[`*_]", "", found[[2L]]))
-    if (nzchar(reason)) reason else "None of this week's stories stood out."
+    if (nzchar(reason)) reason else newsletter_nothing_stood_out()
   }
+}
+
+newsletter_nothing_stood_out <- function() {
+  "None of this week's stories stood out."
 }
 
 # Run -------------------------------------------------------------------------
@@ -445,6 +449,13 @@ write_newsletter_async <- function(
       model
     )$model
     issue$skipped <- newsletter_skip_reason(text)
+    # The reason is shown on the page, so the notes stay out of it, too.
+    if (
+      !is.null(issue$skipped) &&
+        !is.null(newsletter_note_problems(issue$skipped, stories, notes))
+    ) {
+      issue$skipped <- newsletter_nothing_stood_out()
+    }
     if (is.null(issue$skipped)) {
       issue[c("title", "body")] <- newsletter_parts(text)
       issue$sources <- newsletter_cited_sources(text, sources)
