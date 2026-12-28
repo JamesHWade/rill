@@ -142,6 +142,21 @@ testthat::test_that("a note keeps what another device wrote since", {
   testthat::expect_null(change("", "1\n\nTwo"))
 })
 
+testthat::test_that("deleting some of a note can be undone", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "a", note = "One")
+  highlight_set_note(store, "reader-1", "a", "Two", was = list())
+
+  deleted <- highlight_set_note(store, "reader-1", "a", "", was = "One")
+  testthat::expect_identical(deleted$highlight$note, "Two")
+  highlight_undo(store, "reader-1", deleted$undo)
+
+  testthat::expect_identical(
+    highlight_get(store, "reader-1", "a")$note,
+    "One\n\nTwo"
+  )
+})
+
 testthat::test_that("saving again after another device joined it adds nothing", {
   store <- highlight_test_store()
   mark_test_passage(store, "captain waved", id = "a", note = "One")

@@ -314,6 +314,7 @@ highlight_set_note <- function(
     before <- highlight_get(store, reader_id, highlight_id)
     highlight <- before
     note <- highlight_note(note, highlight_note_longest(c(before$note, was)))
+    deletes <- is.null(note)
     if (!is.null(was)) {
       was <- unlist(lapply(was, highlight_note, longest = Inf))
       note <- highlight_notes(before$note, note, was)
@@ -326,7 +327,7 @@ highlight_set_note <- function(
     store_change_highlights(store, reader_id, save = list(highlight))
     list(
       highlight = highlight,
-      undo = if (is.null(highlight$note)) {
+      undo = if (deletes) {
         list(restore = list(before), left = highlight)
       }
     )
