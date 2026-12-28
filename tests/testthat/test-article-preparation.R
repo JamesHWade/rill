@@ -299,6 +299,137 @@ testthat::test_that("scheduled preparation is bounded and isolates failed articl
   )
 })
 
+testthat::test_that("a slow local article doesn't hold up the next ones", {
+  store <- preparation_test_store()
+  store$memory$entries$published_at <- utc_now()
+  ids <- preparation_candidates(store)
+  log <- new.env(parent = emptyenv())
+  log$started <- log$finished <- character()
+  log$peak <- 0L
+  testthat::local_mocked_bindings(
+    fetch_defuddled_markdown = \(...) "Full reading copy.",
+    launch_article_preparation = function(entry, config, ...) {
+      id <- entry$entry_id
+      log$started <- c(log$started, id)
+      log$peak <- max(log$peak, length(log$started) - length(log$finished))
+      list(
+        is_alive = \() {
+          id == ids[[1L]] && length(log$finished) < length(ids) - 1L
+        },
+        wait = \(timeout) NULL,
+        kill = \() NULL,
+        get_result = function() {
+          log$finished <- c(log$finished, id)
+          extract_preparation(entry, config)
+        }
+      )
+    }
+  )
+  result <- prepare_recent_articles(
+    store,
+    list(defuddle_backend = "local"),
+    budget = 5
+  )
+
+  testthat::expect_identical(log$peak, 4L)
+  testthat::expect_identical(log$started, ids)
+  testthat::expect_identical(log$finished, c(ids[-1L], ids[[1L]]))
+  testthat::expect_identical(result, list(prepared = length(ids), failed = 0L))
+})
+
+testthat::test_that("the reader refills free slots and waits for every article", {
+  store <- preparation_test_store()
+  ids <- store$memory$entries$entry_id
+  log <- new.env(parent = emptyenv())
+  log$ready <- log$finished <- character()
+  log$idle <- 0L
+  testthat::local_mocked_bindings(
+    fetch_defuddled_markdown = \(...) "Full reading copy.",
+    launch_article_preparation = function(entry, config, ...) {
+      list(
+        is_alive = \() !entry$entry_id %in% log$ready,
+        get_result = \() extract_preparation(entry, config),
+        kill = \() NULL
+      )
+    }
+  )
+  later::with_temp_loop({
+    controller <- article_preparation_controller(
+      store,
+      list(defuddle_backend = "local"),
+      "reader",
+      updated = function(id, result) {
+        if (!is.null(result)) log$finished <- c(log$finished, id)
+      },
+      idle = function() {
+        log$idle <- log$idle + 1L
+      }
+    )
+    withr::defer(controller$close())
+    controller$request(ids)
+    controller$poll()
+    testthat::expect_identical(names(controller$active()), ids[1:4])
+
+    controller$request(ids[c(1, 6)], retry = TRUE)
+    testthat::expect_identical(controller$state$queue, ids[c(6, 5)])
+    log$ready <- ids[[2L]]
+    controller$poll()
+    testthat::expect_identical(log$finished, ids[[2L]])
+    testthat::expect_identical(names(controller$active()), ids[c(1, 3, 4, 6)])
+    testthat::expect_identical(
+      controller$busy(ids),
+      c(TRUE, FALSE, rep(TRUE, 4))
+    )
+
+    log$ready <- ids[-1L]
+    controller$poll()
+    controller$poll()
+    testthat::expect_length(controller$state$queue, 0L)
+    testthat::expect_identical(log$idle, 0L)
+    log$ready <- ids
+    controller$poll()
+    testthat::expect_identical(log$finished, ids[c(2, 3, 4, 6, 5, 1)])
+    testthat::expect_identical(log$idle, 1L)
+  })
+})
+
+testthat::test_that("closing a reader stops all workers and discards queued work", {
+  testthat::local_mocked_bindings(
+    launch_article_preparation = function(...) {
+      process <- new.env(parent = emptyenv())
+      process$alive <- TRUE
+      process$is_alive <- \() process$alive
+      process$kill <- function() {
+        process$alive <- FALSE
+      }
+      process
+    }
+  )
+  for (backend in c("local", "hosted")) {
+    store <- preparation_test_store()
+    controller <- article_preparation_controller(
+      store,
+      list(defuddle_backend = backend),
+      "reader",
+      updated = \(...) NULL
+    )
+    later::with_temp_loop({
+      controller$request(store$memory$entries$entry_id)
+      controller$poll()
+      jobs <- controller$active()
+      controller$close()
+      controller$poll()
+    })
+    testthat::expect_length(jobs, if (backend == "local") 4L else 1L)
+    for (job in jobs) {
+      testthat::expect_identical(job$process$is_alive(), FALSE)
+      testthat::expect_identical(dir.exists(job$directory), FALSE)
+    }
+    testthat::expect_length(controller$active(), 0L)
+    testthat::expect_length(controller$state$queue, 0L)
+  }
+})
+
 testthat::test_that("a timed-out worker is stopped and leaves its copy retryable", {
   store <- preparation_test_store()
   entry <- as.list(store$memory$entries[1, , drop = FALSE])
