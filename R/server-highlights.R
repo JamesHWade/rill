@@ -1,6 +1,7 @@
 # The Reader's highlights for one browser session, in the open story and on their
 # own page. `document` is the copy on screen, or NULL. `older` says that the
-# Reader asked for a copy other than the story's current one.
+# Reader asked for a copy other than the story's current one. `uses` says who
+# else sees the highlights, for the page.
 highlights_server <- function(
   input,
   output,
@@ -8,7 +9,8 @@ highlights_server <- function(
   store,
   reader_id,
   document,
-  older
+  older,
+  uses = \() NULL
 ) {
   tick <- shiny::reactiveVal(0L)
   # What would take back each recent change, by the request that made it.
@@ -119,12 +121,19 @@ highlights_server <- function(
 
   c(
     list(changed = tick),
-    highlights_page_server(input, output, store, reader_id, tick)
+    highlights_page_server(input, output, store, reader_id, tick, uses)
   )
 }
 
 # The Highlights page, which a story covers. `tick` changes with the highlights.
-highlights_page_server <- function(input, output, store, reader_id, tick) {
+highlights_page_server <- function(
+  input,
+  output,
+  store,
+  reader_id,
+  tick,
+  uses
+) {
   on_page <- shiny::reactiveVal(FALSE)
   query <- shiny::reactiveVal("")
   # The page is only drawn again when it has something else to show. Drawing it
@@ -171,6 +180,10 @@ highlights_page_server <- function(input, output, store, reader_id, tick) {
 
   output$highlights_count <- shiny::renderText({
     highlights_count_text(listed(), stories(), query())
+  })
+  output$highlights_uses <- shiny::renderText({
+    tick()
+    uses()
   })
   output$highlights_list <- shiny::renderUI({
     highlights_list_ui(listed(), timezone())

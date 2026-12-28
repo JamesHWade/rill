@@ -4060,6 +4060,10 @@ div.story-list.shiny-html-output {
   font-size: 0.9375rem;
 }
 
+.highlights-head .highlights-uses {
+  min-height: 0;
+}
+
 .highlights-tools {
   display: flex;
   flex-wrap: wrap;

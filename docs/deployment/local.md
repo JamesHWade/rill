@@ -112,10 +112,11 @@ RILL_RUN_RECORDS_DAYS=14
 ```
 
 From then on, each question, Orientation and newsletter leaves a file in
-`~/.rill/run-records`. It holds your questions, the instructions and story text
-the model got, what it asked for, and what Rill refused. The files stay on this
-Mac, only your account can read them, and they aren't in Rill's backups. Time
-Machine does copy them, unless you exclude the folder.
+`~/.rill/run-records`. It holds your questions, and the instructions, story text,
+highlights and notes the model got. It also holds what the model asked for and
+what Rill refused. The files stay on this Mac, only your account can read them,
+and they aren't in Rill's backups. Time Machine does copy them, unless you exclude
+the folder.
 
 Rill deletes each file after that many days. To stop, remove the line and run
 `restart`. The next feed check deletes the files that are left.
@@ -133,8 +134,8 @@ Each line starts with the record name. The first count shows how many requested
 quotations Rill found. The second shows how many statements passed its checks.
 A sentence with two citations counts once. Uncited statements count separately
 from statements Rill replaced with **Passage unavailable**. The report skips
-uncited interpretations labeled **My reading** and explicit gaps such as
-“The story does not say.”
+uncited interpretations labeled **My reading**, sentences about your own
+highlights and notes, and explicit gaps such as “The story does not say.”
 
 Each rejection names the first check that failed. A marker can point to a
 missing passage, a negation can reverse the meaning, or a quantity or direct

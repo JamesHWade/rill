@@ -366,8 +366,9 @@ newsletter_disclosure <- function(destination) {
       newsletter_story_limit(),
       ". Then the text of up to 14 that ",
       destination$name,
-      " picks from those. If you rate an issue, your choice and the titles in ",
-      "it, for 60 days."
+      " picks from those. The week's highlights and your notes on them, to ",
+      "show what caught your eye. If you rate an issue, your choice and the ",
+      "titles in it, for 60 days."
     ),
     kept = paste(
       "Which stories you've read, starred or saved, your questions, Reader",
@@ -509,7 +510,8 @@ newsletter_destination_settings_ui <- function(consent) {
       "Runs inside this Rill installation."
     } else {
       paste0(
-        "Each week, sends the titles of new stories and the text of a few to ",
+        "Each week, sends the titles of new stories, the text of a few, and ",
+        "your highlights and notes to ",
         destination$label,
         ", outside this installation."
       )

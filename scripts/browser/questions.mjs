@@ -59,6 +59,7 @@ for (const width of [390, 1440]) {
   await page.keyboard.type(' And why?');
   await page.keyboard.press('Enter');
   await dialog.waitFor();
+  await page.waitForFunction(() => document.querySelector('.modal.show')?.contains(document.activeElement));
   const agree = dialog.getByRole('button', {name: /^Send questions to/});
   await agree.focus();
   await page.keyboard.press('Enter');
@@ -71,8 +72,10 @@ for (const width of [390, 1440]) {
     || document.activeElement.closest('#reader_agent_sidebar'));
 
   // Settings turns questions off, and the panel says so.
-  if (touch) await page.evaluate(() => window.rillOpenLibrary());
-  else await page.evaluate(() => window.rillCloseAskRill());
+  if (touch) {
+    await page.evaluate(() => window.rillOpenLibrary());
+    await page.waitForFunction(() => document.activeElement.matches('.library-heading'));
+  } else await page.evaluate(() => window.rillCloseAskRill());
   await page.getByRole('button', {name: 'Settings', exact: true}).press('Enter');
   const setting = page.locator('.data-destination-settings[data-purpose="questions"]');
   await setting.locator('summary').press('Enter');

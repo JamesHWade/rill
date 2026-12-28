@@ -4,6 +4,8 @@
 
 * The new **Highlights** page in the Library lists every passage you marked, by story, with your notes. Choose one to open the story there. Search as you type, change or remove a highlight in place, and **Download** what's listed as a Markdown file (#231).
 
+* Ask Rill and the newsletter use your highlights and notes. A question carries the ones in the open story, and the newsletter gets the week's to help it choose stories and details. It never repeats your notes, and Rill doesn't publish an issue that does. The pages that turn each one on say that they're sent, and Orientation doesn't use them (#231).
+
 * Rill's marks in a story are now a blue-green underline that matches its notes, and so is the passage that Ask Rill shows you. Yellow is only for your own highlights. The **Notes** button hides both kinds (#231).
 
 * Orientation has a new page. Each pick shows its whole passage on a marker, with Rill's note beside it, and a stream runs past them to your other unread topics. The page takes the full width and the unread list folds away until you choose **Browse all unread** or a view. There are new pages for when Rill is looking, when you've finished, when nothing stands out, and when an update fails (#118).

@@ -22,6 +22,10 @@ highlights_page_ui <- function(kind, reader, query = "") {
           `aria-live` = "polite",
           shiny::textOutput("highlights_count", inline = TRUE)
         ),
+        shiny::tags$p(
+          class = "highlights-uses",
+          shiny::textOutput("highlights_uses", inline = TRUE)
+        ),
         shiny::tags$div(
           class = "highlights-tools",
           shiny::tags$div(
@@ -91,6 +95,25 @@ highlights_message_ui <- function(title, ...) {
     shiny::tags$h1(title),
     ...
   )
+}
+
+# Says when they leave Rill, for a Reader who has agreed to it.
+highlight_uses_text <- function(questions, newsletter) {
+  when <- c(
+    if (identical(questions$status, "allowed")) {
+      "when you ask about their story"
+    },
+    if (identical(newsletter$status, "on")) "each week for your newsletter"
+  )
+  if (length(when)) {
+    paste0(
+      "They go to ",
+      questions$destination$name,
+      " ",
+      paste(when, collapse = " and "),
+      "."
+    )
+  }
 }
 
 highlights_count_text <- function(listed, all, query = "") {

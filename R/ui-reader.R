@@ -84,9 +84,15 @@ reader_pane_ui <- function(config) {
         footer = shiny::tags$span(
           paste0(
             if (isTRUE(config$reader_memory_enabled)) {
-              "Your questions, the story's text, and your accepted Reader Memory go to "
+              paste(
+                "Your questions, the story's text, your highlights and notes on",
+                "it, and your accepted Reader Memory go to "
+              )
             } else {
-              "Your questions and the story's text go to "
+              paste(
+                "Your questions, the story's text, and your highlights and notes",
+                "on it go to "
+              )
             },
             rill_agent_data_destination(
               config$agent_model,

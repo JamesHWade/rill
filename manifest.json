@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "9a0c6528cc957b27ba675ce14f1d114c"
+      "checksum": "a3b8f0a9ba9f738bc8fe255f09dcc88d"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2933,7 +2933,7 @@
       "checksum": "ebfa346ad0a9677049e9b42292920528"
     },
     "R/agent.R": {
-      "checksum": "4bd21d77d3199d37d1ba07ada1dc63e8"
+      "checksum": "3707ce84cfb3f5dc28754c23e490eab1"
     },
     "R/app.R": {
       "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
@@ -2993,10 +2993,10 @@
       "checksum": "931b381347f39d9a5534f464a6dc8849"
     },
     "R/sample_data.R": {
-      "checksum": "c58cc8bbf5876581918e9a6ddb36cc41"
+      "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "a1bfab78a880377a0791ae5db8483a8b"
+      "checksum": "b72f02ff28b1bad1a7f7affe4100daeb"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3065,13 +3065,13 @@
       "checksum": "397d00667de81680e28db919506151af"
     },
     "R/ui-orientation.R": {
-      "checksum": "4aa6bbdb317e56d6ca0f06bba2789b64"
+      "checksum": "234a3217fce77ad7fa4eb54701d77873"
     },
     "R/ui-queue.R": {
       "checksum": "63f4fa1f5bf8b69eefa47171550b53a3"
     },
     "R/ui-reader.R": {
-      "checksum": "dd870627b18d4e2a775e934c72a32728"
+      "checksum": "2c745f8db58d3d8e65d521e5961a2588"
     },
     "R/ui-shell.R": {
       "checksum": "9eb6e6d2d779452d6c63a2979034a396"
@@ -3131,16 +3131,16 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "b72726eca369e8238ddb111de997e5f4"
+      "checksum": "51f8ca9ff7fac3bc0c31e763e2d59cd4"
     },
     "R/server-ask-rill.R": {
-      "checksum": "3cec4c6f6146bc3ace2ee897cff413a3"
+      "checksum": "94e654e73281707b3fade29bd03f54eb"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "7582ccf46e8c7d24595a77166e917bf0"
+      "checksum": "f061fc1eb483e67207adcf2f88ff6506"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
@@ -3152,7 +3152,7 @@
       "checksum": "ab25aaf62b6cf91afe8862584065823c"
     },
     "R/ui-data-destination.R": {
-      "checksum": "8624472e181f94ee931f32a17f5eea42"
+      "checksum": "293aece60b222fe057e586bf9edc0b42"
     },
     "inst/sql/022_data_destinations.sql": {
       "checksum": "e4604c9e5f22c7bd75a74c277ff299eb"
@@ -3203,10 +3203,10 @@
       "checksum": "1fe48ba5ad5fdc4f8db7bce58a3d1a2a"
     },
     "R/newsletter-check.R": {
-      "checksum": "a5bf83e68fe5949344f2ebd1d681442e"
+      "checksum": "0583b576f6d5465744cc2ff953fe94d3"
     },
     "R/newsletter-writer.R": {
-      "checksum": "cda206a778810c0016cdeedb3515399d"
+      "checksum": "eddd10d68b21252af65a1c5640e7e579"
     },
     "R/newsletter.R": {
       "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"
@@ -3218,10 +3218,10 @@
       "checksum": "d6fdcd78486f68a84106551f4c79931f"
     },
     "R/server-newsletter.R": {
-      "checksum": "1bee0c69080b7d5b31a1d6aa81646e88"
+      "checksum": "bf6e8a48c0f58c9d308150ecac193009"
     },
     "R/ui-newsletter.R": {
-      "checksum": "e46d28fdefd1eba4d8e3733c8093bbf5"
+      "checksum": "12f1181054f98b077f76477fb09cf9b9"
     },
     "R/ui-orientation-reading.R": {
       "checksum": "80cd6d551111f8063d32e2686b5046cf"
@@ -3278,7 +3278,7 @@
       "checksum": "5b4eca8bfb536f04db13006577f7989f"
     },
     "R/server-highlights.R": {
-      "checksum": "1fda654bae46718c88aba41b537e2798"
+      "checksum": "b3be26bb9846500f66409babffb68189"
     },
     "R/ui-highlights.R": {
       "checksum": "f25139d1e0abf107af29c34582c774cb"
@@ -3293,7 +3293,10 @@
       "checksum": "ba5ee123db9921c81f1d138b30efa69e"
     },
     "R/ui-highlights-page.R": {
-      "checksum": "2c1af4296bc30bae99cefdf13a504fac"
+      "checksum": "e88c3ccb6cc3a9c5b5205b7ab01d96c3"
+    },
+    "R/highlights-model.R": {
+      "checksum": "0c420b545bda54a5b73ddcd8e578b9d6"
     }
   },
   "users": null

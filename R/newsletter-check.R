@@ -3,8 +3,9 @@
 
 # `errors` keep an issue from being published. `warnings` are for the editor,
 # who can tell a sum or an apt "quietly" from a mistake. `stories` are what the
-# writer was given, named by ID.
-newsletter_check <- function(text, stories) {
+# writer was given, named by ID. `notes` are the Reader's own, on passages they
+# marked, and stay between the Reader and the writer.
+newsletter_check <- function(text, stories, notes = list()) {
   targets <- newsletter_link_targets(text)
   unknown <- setdiff(targets, names(stories))
   cited <- stories[intersect(names(stories), targets)]
@@ -28,7 +29,8 @@ newsletter_check <- function(text, stories) {
       if (grepl("!\\[|<[A-Za-z/!]|https?://|www\\.", text)) {
         "Take out the images, HTML and web addresses."
       },
-      newsletter_quote_problems(prose, stories)
+      newsletter_quote_problems(prose, stories),
+      newsletter_note_problems(text, stories, notes)
     ),
     warnings = c(
       newsletter_number_problems(prose, cited),

@@ -138,10 +138,11 @@ sample_rill_data <- function() {
         "passage in the story and ask about that."
       ),
       paste(
-        "Rill sends your question and the story's text to the model provider",
-        "you configure. The agent can't browse the web or run code. It quotes",
-        "the story for what the text supports. Numbers in an answer open those",
-        "passages, and each one can be shown in the story."
+        "Rill sends your question, the story's text, and your highlights and",
+        "notes on it to the model provider you configure. The agent can't browse",
+        "the web or run code. It quotes the story for what the text supports.",
+        "Numbers in an answer open those passages, and each one can be shown in",
+        "the story."
       ),
       paste(
         "Choose the model before starting Rill, and link to the provider's data",

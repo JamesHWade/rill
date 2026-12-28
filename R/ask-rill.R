@@ -135,7 +135,7 @@ question_run_reopens <- function(run, now = Sys.time(), window = 10 * 60) {
 }
 
 question_policy_version <- function() {
-  "ask-rill-v4"
+  "ask-rill-v5"
 }
 
 # Retry repeats the same question under the same conditions. When those have
@@ -229,6 +229,7 @@ ask_rill <- function(
         "basis"
       )
   }
+  highlights <- question_highlights(store, reader_id, document, pinned)
   evidence <- answer_evidence(document)
   agent <- tryCatch(
     agent_factory(
@@ -239,7 +240,8 @@ ask_rill <- function(
       base_url = config$agent_base_url %||% "",
       memory_access = memory_access,
       memory_basis = memory_basis,
-      evidence = evidence
+      evidence = evidence,
+      highlights = highlights
     ),
     error = \(error) error
   )
@@ -320,6 +322,9 @@ ask_rill <- function(
     )
     if (!is.null(memory_access)) {
       pinned$reader_memory <- memory_basis
+    }
+    if (length(highlights)) {
+      pinned$highlight_ids <- lapply(highlights, `[[`, "highlight_id")
     }
     new_context <- question_context_changed(earlier, pinned)
     if (new_context) {

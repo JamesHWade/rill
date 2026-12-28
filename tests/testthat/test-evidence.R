@@ -286,6 +286,7 @@ testthat::test_that("in a mixed answer, each statement stands on its own", {
     "The story says it opened. [^1] [^2] Tickets cost $6.50.",
     "My reading is that this helps [^2].",
     "This copy doesn't give a closing date.",
+    "You marked one passage. Your note says \u201cgo early\u201d.",
     "It closes in May. [^9]\n\n- Kids pay half.\n- Doors open at 8 [^1]."
   )
   passages <- list(list(id = 1L, quote = "One"), list(id = 2L, quote = "Two"))

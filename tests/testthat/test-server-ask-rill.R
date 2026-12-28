@@ -592,7 +592,9 @@ testthat::test_that("turning questions off stops the answer in progress", {
   shiny::testServer(ask_rill_test_app(store, config), {
     open(store$memory$documents[[1L]])
     ask("What changed?")
+    testthat::expect_identical(panel$destination()$status, "allowed")
     session$setInputs(questions_disable = 1)
+    testthat::expect_identical(panel$destination()$status, "off")
     testthat::expect_identical(fakes$latest()$interrupts, "reader_cancelled")
     fakes$latest()$end("reader_cancelled")
     wait_until(\() agent_run_ended(panel$run()), session)

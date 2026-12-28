@@ -77,6 +77,13 @@ async function check(width) {
   assert.deepEqual(await titles(page),
     ['What the recipe cards left out', 'Say what it does next', "The ferry's other logbook"]);
   assert.equal(await page.locator('#rill-app').evaluate(app => app.dataset.page), 'highlights');
+  // It says who sees them, and keeps up with the setting.
+  const uses = page.getByText('They go to OpenAI when you ask about their story.', {exact: true});
+  await uses.waitFor();
+  await page.evaluate(() => Shiny.setInputValue('questions_disable', 1, {priority: 'event'}));
+  await uses.waitFor({state: 'detached'});
+  await page.evaluate(() => Shiny.setInputValue('questions_confirm', 1, {priority: 'event'}));
+  await uses.waitFor();
   assert.equal(await page.locator('.reader-scroll').evaluate(pane =>
     pane.scrollWidth <= pane.clientWidth), true, `The page fits at ${width}px`);
   await page.shot('page');

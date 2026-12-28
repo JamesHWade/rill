@@ -91,7 +91,7 @@ orientation_disclosure <- function(destination) {
     ),
     kept = paste(
       "Rill doesn't send the rest of your Library, your reading history,",
-      "Reader Memory, or any credentials."
+      "your highlights and notes, Reader Memory, or any credentials."
     ),
     outside = paste0(
       destination$name,

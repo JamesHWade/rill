@@ -128,3 +128,38 @@ testthat::test_that("the title is plain text", {
   )
   testthat::expect_null(newsletter_parts("# Only a title"))
 })
+
+testthat::test_that("words from the Reader's notes block an issue", {
+  problems <- function(text, ...) {
+    text <- paste0("# Goats\n\nA [goat](S1) ate 41 ledgers. ", text)
+    newsletter_check(text, newsletter_test_sources(), list(...))$errors
+  }
+  note <- "I keep thinking about how the goat had better records than we do."
+
+  testthat::expect_null(problems("It had better manners.", note, NULL))
+  testthat::expect_match(
+    problems("The *goat* had better records, than we do", note),
+    "private notes: \u201cthe goat had better records than\u201d",
+  )
+  for (hidden in c(
+    "The goat had better records than we do.",
+    "The goat&nbsp;had better&#32;records than we do.",
+    "The go*at* had bet**ter** rec[ords](S1) than we do.",
+    "The goat had bet&shy;ter rec\u200bords than we do.",
+    "The goat had\nbetter\n\n- records\n- than we do."
+  )) {
+    testthat::expect_match(problems(hidden, note), "goat had better records")
+  }
+  testthat::expect_match(
+    problems("Just like my office!", "just like my office"),
+    "notes"
+  )
+  testthat::expect_null(problems("Just like that.", "Just like that"))
+  # A note that copies the story gives nothing away.
+  testthat::expect_null(
+    problems(
+      "A goat named Clerk 1 ate it.",
+      "A goat named Clerk 1 ate 41 ledgers."
+    )
+  )
+})
