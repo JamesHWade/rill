@@ -209,6 +209,7 @@ test("opening the sidebar and composing a question never shares the paragraph", 
   });
   // Stand in for the app's modal lifecycle, keeping the real view and controls.
   Plugin.prototype.open = function () {
+    this.setTitle = () => {};
     this.contentEl = node();
     this.close = () => this.onClose();
     this.onOpen();
@@ -220,7 +221,9 @@ test("opening the sidebar and composing a question never shares the paragraph", 
     assert.ok(ui["A useful contradiction."]);
     assert.deepEqual(launches, []);
     assert.deepEqual(copied, []);
+    assert.equal(ui["Copy question and open Rill"].disabled, true);
     ui.textarea.value = "Who else checked the record?";
+    ui.textarea.oninput();
     await ui["Copy question and open Rill"].onclick();
     await commands["follow-question"].editorCallback({ getSelection: () => "What happened next?" });
     assert.deepEqual(copied, ["Who else checked the record?", "What happened next?"]);

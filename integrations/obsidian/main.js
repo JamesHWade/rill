@@ -353,7 +353,8 @@ class AskAboutIdea extends Modal {
   onOpen() {
     const el = this.contentEl;
     el.addClass("rill-compose");
-    el.createEl("h2", { text: "What would change your mind?" });
+    this.setTitle("Follow a question");
+    el.createEl("h3", { text: "What would change your mind?" });
     el.createEl("blockquote", { text: this.thought });
     const field = el.createEl("textarea", {
       attr: {
@@ -365,8 +366,9 @@ class AskAboutIdea extends Modal {
     });
     if (this.thought.endsWith("?") && this.thought.length <= 400) field.value = this.thought;
     el.createEl("p", { text: "Paste the question into Highlights to review it before saving." });
-    control(
-      el,
+    const actions = el.createDiv({ cls: "rill-controls" });
+    const open = control(
+      actions,
       "Copy question and open Rill",
       async () => {
         await copyQuestion(this.plugin.base, field.value);
@@ -374,6 +376,11 @@ class AskAboutIdea extends Modal {
       },
       true,
     );
+    control(actions, "Cancel", () => this.close());
+    field.oninput = () => {
+      open.disabled = !field.value?.trim();
+    };
+    field.oninput();
     field.focus();
   }
   onClose() {
