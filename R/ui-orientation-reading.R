@@ -181,12 +181,14 @@ story_note_ui <- function(
   )
 }
 
+# notes.js shows it on a story that has a note or a highlight.
 story_notes_toggle_ui <- function() {
   shiny::tags$button(
     type = "button",
     class = "reader-action story-notes-toggle",
-    title = "Show or hide Rill's notes. N goes to the next one.",
+    title = "Show or hide notes and highlights. N goes to the next note.",
     `aria-pressed` = "true",
+    hidden = NA,
     onclick = "rillToggleNotes()",
     bsicons::bs_icon("highlighter"),
     shiny::tags$span(class = "tool-label", "Notes")

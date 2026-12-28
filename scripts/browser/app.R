@@ -268,6 +268,61 @@ stress_store <- function(store) {
   store
 }
 
+# A story to highlight, in a store that outlives the session, so a page can load
+# again. `?highlights=` names the store.
+highlight_stores <- new.env()
+highlight_story_markdown <- c(
+  "The *Maren* has crossed the sound every winter since 1931. Nobody aboard minds when the ferry is late.",
+  "Before the **morning crossing**, Ines Vale writes the depth of the water in a [ledger](https://example.com/ledger) that her grandfather began. The numbers are for the harbor office, but the margins are hers.",
+  "## What the margins say",
+  "- Fog until nine, and one passenger asleep.\n- Three crates of pears for the school.\n- Nobody aboard minds when the ferry is late.",
+  "The harbor office wanted the ledger scanned. Vale said they could have a copy when the sound froze over, which it last did in 1963.",
+  sprintf(
+    "On crossing %d she counted the gulls and wrote down the wind. It was a quiet day, and the tea was still warm on the far side.",
+    seq_len(14L)
+  )
+)
+highlight_store <- function(name) {
+  if (is.null(highlight_stores[[name]])) {
+    store <- rill_store(config)
+    entry <- store$memory$entries[1L, ]
+    entry$entry_id <- entry$external_id <- "highlight-story"
+    entry$title <- "The ferry's other logbook"
+    entry$url <- entry$canonical_url <- "https://example.com/logbook"
+    entry$published_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
+    store_upsert_entries(store, entry)
+    save_highlight_story(store, highlight_story_markdown)
+    highlight_stores[[name]] <- store
+  }
+  highlight_stores[[name]]
+}
+save_highlight_story <- function(store, paragraphs) {
+  store_save_document(
+    store,
+    new_rill_document(
+      entry_id = "highlight-story",
+      source_url = "https://example.com/logbook",
+      markdown = paste(paragraphs, collapse = "\n\n"),
+      title = "The ferry's other logbook",
+      acquisition_method = "sample",
+      producer = "highlight-fixture"
+    )
+  )
+}
+# `audit_highlights` says "down" to refuse every change, as a database that has
+# gone away does.
+change_highlights <- store_change_highlights
+assignInNamespace(
+  "store_change_highlights",
+  function(store, ...) {
+    if (isTRUE(store$memory$highlights_down)) {
+      stop("The fixture's database is down.")
+    }
+    change_highlights(store, ...)
+  },
+  "rill"
+)
+
 app <- shiny::shinyApp(
   ui = function(request) rill_ui(config),
   server = function(input, output, session) {
@@ -281,7 +336,11 @@ app <- shiny::shinyApp(
       identity_show_denied_modal(config, query$access)
       return(invisible(NULL))
     }
-    store <- rill_store(config)
+    store <- if (is.null(query$highlights)) {
+      rill_store(config)
+    } else {
+      highlight_store(query$highlights)
+    }
     if (!identical(query$questions, "ask")) {
       set_questions_enabled(store, config$actor_id, TRUE, config)
     }
@@ -492,6 +551,15 @@ app <- shiny::shinyApp(
       )
     })
     shiny::observeEvent(input$audit_disconnect, session$close())
+    shiny::observeEvent(input$audit_highlights, {
+      store$memory$highlights_down <- identical(input$audit_highlights, "down")
+      if (identical(input$audit_highlights, "changed")) {
+        save_highlight_story(
+          store,
+          c("A correction runs below.", highlight_story_markdown[-2L])
+        )
+      }
+    })
     # Plain text that reaches the chat without answer_markdown().
     shiny::observeEvent(input$audit_chat_text, {
       reader_chat_say(session, input$audit_chat_text)

@@ -38,10 +38,15 @@ reader_pane_ui <- function(config) {
         class = "reader-scroll",
         tabindex = "-1",
         shiny::uiOutput("reader_header", container = shiny::tags$div),
+        shiny::uiOutput("changed_highlights", container = shiny::tags$div),
         shiny::uiOutput("reader_body", container = shiny::tags$div),
         shiny::uiOutput("story_notes", container = shiny::tags$div),
-        passage_actions_ui()
-      )
+        shiny::uiOutput("story_highlights", container = shiny::tags$div),
+        passage_actions_ui(),
+        highlight_actions_ui()
+      ),
+      reader_note_template_ui(),
+      notice_ui("reader-notice", "reader-undo", "Highlights and notes")
     ),
     sidebar = bslib::sidebar(
       shiny::tags$header(
@@ -115,24 +120,51 @@ reader_pane_ui <- function(config) {
   )
 }
 
+# One choice in a menu over the story. A phone shows the `short` label.
+passage_action_ui <- function(label, icon, onclick, short = NULL, ...) {
+  shiny::tags$button(
+    type = "button",
+    onclick = onclick,
+    `aria-label` = label,
+    ...,
+    icon,
+    shiny::tags$span(class = if (!is.null(short)) "label-long", label),
+    if (!is.null(short)) shiny::tags$span(class = "label-short", short)
+  )
+}
+
 # Appears beside text the Reader selects in a story.
 passage_actions_ui <- function() {
-  action <- function(label, icon, action) {
-    shiny::tags$button(
-      type = "button",
-      onclick = sprintf("rillAskAboutPassage('%s', this)", action),
-      bsicons::bs_icon(icon),
-      label
-    )
-  }
   shiny::tags$div(
     id = "passage-actions",
     class = "passage-actions",
     role = "toolbar",
     `aria-label` = "Selected passage",
     hidden = NA,
-    action("Explain", "stars", "explain"),
-    action("Ask about this\u2026", "chat-left-quote", "ask")
+    passage_action_ui(
+      "Highlight",
+      shiny::tags$span(class = "highlight-swatch", `aria-hidden` = "true"),
+      "rillHighlight()",
+      title = "Highlight (h)",
+      `aria-keyshortcuts` = "h"
+    ),
+    passage_action_ui(
+      "Add a note",
+      bsicons::bs_icon("pencil"),
+      "rillHighlight(true)",
+      short = "Note"
+    ),
+    passage_action_ui(
+      "Explain",
+      bsicons::bs_icon("stars"),
+      "rillAskAboutPassage('explain', this)"
+    ),
+    passage_action_ui(
+      "Ask about this\u2026",
+      bsicons::bs_icon("chat-left-quote"),
+      "rillAskAboutPassage('ask', this)",
+      short = "Ask\u2026"
+    )
   )
 }
 
@@ -145,7 +177,7 @@ reader_toolbar_ui <- function(
   entry,
   document,
   path = NULL,
-  from_newsletter = FALSE
+  page = NULL
 ) {
   action <- function(label, icon, class = NULL, key = NULL, ...) {
     shiny::tags$button(
@@ -189,7 +221,7 @@ reader_toolbar_ui <- function(
     class = "reader-toolbar",
     role = "group",
     `aria-label` = "Story actions",
-    if (from_newsletter) {
+    if (identical(page, "newsletter")) {
       action(
         "Newsletter",
         "arrow-left",
@@ -234,7 +266,7 @@ reader_toolbar_ui <- function(
     } else {
       shiny::tags$span(class = "toolbar-gap")
     },
-    if (!is.null(path)) story_notes_toggle_ui(),
+    story_notes_toggle_ui(),
     if (isTRUE(entry$library_access)) {
       shiny::tagList(
         state_action(
@@ -288,7 +320,7 @@ reader_article_header_ui <- function(
   document,
   can_prepare = TRUE,
   preparation = "missing",
-  newsletter_copy = FALSE
+  older_copy = NULL
 ) {
   is_fallback <- identical(document$acquisition_method, "feed_fallback")
   reading_minutes <- max(
@@ -333,8 +365,10 @@ reader_article_header_ui <- function(
       shiny::tags$strong(copy$label),
       shiny::tags$span(
         class = "article-copy-producer",
-        if (newsletter_copy) {
+        if (identical(older_copy, "newsletter")) {
           "The copy the newsletter used"
+        } else if (identical(older_copy, "highlight")) {
+          "The copy you highlighted"
         } else if (is_fallback && (is.null(player) || isTRUE(can_prepare))) {
           switch(
             preparation,
@@ -347,12 +381,16 @@ reader_article_header_ui <- function(
           copy$detail
         }
       ),
-      if (newsletter_copy && isTRUE(entry$library_access)) {
+      if (!is.null(older_copy) && isTRUE(entry$library_access)) {
         shiny::actionButton(
           "read_current_copy",
           "Read the current copy",
           class = "btn-prepare-today",
-          title = "This story has changed since the newsletter was written"
+          title = if (identical(older_copy, "highlight")) {
+            "This story has changed since you highlighted it"
+          } else {
+            "This story has changed since the newsletter was written"
+          }
         )
       } else if (
         is_fallback && isTRUE(can_prepare) && isTRUE(entry$library_access)

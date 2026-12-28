@@ -85,7 +85,7 @@ story_sidebar_ui <- function() {
       class = "story-list",
       `aria-keyshortcuts` = "j k"
     ),
-    queue_notice_ui(),
+    notice_ui("queue-notice", "queue-undo", "Queue action"),
     id = "story_sidebar",
     class = "story-pane",
     width = "372px",
@@ -471,21 +471,31 @@ interleave_day_headings <- function(cards, labels) {
   )
 }
 
-queue_notice_ui <- function() {
+# What just happened, with a way to take it back. notice.js shows it and hides it
+# again after a few seconds.
+notice_ui <- function(id, undo_id, label) {
   shiny::tags$aside(
-    id = "queue-notice",
-    class = "queue-notice",
+    id = id,
+    class = "rill-notice",
     hidden = NA,
-    `aria-label` = "Queue action",
+    `aria-label` = label,
     shiny::tags$span(
-      id = "queue-notice-message",
+      id = paste0(id, "-message"),
+      class = "rill-notice-message",
       role = "status",
       `aria-live` = "polite"
     ),
-    shiny::tags$button(type = "button", id = "queue-undo", hidden = NA, "Undo"),
     shiny::tags$button(
       type = "button",
-      id = "queue-notice-dismiss",
+      id = undo_id,
+      class = "rill-notice-undo",
+      hidden = NA,
+      "Undo"
+    ),
+    shiny::tags$button(
+      type = "button",
+      id = paste0(id, "-dismiss"),
+      class = "rill-notice-dismiss",
       `aria-label` = "Dismiss message",
       bsicons::bs_icon("x-lg")
     )

@@ -176,6 +176,7 @@ testthat::test_that("every action in the page has a script behind it", {
         "queue.js",
         "search.js",
         "passage.js",
+        "highlights.js",
         "notes.js",
         "stream.js"
       ),
@@ -283,7 +284,13 @@ testthat::test_that("core text colors meet WCAG AA contrast", {
     c(token("danger"), token("paper")),
     c(token("ink", 2L), token("paper", 2L)),
     c(token("muted", 2L), token("paper", 2L)),
-    c(token("on-primary", 2L), token("green", 2L))
+    c(token("on-primary", 2L), token("green", 2L)),
+    # Highlighted text, and the passage the Reader is on.
+    c(token("ink"), token("mark-strong")),
+    c(token("ink"), token("water")),
+    c(token("reader-copy", 2L), token("mark", 2L)),
+    c(token("ink", 2L), token("mark-strong", 2L)),
+    c(token("ink", 2L), token("water", 2L))
   )
 
   ratios <- vapply(

@@ -43,6 +43,7 @@
   --notice-action: #ffcf7a;
   --mark: #fbe6b0;
   --mark-faint: #fdf2d3;
+  --mark-strong: #e0bc77;
   --bank: #e6f1ef;
   --water: #b7dad6;
   --current: #4a9d98;
@@ -118,6 +119,7 @@
   --agent-user-message: #252d21;
   --mark: #5c4a1a;
   --mark-faint: #33290f;
+  --mark-strong: #705820;
   --bank: #14201d;
   --water: #1f3b38;
   --current: #4f9b93;
@@ -1617,7 +1619,7 @@ div.story-list.shiny-html-output {
   object-fit: contain;
 }
 
-.queue-notice {
+.rill-notice {
   position: absolute;
   z-index: 5;
   right: 12px;
@@ -1634,11 +1636,11 @@ div.story-list.shiny-html-output {
   font-size: 0.9375rem;
 }
 
-#queue-notice-message {
+.rill-notice-message {
   flex: 1;
 }
 
-.queue-notice button {
+.rill-notice button {
   min-width: 44px;
   min-height: 44px;
   padding: 8px;
@@ -1649,11 +1651,11 @@ div.story-list.shiny-html-output {
   font-weight: 700;
 }
 
-.queue-notice #queue-notice-dismiss {
+.rill-notice .rill-notice-dismiss {
   color: inherit;
 }
 
-.queue-notice.is-error {
+.rill-notice.is-error {
   border: 2px solid var(--notice-action);
 }
 
@@ -1983,9 +1985,9 @@ div.story-list.shiny-html-output {
   text-underline-offset: 3px;
 }
 
-/* Rill's notes on a story it picked. The story is set in the reading face on
-   paper, and a note in the interface face beside the otter, so nobody takes
-   one for the other. */
+/* Notes on a story. The story is set in the reading face on paper, and a note in
+   the interface face, so nobody takes one for the other. Rill's have the otter
+   and the blue-green of its stream. The Reader's own are yellow. */
 .story-note {
   margin: 0 0 1.4em;
   padding: 0.75rem 1rem;
@@ -2072,7 +2074,154 @@ div.story-list.shiny-html-output {
   opacity: 0.6;
 }
 
-[data-story-notes="hidden"] .story-note {
+.story-note.is-mine {
+  border-left-color: var(--amber);
+  background: color-mix(in srgb, var(--mark-faint) 70%, transparent);
+}
+
+.is-mine .story-note-label {
+  color: var(--warning);
+}
+
+.my-note-editor .story-note-label {
+  margin-bottom: 6px;
+}
+
+.is-mine .story-note-text {
+  white-space: pre-wrap;
+}
+
+.my-note-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 0.3rem;
+}
+
+.my-note-actions button {
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+.my-note-actions button:hover {
+  color: var(--green-deep);
+  text-decoration-color: currentcolor;
+}
+
+@media (hover: hover) {
+  .my-note:not(:hover, :focus-within) .my-note-actions {
+    opacity: 0;
+  }
+}
+
+.my-note-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 5.5rem;
+  max-height: 60vh;
+  padding: 8px 10px;
+  border: 1px solid var(--quote-border);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.my-note-problem:empty {
+  display: none;
+}
+
+.story-note .my-note-problem {
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+
+.my-note-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.my-note-form button {
+  min-height: 2.125rem;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+  font-size: 0.875rem;
+}
+
+.my-note-form .my-note-save {
+  border-color: var(--green);
+  color: var(--on-primary);
+  background: var(--green);
+  font-weight: 700;
+}
+
+/* The way to a highlight from the keyboard. */
+.my-highlight {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 1.4em;
+  padding: 6px 12px;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--mark-faint);
+  font-family: var(--ui-font);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.my-highlight:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.changed-highlights {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: min(var(--measure), 100% - 2 * var(--gutter));
+  margin: 1rem auto 0;
+  color: var(--reader-copy);
+  font-size: 0.9375rem;
+}
+
+.changed-highlights svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.changed-highlights button {
+  padding: 0;
+  border: 0;
+  color: var(--green-deep);
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-story-notes="hidden"] :is(.story-note, .my-highlight) {
   display: none;
 }
 
@@ -2586,17 +2735,25 @@ div.story-list.shiny-html-output {
   background-color: color-mix(in srgb, var(--green) 30%, transparent);
 }
 
+/* Yellow is the Reader's, and blue-green is Rill's. */
 ::highlight(rill-note) {
-  background-color: var(--mark-faint);
+  background-color: var(--bank);
+  text-decoration: underline 2px var(--water);
 }
 
-::highlight(rill-note-active) {
-  background-color: var(--mark);
-}
-
+::highlight(rill-note-active),
 ::highlight(rill-passage) {
   color: var(--ink);
+  background-color: var(--water);
+}
+
+::highlight(my-highlight) {
   background-color: var(--mark);
+}
+
+::highlight(my-highlight-active) {
+  color: var(--ink);
+  background-color: var(--mark-strong);
 }
 
 .reader-document [tabindex="-1"]:focus {
@@ -2633,6 +2790,17 @@ div.story-list.shiny-html-output {
 
 .passage-actions button:is(:hover, :focus-visible) {
   color: var(--notice-action);
+}
+
+.passage-actions .label-short {
+  display: none;
+}
+
+.highlight-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--notice-action);
 }
 
 .evidence-show {
@@ -4544,7 +4712,7 @@ div.story-list.shiny-html-output {
     overflow-y: auto;
   }
 
-  .queue-notice {
+  #queue-notice {
     bottom: calc(var(--tab-bar) + 12px);
   }
 
@@ -4674,10 +4842,35 @@ div.story-list.shiny-html-output {
     width: auto;
   }
 
-  .story-notes-toggle {
+  .reader-toolbar:has(.reader-path) .story-notes-toggle {
     position: absolute;
     right: 4px;
     bottom: 0;
+  }
+
+  .passage-actions button {
+    min-height: 2.75rem;
+  }
+
+  .passage-actions .label-long:has(+ .label-short) {
+    display: none;
+  }
+
+  .passage-actions .label-short {
+    display: inline;
+  }
+
+  .my-note-form button {
+    min-height: 2.75rem;
+  }
+
+  .my-note-actions button {
+    padding-block: 10px;
+  }
+
+  /* A phone's browser zooms in on a field with text smaller than 16px. */
+  .my-note-editor textarea {
+    font-size: max(1rem, 16px);
   }
 
   .reader-action,
@@ -4825,10 +5018,16 @@ div.story-list.shiny-html-output {
     overflow: visible;
   }
 
-  .queue-notice {
+  #queue-notice {
     position: sticky;
     bottom: 12px;
     margin-inline: 12px;
+  }
+}
+
+@container reader (max-width: 22.5rem) {
+  .passage-actions :is(svg, .highlight-swatch) {
+    display: none;
   }
 }
 
@@ -4836,6 +5035,19 @@ div.story-list.shiny-html-output {
 @container reader (max-width: 28rem) {
   .reader-previous {
     display: none;
+  }
+
+  /* The Notes button takes the room of a label. */
+  .reader-toolbar:not(:has(.reader-path))
+    .story-notes-toggle:not([hidden])
+    ~ .reader-agent-trigger
+    .tool-label {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .reader-toolbar .icon-button {
@@ -4855,6 +5067,15 @@ div.story-list.shiny-html-output {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+
+/* The source's name, above the title, opens the original too. */
+@container reader (max-width: 21rem) {
+  .reader-toolbar:not(:has(.reader-path))
+    .story-notes-toggle:not([hidden])
+    ~ .original-link {
+    display: none;
   }
 }
 

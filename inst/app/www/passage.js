@@ -1,11 +1,13 @@
-// Passages: shows one that an answer cites, and asks about one the Reader
-// selects. The server decides what counts as a passage of the story.
+// Passages: finds one in the story, shows one that an answer cites, and asks
+// about one the Reader selects. The server decides what counts as a passage of
+// the story.
 (function () {
   const longestPassage = 2000;
   const invisible = /[\s\p{Z}\p{Cf}]/u;
   const article = () => document.getElementById("reader-document");
+  const notes = ".story-note, .my-highlight";
   const outsideStory = node =>
-    node.parentElement?.closest(".article-footer, .story-note");
+    node.parentElement?.closest(`.article-footer, ${notes}`);
 
   // The story's characters without spacing, and where each one stands.
   function storyCharacters(root) {
@@ -23,12 +25,20 @@
     return { text, places };
   }
 
-  function findPassage(quote) {
+  // Where the story says this. Without an `occurrence`, it has to say it once.
+  function findPassage(quote, occurrence = null, story = null) {
     const wanted = Array.from(quote).filter(c => !invisible.test(c)).join("");
     if (!article() || !wanted) return null;
-    const { text, places } = storyCharacters(article());
-    const start = text.indexOf(wanted);
-    if (start < 0 || text.indexOf(wanted, start + 1) >= 0) return null;
+    const { text, places } = story || storyCharacters(article());
+    const starts = [];
+    const enough = occurrence || 2;
+    for (
+      let at = text.indexOf(wanted);
+      at >= 0 && starts.length < enough;
+      at = text.indexOf(wanted, at + 1)
+    ) starts.push(at);
+    if (occurrence ? starts.length < occurrence : starts.length !== 1) return null;
+    const start = starts[starts.length - 1];
     const range = document.createRange();
     range.setStart(...places[start]);
     const [node, offset] = places[start + wanted.length - 1];
@@ -58,7 +68,11 @@
     if (!range) return;
     markPassage(range);
     scrollToRange(range);
-    // A screen reader carries on from the passage.
+    focusRange(range);
+  }
+
+  // A screen reader carries on from the passage.
+  function focusRange(range) {
     const block = range.startContainer.parentElement.closest(
       "p, li, h2, h3, h4, h5, h6, pre, blockquote, td, th, figcaption, #reader-document"
     );
@@ -76,9 +90,33 @@
     });
   }
 
+  // The parts of a range that belong to the story, one for each piece of text. A
+  // note can stand between two paragraphs of a passage.
+  function storyPieces(range) {
+    const texts = document.createTreeWalker(
+      range.commonAncestorContainer.nodeType === Node.TEXT_NODE
+        ? range.commonAncestorContainer.parentNode
+        : range.commonAncestorContainer,
+      NodeFilter.SHOW_TEXT,
+      node => outsideStory(node) || !range.intersectsNode(node) || !node.data.trim()
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    );
+    const pieces = [];
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const piece = document.createRange();
+      piece.setStart(node, node === range.startContainer ? range.startOffset : 0);
+      piece.setEnd(node, node === range.endContainer ? range.endOffset : node.length);
+      if (!piece.collapsed) pieces.push(piece);
+    }
+    return pieces;
+  }
+
+  window.rillStoryText = () => storyCharacters(article());
+  window.rillStoryPieces = storyPieces;
   window.rillFindPassage = findPassage;
   window.rillShowPassage = showPassage;
   window.rillScrollToRange = scrollToRange;
+  window.rillFocusRange = focusRange;
 
   // An answer can only name a passage. This page supplies the button.
   customElements.define("rill-passage", class extends HTMLElement {
@@ -109,12 +147,12 @@
     }
   });
 
-  // The selected words of the story, without any note of Rill's among them.
+  // The selected words of the story, without any note among them.
   function storySelection(selection, range) {
     const copy = range.cloneContents();
-    const notes = copy.querySelectorAll(".story-note");
-    if (!notes.length) return selection.toString().trim();
-    notes.forEach(note => note.replaceWith(" "));
+    const among = copy.querySelectorAll(notes);
+    if (!among.length) return selection.toString().trim();
+    among.forEach(note => note.replaceWith(" "));
     return copy.textContent.trim();
   }
 
@@ -132,24 +170,64 @@
     return { quote, range };
   }
 
+  // The first of a sorted list that passes, or how many there are.
+  function firstPlace(places, passes) {
+    let low = 0;
+    let high = places.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (passes(places[middle])) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+
+  // The selection as a highlight records it: the characters that show, and which
+  // place it is when the story says the same thing more than once. It also has a
+  // `range` without the spacing at its ends.
+  window.rillSelectedPassage = function () {
+    const selected = selectedPassage();
+    if (!selected) return null;
+    const { quote, range } = selected;
+    const { text, places } = storyCharacters(article());
+    const start = firstPlace(places, ([node, at]) => range.comparePoint(node, at) >= 0);
+    const end = firstPlace(places, ([node, at]) => range.comparePoint(node, at + 1) > 0);
+    if (end <= start) return null;
+    const passage = text.slice(start, end);
+    let occurrence = 0;
+    for (let at = text.indexOf(passage); at >= 0 && at <= start; at = text.indexOf(passage, at + 1)) {
+      occurrence += 1;
+    }
+    const exact = document.createRange();
+    exact.setStart(...places[start]);
+    exact.setEnd(places[end - 1][0], places[end - 1][1] + 1);
+    return { quote, passage, occurrence, range: exact };
+  };
+
   const actions = () => document.getElementById("passage-actions");
 
   function hideActions() {
     if (actions()) actions().hidden = true;
   }
 
+  window.rillDropSelection = function () {
+    window.getSelection().removeAllRanges();
+    hideActions();
+  };
+
   function placeActions() {
-    const bar = actions();
     const selected = selectedPassage();
-    if (!bar || !selected) {
-      hideActions();
-      return;
-    }
+    if (!actions() || !selected) hideActions();
+    else placeMenu(actions(), Array.from(selected.range.getClientRects()));
+  }
+
+  // Shows a menu above the first of these lines, or below the last.
+  function placeMenu(bar, found) {
+    const lines = found.filter(line => line.width > 0);
+    if (!lines.length) return;
     bar.hidden = false;
     const pane = bar.parentElement;
     const bounds = pane.getBoundingClientRect();
-    const lines = Array.from(selected.range.getClientRects())
-      .filter(line => line.width > 0);
     const first = lines[0];
     const last = lines[lines.length - 1];
     // A phone puts its own menu above the selection, so this goes below it.
@@ -162,6 +240,12 @@
     bar.style.top = `${top - bounds.top + pane.scrollTop}px`;
     bar.style.left = `${Math.max(8, Math.min(room, left - bounds.left))}px`;
   }
+  window.rillPlaceMenu = placeMenu;
+
+  // Pressing a button in a menu must not drop the selection it is about.
+  document.addEventListener("mousedown", event => {
+    if (event.target.closest?.(".passage-actions")) event.preventDefault();
+  });
 
   let selecting = null;
   let pressed = false;
@@ -195,8 +279,7 @@
       { quote: selected.quote, draft: draft(), nonce: Math.random() },
       { priority: "event" }
     );
-    window.getSelection().removeAllRanges();
-    hideActions();
+    window.rillDropSelection();
     return true;
   };
 

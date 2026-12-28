@@ -1,0 +1,48 @@
+---
+title: "Highlights and notes"
+---
+
+You can mark a passage in any story and write a note on it. Yellow marks are
+yours. Rill's own marks, in stories that
+[Orientation](agents.html#orientation) picks, are a blue-green underline.
+
+## Mark a passage
+
+Select some text in a story. A menu appears beside it:
+
+- **Highlight** marks the passage. <kbd>H</kbd> does the same.
+- **Add a note** marks it and opens a box for your note. **Save**, or
+  <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Enter</kbd>, keeps it. **Cancel** or
+  <kbd>Esc</kbd> leaves the story as it was.
+
+The passage can be up to 2,000 characters long, and a note up to 5,000. Highlights
+that join, and their notes, can be longer.
+
+To change one later, choose the yellow passage. You can add or edit its note, copy
+the passage, or remove the highlight, which removes its note too. A note also has
+**Edit** and **Delete**, and deleting it keeps the highlight. **Undo** takes back
+anything you remove. From the keyboard, <kbd>Tab</kbd> stops at each highlight. If you
+change a note on two devices at once, it keeps both versions.
+
+If you mark across an earlier highlight, the two become one, and both notes are
+kept. **Undo** splits them again, but only until the message goes away.
+
+<kbd>N</kbd> goes to the next note, yours or Rill's. The **Notes** button in the
+toolbar hides every note and mark.
+
+Marking a passage doesn't star a story, save it, or mark it as read.
+
+## When a story changes
+
+A highlight belongs to the [reading copy](reading-copies.html) you made it in, and
+Rill keeps that copy. When a story has a newer copy, your highlights show wherever
+the same words are still there. If some aren't, a line under the title says so and
+opens the copy you highlighted.
+
+Archiving a feed keeps the stories you highlighted.
+
+## If Rill can't save
+
+A highlight that can't be saved disappears again, and Rill says so. A note stays in
+its box with **Try again**. If the connection drops while you're writing, reload Rill
+in the same tab and open the story. Your text is back in the box.

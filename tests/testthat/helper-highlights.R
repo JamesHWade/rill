@@ -177,3 +177,28 @@ expect_highlight_pin_contract <- function(store) {
   highlight_undo(store, "reader-1", removed$undo)
   testthat::expect_identical(readable(), c("story-1", "story-1"))
 }
+
+# The highlights of one open story, without the rest of the app.
+highlights_test_app <- function(store) {
+  function(input, output, session) {
+    highlights_server(
+      input,
+      output,
+      session,
+      store,
+      "reader-1",
+      document = \() store_get_document(store, "reader-1", "story-1"),
+      older = \() FALSE
+    )
+  }
+}
+
+# What the server has told the browser about its changes so far.
+capture_highlight_answers <- function(session) {
+  answers <- list()
+  session$sendCustomMessage <- function(type, message) {
+    testthat::expect_identical(type, "rill-highlight-result")
+    answers[[length(answers) + 1L]] <<- message
+  }
+  \() answers
+}
