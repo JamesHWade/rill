@@ -391,7 +391,16 @@ assignInNamespace(
 )
 
 app <- shiny::shinyApp(
-  ui = function(request) rill_ui(config),
+  ui = function(request) {
+    query <- shiny::parseQueryString(request$QUERY_STRING %||% "")
+    if (startsWith(query$highlights %||% "", "notes-")) {
+      withr::local_envvar(c(
+        RILL_NOTES_BASE_URL = "https://notes.example.test/",
+        RILL_NOTES_VAULT = "Example notes"
+      ))
+    }
+    rill_ui(config)
+  },
   server = function(input, output, session) {
     query <- shiny::parseQueryString(
       shiny::isolate(session$clientData$url_search) %||% ""

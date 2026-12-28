@@ -19,7 +19,7 @@ const api = new Function(
   "require",
   "module",
   source +
-    "\nreturn {readerBase,parseRequest,related,insertion,append,paragraph,citations,previewContext,copyQuestion,RillPassages}",
+    "\nreturn {readerBase,parseRequest,related,insertion,citationEdit,citations,browserRequest,copyQuestion,RillPassages}",
 )(
   { clipboard },
   { open: (...args) => launches.push(args) },
@@ -38,7 +38,8 @@ const input = {
   mode: "write",
 };
 const request = api.parseRequest(input, base);
-const value = api.paragraph("A useful contradiction.", request);
+const thought = "A useful contradiction.";
+const value = thought + api.citationEdit(thought, 0, request).text;
 
 test("only the configured installation can supply a citation", () => {
   for (const s of [
@@ -56,30 +57,77 @@ test("only the configured installation can supply a citation", () => {
   ])
     assert.throws(() => api.parseRequest({ ...input, link }, base));
   assert.throws(() => api.parseRequest({ ...input, mode: "save" }, base));
-  assert.throws(() => api.paragraph("Question\n## Another heading", request));
 });
-test("insert after the linked paragraph, leaving the next section alone", () => {
+test("cite the whole paragraph at the cursor and leave neighboring text alone", () => {
   const body = "# Heading\r\n\r\n[[Source]]\r\nMore.\r\n\r\n## Later\r\n";
-  const text = api.append(body, api.insertion(body, 2, false), value);
-  assert.equal(text, body.replace("More.", "More.\r\n\r\n" + value));
-  assert.deepEqual(api.citations(text, base), [
-    { id, link: input.link, thought: "A useful contradiction." },
-  ]);
+  const edit = api.citationEdit(body, 2, request);
+  assert.deepEqual(edit.at, { line: 3, ch: 5 });
+  const offset = api.insertion(body, 2, false);
+  const text = body.slice(0, offset) + edit.text + body.slice(offset);
+  assert.equal(text, body.replace("More.", "More." + edit.text));
+  assert.deepEqual(api.citations(text, base), [{ id, link: input.link, thought: "[[Source]] More." }]);
   assert.deepEqual(api.citations(text, "https://unrelated/"), []);
   const inbox = "## One question\n\nA thought.\n\n## Next\n";
-  assert.equal(
-    api.append(inbox, api.insertion(inbox, null, true), value),
-    inbox.replace("A thought.", "A thought.\n\n" + value),
-  );
+  assert.equal(api.insertion(inbox, null, true), inbox.indexOf(".") + 1);
 });
-test("inserting a paragraph keeps the source and its detached block ID together", () => {
+test("a thematic break ends a paragraph in both directions", async () => {
+  for (const rule of ["***", "___", "  ****  ", "* * *", "_\t_ _", "- - -"]) {
+    for (const eol of ["\n", "\r\n"]) {
+      const body = ["First", "paragraph.", rule, "Second", "paragraph."].join(eol);
+      const edit = api.citationEdit(body, 0, request);
+      assert.deepEqual(edit.at, { line: 1, ch: 10 }, rule);
+      assert.throws(() => api.citationEdit(body, 2, request), /paragraph/, rule);
+      assert.equal(api.insertion(body, 0, false), body.indexOf(rule) - eol.length);
+      assert.equal(api.citations(body + edit.text, base)[0].thought, "Second paragraph.");
+    }
+  }
+  assert.equal(api.citationEdit("A line\n***emphasis***", 0, request).at.line, 1);
+  const { p, draft, app } = fixture();
+  const buffer = "Before.\n***\nMy thought.\n" + value;
+  let position;
+  app.workspace = {
+    openLinkText: async () => {},
+    activeEditor: {
+      file: draft,
+      editor: { getValue: () => buffer, setCursor: (pos) => (position = pos), scrollIntoView() {} },
+    },
+  };
+  await p.openBlock(draft, id);
+  assert.deepEqual(position, { line: 2, ch: 0 });
+});
+test("reject a Setext heading from either its title or its underline", () => {
+  for (const underline of ["=======", "=", "  ===\t", "-", "--", "---", " ----- "]) {
+    const body = ["Title", "continued", underline, "Prose."].join("\r\n");
+    for (const line of [0, 1, 2])
+      assert.throws(() => api.citationEdit(body, line, request), /paragraph/, underline);
+    const edit = api.citationEdit(body, 3, request);
+    assert.equal(api.citations(body + edit.text, base)[0].thought, "Prose.");
+  }
+});
+test("leave frontmatter, special blocks and existing anchors intact", () => {
+  for (const [text, line = 0] of [
+    ["# Heading"],
+    [""],
+    ["> quoted"],
+    ["- list"],
+    ["    indented"],
+    ["$$\nx\n$$", 1],
+    ["~~~r\nx\n~~~", 1],
+    ["---\ntitle: example\n---", 1],
+    ["Paragraph. ^old"],
+    ["Paragraph.\n\n^old"],
+    [value],
+  ])
+    assert.throws(() => api.citationEdit(text, line, request));
+});
+test("positioning the cursor keeps the source and its detached block ID together", () => {
   for (const eol of ["\n", "\r\n"]) {
     const source = ["About [[Source]].", "More here.", "", "^existing-observation"].join(eol);
     const next = eol + eol + "Another paragraph." + eol;
     for (const tail of ["", next]) {
       const body = source + tail;
       const at = api.insertion(body, 0, false);
-      assert.equal(api.append(body, at, value), source + eol + eol + value + (tail || eol));
+      assert.equal(at, source.length);
     }
     for (const other of ["^not an id", "Another paragraph." + eol + eol + "^another"]) {
       const body = "[[Source]]" + eol + eol + other;
@@ -98,9 +146,6 @@ function fixture() {
       getMarkdownFiles: () => files,
       getFileByPath: (path) => files.find((f) => f.path === path),
       read: async (f) => f.text,
-      process: async (f, fn) => {
-        f.text = fn(f.text);
-      },
     },
     metadataCache: {
       getFirstLinkpathDest: (name) => (name === "Source" ? source : null),
@@ -115,17 +160,51 @@ test("a source property and a wikilink find a renamed draft without reading the 
   assert.deepEqual(api.related(app, request), [{ file: draft, line: 0 }]);
   assert.deepEqual(api.related(app, { ...request, source: "" }), []);
 });
-test("conflicts stop a save, a retry reuses it and a second click cannot race", async () => {
-  const { p, draft, cache, files } = fixture();
-  const save = (body) => p.save(request, { file: draft }, body, body.length, value);
-  await assert.rejects(save("stale"), /changed/);
-  const first = save(draft.text);
-  await assert.rejects(save(draft.text), /already being saved/);
+test("edits in flight, double clicks and stale tabs cannot add a second citation", async () => {
+  const { p, app, draft, cache, files } = fixture();
+  let text = thought,
+    cursor = { line: 0, ch: 1 };
+  const editor = {
+    getValue: () => text,
+    getCursor: () => cursor,
+    setCursor: (pos) => (cursor = pos),
+    replaceRange: (insert, pos) => (text = text.slice(0, pos.ch) + insert + text.slice(pos.ch)),
+    focus() {},
+  };
+  const view = {
+    file: draft,
+    editor,
+    getMode: () => "source",
+    save: async () => {
+      draft.text = text;
+    },
+  };
+  app.workspace = { activeEditor: view, getActiveFile: () => view.file };
+  const strip = (p.strip = { isConnected: true });
+  const save = () => p.cite(request, view, draft, strip);
+  const stale = save();
+  text += "More.";
+  await assert.rejects(stale, /changed/);
+  text = thought;
+  const moved = save();
+  cursor = { line: 0, ch: 2 };
+  await assert.rejects(moved, /changed/);
+  strip.isConnected = false;
+  await assert.rejects(save(), /changed/);
+  strip.isConnected = true;
+  assert.equal(text, thought);
+  const first = save();
+  await assert.rejects(save(), /already being added/);
   await first;
-  const text = draft.text;
+  assert.equal(text, value);
+  assert.equal(draft.text, value);
+  assert.equal(cursor.ch, thought.length);
   draft.path = "Renamed.md";
-  assert.equal(await save(text), draft);
-  assert.equal(draft.text, text);
+  await assert.rejects(save(), /already has/);
+  assert.equal(await p.find(id), draft);
+  text = thought; // Undo before the metadata index sees the citation.
+  assert.equal(await p.find(id), undefined);
+  text = value;
   p.recent.clear();
   cache.blocks = { ["rill-" + id]: {} };
   assert.equal(await p.find(id), draft);
@@ -140,12 +219,52 @@ test("a renamed open note is reachable before its block is indexed again", async
   assert.equal(await p.find(id), draft);
   assert.equal(await p.find("b".repeat(64)), undefined);
 });
-test("preview context shows the thought without cutting through a citation", () => {
-  assert.equal(api.previewContext(value, 0).after, "A useful contradiction. Source in Rill ↗");
-  assert.equal(
-    api.previewContext(value, value.length).before,
-    "A useful contradiction. Source in Rill ↗",
-  );
+test("a browser handoff accepts the exact tab, reader, link and ID, carrying no private prose back", async () => {
+  const messages = [];
+  const opener = { postMessage: (...args) => messages.push(args) };
+  const listeners = {};
+  const location = { hash: "#rill-write=" + id, pathname: "/", search: "?vault=test" };
+  const win = {
+    location,
+    opener,
+    history: { replaceState: (s, title, url) => assert.equal(url, "/?vault=test") },
+    addEventListener: (k, fn) => (listeners[k] = fn),
+    removeEventListener: (k) => delete listeners[k],
+    setTimeout: (fn) => (listeners.timeout = fn),
+    clearTimeout: () => delete listeners.timeout,
+  };
+  const origin = new URL(base).origin;
+  const pending = api.browserRequest(win, base);
+  const data = {
+    type: "rill-excerpt",
+    id,
+    details: { ...input, quote: "one", mode: "open", path: "private" },
+  };
+  const event = { source: opener, origin, data };
+  for (const change of [
+    { source: {} },
+    { origin: "https://other.example" },
+    { data: { ...data, id: "b".repeat(64) } },
+    { data: { ...data, details: { link: "https://other.example/" } } },
+  ])
+    listeners.message({ ...event, ...change });
+  listeners.message(event);
+  const params = await pending;
+  assert.equal(params.quote, "one");
+  assert.equal(params.mode, "write");
+  assert.equal(params.path, undefined);
+  assert.deepEqual(listeners, {});
+  assert.deepEqual(messages, [[{ type: "rill-ready", id }, origin]]);
+  params.notify();
+  assert.deepEqual(messages[1], [{ type: "rill-written", id }, origin]);
+  const timed = api.browserRequest(win, base);
+  listeners.timeout();
+  assert.deepEqual(await timed, { link: request.link, mode: "write", title: "Read in Rill" });
+  assert.deepEqual(listeners, {});
+  location.hash = "#rill-open=" + id;
+  assert.equal(api.browserRequest(win, base).mode, "open");
+  location.hash += "/other";
+  assert.equal(api.browserRequest(win, base), undefined);
 });
 test("wrapped paragraphs and standalone block IDs keep their citations", async () => {
   const { p, draft, cache } = fixture();

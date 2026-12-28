@@ -1,4 +1,5 @@
 rill_ui <- function(config) {
+  notes_base <- notes_link_base()
   bslib::page_fillable(
     lang = "en",
     if (identical(config$identity_mode, "auth0")) {
@@ -35,6 +36,13 @@ rill_ui <- function(config) {
       shiny::tags$meta(name = "theme-color", content = "#fffdf7"),
       shiny::tags$title("Rill"),
       shiny::tags$meta(name = "rill-link-base", content = passage_link_base()),
+      if (nzchar(notes_base)) {
+        shiny::tags$meta(
+          name = "rill-notes-base",
+          content = notes_base,
+          `data-vault` = Sys.getenv("RILL_NOTES_VAULT")
+        )
+      },
       shiny::tags$link(rel = "stylesheet", href = rill_asset("styles.css")),
       shiny::tags$script(src = rill_asset("comfort.js")),
       shiny::tags$script(src = rill_asset("app.js")),

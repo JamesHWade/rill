@@ -220,3 +220,12 @@ If you use multiple addresses, set `RILL_LINK_BASE_URL` to the full HTTPS
 address of the same Rill installation, including its path, and restart Rill.
 Check that a signed-out visit requires authentication and a signed-in visit
 opens the original passage. The setting changes new citations only.
+
+If you already run a private browser vault with Ignis, you can add **Open
+in Notes** to the passage dialog. Set `RILL_NOTES_BASE_URL` to its HTTPS
+address, such as `https://notes.example.org/`. Leave off the query and
+fragment. Set `RILL_NOTES_VAULT` to select a vault by name, or omit it to
+let Ignis choose. Restart Rill. Install [Rill Passages](../../integrations/obsidian/)
+in the browser vault and set its reader address to match `RILL_LINK_BASE_URL`.
+Use the configured reader address when you open Rill. Only configure a
+Notes site you trust with excerpts. Keep both sites behind sign-in.

@@ -5464,6 +5464,17 @@ button.highlight-row-passage:hover span {
 .obsidian-handoff p { margin: .65rem 0; color: var(--muted); font-size: .92rem; }
 .obsidian-handoff input { display: block; margin: .3rem 0 .75rem; }
 .obsidian-handoff label { display: block; }
+.notes-destinations { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+.notes-destinations a { padding-block: .55rem; font-weight: 600; }
+.notes-destinations a:first-child {
+  background: var(--green-soft);
+  border-radius: .5rem;
+  padding-inline: .85rem;
+  text-decoration: none;
+}
+.obsidian-handoff details { margin-top: .75rem; font-size: .9rem; }
+.obsidian-handoff details summary { font-weight: 400; }
+.obsidian-handoff details label { margin-top: .5rem; }
 .obsidian-handoff a, #passage-returns a { color: var(--green-deep); text-underline-offset: .2rem; }
 #passage-returns:not(:empty) { margin: .65rem auto; padding: .65rem 1rem; max-width: var(--measure); background: var(--green-soft); border-radius: .75rem; }
 #passage-returns button { border: none; color: var(--green-deep); background: transparent; margin-left: .65rem; font-size: .9rem; }

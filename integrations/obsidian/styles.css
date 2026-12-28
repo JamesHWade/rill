@@ -11,31 +11,11 @@
   min-height: 6rem;
   resize: vertical;
 }
-.rill-compose h2,
-.rill-compose strong {
-  overflow-wrap: anywhere;
-}
 .rill-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 1rem 0;
-}
-.rill-controls select {
-  max-width: 100%;
-}
-.rill-addition,
-.rill-context {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.rill-addition {
-  padding: 0.8rem;
-  margin: 0.8rem 0;
-  border-radius: var(--radius-s);
-}
-.rill-context {
-  color: var(--text-muted);
 }
 .rill-sidebar .rill-source p {
   margin: 0.25rem 0;
@@ -57,39 +37,9 @@
   white-space: normal;
   font-size: var(--font-ui-small);
 }
-.rill-citation {
-  color: var(--text-accent);
-  text-decoration: underline;
-}
-.rill-compose h3,
-.rill-compose h4 {
-  margin: 0.8rem 0 0.45rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.rill-compose h4:focus {
-  outline: none;
-}
-.rill-compose .rill-label {
-  font-size: var(--font-ui-small);
-  font-weight: 600;
-  margin: 1rem 0 0.4rem;
-}
-.rill-compose .rill-help {
-  color: var(--text-muted);
-  margin: 0.35rem 0;
-  font-size: var(--font-ui-small);
-}
 .rill-compose .rill-controls {
   margin: 0.6rem 0;
   align-items: center;
-}
-.rill-compose select {
-  flex: 1 1 12rem;
-  min-width: 0;
-  text-overflow: ellipsis;
-  border: 1px solid var(--background-modifier-border-hover);
-  background-color: var(--background-secondary);
 }
 .rill-compose textarea {
   font-family: var(--font-text);
@@ -97,7 +47,6 @@
   padding: 0.7rem;
 }
 .rill-compose textarea:focus,
-.rill-compose select:focus-visible,
 .rill-compose button:focus-visible {
   outline: 2px solid var(--text-accent);
   outline-offset: 2px;
@@ -115,24 +64,59 @@
 .rill-compose button.mod-cta:not(:disabled):hover {
   background: color-mix(in srgb, var(--text-normal) 87%, var(--background-primary));
 }
-.rill-compose .rill-addition {
-  border-inline-start: 3px solid var(--text-accent);
-  background: color-mix(in srgb, var(--text-accent) 10%, var(--background-primary));
+.rill-pick,
+.rill-writing {
+  flex: 0 0 auto;
+  padding: var(--size-4-3) var(--size-4-4);
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow-wrap: anywhere;
 }
-.rill-compose .rill-citation {
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  font-weight: 600;
+.rill-pick {
+  order: -1;
 }
-.rill-compose .rill-context {
-  margin: 0.6rem 0;
-  font-size: var(--font-ui-small);
+.rill-reading-title,
+.rill-writing .rill-controls {
+  font: var(--font-ui-small) var(--font-interface);
   color: var(--text-muted);
 }
-.rill-compose label {
-  display: flex;
+.rill-pick blockquote,
+.rill-writing blockquote {
+  margin: 0.6em 0 0;
+  padding: 0 0.9em;
+  border-inline-start: 3px solid var(--text-accent);
+  color: var(--text-normal);
+  font: var(--font-text-size) / 1.45 var(--font-text);
+  max-height: min(20vh, 8em);
+  overflow: auto;
+  user-select: text;
+}
+.rill-writing .rill-controls {
+  margin: 0.75em 0 0;
   align-items: center;
-  gap: 0.35rem;
-  margin-block: 1rem;
+}
+.rill-writing .rill-controls button {
   font-size: var(--font-ui-small);
+  padding-inline: 0.6em;
+}
+.rill-note-kind {
+  color: var(--text-muted);
+  margin-inline-start: auto;
+  padding-inline-start: 1rem;
+}
+
+/* On phones Obsidian floats its navigation over the top of the editor. */
+body.is-phone.is-floating-nav .rill-writing {
+  padding-block-start: calc(4rem + env(safe-area-inset-top, 0px));
+}
+.rill-reading-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rill-writing:focus-within a:focus-visible,
+.rill-writing button:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
 }

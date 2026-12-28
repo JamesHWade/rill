@@ -494,7 +494,7 @@ async function passageLinks(width) {
   assert.equal(handoff.searchParams.get('quote'),late);
   assert.equal(handoff.searchParams.has('note'),false);
   // Suppress the OS app launch. The companion returns this same link with
-  // written=1 only when the writer checks the box and saves the paragraph.
+  // written=1 when the writer chooses Show in Rill after adding a citation.
   await send.evaluate(a=>a.addEventListener('click', e=>e.preventDefault(),{once:true}));
   await send.click();
   // A second handoff to another vault must not redirect the first pencil.
@@ -532,8 +532,92 @@ async function passageLinks(width) {
   await page.close();
   console.log('passage links at ' + width + ': ok');
 }
+async function browserNotes(width) {
+  const page = await visit(width, 'light', 'notes-' + width + '-' + process.pid);
+  // A separate origin, with no network request or dependency on a live vault.
+  await page.context().route('https://notes.example.test/**', route =>
+    route.fulfill({contentType: 'text/html', body: '<title>Notes</title>'}));
+  await select(page, late, {nth: 1, mouse: false});
+  await choose(page, 'Highlight');
+  await yellow(page, late);
+  await quiet(page);
+  await press(page, 'ferry is late');
+  await choose(page, 'Link to passage');
+  const dialog = page.locator('#passage-link');
+  const link = await dialog.locator('input[readonly]').inputValue();
+  const id = new URL(link).hash.slice('#passage='.length);
+  const open = dialog.locator('.notes-web');
+  const dest = new URL(await open.getAttribute('href'));
+  assert.equal(dest.href, 'https://notes.example.test/?vault=Example+notes#rill-write=' + id);
+  assert.ok(await dialog.locator('.notes-app').isVisible());
+  const loading = page.waitForEvent('popup');
+  await open.click();
+  const tab = await loading;
+  await tab.waitForURL(dest.href);
+  await tab.evaluate(({origin, id}) => {
+    window.onmessage = e => { window.excerpt = e.data; };
+    opener.postMessage({type:'rill-written', id}, origin);
+    opener.postMessage({type:'rill-ready', id:'wrong'}, origin);
+    opener.postMessage({type:'rill-ready', id}, origin);
+  }, {origin: new URL(url).origin, id});
+  const details = await (await tab.waitForFunction(() => window.excerpt)).jsonValue();
+  assert.equal(details.id, id);
+  assert.equal(details.type, 'rill-excerpt');
+  assert.equal(details.details.link, link);
+  assert.equal(details.details.quote, late);
+  assert.equal(details.details.vault, undefined);
+  await dialog.getByText('Done').click();
+  const pencil = page.locator('#passage-returns a');
+  assert.equal(await pencil.count(), 0);
+  await tab.evaluate(({origin, id}) =>
+    opener.postMessage({type:'rill-written', id}, origin), {origin: new URL(url).origin, id});
+  const notesReturn = dest.href.replace('rill-write=', 'rill-open=');
+  assert.equal(await pencil.getAttribute('href'), notesReturn);
+  await tab.close();
+
+  // Choosing a different destination only changes the order of future launches.
+  // Neither dismissing the handoff nor citing a second passage moves the first.
+  await select(page, depth, {mouse: false});
+  await choose(page, 'Highlight');
+  await yellow(page, depth + ' ' + late);
+  await quiet(page);
+  const other = page.locator('.my-highlight', {hasText: depth});
+  await other.press('Enter');
+  await choose(page, 'Link to passage');
+  const appLink = new URL(await dialog.locator('input[readonly]').inputValue());
+  await dialog.locator('summary').click();
+  await dialog.locator('input[placeholder]').fill('Desktop only');
+  const app = dialog.locator('.notes-app');
+  await app.evaluate(a => a.addEventListener('click', e => e.preventDefault(), {once:true}));
+  await app.click();
+  await dialog.getByText('Done').click();
+  assert.equal(await pencil.getAttribute('href'), notesReturn);
+
+  const back = await page.context().newPage();
+  appLink.searchParams.set('highlights', page.store);
+  await back.goto(appLink.href + '&written=1');
+  const desktop = page.locator('#passage-returns a[href^="obsidian:"]');
+  const appReturn = new URL(await desktop.getAttribute('href'));
+  assert.equal(appReturn.searchParams.get('vault'), 'Desktop only');
+  assert.equal(new URL(appReturn.searchParams.get('link')).hash, appLink.hash);
+  await back.close();
+  await other.press('Enter');
+  await choose(page, 'Link to passage');
+  await dialog.locator('.notes-app:first-child').waitFor();
+  const dismiss = page.waitForEvent('popup');
+  await open.click();
+  await (await dismiss).close();
+  await dialog.getByText('Done').click();
+  assert.deepEqual(await pencil.evaluateAll(links => links.map(a => a.href).sort()),
+    [notesReturn, appReturn.href].sort());
+  await page.close();
+  console.log('browser Notes at ' + width + ': ok');
+}
 try {
-  for (const width of only || [320, 1440]) await passageLinks(width);
+  for (const width of only || [320, 1440]) {
+    await passageLinks(width);
+    await browserNotes(width);
+  }
   if (!process.env.PASSAGES_ONLY) {
     for (const width of only || [390, 1440, 320]) await highlights(width);
     for (const width of only || [390, 1440]) await keepsWords(width);
