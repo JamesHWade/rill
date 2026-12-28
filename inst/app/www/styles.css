@@ -6177,12 +6177,8 @@ button.highlight-row-passage:hover span {
   overscroll-behavior: contain;
 }
 
-.link-preview-dialog-scroll:focus:not(:focus-visible) {
+.link-preview-dialog-scroll:focus {
   outline: none;
-}
-
-.link-preview-dialog-scroll:focus-visible {
-  outline-offset: -3px;
 }
 
 .link-preview-article {
