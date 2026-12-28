@@ -1,6 +1,6 @@
 # rill 0.0.0.9000
 
-* Choose **Develop in Obsidian** in the passage link dialog to work on a thought in your own vault. The optional Rill Passages plugin can add a return link to this browser.
+* Choose **Write in Obsidian** on a passage link to add a paragraph to a note. The optional Rill Passages plugin can add a return link to this browser.
 
 * Choose **Link to passage** on a highlight to cite the exact words and reading copy, even after the story changes or the highlight is removed.
 

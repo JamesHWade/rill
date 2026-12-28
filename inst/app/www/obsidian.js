@@ -40,9 +40,9 @@
     const panel = document.createElement("details");
     panel.className = "obsidian-handoff";
     panel.innerHTML = `
-      <summary>Develop in Obsidian</summary>
-      <p>Send the title, source address and up to 420 characters of this passage
-      to the Rill companion plugin. Your writing stays in Obsidian.</p>
+      <summary>Write in Obsidian</summary>
+      <p>Rill Passages opens the title, source link and up to 420 characters
+      of the passage in Obsidian. Your note stays in the vault.</p>
       <label>Vault on this device <input placeholder="Last active vault" autocomplete="off"></label>
       <a>Open in Obsidian ↗</a>`;
     const vault = panel.querySelector("input");

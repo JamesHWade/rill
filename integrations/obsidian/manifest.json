@@ -1,7 +1,7 @@
 {
   "id": "rill-passages",
   "name": "Rill Passages",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.6.0",
   "description": "Develop a Rill passage in an existing note and return to the exact reading copy.",
   "author": "James Wade",

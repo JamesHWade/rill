@@ -1,17 +1,17 @@
 # Rill Passages
 
-Develop one highlight in a note you already have. Follow its citation back to the words you read. Use the pencil in Rill to return to the paragraph even if you rename the note.
+Write about a Rill highlight in an existing note. Follow its citation back to the words you read. Use the pencil in Rill to return to the paragraph even if you rename the note.
 
 ## Install from source
 
 1. Use a Rill build that offers **Link to passage** on a saved highlight. Open your reader and copy its address up to the first question mark or hash. Include any path.
 2. Review this folder. Copy `main.js`, `styles.css` and `manifest.json` to `.obsidian/plugins/rill-passages/` inside a test vault. No build step or API key is needed. Only enable community plugins and this plugin in vaults where you trust the code.
 3. Enable **Rill Passages** in Obsidian and set **Rill address** in its settings. Use the same HTTPS address that Rill uses for links. HTTP works on localhost for development.
-4. Open a highlight in Rill. Choose **Link to passage → Develop in Obsidian**. Enter the vault name to target a specific vault on this device. Leaving it blank uses the last active vault. Check which vault opened before writing.
+4. Open a highlight in Rill. Choose **Link to passage → Write in Obsidian**. Enter the vault name to target a specific vault on this device. Leaving it blank uses the last active vault. Check which vault opened before writing.
 
 ## Write
 
-The plugin looks for a clipping with a matching `source` URL or note title. It offers notes that link to the clipping. Pick one, choose another note or use **Writing Inbox**. Use Command+Enter on Mac or Ctrl+Enter elsewhere to preview the addition. You can edit it before saving. Only saving a preview can create that inbox. A link opens its existing paragraph if you send it again.
+The plugin looks for a clipping with a matching `source` URL or note title. It offers notes that link to the clipping. Pick one, choose another note or use **Writing Inbox**. Press Command+Enter on Mac or Ctrl+Enter elsewhere to preview the paragraph. **Save paragraph** creates the inbox if needed. A link opens its existing paragraph if you send it again.
 
 **Show passages for this note** opens the **From Rill** sidebar. It reads the active note and lists its citations. Keep the Markdown links and block IDs with their paragraphs. If you copy an entire block to a second file, remove the duplicate ID before navigating.
 

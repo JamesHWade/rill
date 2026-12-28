@@ -197,7 +197,7 @@ class Develop extends Modal {
   header() {
     this.contentEl.empty();
     this.contentEl.addClass("rill-compose");
-    this.setTitle("Develop in Obsidian");
+    this.setTitle("Write in Obsidian");
     this.contentEl.createEl("h3", { text: this.request.title });
     this.contentEl.createEl("blockquote", { text: this.request.quote });
   }
@@ -209,7 +209,7 @@ class Develop extends Modal {
     if (!count && this.target.inbox)
       el.createEl("p", {
         cls: "rill-help",
-        text: "No notes cite this source yet. Start in your inbox or choose an existing note.",
+        text: "No notes link to this source.",
       });
     const choices = el.createDiv({ cls: "rill-controls" });
     const options = [...this.matches, this.inbox()];
@@ -233,20 +233,19 @@ class Develop extends Modal {
         this.edit();
       }).open(),
     );
-    el.createEl("div", { cls: "rill-label", text: "Your thought" });
+    el.createEl("div", { cls: "rill-label", text: "Paragraph" });
     const box = el.createEl("textarea", {
       attr: {
         rows: 5,
         maxlength: 4000,
-        "aria-label": "Your thought",
-        placeholder: "What does this change for you?",
+        "aria-label": "Paragraph",
       },
     });
     const hint = el.createEl("div", { cls: "rill-help", attr: { "aria-live": "polite" } });
     hint.id = "rill-hint-" + this.request.id;
     box.setAttribute("aria-describedby", hint.id);
     const actions = el.createDiv({ cls: "rill-controls" });
-    const preview = control(actions, "Preview addition", () => this.preview(), true);
+    const preview = control(actions, "Preview", () => this.preview(), true);
     box.value = this.thought;
     const validate = () => {
       this.thought = box.value;
@@ -254,16 +253,14 @@ class Develop extends Modal {
       try {
         paragraph(box.value, this.request);
       } catch (err) {
-        problem = /[\r\n]/.test(box.value.trim())
-          ? "Remove the line break to keep this thought in one paragraph."
-          : err.message;
+        problem = /[\r\n]/.test(box.value.trim()) ? "Remove the line break." : err.message;
       }
       preview.disabled = !!problem;
       box.setAttribute("aria-invalid", String(Boolean(problem && box.value.trim())));
       hint.setText(
         problem && box.value.trim()
           ? problem
-          : "One paragraph. " + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + "Enter to preview.",
+          : (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl+") + "Enter to preview",
       );
     };
     box.oninput = validate;
@@ -289,7 +286,7 @@ class Develop extends Modal {
     const at = insertion(body, target.line, target.inbox);
     this.header();
     const el = this.contentEl;
-    this.setTitle("Preview addition");
+    this.setTitle("Preview");
     const title = el.createEl("h4", {
       text: target.file?.path || "New file · Writing Inbox.md",
       attr: { tabindex: "-1" },
@@ -544,7 +541,7 @@ class RillPassages extends Plugin {
       let file = target.file;
       if (file) {
         await this.app.vault.process(file, (current) => {
-          if (current !== body) throw Error("The note changed. Choose Edit and preview it again.");
+          if (current !== body) throw Error("The note changed. Reopen the preview.");
           if (current.includes(request.link))
             throw Error("This note already contains the link. Check its block ID.");
           return append(current, at, value);
