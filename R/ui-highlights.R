@@ -89,6 +89,10 @@ reader_note_template_ui <- function() {
         button("save", "Save", class = "my-note-save"),
         button("cancel", "Cancel")
       )
+    ),
+    shiny::tags$div(
+      class = "unsaved-note",
+      shiny::tags$p(class = "highlight-row-passage", shiny::tags$span())
     )
   )
 }

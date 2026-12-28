@@ -17,6 +17,16 @@
   let ranges = new Map();
   const elements = new Map();
 
+  // The Highlights page, when that is what the Reader sees: its rows, its place for
+  // notes that aren't in one, and what the server last put on it.
+  const rows = () => Array.from(document.querySelectorAll("#highlights_list [data-row]"));
+  const row = id => rows().find(({ dataset }) => dataset.row === id);
+  const unsaved = () => document.querySelector("#rill-highlights .unsaved-notes");
+  function onPage() {
+    const list = document.getElementById("highlights_list");
+    return list ? list.firstElementChild : unsaved();
+  }
+
   const template = name =>
     document.getElementById("reader-note-template").content.querySelector(name).cloneNode(true);
   const newId = () => window.crypto.randomUUID?.() ||
@@ -56,7 +66,9 @@
 
   // What the open story shows -------------------------------------------------
 
-  const here = item => item.entryId === story?.dataset.entryId;
+  const here = item => story
+    ? item.entryId === story.dataset.entryId
+    : saved.some(({ id }) => id === item.id);
   const plain = ({ id, entryId, documentId, passage, quote, occurrence }) =>
     ({ id, entryId, documentId, passage, quote, occurrence });
 
@@ -161,12 +173,97 @@
     return list;
   }
 
+  // The Highlights page shows a change in its own rows.
+  function drawPage() {
+    const shown = marks();
+    rows().forEach(place => {
+      const mark = shown.find(({ id }) => id === place.dataset.row);
+      place.hidden = !mark;
+      const card = mark?.draft ? editor(mark.draft) : null;
+      const open = place.querySelector(".my-note-editor");
+      if (open !== card) {
+        open?.remove();
+        if (card) place.querySelector(".highlight-row-passage").after(card);
+      }
+      const text = place.querySelector(".highlight-row-note");
+      text.hidden = Boolean(card) || !mark?.note;
+      if (text.textContent !== (mark?.note || "")) text.textContent = mark?.note || "";
+      place.querySelector(".highlight-row-actions").hidden = Boolean(card);
+      place.querySelector('[data-row-action="note"]').textContent =
+        mark?.note ? "Edit note" : "Add a note";
+    });
+    document.querySelectorAll("#highlights_list .highlighted-story").forEach(section => {
+      section.hidden = !section.querySelector("[data-row]:not([hidden])");
+    });
+    drawUnsaved();
+  }
+
+  // What the Reader wrote always has a place, even when its highlight has gone, was
+  // never saved, or isn't in the search. One that's being saved may have a row in a
+  // moment, so it doesn't move here first.
+  function drawUnsaved() {
+    const box = unsaved();
+    const cards = drafts
+      .filter(draft => !here(draft) && written(draft))
+      .filter(draft => !draft.saving || box.contains(elements.get(`draft ${draft.key}`)))
+      .map(draft => {
+        const found = element(`unsaved ${draft.key}`, () => {
+          const made = template(".unsaved-note");
+          made.querySelector("span").textContent = draft.quote;
+          return made;
+        });
+        const card = editor(draft);
+        if (!found.contains(card)) found.append(card);
+        return found;
+      });
+    box.querySelectorAll(".unsaved-note").forEach(one => {
+      if (!cards.includes(one)) one.remove();
+    });
+    cards.forEach(card => { if (!box.contains(card)) box.append(card); });
+    box.hidden = !cards.length;
+  }
+
+  // The server replaces the whole list. Until the new one is in, the page keeps
+  // its height, and so its place. The cursor goes back to where it was.
+  let cursor = null;
+
+  function holdList() {
+    const box = document.getElementById("highlights_list");
+    const on = document.activeElement?.closest?.("#highlights_list :is(button, textarea)");
+    box.style.minHeight = `${box.offsetHeight}px`;
+    if (!on) return;
+    const id = on.closest("[data-row]")?.dataset.row;
+    const { entryId, rowAction } = on.dataset;
+    const field = on.closest(".my-note-editor")?.querySelector("textarea");
+    cursor = () => field ? field.isConnected && field
+      : id ? row(id)?.querySelector(
+        rowAction ? `[data-row-action="${rowAction}"]` : ".highlight-row-passage")
+        : document.querySelector(
+          `#highlights_list h2 [data-entry-id="${CSS.escape(entryId)}"]`);
+  }
+
+  // The element that had the cursor has gone.
+  const adrift = () => document.activeElement === document.body ||
+    document.activeElement?.classList.contains("reader-scroll");
+
+  function releaseList() {
+    document.getElementById("highlights_list")?.style.removeProperty("min-height");
+    if (cursor && adrift()) {
+      (cursor() || document.querySelector(".reader-scroll")).focus({ preventScroll: true });
+    }
+    cursor = null;
+  }
+
   // Takes in what the server sent. TRUE when the story should be drawn again.
   function read(article) {
     const sent = document.getElementById("story-highlights");
-    const next = article && sent?.dataset.documentId === article.dataset.documentId ? sent : null;
+    const next = !article ? onPage()
+      : sent?.dataset.documentId === article.dataset.documentId ? sent : null;
     if (article !== story) {
       closeMenu();
+      // Neither the passages nor the cursor's place are there anymore.
+      ranges = new Map();
+      cursor = null;
       story = article;
       // A box left open without a word in it closes with its story.
       drafts = drafts.filter(draft => draft.saving || written(draft));
@@ -174,7 +271,7 @@
     }
     if (next !== source) {
       source = next;
-      saved = Array.from(source?.children || [], one => ({
+      saved = !source ? [] : story ? Array.from(source.children, one => ({
         id: one.dataset.highlightId,
         entryId: story.dataset.entryId,
         documentId: story.dataset.documentId,
@@ -182,12 +279,21 @@
         quote: one.dataset.passage,
         occurrence: Number(one.dataset.occurrence),
         note: one.dataset.note || null
+      })) : Array.from(source.querySelectorAll("[data-row]"), one => ({
+        id: one.dataset.row,
+        entryId: one.querySelector("[data-entry-id]").dataset.entryId,
+        documentId: one.dataset.documentId,
+        passage: one.querySelector(".highlight-row-passage").textContent.trim(),
+        quote: one.querySelector(".highlight-row-passage").textContent.trim(),
+        occurrence: Number(one.dataset.occurrence),
+        note: one.querySelector(".highlight-row-note").textContent || null
       }));
       if (source) {
         pending = pending.filter(one => !one.settled);
         removed.forEach((settled, id) => { if (settled) removed.delete(id); });
-        if (reader !== source.dataset.reader) {
-          reader = source.dataset.reader;
+        const { reader: sentTo } = (story ? source : unsaved()).dataset;
+        if (reader !== sentTo) {
+          reader = sentTo;
           restoreDrafts();
         }
       }
@@ -195,6 +301,10 @@
     }
     const answer = changed;
     changed = false;
+    if (answer && source && !story) {
+      drawPage();
+      releaseList();
+    }
     return answer;
   }
 
@@ -296,6 +406,8 @@
     const mark = marks().find(one => one.id === id);
     if (!mark) return;
     const range = ranges.get(id);
+    const listed = rows().filter(place => !place.hidden);
+    const at = listed.indexOf(row(id));
     removed.set(id, false);
     const written = drafts.filter(draft => draft.id === id);
     const restore = () => {
@@ -306,7 +418,8 @@
     drafts = drafts.filter(draft => draft.id !== id);
     keepDrafts();
     redraw();
-    if (document.activeElement === document.body) window.rillFocusRange(range);
+    if (range && document.activeElement === document.body) window.rillFocusRange(range);
+    if (at >= 0) focus((listed[at + 1] || listed[at - 1])?.dataset.row);
     const result = await send("remove", { highlight_id: id });
     if (result.ok) {
       removed.set(id, true);
@@ -355,6 +468,8 @@
     forget(draft);
     redraw();
     if (range) window.rillFocusRange(range);
+    else focus(draft.id);
+    if (adrift()) document.querySelector(".reader-scroll").focus({ preventScroll: true });
     if (written(draft)) {
       say("Note discarded.", { undo: () => { noticeBox.hide(); write(draft); } });
     }
@@ -379,6 +494,8 @@
     draft.tries = [text, ...tries.filter(one => one !== text)];
     keepDrafts();
     const sendNew = () => send("save", { ...place(draft), note: text, was });
+    const card = elements.get(`draft ${draft.key}`);
+    const writing = card.contains(document.activeElement);
     draft.saving = true;
     draft.problem = null;
     redraw();
@@ -400,9 +517,13 @@
         : `${result.message || "Not saved. Rill couldn't reach its database."} ` +
           "Your text is still here.";
       redraw();
+      if (writing && adrift()) card.querySelector("textarea").focus({ preventScroll: true });
+      if (card.contains(document.activeElement)) {
+        card.closest(".unsaved-note")?.scrollIntoView({ block: "nearest" });
+      }
       return;
     }
-    const inside = elements.get(`draft ${draft.key}`)?.contains(document.activeElement);
+    const inside = card.contains(document.activeElement) || (writing && adrift());
     forget(draft);
     const mark = { ...plain(draft), note: text || null };
     saved = saved.map(one => (one.id === draft.id ? { ...one, note: mark.note } : one));
@@ -413,7 +534,13 @@
       redraw();
       if (result.undo) sayUndo("Note deleted.", result.undo);
     }
-    if (inside) focus(draft.id);
+    if (inside && !story && !row(draft.id)) {
+      // Its row comes with the next list.
+      cursor = () => {
+        row(draft.id)?.scrollIntoView({ block: "nearest" });
+        return row(draft.id)?.querySelector(".highlight-row-passage");
+      };
+    } else if (inside) focus(draft.id);
   }
 
   async function deleteNote(id) {
@@ -427,6 +554,11 @@
   }
 
   function focus(id) {
+    const place = id && row(id);
+    if (place) {
+      place.querySelector(".highlight-row-passage").focus({ preventScroll: true });
+      return;
+    }
     const card = elements.get(`note ${id}`);
     if (card) card.focus({ preventScroll: true });
     else if (ranges.has(id)) window.rillFocusRange(ranges.get(id));
@@ -503,6 +635,14 @@
     }
   });
 
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest?.("#rill-highlights [data-row-action]");
+    if (!button) return;
+    const id = button.closest("[data-row]").dataset.row;
+    if (button.dataset.rowAction === "remove") remove(id);
+    else edit(id);
+  });
+
   // The copy the Reader highlighted, when the story has changed since.
   window.rillShowHighlightedCopy = function (button) {
     window.rillStartAtHighlight(button, () => {
@@ -514,7 +654,9 @@
     });
   };
 
-  window.rillHighlights = { read, items, show };
+  window.rillHighlights = {
+    read, items, show, holdsFocus: () => Boolean(cursor && unsaved())
+  };
 
   document.addEventListener("DOMContentLoaded", function () {
     const box = document.getElementById("reader-notice");
@@ -526,6 +668,8 @@
     });
     window.jQuery?.(document).on("shiny:disconnected.rillHighlights", () => {
       waiting.forEach(settle => settle({ ok: false, lost: true }));
+    }).on("shiny:value.rillHighlights", event => {
+      if (event.name === "highlights_list") holdList();
     });
   });
 })();

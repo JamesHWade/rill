@@ -541,7 +541,7 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   margin: 0 !important;
 }
 
-.library-views > .feed-link:nth-of-type(2) {
+.library-views > .feed-link:last-of-type {
   margin-bottom: 6px;
 }
 
@@ -605,10 +605,12 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   font-weight: 700;
 }
 
-/* On Orientation or the newsletter, the Library marks that page and not a view
-   of the queue that isn't showing. */
-.on-orientation:not([data-page="newsletter"])
+/* On a page of its own, the Library marks that page and not a view of the queue
+   that isn't showing. */
+.on-orientation:not([data-page="newsletter"], [data-page="highlights"])
   .feed-link[data-rill-page="orientation"],
+.on-orientation[data-page="highlights"]
+  .feed-link[data-rill-page="highlights"],
 .on-orientation[data-page="newsletter"]
   .feed-link[data-rill-page="newsletter"] {
   color: var(--green-deep);
@@ -2221,7 +2223,7 @@ div.story-list.shiny-html-output {
   text-underline-offset: 3px;
 }
 
-[data-story-notes="hidden"] :is(.story-note, .my-highlight) {
+[data-story-notes="hidden"] .reader-document :is(.story-note, .my-highlight) {
   display: none;
 }
 
@@ -4024,6 +4026,265 @@ div.story-list.shiny-html-output {
   }
 }
 
+/* Highlights -------------------------------------------------------------- */
+
+.highlights {
+  min-height: 100%;
+  padding-bottom: 4rem;
+}
+
+.highlights > :not(#highlights_list),
+.highlights-list,
+.highlights-unmatched {
+  width: min(var(--measure) * var(--text-scale), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.highlights-head {
+  padding: clamp(1.5rem, 5cqi, 2.75rem) 0 1.375rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.highlights h1 {
+  margin: 0 0 0.35rem;
+  font-family: var(--reading-font);
+  font-size: clamp(1.75rem, 6cqi, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.highlights-head p {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.highlights-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 1rem;
+}
+
+.highlights-search {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.highlights-search:focus-within {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.highlights-search svg {
+  flex: none;
+  margin-left: 12px;
+}
+
+.highlights-search .shiny-input-container {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+}
+
+.highlights-search input,
+.highlights-search input:focus {
+  height: 2.5rem;
+  padding: 2px 10px;
+  border: 0;
+  outline: none;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.9375rem;
+}
+
+.highlights-tools .highlights-download {
+  display: inline-flex;
+  min-height: 2.625rem;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: transparent;
+  font-size: 0.9375rem;
+}
+
+.highlights-tools .highlights-download:hover {
+  border-color: var(--green);
+  color: var(--green-deep);
+}
+
+.highlights:has(.highlights-unmatched) .highlights-download {
+  display: none;
+}
+
+.highlights-unmatched {
+  padding: 1.75rem 0;
+  color: var(--muted);
+}
+
+.unsaved-notes {
+  padding: 1.75rem 0 0.5rem;
+}
+
+.highlights-head ~ .unsaved-notes {
+  border-bottom: 1px solid var(--line);
+}
+
+.unsaved-notes h2 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Scrolling to one shows the heading, too. */
+.unsaved-note {
+  margin-bottom: 1.375rem;
+  scroll-margin: 4rem 0 1rem;
+}
+
+.unsaved-note .highlight-row-passage {
+  margin: 0;
+}
+
+.highlighted-story {
+  padding: 1.75rem 0 0.5rem;
+}
+
+.highlighted-story ~ .highlighted-story {
+  border-top: 1px solid var(--line);
+}
+
+.highlighted-story h2 {
+  margin: 0;
+  font-family: var(--reading-font);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.highlighted-story h2 button,
+.highlight-row-passage {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.highlighted-story h2 button:hover {
+  color: var(--green-deep);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.highlighted-story-source {
+  margin: 2px 0 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.highlight-row {
+  margin-bottom: 1.375rem;
+}
+
+:is(.highlight-row, .unsaved-note) .highlight-row-passage {
+  display: block;
+  color: var(--reader-copy);
+  font-family: var(--reading-font);
+  font-size: calc(1.0625rem * var(--text-scale));
+  line-height: 1.6;
+}
+
+.highlight-row-passage span {
+  padding: 1px 0;
+  background: var(--mark);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+button.highlight-row-passage:hover span {
+  color: var(--ink);
+  background: var(--mark-strong);
+}
+
+.highlight-row-note {
+  margin: 0.5rem 0 0;
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--amber);
+  color: var(--reader-copy);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.highlight-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.highlight-row-actions button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 3px;
+}
+
+.highlight-row-actions button:hover {
+  color: var(--green-deep);
+  text-decoration-color: currentcolor;
+}
+
+:is(.highlight-row, .unsaved-note) .story-note {
+  margin: 0.75rem 0 0;
+}
+
+.highlights :is(.highlight-row, .highlight-row-note, .highlight-row-actions, .highlighted-story, .unsaved-notes)[hidden] {
+  display: none;
+}
+
+.highlights-message {
+  padding-top: clamp(3rem, 14cqi, 7rem);
+  color: var(--reader-copy);
+  text-align: center;
+}
+
+.highlights-message img {
+  width: 130px;
+  height: auto;
+  margin-bottom: 0.875rem;
+}
+
+.highlights-message p {
+  max-width: 27rem;
+  margin: 0 auto;
+  line-height: 1.5;
+}
+
+.highlights-message .btn {
+  margin-top: 1rem;
+}
+
 /* Looking ----------------------------------------------------------------- */
 
 .is-looking .stream-spring {
@@ -4763,9 +5024,17 @@ div.story-list.shiny-html-output {
   }
 
   /* A phone's browser zooms in on a field with text smaller than 16px. */
-  .queue-search input {
+  :is(.queue-search, .highlights-search) input {
     height: 2.75rem;
     font-size: max(1rem, 16px);
+  }
+
+  .highlight-row-actions button {
+    padding-block: 10px;
+  }
+
+  .highlight-row-actions time {
+    align-self: center;
   }
 
   .reader-return {

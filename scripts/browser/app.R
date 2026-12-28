@@ -269,7 +269,8 @@ stress_store <- function(store) {
 }
 
 # A story to highlight, in a store that outlives the session, so a page can load
-# again. `?highlights=` names the store.
+# again. `?highlights=` names the store. With `highlighted=yes`, it starts with
+# highlights in that story and two others.
 highlight_stores <- new.env()
 highlight_story_markdown <- c(
   "The *Maren* has crossed the sound every winter since 1931. Nobody aboard minds when the ferry is late.",
@@ -282,28 +283,94 @@ highlight_story_markdown <- c(
     seq_len(14L)
   )
 )
-highlight_store <- function(name) {
+highlight_store <- function(name, highlighted = FALSE) {
   if (is.null(highlight_stores[[name]])) {
     store <- rill_store(config)
-    entry <- store$memory$entries[1L, ]
-    entry$entry_id <- entry$external_id <- "highlight-story"
-    entry$title <- "The ferry's other logbook"
-    entry$url <- entry$canonical_url <- "https://example.com/logbook"
-    entry$published_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
-    store_upsert_entries(store, entry)
-    save_highlight_story(store, highlight_story_markdown)
+    add_highlight_story(
+      store,
+      "highlight-story",
+      "The ferry's other logbook",
+      highlight_story_markdown
+    )
+    if (highlighted) {
+      add_test_highlights(store)
+    }
     highlight_stores[[name]] <- store
   }
   highlight_stores[[name]]
 }
-save_highlight_story <- function(store, paragraphs) {
+add_highlight_story <- function(store, id, title, paragraphs, author = "") {
+  entry <- store$memory$entries[1L, ]
+  entry$entry_id <- entry$external_id <- id
+  entry$title <- title
+  entry$author <- author
+  entry$url <- entry$canonical_url <- paste0("https://example.com/", id)
+  entry$published_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
+  store_upsert_entries(store, entry)
+  save_highlight_story(store, paragraphs, id, title)
+}
+add_test_highlights <- function(store) {
+  cards <- c(
+    "My version is reliable, and it is a little bit dead.",
+    "It works on the flour I had that week, in the kitchen I had that year.",
+    "Hers still worked. She wrote *flour until it feels right*.",
+    "On the dumpling card I crossed out the weight and left the rest."
+  )
+  dials <- c(
+    "Autopilot is a conversation, and most crews hear one side of it.",
+    "A prediction costs four seconds. A surprise costs the rest of the flight."
+  )
+  add_highlight_story(
+    store,
+    "highlight-cards",
+    "What the recipe cards left out",
+    cards,
+    "Nadia Ferrow"
+  )
+  add_highlight_story(store, "highlight-dials", "Say what it does next", dials)
+  mark <- function(id, passage, days, note = NULL) {
+    document <- store_get_document(store, config$actor_id, id)
+    highlight_save(
+      store,
+      config$actor_id,
+      digest::digest(c(id, passage)),
+      document$document_id,
+      passage,
+      note = note,
+      now = Sys.time() - days * 86400
+    )
+  }
+  for (crossing in 1:14) {
+    mark("highlight-story", sprintf("On crossing %d she", crossing), 40)
+  }
+  mark(
+    "highlight-story",
+    "writes the depth of the water in a ledger",
+    40,
+    "The margins are the *real* record.\n<b>Not</b> the numbers."
+  )
+  mark("highlight-dials", "A prediction costs four seconds.", 3)
+  mark(
+    "highlight-cards",
+    "It works on the flour I had that week",
+    0,
+    "Same with my scripts. They work on the data I had that week."
+  )
+  mark("highlight-cards", "I crossed out the weight and left the rest.", 0)
+}
+save_highlight_story <- function(
+  store,
+  paragraphs,
+  id = "highlight-story",
+  title = "The ferry's other logbook"
+) {
   store_save_document(
     store,
     new_rill_document(
-      entry_id = "highlight-story",
-      source_url = "https://example.com/logbook",
+      entry_id = id,
+      source_url = paste0("https://example.com/", id),
       markdown = paste(paragraphs, collapse = "\n\n"),
-      title = "The ferry's other logbook",
+      title = title,
       acquisition_method = "sample",
       producer = "highlight-fixture"
     )
@@ -339,7 +406,7 @@ app <- shiny::shinyApp(
     store <- if (is.null(query$highlights)) {
       rill_store(config)
     } else {
-      highlight_store(query$highlights)
+      highlight_store(query$highlights, identical(query$highlighted, "yes"))
     }
     if (!identical(query$questions, "ask")) {
       set_questions_enabled(store, config$actor_id, TRUE, config)

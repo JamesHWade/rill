@@ -63,7 +63,7 @@
   let activeEntryId = null;
   let activeDocumentId = null;
   let activeEntrySurface = null;
-  let newsletterPlace = null;
+  let pagePlace = null;
   let pendingEntrySurface = null;
   let pendingReaderFocus = false;
   let modalReturnsFocus = false;
@@ -547,15 +547,16 @@
     );
   }
 
-  // Orientation and the newsletter are pages of their own. They take the
-  // queue's place, and a story opened from one leads back to it.
+  // These are pages of their own. They take the queue's place, and a story opened
+  // from one leads back to it.
+  const pages = ["orientation", "newsletter", "highlights"];
+
   function isPage(surface) {
-    return surface === "orientation" || surface === "newsletter";
+    return pages.includes(surface);
   }
 
   function shownPage() {
-    return document.getElementById("rill-orientation") ||
-      document.getElementById("rill-newsletter");
+    return pages.map(name => document.getElementById(`rill-${name}`)).find(Boolean) || null;
   }
 
   function normalizeSelectionSurface(surface) {
@@ -615,9 +616,10 @@
 
   function focusOrientation() {
     function applyFocus(onlyIfLost = false) {
-      if (onlyIfLost && !focusWasLost()) return;
+      // The list of highlights puts it back where it was.
+      if (onlyIfLost && (!focusWasLost() || window.rillHighlights?.holdsFocus())) return;
       const page = shownPage();
-      if (!page || returnToNewsletterPlace(page)) return;
+      if (!page || returnToPagePlace(page) || document.activeElement.matches(pageLinks)) return;
 
       const target =
         Array.from(page.querySelectorAll("h1")).find(h1 => h1.getClientRects().length) ||
@@ -636,15 +638,29 @@
     }, 150);
   }
 
-  // Back from a story, the newsletter is where the Reader left it, on the link
-  // they followed.
-  function returnToNewsletterPlace(page) {
-    const place = newsletterPlace;
-    if (!place || page.id !== "rill-newsletter") return false;
-    newsletterPlace = null;
+  // What opens a story from the newsletter or from the Highlights page.
+  const pageLinks = "#rill-newsletter a[data-entry-id], #rill-highlights button[data-entry-id]";
+
+  // Back from a story, a page is where the Reader left it, on what they chose.
+  function returnToPagePlace(page) {
+    const place = pagePlace;
+    if (!place || page.id !== place.page) return false;
+    // The list of highlights comes a moment after its page.
+    const list = page.querySelector("#highlights_list");
+    if (list && !list.firstElementChild) {
+      place.waiting = true;
+      return true;
+    }
+    // The page can arrive before the server says it's there, which places it again.
+    place.waiting = false;
+    if (!pendingReaderDestination) pagePlace = null;
     const pane = document.querySelector(".reader-scroll");
     if (pane) pane.scrollTop = place.top;
-    const link = page.querySelectorAll("a[data-entry-id]")[place.link];
+    const links = Array.from(page.querySelectorAll(pageLinks));
+    const link = place.highlight
+      ? links.find(({ dataset, className }) =>
+        dataset.highlightId === place.highlight && className === place.kind)
+      : links[place.link];
     link?.focus({ preventScroll: true });
     return Boolean(link);
   }
@@ -843,7 +859,8 @@
           : "queue"
         : surface === "library"
           ? "library"
-          : shell.dataset.page;
+          // The Highlights page has no tab of its own. It's in the Library.
+          : shell.dataset.page === "highlights" ? "library" : shell.dataset.page;
     document.querySelectorAll("[data-rill-nav]").forEach(function (button) {
       if (button.dataset.rillNav === current) {
         button.setAttribute("aria-current", "page");
@@ -1205,6 +1222,7 @@
     localizeOrientationTimes();
     syncInvitation();
     syncDestinationModalFocus();
+    if (page && pagePlace?.waiting) returnToPagePlace(page);
     if (shell) {
       // Orientation arriving on its own doesn't take the queue from a Reader who
       // is using it.
@@ -1214,10 +1232,8 @@
       }
       shell.classList.toggle("has-reader", hasReader);
       shell.classList.toggle("has-orientation", hasOrientation);
-      shell.dataset.page =
-        (hasReader ? nextSurface === "newsletter" : page?.id === "rill-newsletter")
-          ? "newsletter"
-          : "orientation";
+      const name = hasReader ? nextSurface : page?.id.replace("rill-", "");
+      shell.dataset.page = isPage(name) ? name : "orientation";
       watchForEmptyReader(!hasOrientation && !hasReader);
     }
     if (compactReaderMode.matches && selectionChanged && !pendingCompactQueue) {
@@ -1362,7 +1378,7 @@
       : null;
     pendingCompactQueue = false;
     pendingEntrySurface = normalizeSelectionSurface(surface);
-    newsletterPlace = null;
+    pagePlace = null;
     if (id === activeEntryId && pendingEntrySurface === activeEntrySurface &&
         (!provenance || !provenance.document_id || provenance.document_id === activeDocumentId)) {
       showCompactSurface("reader");
@@ -1385,7 +1401,8 @@
         "revision_id",
         "basis_hash",
         "rationale_hash",
-        "orientation_id"
+        "orientation_id",
+        "highlight_id"
       ].forEach(function (key) {
         if (Object.prototype.hasOwnProperty.call(provenance, key)) {
           payload[key] = provenance[key];
@@ -1483,20 +1500,27 @@
   };
 
   // A plain click on a story in the newsletter opens it in Rill. Any other
-  // click, such as one for a new tab, goes to the source.
+  // click, such as one for a new tab, goes to the source. On the Highlights page,
+  // a passage opens its story there and a title opens it from the top.
   document.addEventListener("click", function (event) {
-    const link = event.target.closest?.("#rill-newsletter a[data-entry-id]");
-    if (!link || event.button || event.metaKey || event.ctrlKey ||
-        event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.(pageLinks);
+    if (!link || (link.matches("a") && (event.button || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey))) return;
     event.preventDefault();
-    window.rillSelectEntry(link.dataset.entryId, null, "newsletter", {
-      document_id: link.dataset.documentId || null
-    });
-    newsletterPlace = {
+    const { entryId, documentId = null, highlightId = null } = link.dataset;
+    const open = () => {
+      window.rillSelectEntry(entryId, null, highlightId ? "highlights" : "newsletter", {
+        document_id: documentId, highlight_id: highlightId
+      });
+    };
+    if (link.matches(".highlight-row-passage")) window.rillStartAtHighlight(link, open);
+    else open();
+    pagePlace = {
+      page: shownPage()?.id,
       top: document.querySelector(".reader-scroll")?.scrollTop || 0,
-      link: Array.from(
-        document.querySelectorAll("#rill-newsletter a[data-entry-id]")
-      ).indexOf(link)
+      link: Array.from(document.querySelectorAll(pageLinks)).indexOf(link),
+      highlight: highlightId,
+      kind: link.className
     };
   });
 
@@ -1580,7 +1604,7 @@
       return;
     }
     if (!window.Shiny) return;
-    if (issueId) newsletterPlace = null;
+    if (issueId) pagePlace = null;
     pendingReaderDestination = {destination: "newsletter", request_id: String(++readerDestinationSequence)};
     pendingEntrySurface = "newsletter";
     pendingCompactQueue = false;
@@ -1589,6 +1613,20 @@
       {...pendingReaderDestination, issue_id: issueId},
       {priority: "event"}
     );
+  };
+
+  window.rillShowHighlights = function () {
+    window.rillCancelQueueNavigation?.();
+    if (document.getElementById("rill-highlights")) {
+      pendingReaderDestination = null;
+      revealOrientation();
+      return;
+    }
+    if (!window.Shiny) return;
+    pendingReaderDestination = {destination: "highlights", request_id: String(++readerDestinationSequence)};
+    pendingEntrySurface = "highlights";
+    pendingCompactQueue = false;
+    window.Shiny.setInputValue("show_highlights", pendingReaderDestination, {priority: "event"});
   };
 
   window.rillReopenLastAnswer = function () {
@@ -1694,6 +1732,7 @@
   function leaveCompactStory() {
     if (activeEntrySurface === "orientation") window.rillShowOrientation();
     else if (activeEntrySurface === "newsletter") window.rillShowNewsletter();
+    else if (activeEntrySurface === "highlights") window.rillShowHighlights();
     else window.rillOpenQueue();
   }
 
@@ -1863,7 +1902,8 @@
     readerSwipe.surface.dataset.swipeDirection = next ? "next" : "queue";
     const back = {
       orientation: "Back to Orientation",
-      newsletter: "Back to the newsletter"
+      newsletter: "Back to the newsletter",
+      highlights: "Back to Highlights"
     }[activeEntrySurface] || "Back to queue";
     readerSwipe.surface.dataset.swipeLabel = available ? (next ? "Next article" : back) : "End of queue";
     readerSwipe.surface.classList.toggle("is-reader-swipe-armed",
@@ -2205,7 +2245,8 @@
         if (!message.ok) return;
         if (message.destination !== "last_answer") {
           const pane = document.querySelector(".reader-scroll");
-          if (pane && message.destination === "newsletter") pane.scrollTop = 0;
+          const goingBack = pagePlace && pagePlace.page === shownPage()?.id;
+          if (pane && message.destination !== "orientation" && !goingBack) pane.scrollTop = 0;
           revealOrientation();
         } else {
           const shell = document.querySelector(".app-shell");

@@ -28,7 +28,8 @@ and Orientation say when they go beyond its text.
 - Opens a story straight from the feed's text, then fetches the full article
   in the background with [Defuddle](https://github.com/kepano/defuddle). Pages
   that need a login can be captured in your own browser and sent to Rill.
-- Highlights passages in a story and keeps your notes on them.
+- Highlights passages in a story, keeps your notes on them, and lists them all on
+  one page.
 - Ask Rill answers questions about the open story, or a passage you select in
   it, and links its answers to the exact words they rest on.
 - Orientation, when turned on, picks up to three unread stories and shows the

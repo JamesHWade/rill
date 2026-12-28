@@ -194,7 +194,9 @@
   let waiting = null;
   function sync() {
     window.cancelAnimationFrame(waiting);
-    waiting = window.requestAnimationFrame(update);
+    // A box that lost the cursor to a new list gets it back before the next key.
+    if (window.rillHighlights.holdsFocus()) update();
+    else waiting = window.requestAnimationFrame(update);
   }
 
   function update() {
@@ -203,6 +205,9 @@
     if (story && !startsIn(story)) startAt = null;
     const sent = document.getElementById("story-notes");
     const source = story && sent?.dataset.documentId === story.dataset.documentId ? sent : null;
+    // A box that's open in the story may have a place on the Highlights page, which
+    // comes next, so the story lets go of it first.
+    if (!story && placedIn) clear();
     const changed = window.rillHighlights.read(story);
     if (source !== placedFrom) {
       placedFrom = source;
@@ -212,7 +217,6 @@
       return;
     }
     if (!story) {
-      clear();
       height.disconnect();
     } else {
       place();
