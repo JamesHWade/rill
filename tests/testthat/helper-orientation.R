@@ -915,3 +915,34 @@ orientation_test_rating <- function(store, reader_id, index) {
     title = candidate$document$title
   )
 }
+
+# An Orientation the Reader could judge, with this many made-up picks.
+orientation_test_verdict_target <- function(
+  store,
+  reader_id,
+  picks = 3L,
+  revision = "revision-1"
+) {
+  titles <- c("A ferry route", "A launch", "Lock gates")
+  feedback_target(
+    store,
+    reader_id,
+    "orientation",
+    list(
+      reader_id = reader_id,
+      revision_id = revision,
+      agent_run_id = "missing",
+      question = if (picks) "What gets rebuilt?",
+      status = "Current",
+      cards = lapply(seq_len(picks), function(index) {
+        list(
+          document_id = paste0("document-", index),
+          interpretation = "It moves slowly.",
+          why_now = "It opened today.",
+          evidence = "The gates were rebuilt.",
+          source = list(title = titles[[index]], site = "Example")
+        )
+      })
+    )
+  )
+}

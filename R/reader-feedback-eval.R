@@ -23,9 +23,17 @@
 #' `target` is the human helpfulness label, not a reference answer. Missing
 #' historical provenance stays missing. An empty list produces zero rows.
 #'
+#' A Reader judges an Orientation's stories and its notes separately, so there
+#' is no single helpfulness label for it. Its `human_rating` is `NA`. The columns
+#' `stories` and `notes` hold the answers (`"yes"`, `"some"`, or `"no"`, or `NA`
+#' if the Reader didn't say), `missed` lists the documents of the picks they
+#' crossed out, and `comment` holds what they wrote.
+#'
 #' `evaluate_reader_feedback()` requires the optional vitals package. It returns
 #' a solved, scored, and measured [vitals::Task]. Human helpfulness scores are
 #' numeric: 1 for helpful and 0 for not helpful. They are not correctness scores.
+#' It leaves out Orientations judged on their stories and notes, and says how
+#' many. Use the columns of `reader_feedback_samples()` for those.
 #' With `judgments`, scores instead measure agreement with the human rating;
 #' unmatched samples receive `NA`. Metrics include coverage and denominators.
 #' A changed result cannot be scored using the original human rating.
@@ -54,7 +62,7 @@
 #'
 #' @returns `reader_feedback_samples()` returns a data frame, one row per rated
 #'   output. `evaluate_reader_feedback()` returns a vitals Task and requires at
-#'   least one rated output.
+#'   least one output rated for helpfulness.
 #' @name evaluate_reader_feedback
 #' @export
 #' @examples
@@ -107,6 +115,8 @@ reader_feedback_samples <- function(feedback) {
       character(1)
     ),
     human_rating = rating,
+    stories = field(lapply(feedback, `[[`, "answers"), "stories"),
+    notes = field(lapply(feedback, `[[`, "answers"), "notes"),
     reader_id = field(snapshots, "reader_id"),
     kind = field(snapshots, "kind"),
     source_id = field(snapshots, "source_id"),
@@ -123,6 +133,10 @@ reader_feedback_samples <- function(feedback) {
     row.names = NULL
   )
   samples$reasons <- unname(lapply(feedback, `[[`, "reasons"))
+  samples$missed <- unname(lapply(
+    feedback,
+    \(record) as.character(unlist(record[["missed"]]))
+  ))
   samples$provenance <- unname(provenance)
   samples
 }
@@ -131,9 +145,19 @@ reader_feedback_samples <- function(feedback) {
 #' @export
 evaluate_reader_feedback <- function(feedback, judgments = NULL) {
   samples <- reader_feedback_samples(feedback)
+  judged_apart <- is.na(samples$human_rating)
+  if (any(judged_apart)) {
+    cli::cli_inform(paste(
+      "Leaving out {sum(judged_apart)} Orientation{?s} without one helpfulness",
+      "rating. See {.code stories} and {.code notes} in",
+      "{.fn reader_feedback_samples}."
+    ))
+    samples <- samples[!judged_apart, , drop = FALSE]
+    row.names(samples) <- NULL
+  }
   if (!nrow(samples)) {
     cli::cli_abort(
-      "There are no current Reader ratings to evaluate.",
+      "There are no current helpfulness ratings to evaluate.",
       class = "rill_feedback_empty"
     )
   }
@@ -170,6 +194,7 @@ evaluate_reader_feedback <- function(feedback, judgments = NULL) {
                   "target",
                   "retained_output",
                   "reasons",
+                  "missed",
                   "provenance"
                 )
               ),
@@ -310,8 +335,7 @@ feedback_eval_validate <- function(feedback) {
           ) ||
         !is.list(snapshot[["output"]]) ||
         !is.list(snapshot[["provenance"]]) ||
-        !store_scalar_string(record[["rating"]]) ||
-        !record[["rating"]] %in% c("helpful", "not_helpful")
+        !feedback_eval_valid_rating(record)
     ) {
       invalid(
         "Each record needs an output identity, snapshot, and explicit rating."
@@ -372,6 +396,25 @@ feedback_eval_validate <- function(feedback) {
     invalid("Evaluate one Reader's private feedback at a time.")
   }
   unname(feedback[order(ids)])
+}
+
+# Either one verdict, or the answers about an Orientation, which may be only the
+# Reader's words.
+feedback_eval_valid_rating <- function(record) {
+  if (!is_orientation_verdict(record)) {
+    return(
+      store_scalar_string(record[["rating"]]) &&
+        record[["rating"]] %in% c("helpful", "not_helpful")
+    )
+  }
+  answers <- record[["answers"]]
+  is.null(record[["rating"]]) &&
+    is.list(answers) &&
+    all(names(answers) %in% c("stories", "notes")) &&
+    length(names(answers)) == length(answers) &&
+    all(vapply(answers, store_scalar_string, logical(1))) &&
+    all(unlist(answers) %in% c("yes", "some", "no")) &&
+    all(vapply(as.list(record[["missed"]]), store_scalar_string, logical(1)))
 }
 
 feedback_eval_valid_output <- function(output, kind) {

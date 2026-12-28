@@ -40,6 +40,60 @@ testthat::test_that("feedback samples preserve identity and exclude human labels
   testthat::expect_identical(nrow(reader_feedback_samples(list())), 0L)
 })
 
+testthat::test_that("an Orientation's stories and notes are judged apart", {
+  verdict <- feedback_eval_record(comment = "More on how things get built.")
+  verdict$rating <- verdict$reasons <- NULL
+  verdict$answers <- list(stories = "some", notes = "yes")
+  verdict$missed <- list("document-one")
+  words <- verdict
+  words$answers <- list()
+  downloaded <- jsonlite::fromJSON(
+    orientation_json(list(verdict)),
+    simplifyVector = FALSE
+  )
+  for (feedback in list(list(verdict), downloaded)) {
+    samples <- reader_feedback_samples(feedback)
+    testthat::expect_identical(samples$human_rating, NA_character_)
+    testthat::expect_identical(samples$stories, "some")
+    testthat::expect_identical(samples$notes, "yes")
+    testthat::expect_identical(samples$missed, list("document-one"))
+    testthat::expect_identical(samples$comment, verdict$comment)
+  }
+  testthat::expect_identical(
+    reader_feedback_samples(list(words))$stories,
+    NA_character_
+  )
+
+  for (change in list(
+    list(rating = "helpful"),
+    list(answers = list(stories = "maybe")),
+    list(answers = list(question = "yes")),
+    list(answers = list("yes")),
+    list(missed = list(1L))
+  )) {
+    changed <- verdict
+    changed[names(change)] <- change
+    testthat::expect_error(
+      reader_feedback_samples(list(changed)),
+      class = "rill_feedback_invalid"
+    )
+  }
+
+  testthat::skip_if_not_installed("vitals", "0.3.0")
+  testthat::expect_message(
+    task <- evaluate_reader_feedback(list(
+      verdict,
+      feedback_eval_record("two")
+    )),
+    "Leaving out 1 Orientation"
+  )
+  testthat::expect_identical(nrow(task$get_samples()), 1L)
+  testthat::expect_error(
+    suppressMessages(evaluate_reader_feedback(list(verdict))),
+    class = "rill_feedback_empty"
+  )
+})
+
 testthat::test_that("downloaded JSON and missing provenance remain faithful", {
   record <- feedback_eval_record(reasons = c("clarity", "execution"))
   record$snapshot$provenance <- list()

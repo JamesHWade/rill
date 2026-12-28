@@ -78,6 +78,7 @@ feedback_target <- function(store, reader_id, kind, source) {
     run <- store_get_agent_run(store, reader_id, source$agent_run_id)
     source_id <- source$revision_id
     output <- list(
+      asked = lapply(orientation_questions(length(source$cards)), `[[`, "text"),
       question = source$question,
       introduction = source$introduction,
       status = source$status,
@@ -181,14 +182,7 @@ feedback_target <- function(store, reader_id, kind, source) {
   )
 }
 
-feedback_save <- function(
-  store,
-  reader_id,
-  target,
-  rating,
-  reasons = character(),
-  comment = ""
-) {
+feedback_check_target <- function(store, reader_id, target) {
   feedback_require_reader(store, reader_id)
   if (
     !identical(target$snapshot$reader_id, reader_id) ||
@@ -202,6 +196,17 @@ feedback_save <- function(
       class = "rill_feedback_invalid"
     )
   }
+}
+
+feedback_save <- function(
+  store,
+  reader_id,
+  target,
+  rating,
+  reasons = character(),
+  comment = ""
+) {
+  feedback_check_target(store, reader_id, target)
   rating <- rlang::arg_match(rating, c("helpful", "not_helpful"))
   if (
     !is.character(reasons) ||
@@ -217,13 +222,22 @@ feedback_save <- function(
       class = "rill_feedback_invalid"
     )
   }
+  feedback_write(
+    store,
+    reader_id,
+    target,
+    list(rating = rating, reasons = unique(reasons), comment = comment)
+  )
+}
+
+# Keeps what the Reader said with the output it is about. Saying something else
+# replaces it, and keeps the time they first said something.
+feedback_write <- function(store, reader_id, target, said) {
   existing <- store_list_reader_feedback(store, reader_id)[[target$target_id]]
   record <- c(
     target,
+    said,
     list(
-      rating = rating,
-      reasons = unique(reasons),
-      comment = comment,
       created_at = existing$created_at %||% utc_now(),
       updated_at = utc_now()
     )
@@ -572,8 +586,12 @@ feedback_saved_choices <- function(records) {
   lapply(seq_along(records), function(index) {
     record <- records[[index]]
     kind <- feedback_kind_label(record$snapshot$kind)
-    labels <- feedback_rating_labels(record$snapshot$kind)
-    rating <- names(labels)[match(record$rating, labels)]
+    rating <- if (is_orientation_verdict(record)) {
+      orientation_verdict_summary(record)
+    } else {
+      labels <- feedback_rating_labels(record$snapshot$kind)
+      names(labels)[match(record$rating, labels)]
+    }
     shiny::tags$span(
       class = "feedback-saved-choice",
       shiny::tags$strong(feedback_subject(record$snapshot) %||% kind),

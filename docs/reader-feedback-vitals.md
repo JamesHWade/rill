@@ -53,6 +53,22 @@ Reasons are tags on one overall rating, not separately scored dimensions. Reason
 can overlap. A small, self-selected set of ratings does not estimate approval
 across all outputs or Readers.
 
+## Look at Orientations
+
+Readers judge an Orientation's stories and its notes separately, so it has no
+single helpfulness score and `evaluate_reader_feedback()` leaves it out. Use the
+samples to see which half is weak:
+
+```r
+samples <- rill::reader_feedback_samples(feedback)
+orientations <- samples[samples$kind == "orientation", ]
+table(stories = orientations$stories, notes = orientations$notes, useNA = "ifany")
+orientations[c("id", "model", "missed", "comment")]
+```
+
+Orientations rated before these questions have a `human_rating` instead, and are
+still scored.
+
 ## Inspect a vitals log
 
 Saving and opening logs are explicit:
