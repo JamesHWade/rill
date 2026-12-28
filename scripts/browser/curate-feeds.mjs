@@ -22,7 +22,7 @@ try {
     await page.locator('#manage_feeds').press('Enter');
 
     // The list is there when the dialog opens, with a reason for each feed.
-    const review = page.locator('.feed-review');
+    const review = page.locator('#feed_review .feed-review');
     await review.waitFor();
     const rows = review.locator('li');
     assert.deepEqual(await rows.locator('strong').allTextContents(), [
@@ -35,13 +35,38 @@ try {
     assert.match(text[3], /Nothing new since/);
     assert.equal(await page.locator('.modal-body').evaluate(body => body.scrollWidth <= body.clientWidth), true);
     await page.addScriptTag({path: new URL('./node_modules/axe-core/axe.min.js', import.meta.url).pathname});
-    const audit = await page.evaluate(() => axe.run('.feed-review', {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa']}));
+    const audit = await page.evaluate(() => axe.run('.modal-body', {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa']}));
     assert.deepEqual(audit.violations.map(({id}) => id), []);
     await page.screenshot({path: new URL(`${width}-review.png`, output).pathname});
 
-    // Each choice is taken back where it was made, without losing the place.
+    // Sites that opened stories keep linking to come with the reason, too.
     const focused = name => page.waitForFunction(name =>
       document.activeElement.innerText.replace(/\s+/g, ' ').trim() === name, name);
+    const sites = page.locator('#feed_suggestions li');
+    assert.deepEqual(await sites.locator('strong').allTextContents(), ['slow-press.example', 'tidepool.example']);
+    assert.match(await sites.nth(1).innerText(), /Linked from 9 stories: “Tidewater Notebook issue/);
+    await sites.nth(0).getByRole('button', {name: /^Not for me/}).press('Enter');
+    await sites.nth(0).getByText(/won't suggest this site/).waitFor();
+    await focused('Undo slow-press.example');
+    await page.keyboard.press('Enter');
+    await focused('Add feed slow-press.example');
+
+    // Adding one starts a search in the usual place, which can be stopped.
+    await page.keyboard.press('Enter');
+    await focused('Stop looking');
+    assert.equal(await page.locator('#cancel_feed_search').evaluate(button => {
+      const {top, bottom} = button.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    }), true);
+    assert.equal(await page.locator('#new_feed_url').inputValue(), 'slow-press.example');
+    await page.screenshot({path: new URL(`${width}-looking.png`, output).pathname});
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement.id === 'new_feed_url');
+    await sites.nth(1).getByRole('button', {name: /^Add feed/}).press('Enter');
+    await sites.nth(1).getByText('Added to your Library.').waitFor();
+    await page.screenshot({path: new URL(`${width}-added.png`, output).pathname});
+
+    // Each choice is taken back where it was made, without losing the place.
     await rows.nth(0).getByRole('button', {name: /^Archive/}).press('Enter');
     await rows.nth(0).getByText('Archived.').waitFor();
     await focused('Undo Every Gadget Daily');
@@ -52,7 +77,7 @@ try {
     await rows.nth(1).getByRole('button', {name: /^Archive/}).waitFor();
     await focused('Archive The Slow Kitchen');
     await review.getByRole('button', {name: 'Archive all 3', exact: true}).press('Enter');
-    await page.waitForFunction(() => document.querySelectorAll('.feed-review li.is-settled').length === 4);
+    await page.waitForFunction(() => document.querySelectorAll('#feed_review li.is-settled').length === 4);
     await page.screenshot({path: new URL(`${width}-settled.png`, output).pathname});
 
     // Archived feeds leave the Library, apart from what was opened.

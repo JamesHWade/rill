@@ -24,6 +24,8 @@
 
 * Manage feeds points out feeds you've stopped opening, feeds that have gone quiet, and feeds that no longer exist, and says why. **Archive** and **Keep** each take one tap and can be undone in place (#118).
 
+* Manage feeds suggests sites that the stories you open keep linking to, and names those stories. Rill contacts a site only when you add it, and **Not for me** is remembered (#118).
+
 * Wide tables scroll inside the article so short words stay whole on narrow screens (#165).
 
 * Ask Rill flags simple contradictions such as “The ferry does not carry bicycles” when the cited passage says it does (#122).

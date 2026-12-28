@@ -376,24 +376,34 @@
         picker.trigger("type", query);
       });
     });
-    // Archiving or keeping a feed swaps its buttons. Focus stays on its row.
-    events.on("shiny:value.rillFeedReviewFocus", function (event) {
-      if (event.name !== "feed_review") return;
-      const region = document.getElementById("feed_review");
+    // A choice about a feed swaps its buttons. Focus stays on its row.
+    events.on("shiny:value.rillFeedRowFocus", function (event) {
+      if (!["feed_review", "feed_suggestions"].includes(event.name)) return;
+      const region = document.getElementById(event.name);
       if (!region.contains(document.activeElement)) return;
-      const id = document.activeElement.closest("[data-feed-id]")?.dataset.feedId;
+      const id = document.activeElement.closest("[data-row]")?.dataset.row;
       window.requestAnimationFrame(function () {
         if (!focusWasLost()) return;
-        const row = Array.from(region.querySelectorAll("[data-feed-id]"))
-          .find(row => row.dataset.feedId === id);
-        (row || region).querySelector("button")?.focus({ preventScroll: true });
+        const row = Array.from(region.querySelectorAll("[data-row]"))
+          .find(row => row.dataset.row === id);
+        const next = row?.querySelector("button") || region.querySelector("button");
+        next?.focus({ preventScroll: true });
       });
     });
     // "Stop looking" and a site's Feeds go away once they're used.
     events.on("shiny:value.rillFeedSearchFocus", function (event) {
       if (event.name !== "feed_search") return;
       const region = document.getElementById("feed_search");
-      if (!region.contains(document.activeElement)) return;
+      const pressed = document.activeElement;
+      if (pressed?.dataset.input === "suggested_sites") {
+        // Adding a suggested site starts a search further up the dialog.
+        window.requestAnimationFrame(function () {
+          if (document.activeElement !== pressed) return;
+          document.getElementById("cancel_feed_search")?.focus();
+        });
+        return;
+      }
+      if (!region.contains(pressed)) return;
       window.requestAnimationFrame(function () {
         if (!focusWasLost()) return;
         const next = region.querySelector("button") || document.getElementById("new_feed_url");
@@ -1648,9 +1658,9 @@
     }
   }
 
-  window.rillReviewFeeds = function (button) {
+  window.rillFeedRow = function (button) {
     window.Shiny?.setInputValue(
-      "review_feeds",
+      button.dataset.input,
       { action: button.dataset.action, ids: JSON.parse(button.dataset.ids) },
       { priority: "event" }
     );

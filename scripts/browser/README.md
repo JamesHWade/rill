@@ -89,8 +89,9 @@ invitation, a new issue's badge, opening a story from an issue and coming back t
 the same place, an older issue, a story that has changed since, and axe in both
 color schemes. Screenshots go to `artifacts/newsletter/`.
 
-Run `node curate-feeds.mjs` to archive, keep, and undo suggested feeds by keyboard
-at 320, 390, and 1440 pixels, including doubled text. Screenshots go to
+Run `node curate-feeds.mjs` to add and turn down suggested sites, and to archive,
+keep, and undo feeds that look finished with, by keyboard at 320, 390, and 1440
+pixels, including doubled text. Screenshots go to
 `artifacts/curate-feeds/`.
 
 Run `node manage-feeds.mjs` to browse 116 Subscriptions by keyboard at 320,

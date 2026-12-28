@@ -174,6 +174,7 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
       "023_conversation_exchanges",
       "024_run_retention",
       "025_kept_feeds",
+      "026_settled_sites",
       "027_newsletter"
     )
   )

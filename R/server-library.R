@@ -128,7 +128,8 @@ feed_management_server <- function(
   status_text,
   feed_refresh,
   feed_search,
-  feed_review
+  feed_review,
+  feed_suggestions
 ) {
   management_feed_id <- shiny::reactive({
     if (is.null(input$managed_feed)) selected_feed() else input$managed_feed
@@ -149,7 +150,8 @@ feed_management_server <- function(
         management_feeds(),
         management_feed_id(),
         address = feed_search$typed(),
-        review = feed_review$start()
+        review = feed_review$start(),
+        suggestions = feed_suggestions$start()
       ))
     },
     ignoreInit = TRUE

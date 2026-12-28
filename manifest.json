@@ -2858,7 +2858,7 @@
       "checksum": "1afd0db45a0676258b38f0e2a2420b43"
     },
     "inst/app/www/app.js": {
-      "checksum": "936a766f7f7be124edfb80aec7dcc49f"
+      "checksum": "7b089a53a565dc0e141aa1b2e4195543"
     },
     "inst/local/rill": {
       "checksum": "b2344c710049ea603a09bcff59650c59"
@@ -2996,7 +2996,7 @@
       "checksum": "b61973fd0d04b387f327f443969ebc9a"
     },
     "R/server.R": {
-      "checksum": "d5508332aed6d4b63a7ac7fe99ecf74d"
+      "checksum": "dac23c2f6c9126901616534538a9a92f"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3053,7 +3053,7 @@
       "checksum": "dfae77901cd876cf311dc8c86498b74d"
     },
     "R/server-library.R": {
-      "checksum": "1a02fbdf1ab9fd554e2af645f5c8fd0f"
+      "checksum": "7d40215bea333d17f317ddbc0223f93d"
     },
     "R/server-orientation.R": {
       "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
@@ -3062,7 +3062,7 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "dbb10089112822928d9e1436722d854e"
+      "checksum": "fde1deb19cb7018b3adbf8439057f42b"
     },
     "R/ui-orientation.R": {
       "checksum": "4aa6bbdb317e56d6ca0f06bba2789b64"
@@ -3161,7 +3161,7 @@
       "checksum": "a0fd8bfff844cfba8f79426f563427b3"
     },
     "R/server-feed-search.R": {
-      "checksum": "c57038fc5c7defa431f32537f264316a"
+      "checksum": "291feed7b96e874db5973f44fa5ea760"
     },
     "R/conversation-history.R": {
       "checksum": "dd60c4d7bba29d3d2f1a940625a464a8"
@@ -3191,10 +3191,16 @@
       "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
     },
     "R/feed-review.R": {
-      "checksum": "e85acd38d328cc5dd8dd161229c2d408"
+      "checksum": "5bea40cd7f9b0c5d5e8b252ac270dd7b"
     },
     "inst/sql/025_kept_feeds.sql": {
       "checksum": "a2758c14f72b295429bf0495998ee393"
+    },
+    "R/feed-suggestions.R": {
+      "checksum": "6eb439d7e13cf1e9d19e6bd4de1ab55d"
+    },
+    "inst/sql/026_settled_sites.sql": {
+      "checksum": "1fe48ba5ad5fdc4f8db7bce58a3d1a2a"
     },
     "R/newsletter-check.R": {
       "checksum": "a5bf83e68fe5949344f2ebd1d681442e"
