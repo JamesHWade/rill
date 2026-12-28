@@ -90,7 +90,11 @@ rill_server <- function(
     preparation_tick <- shiny::reactiveVal(0L)
     today_preparation_pending <- shiny::reactiveVal(FALSE)
     selected_orientation_provenance <- shiny::reactiveVal(NULL)
-    selected_from_newsletter <- shiny::reactiveVal(FALSE)
+    # The page the open story came from, unless it was the queue or Orientation.
+    selected_page <- shiny::reactiveVal(NULL)
+    # Why the open copy isn't the story's current one: "newsletter" when an issue
+    # used it, or "highlight" when the Reader marked something in it.
+    older_copy <- shiny::reactiveVal(NULL)
     selected_position <- shiny::reactiveVal(NA_integer_)
     selected_feed <- shiny::reactiveVal(NULL)
     selected_orientation_theme <- shiny::reactiveVal(NULL)
@@ -228,7 +232,8 @@ rill_server <- function(
       cached_reading_copy <<- NULL
       selected_document_id(NULL)
       selected_orientation_provenance(NULL)
-      selected_from_newsletter(FALSE)
+      selected_page(NULL)
+      older_copy(NULL)
       selected_position(NA_integer_)
       if (clear_retained) {
         retained_ids(character())
@@ -1016,7 +1021,7 @@ rill_server <- function(
         path = if (!is.null(provenance)) {
           orientation_path(orientation_session$state()$orientation, provenance)
         },
-        from_newsletter = selected_from_newsletter()
+        page = selected_page()
       )
     })
 
@@ -1065,6 +1070,18 @@ rill_server <- function(
       )
     })
     shiny::outputOptions(output, "story_notes", suspendWhenHidden = FALSE)
+
+    highlights_session <- highlights_server(
+      input,
+      output,
+      session,
+      store,
+      actor_id,
+      document = shiny::reactive({
+        if (!is.null(selected_id())) selected_document()
+      }),
+      older = shiny::reactive(!is.null(older_copy()))
+    )
 
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")
@@ -1124,8 +1141,7 @@ rill_server <- function(
         can_prepare = is.null(selected_document_id()) &&
           isTRUE(has_article_page(entry, entry$site_url)),
         preparation = state,
-        newsletter_copy = selected_from_newsletter() &&
-          !is.null(selected_document_id())
+        older_copy = older_copy()
       )
     })
 
@@ -1145,10 +1161,8 @@ rill_server <- function(
           selected_id(),
           if (!is.null(selected_orientation_provenance())) {
             "orientation"
-          } else if (selected_from_newsletter()) {
-            "newsletter"
           } else {
-            "story_list"
+            selected_page() %||% "story_list"
           },
           open_id = opening_telemetry$id()
         )
@@ -1537,7 +1551,14 @@ rill_server <- function(
         selected_id(entry_id)
         selected_document_id(pinned_document_id)
         selected_orientation_provenance(provenance)
-        selected_from_newsletter(identical(surface, "newsletter"))
+        selected_page(if (identical(surface, "newsletter")) surface)
+        older_copy(
+          if (
+            identical(surface, "newsletter") && !is.null(pinned_document_id)
+          ) {
+            "newsletter"
+          }
+        )
         if (!identical(surface, "newsletter")) {
           newsletter_session$hide()
         }
@@ -1775,7 +1796,8 @@ rill_server <- function(
         reading_copy(NULL)
         cached_reading_copy <<- NULL
         selected_orientation_provenance(NULL)
-        selected_from_newsletter(FALSE)
+        selected_page(NULL)
+        older_copy(NULL)
         newsletter_session$hide()
         selected_id(document$entry_id)
         selected_document_id(document$document_id)
@@ -2006,8 +2028,28 @@ rill_server <- function(
     shiny::observeEvent(
       input$read_current_copy,
       {
-        shiny::req(selected_from_newsletter())
-        selected_document_id(NULL)
+        shiny::req(older_copy())
+        older_copy(NULL)
+        # A pick is read in the copy Rill wrote about.
+        selected_document_id(selected_orientation_provenance()$document_id)
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$highlighted_copy,
+      {
+        shiny::req(selected_id())
+        highlight <- attempt_reader_action(
+          function() {
+            highlight_get(store, actor_id, input$highlighted_copy$highlight_id)
+          },
+          "Rill couldn't open the copy you highlighted. Try again."
+        )
+        if (identical(highlight$entry_id, selected_id())) {
+          older_copy("highlight")
+          selected_document_id(highlight$document_id)
+        }
       },
       ignoreInit = TRUE
     )

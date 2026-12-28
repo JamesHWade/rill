@@ -1,12 +1,17 @@
-// Rill's notes on a story it picked. The server sends them apart from the
-// article. Each goes in the margin beside the passage it marks, or under that
-// paragraph when there's no room beside it.
+// Notes on a story: Rill's, which the server sends apart from the article, and
+// the Reader's own, which highlights.js keeps. Each goes in the margin beside the
+// passage it marks, or under that paragraph when there's no room beside it.
 (function () {
   const storageKey = "rill-story-notes";
   const article = () => document.getElementById("reader-document");
   const pane = () => document.querySelector(".reader-scroll");
   const root = document.documentElement;
+  // What stands in the story now, in reading order. Each has the element, the
+  // `range` it is about, and the `name` of its color.
   let placed = [];
+  let rills = [];
+  let placedFrom = null;
+  let placedIn = null;
   // Pictures load after the notes are placed, and push the text below them down.
   const height = new ResizeObserver(() => sync());
 
@@ -32,46 +37,88 @@
     return block;
   }
 
-  function mark(name, ranges, priority) {
+  const priorities = {
+    "rill-note": 0, "rill-note-active": 2, "my-highlight": 1, "my-highlight-active": 3
+  };
+
+  function mark(name, ranges) {
     if (!window.CSS?.highlights) return;
     if (!ranges.length) {
       CSS.highlights.delete(name);
       return;
     }
-    const highlight = new Highlight(...ranges);
-    highlight.priority = priority;
+    // A highlight and its note have the same range.
+    const pieces = Array.from(new Set(ranges)).flatMap(range => window.rillStoryPieces(range));
+    const highlight = new Highlight(...pieces);
+    highlight.priority = priorities[name];
     CSS.highlights.set(name, highlight);
   }
 
-  function clear() {
-    document.querySelectorAll("#reader-document .story-note").forEach(note => note.remove());
-    placed = [];
-    mark("rill-note", [], 0);
-    mark("rill-note-active", [], 0);
+  function paint() {
+    ["rill-note", "my-highlight"].forEach(name => {
+      const ranges = placed.filter(item => item.range && item.name === name);
+      mark(name, shown() ? ranges.map(({ range }) => range) : []);
+    });
+    emphasize();
   }
 
-  function place(source) {
-    clear();
-    // Find every passage before the notes add text of their own.
-    placed = Array.from(source.children, template => ({
-      template, range: window.rillFindPassage(template.dataset.passage)
-    }))
-      .filter(({ range }) => range)
-      .sort((a, b) => a.range.compareBoundaryPoints(Range.START_TO_START, b.range))
-      .map(({ template, range }) => ({ note: template.cloneNode(true), range }));
-    const last = new Map();
-    placed.forEach(({ note, range }) => {
-      const block = blockOf(range);
-      if (block) (last.get(block) || block).after(note);
-      else article().insertBefore(note, article().querySelector(".article-footer"));
-      last.set(block, note);
-      const point = () => mark("rill-note-active", [range], 2);
-      const leave = () => mark("rill-note-active", [], 2);
-      note.addEventListener("pointerenter", point);
-      note.addEventListener("pointerleave", leave);
-      note.addEventListener("focusin", point);
-      note.addEventListener("focusout", leave);
+  // While the Reader is on a note, its passage stands out.
+  function emphasize() {
+    ["rill-note", "my-highlight"].forEach(name => {
+      const on = placed.filter(item => item.range && item.name === name &&
+        (item.card.matches(":hover") || item.card.contains(document.activeElement)));
+      mark(`${name}-active`, shown() ? on.map(({ range }) => range) : []);
     });
+  }
+
+  function follow(card) {
+    ["pointerenter", "pointerleave", "focusin", "focusout"].forEach(type => {
+      card.addEventListener(type, emphasize);
+    });
+    card.isFollowed = true;
+  }
+
+  function clear() {
+    placed.forEach(({ card }) => card.remove());
+    placed = [];
+    placedIn = null;
+    paint();
+  }
+
+  const inOrder = (a, b) => {
+    if (!a.range || !b.range) return Number(!a.range) - Number(!b.range);
+    return a.range.compareBoundaryPoints(Range.START_TO_START, b.range) ||
+      a.range.compareBoundaryPoints(Range.END_TO_END, b.range);
+  };
+
+  // Moving an element would take the Reader's cursor out of it, so each stays
+  // where it is unless something else belongs there.
+  function place() {
+    const text = window.rillStoryText();
+    const next = rills
+      .map(card => ({
+        card, range: window.rillFindPassage(card.dataset.passage, null, text), name: "rill-note"
+      }))
+      .filter(({ range }) => range)
+      .concat(window.rillHighlights.items(text))
+      .sort(inOrder);
+    placed.forEach(({ card }) => {
+      if (!next.some(item => item.card === card)) card.remove();
+    });
+    const last = new Map();
+    next.forEach(({ card, range }) => {
+      if (!card.isFollowed) follow(card);
+      const block = range && blockOf(range);
+      const before = last.get(block) || block;
+      if (before) {
+        if (before.nextElementSibling !== card) before.after(card);
+      } else if (!article().contains(card)) {
+        article().insertBefore(card, article().querySelector(".article-footer"));
+      }
+      last.set(block, card);
+    });
+    placed = next;
+    paint();
   }
 
   // Notes in the margin line up with their passages without covering each other.
@@ -86,20 +133,21 @@
     const rem = parseFloat(style.fontSize);
     const measure = parseFloat(style.getPropertyValue("--measure")) * rem *
       (parseFloat(style.getPropertyValue("--text-scale")) || 1);
-    const beside = shown() && placed.length > 0 && scroll.clientWidth >= measure + 19 * rem;
+    const notes = placed.filter(({ card }) => card.matches(".story-note"));
+    const beside = shown() && notes.length > 0 && scroll.clientWidth >= measure + 19 * rem;
     if (scroll.classList.contains("notes-beside") !== beside) {
       scroll.classList.toggle("notes-beside", beside);
     }
     const top = article().getBoundingClientRect().top;
     let free = 0;
-    placed.forEach(({ note, range }) => {
+    notes.forEach(({ card, range }) => {
       if (!beside) {
-        note.style.removeProperty("top");
+        card.style.removeProperty("top");
         return;
       }
-      const at = Math.max(free, range.getBoundingClientRect().top - top);
-      note.style.top = `${at}px`;
-      free = at + note.offsetHeight + rem;
+      const at = Math.max(free, range ? range.getBoundingClientRect().top - top : 0);
+      card.style.top = `${at}px`;
+      free = at + card.offsetHeight + rem;
     });
   }
 
@@ -146,44 +194,67 @@
   let waiting = null;
   function sync() {
     window.cancelAnimationFrame(waiting);
-    waiting = window.requestAnimationFrame(function () {
-      const source = document.getElementById("story-notes");
-      const story = article();
-      if (story && !startsIn(story)) startAt = null;
-      const ready = source && story &&
-        source.dataset.documentId === story.dataset.documentId;
-      if (!ready) {
-        if (placed.length) clear();
-        height.disconnect();
-      } else if (source.placedIn !== story) {
-        source.placedIn = story;
-        place(source);
+    waiting = window.requestAnimationFrame(update);
+  }
+
+  function update() {
+    window.cancelAnimationFrame(waiting);
+    const story = article();
+    if (story && !startsIn(story)) startAt = null;
+    const sent = document.getElementById("story-notes");
+    const source = story && sent?.dataset.documentId === story.dataset.documentId ? sent : null;
+    const changed = window.rillHighlights.read(story);
+    if (source !== placedFrom) {
+      placedFrom = source;
+      rills = source ? Array.from(source.children, note => note.cloneNode(true)) : [];
+    } else if (!changed && story === placedIn) {
+      finish();
+      return;
+    }
+    if (!story) {
+      clear();
+      height.disconnect();
+    } else {
+      place();
+      if (placedIn !== story) {
+        placedIn = story;
         height.disconnect();
         height.observe(story);
       }
-      mark("rill-note", shown() ? placed.map(({ range }) => range) : [], 0);
-      arrange();
-      syncToggle();
-      float();
-      if (ready) openAtPassage();
-    });
+    }
+    finish();
   }
 
-  // "Start from this passage" opens a story at the passage behind the pick.
+  function finish() {
+    arrange();
+    syncToggle();
+    float();
+    openAtPassage();
+  }
+
+  // highlights.js calls this after the Reader changes something of theirs.
+  window.rillUpdateNotes = update;
+
+  // Opens a story at a passage: the one behind a pick, or one of the Reader's
+  // highlights.
   let startAt = null;
-  const startsIn = story => startAt?.documentId === story.dataset.documentId;
+  const startsIn = story => startAt &&
+    (startAt.documentId === story.dataset.documentId || startAt.entryId === story.dataset.entryId);
 
   function openAtPassage() {
-    if (!startAt || startAt.opened) return;
+    if (!startAt || startAt.opened || !placedIn) return;
+    if (startAt.quote) {
+      if (!placedFrom) return;
+      window.rillShowPassage(startAt.quote);
+    } else if (!window.rillHighlights.show(startAt.highlightId)) return;
     const opening = startAt;
     opening.opened = true;
-    window.rillShowPassage(opening.quote);
     // Opening a story moves focus to its heading, which would undo this.
     window.setTimeout(() => { if (startAt === opening) startAt = null; }, 500);
   }
 
   window.rillOpensAtPassage = () =>
-    Boolean(startAt) && (!article() || startsIn(article()));
+    Boolean(startAt) && (!article() || Boolean(startsIn(article())));
 
   // Rill turned the story down, so the next one opens at its top.
   window.rillForgetPassage = () => { startAt = null; };
@@ -193,15 +264,31 @@
     open();
   };
 
+  window.rillStartAtHighlight = function (button, open) {
+    const { entryId, highlightId } = button.dataset;
+    const opening = { entryId, highlightId };
+    startAt = opening;
+    // The highlight may have gone since the page was drawn.
+    window.setTimeout(() => { if (startAt === opening) startAt = null; }, 10000);
+    open();
+  };
+
   window.rillToggleNotes = function () {
-    root.dataset.storyNotes = shown() ? "hidden" : "shown";
+    showNotes(!shown());
+  };
+
+  function showNotes(show) {
+    root.dataset.storyNotes = show ? "shown" : "hidden";
     try {
       window.localStorage.setItem(storageKey, root.dataset.storyNotes);
     } catch (_error) {
       // The choice still applies until the page reloads.
     }
+    paint();
     sync();
-  };
+  }
+  window.rillNotesShown = shown;
+  window.rillShowNotes = () => { if (!shown()) showNotes(true); };
 
   function sendRating(name, details) {
     window.Shiny?.setInputValue(
@@ -242,17 +329,18 @@
 
   // The first note below the top of the page, or the first of all.
   window.rillNextNote = function () {
-    if (!placed.length) return false;
-    if (!shown()) window.rillToggleNotes();
-    const current = placed.findIndex(({ note }) => note === document.activeElement);
+    const notes = placed.filter(({ card, range }) => range && card.matches(".story-note"));
+    if (!notes.length) return false;
+    window.rillShowNotes();
+    const current = notes.findIndex(({ card }) => card.contains(document.activeElement));
     const line = pane().getBoundingClientRect().top + pane().clientHeight / 3 + 8;
-    const below = placed.findIndex(({ range }) => range.getBoundingClientRect().top > line);
+    const below = notes.findIndex(({ range }) => range.getBoundingClientRect().top > line);
     const next = current >= 0
-      ? (current + 1) % placed.length
+      ? (current + 1) % notes.length
       : Math.max(0, below);
-    const { note, range } = placed[next];
+    const { card, range } = notes[next];
     window.rillScrollToRange(range);
-    note.focus({ preventScroll: true });
+    card.focus({ preventScroll: true });
     return true;
   };
 

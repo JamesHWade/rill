@@ -118,6 +118,7 @@ sample_rill_data <- function() {
         "| S | Save or unsave |",
         "| M | Mark read or unread |",
         "| O | Open the original page in a new tab |",
+        "| H | Highlight the text you select |",
         "| A | Open or close Ask Rill, or ask about selected text |",
         "| Esc | Close the story |",
         "| ? | Show every shortcut |",

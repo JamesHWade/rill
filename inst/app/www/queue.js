@@ -10,31 +10,7 @@
   let transition = null;
   let transitionTimer = null;
   let navigation = null;
-  let noticeTimer = null;
-  let noticeRemaining = 0;
-  let noticeStarted = 0;
-
-  function dismissNotice() {
-    clearTimeout(noticeTimer);
-    noticeRemaining = 0;
-    document.getElementById("queue-notice").hidden = true;
-    undoAction = null;
-  }
-
-  function pauseNotice() {
-    clearTimeout(noticeTimer);
-    if (noticeStarted) noticeRemaining = Math.max(0, noticeRemaining - (performance.now() - noticeStarted));
-    noticeStarted = 0;
-  }
-
-  function resumeNotice() {
-    const box = document.getElementById("queue-notice");
-    const hovered = window.matchMedia("(hover: hover)").matches && box?.matches(":hover");
-    if (!box || box.hidden || document.hidden || hovered || box.contains(document.activeElement) || !noticeRemaining) return;
-    clearTimeout(noticeTimer);
-    noticeStarted = performance.now();
-    noticeTimer = setTimeout(dismissNotice, noticeRemaining);
-  }
+  let noticeBox = null;
 
   function clearTransition() {
     clearTimeout(transitionTimer);
@@ -230,18 +206,9 @@
     });
   }
 
-  function notice(message, {undo = null, entryId = null, error = false, stays = error} = {}) {
-    const box = document.getElementById("queue-notice");
-    if (!box) return;
-    box.hidden = false;
-    box.classList.toggle("is-error", error);
-    document.getElementById("queue-notice-message").textContent = message;
-    document.getElementById("queue-undo").hidden = !undo;
+  function notice(message, {undo = null, entryId = null, ...options} = {}) {
+    noticeBox?.show(message, {...options, undo});
     undoAction = undo ? {id: undo, entryId} : null;
-    clearTimeout(noticeTimer);
-    noticeStarted = 0;
-    noticeRemaining = stays ? 0 : 8000;
-    resumeNotice();
   }
 
   function connected() {
@@ -370,12 +337,10 @@
         focus: true, focusClass: ".story-card",
         telemetryId: transitionId(), started: performance.now(),
       });
-      pauseNotice();
+      noticeBox.pause();
       window.Shiny.setInputValue("queue_undo", {
         id: undoAction.id, nonce: Math.random(), telemetry_id: pending.get(undoAction.id).telemetryId
       }, {priority: "event"});
-    } else if (event.target.closest("#queue-notice-dismiss")) {
-      dismissNotice();
     } else if (event.target.closest(".btn-read-action")) {
       const trigger = document.querySelector(".read-actions-trigger");
       window.bootstrap?.Dropdown.getInstance(trigger)?.hide();
@@ -479,16 +444,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     initialize();
     const box = document.getElementById("queue-notice");
-    box?.addEventListener("mouseenter", () => {
-      if (window.matchMedia("(hover: hover)").matches) pauseNotice();
-    });
-    box?.addEventListener("mouseleave", resumeNotice);
-    box?.addEventListener("focusin", pauseNotice);
-    box?.addEventListener("focusout", () => setTimeout(resumeNotice, 0));
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) pauseNotice();
-      else resumeNotice();
-    });
+    if (box) noticeBox = window.rillNotice(box, () => { undoAction = null; });
     const list = document.getElementById("story_list");
     if (list) new MutationObserver(acknowledgeTransition).observe(list, {childList: true, subtree: true});
     if (window.jQuery) {

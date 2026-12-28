@@ -1,0 +1,157 @@
+testthat::test_that("the browser's changes are saved, answered and undone", {
+  store <- highlight_test_store()
+  shiny::testServer(highlights_test_app(store), {
+    answers <- capture_highlight_answers(session)
+    document <- store_get_document(store, "reader-1", "story-1")
+    marked <- function() as.character(output$story_highlights$html)
+    testthat::expect_match(marked(), document$document_id, fixed = TRUE)
+    testthat::expect_no_match(marked(), "reader-1", fixed = TRUE)
+    ask <- function(action, ...) {
+      request <- paste0("request-", length(answers()) + 1L)
+      session$setInputs(
+        highlight_action = list(action = action, request = request, ...)
+      )
+      answer <- utils::tail(answers(), 1L)[[1L]]
+      testthat::expect_identical(answer$request, request)
+      answer
+    }
+
+    saved <- ask(
+      "save",
+      highlight_id = "mine",
+      document_id = document$document_id,
+      passage = "ferrywaslate",
+      occurrence = 2L,
+      note = "<b>Again</b>"
+    )
+    testthat::expect_identical(saved$ok, TRUE)
+    testthat::expect_match(marked(), 'data-occurrence="2"', fixed = TRUE)
+    testthat::expect_match(marked(), "&lt;b&gt;Again&lt;/b&gt;", fixed = TRUE)
+
+    deleted <- ask("note", highlight_id = "mine", note = NULL)
+    testthat::expect_no_match(marked(), "Again")
+    ask("undo", undo = deleted$undo)
+    testthat::expect_match(marked(), "Again")
+    removed <- ask("remove", highlight_id = "mine")
+    testthat::expect_no_match(marked(), "ferry was late")
+    ask("undo", undo = removed$undo)
+    testthat::expect_match(marked(), "ferry was late")
+  })
+})
+
+testthat::test_that("a change that can't be saved says why", {
+  store <- highlight_test_store()
+  logged <- list()
+  testthat::local_mocked_bindings(
+    telemetry_log = \(...) logged[[length(logged) + 1L]] <<- list(...)
+  )
+  shiny::testServer(highlights_test_app(store), {
+    answers <- capture_highlight_answers(session)
+    document <- store_get_document(store, "reader-1", "story-1")
+    save <- function(...) {
+      session$setInputs(
+        highlight_action = utils::modifyList(
+          list(
+            action = "save",
+            request = rill_id(length(answers())),
+            highlight_id = "mine",
+            document_id = document$document_id,
+            passage = "captain waved"
+          ),
+          list(...)
+        )
+      )
+      utils::tail(answers(), 1L)[[1L]]
+    }
+
+    testthat::expect_match(
+      save(passage = "a private thought")$message,
+      "couldn't find that passage"
+    )
+    testthat::expect_match(
+      save(note = strrep("a", 5001L))$message,
+      "longer than 5000 characters"
+    )
+    testthat::expect_match(
+      save(action = "note", note = "Kind.")$message,
+      "removed that highlight somewhere else"
+    )
+    testthat::expect_length(logged, 0L)
+
+    testthat::with_mocked_bindings(
+      answer <- save(note = "a private thought"),
+      store_change_highlights = \(...) stop("near 'a private thought'")
+    )
+    testthat::expect_identical(answer$ok, FALSE)
+    testthat::expect_null(answer$message)
+    testthat::expect_length(logged, 1L)
+    testthat::expect_no_match(
+      paste(unlist(logged), collapse = " "),
+      "private thought"
+    )
+
+    # Nothing answers a request that makes no sense.
+    count <- length(answers())
+    session$setInputs(highlight_action = list(action = "undo", request = "a"))
+    session$setInputs(highlight_action = list(action = "drop", request = "b"))
+    session$setInputs(highlight_action = "save")
+    testthat::expect_length(answers(), count)
+  })
+})
+
+testthat::test_that("a story still opens when its highlights can't be read", {
+  store <- highlight_test_store()
+  testthat::local_mocked_bindings(
+    store_list_highlights = \(...) stop("The database went away.")
+  )
+  shiny::testServer(highlights_test_app(store), {
+    testthat::expect_match(
+      as.character(output$story_highlights$html),
+      'id="story-highlights"',
+      fixed = TRUE
+    )
+  })
+})
+
+testthat::test_that("a changed story leads to the copy the Reader highlighted", {
+  config <- newsletter_server_config()
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved")
+  mark_test_passage(store, "Bring a coat")
+  older <- store_get_document(store, "reader-1", "story-1")
+  newer <- save_highlight_test_copy(
+    store,
+    sub("- Bring a coat.\n", "", highlight_test_markdown(), fixed = TRUE)
+  )
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    session$setInputs(select_entry = list(id = "story-1"))
+    marked <- function() as.character(output$story_highlights$html)
+    header <- function() as.character(output$reader_header$html)
+    changed <- as.character(output$changed_highlights$html)
+    testthat::expect_match(changed, "One of your highlights isn't in the new")
+    testthat::expect_match(
+      changed,
+      'data-highlight-id="Bring a coat"',
+      fixed = TRUE
+    )
+    testthat::expect_match(marked(), newer$document_id, fixed = TRUE)
+    testthat::expect_no_match(marked(), "coat")
+
+    session$setInputs(highlighted_copy = list(highlight_id = "Bring a coat"))
+    testthat::expect_match(header(), "The copy you highlighted")
+    testthat::expect_match(marked(), older$document_id, fixed = TRUE)
+    testthat::expect_match(marked(), "coat")
+    testthat::expect_null(output$changed_highlights)
+
+    session$setInputs(read_current_copy = 1)
+    testthat::expect_no_match(header(), "The copy you highlighted")
+    testthat::expect_match(marked(), newer$document_id, fixed = TRUE)
+
+    # Highlighting is not an opinion about the story, and says nothing about
+    # where the Reader is in it.
+    state <- store_get_entry(store, "reader-1", "story-1")
+    testthat::expect_identical(c(state$starred, state$saved), c(FALSE, FALSE))
+  })
+})

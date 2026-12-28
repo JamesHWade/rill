@@ -273,7 +273,8 @@ shortcut_help_ui <- function() {
       c("Star or unstar", "F"),
       c("Save or unsave", "S"),
       c("Mark read or unread", "M"),
-      c("Go to Rill's next note", "N"),
+      c("Highlight the selected text", "H"),
+      c("Go to the next note, yours or Rill's", "N"),
       c("Open the original in a new tab", "O"),
       c("Open or close Ask Rill, or ask about selected text", "A")
     ),

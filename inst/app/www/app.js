@@ -1966,6 +1966,7 @@
     }
 
     if (event.target.closest?.(".rill-menu")?.querySelector(".show")) return;
+    if (event.target.closest?.(".my-note-editor, #highlight-actions")) return;
     if (event.target.closest?.(".queue-search")) return;
     if (closeLibraryDrawer()) {
       document.querySelector(".library-toggle")?.focus({ preventScroll: true });
@@ -2021,6 +2022,7 @@
     if (key === "j") handled = moveStory(1);
     if (key === "k") handled = moveStory(-1);
     if (key === "n") handled = Boolean(window.rillNextNote?.());
+    if (key === "h") handled = Boolean(window.rillHighlight?.());
     if (key === "o") handled = openOriginal();
     if (key === "s") handled = toggleReaderAction("toggle_save");
     if (key === "f") handled = toggleReaderAction("toggle_star");
@@ -2036,7 +2038,9 @@
     }
     if (key === "escape") {
       const shell = document.querySelector(".app-shell");
-      if (
+      if (window.rillCloseHighlightMenu?.()) {
+        handled = true;
+      } else if (
         compactReaderMode.matches &&
         compactSurface === "library"
       ) {

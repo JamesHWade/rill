@@ -1,0 +1,501 @@
+// The Reader's own highlights and notes. The server keeps them and sends the ones
+// in the open copy. A change shows here at once, and the server's answer settles
+// it. notes.js puts them in the story.
+(function () {
+  const draftKey = "rill-note-drafts";
+  const longestNote = 5000;
+  // `saved` is what the server last sent. `pending` and `removed` are changes it
+  // hasn't sent back yet, and `drafts` are the notes being written.
+  let saved = [];
+  let pending = [];
+  const removed = new Map();
+  let drafts = [];
+  let source = null;
+  let reader = null;
+  let story = null;
+  let changed = false;
+  let ranges = new Map();
+  const elements = new Map();
+
+  const template = name =>
+    document.getElementById("reader-note-template").content.querySelector(name).cloneNode(true);
+  const newId = () => window.crypto.randomUUID?.() ||
+    Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+
+  function redraw() {
+    changed = true;
+    window.rillUpdateNotes();
+  }
+
+  // Drafts --------------------------------------------------------------------
+
+  // They stay in this tab, so reloading the page doesn't lose what was written.
+  function keepDrafts() {
+    const written = drafts.filter(draft => draft.text.trim() !== draft.was)
+      .map(({ saving, problem, ...draft }) => draft);
+    try {
+      if (written.length) window.sessionStorage.setItem(draftKey, JSON.stringify(written));
+      else window.sessionStorage.removeItem(draftKey);
+    } catch (_error) {
+      // Without storage, a draft lasts as long as the page.
+    }
+  }
+
+  function restoreDrafts() {
+    let kept = [];
+    try {
+      kept = JSON.parse(window.sessionStorage.getItem(draftKey) || "[]");
+    } catch (_error) {
+      // Nothing to restore.
+    }
+    drafts = kept.filter(draft => draft.reader === reader);
+  }
+
+  // What the open story shows -------------------------------------------------
+
+  const here = item => item.entryId === story?.dataset.entryId;
+  const plain = ({ id, entryId, documentId, passage, quote, occurrence }) =>
+    ({ id, entryId, documentId, passage, quote, occurrence });
+
+  function marks() {
+    const list = saved.filter(one => !removed.has(one.id)).map(one => ({ ...one }));
+    pending.filter(here).forEach(one => {
+      if (!list.some(({ id }) => id === one.id)) list.push({ ...one });
+    });
+    drafts.filter(here).forEach(draft => {
+      const marked = list.find(({ id }) => id === draft.id);
+      if (marked) marked.draft = draft;
+      else if (draft.isNew) list.push({ ...draft, draft });
+    });
+    return list;
+  }
+
+  const button = (element, name) => element.querySelector(`[data-note="${name}"]`);
+
+  // The same element for the same thing, so the Reader's cursor stays in it.
+  function element(key, build) {
+    if (!elements.has(key)) elements.set(key, build());
+    return elements.get(key);
+  }
+
+  function handle(mark) {
+    const found = element(`mark ${mark.id}`, () => {
+      const made = template(".my-highlight");
+      made.addEventListener("click", () => openMenu(mark.id, null, made));
+      return made;
+    });
+    const quote = mark.quote.length > 80 ? `${mark.quote.slice(0, 80)}…` : mark.quote;
+    const label = `Your highlight: “${quote}”`;
+    if (found.textContent !== label) found.textContent = label;
+    return found;
+  }
+
+  function note(mark) {
+    const found = element(`note ${mark.id}`, () => {
+      const made = template(".my-note");
+      button(made, "edit").addEventListener("click", () => edit(mark.id));
+      button(made, "delete").addEventListener("click", () => deleteNote(mark.id));
+      return made;
+    });
+    const text = found.querySelector(".story-note-text");
+    if (text.textContent !== mark.note) text.textContent = mark.note;
+    return found;
+  }
+
+  function editor(draft) {
+    const found = element(`draft ${draft.key}`, () => {
+      const made = template(".my-note-editor");
+      const field = made.querySelector("textarea");
+      field.value = draft.text;
+      field.addEventListener("input", () => {
+        draft.text = field.value;
+        keepDrafts();
+        window.rillUpdateNotes();
+      });
+      field.addEventListener("keydown", event => {
+        if (event.isComposing) return;
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          save(draft);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          cancel(draft);
+        }
+      });
+      button(made, "save").addEventListener("click", () => save(draft));
+      button(made, "cancel").addEventListener("click", () => cancel(draft));
+      return made;
+    });
+    const problem = found.querySelector(".my-note-problem");
+    if (problem.textContent !== (draft.problem || "")) problem.textContent = draft.problem || "";
+    found.querySelector("textarea").readOnly = Boolean(draft.saving);
+    button(found, "save").textContent =
+      draft.saving ? "Saving…" : draft.problem ? "Try again" : "Save";
+    return found;
+  }
+
+  // What notes.js puts in the story: a button for each highlight, which only
+  // shows when it has focus, and then its note or the box for one.
+  function items(text) {
+    ranges = new Map();
+    const shown = new Set();
+    const list = marks().flatMap(mark => {
+      const range = window.rillFindPassage(mark.passage, mark.occurrence, text);
+      if (range) ranges.set(mark.id, range);
+      const cards = [];
+      if (range && !mark.draft?.isNew) cards.push(handle(mark));
+      if (mark.draft) cards.push(editor(mark.draft));
+      else if (range && mark.note) cards.push(note(mark));
+      cards.forEach(card => shown.add(card));
+      return cards.map(card => ({ card, range, name: "my-highlight" }));
+    });
+    elements.forEach((card, key) => { if (!shown.has(card)) elements.delete(key); });
+    return list;
+  }
+
+  // Takes in what the server sent. TRUE when the story should be drawn again.
+  function read(article) {
+    const sent = document.getElementById("story-highlights");
+    const next = article && sent?.dataset.documentId === article.dataset.documentId ? sent : null;
+    if (article !== story) {
+      closeMenu();
+      story = article;
+      // A box left open without a word in it closes with its story.
+      drafts = drafts.filter(draft => draft.saving || draft.text.trim() !== draft.was);
+      changed = true;
+    }
+    if (next !== source) {
+      source = next;
+      saved = Array.from(source?.children || [], one => ({
+        id: one.dataset.highlightId,
+        entryId: story.dataset.entryId,
+        passage: one.dataset.passage,
+        quote: one.dataset.passage,
+        occurrence: Number(one.dataset.occurrence),
+        note: one.dataset.note || null
+      }));
+      if (source) {
+        pending = pending.filter(one => !one.settled);
+        removed.forEach((settled, id) => { if (settled) removed.delete(id); });
+        if (reader !== source.dataset.reader) {
+          reader = source.dataset.reader;
+          restoreDrafts();
+        }
+      }
+      changed = true;
+    }
+    const answer = changed;
+    changed = false;
+    return answer;
+  }
+
+  // Talking to the server -----------------------------------------------------
+
+  const waiting = new Map();
+
+  function send(action, details) {
+    return new Promise(resolve => {
+      const lost = { ok: false, lost: true };
+      if (window.rillUiAudit?.().connectionState !== "connected") {
+        resolve(lost);
+        return;
+      }
+      const request = newId();
+      const settle = result => {
+        window.clearTimeout(timer);
+        waiting.delete(request);
+        resolve(result);
+      };
+      const timer = window.setTimeout(() => settle(lost), 10000);
+      waiting.set(request, settle);
+      window.Shiny.setInputValue(
+        "highlight_action", { ...details, action, request }, { priority: "event" }
+      );
+    });
+  }
+
+  let noticeBox = null;
+  let undoing = null;
+
+  function say(message, { undo = null, error = false } = {}) {
+    undoing = undo;
+    noticeBox?.show(message, { undo, error });
+  }
+
+  // `undo` is what the server calls the change.
+  function sayUndo(message, undo) {
+    say(message, { undo: async () => {
+      const result = await send("undo", { undo });
+      if (result.ok) {
+        noticeBox.hide();
+        document.querySelector(".reader-scroll").focus({ preventScroll: true });
+      } else say("Rill couldn't undo that. Try again.", { undo: undoing, error: true });
+    }});
+  }
+
+  // Changes -------------------------------------------------------------------
+
+  // The highlight that already covers this range, if any.
+  function covering(range) {
+    return Array.from(ranges).find(([id, one]) =>
+      saved.some(mark => mark.id === id) &&
+      one.compareBoundaryPoints(Range.START_TO_START, range) <= 0 &&
+      one.compareBoundaryPoints(Range.END_TO_END, range) >= 0
+    )?.[0];
+  }
+
+  // Highlights what the Reader selected, or opens a box for a note on it.
+  window.rillHighlight = function (withNote = false) {
+    const selected = window.rillSelectedPassage();
+    if (!selected || !source) return false;
+    const { range, ...words } = selected;
+    const within = covering(range);
+    window.rillDropSelection();
+    window.rillShowNotes();
+    noticeBox?.hide();
+    const { entryId, documentId } = story.dataset;
+    const mark = { ...words, id: newId(), entryId, documentId };
+    if (withNote && within) edit(within);
+    else if (withNote) write({ ...mark, isNew: true, text: "", was: "" });
+    else if (!within) highlight(mark);
+    return true;
+  };
+
+  const place = ({ id, documentId, passage, occurrence }) => ({
+    highlight_id: id, document_id: documentId, passage, occurrence
+  });
+
+  async function highlight(mark) {
+    pending.push(mark);
+    redraw();
+    const result = await send("save", place(mark));
+    settle(mark, result);
+    if (!result.ok) say(result.message || "Rill couldn't save that highlight. Try again.", { error: true });
+  }
+
+  // It stays on the page until the server sends the highlights again.
+  function settle(mark, result) {
+    mark.settled = true;
+    if (!result.ok) pending = pending.filter(one => one !== mark);
+    redraw();
+    if (result.undo) sayUndo("Joined with a highlight you already had.", result.undo);
+  }
+
+  async function remove(id) {
+    const mark = marks().find(one => one.id === id);
+    if (!mark) return;
+    const range = ranges.get(id);
+    removed.set(id, false);
+    drafts = drafts.filter(draft => draft.id !== id);
+    keepDrafts();
+    redraw();
+    if (document.activeElement === document.body) window.rillFocusRange(range);
+    const result = await send("remove", { highlight_id: id });
+    if (result.ok) {
+      removed.set(id, true);
+      sayUndo(mark.note ? "Highlight and note removed." : "Highlight removed.", result.undo);
+    } else {
+      removed.delete(id);
+      redraw();
+      say("Rill couldn't remove that highlight. Try again.", { error: true });
+    }
+  }
+
+  function write(draft) {
+    draft.key = newId();
+    draft.reader = reader;
+    drafts.push(draft);
+    keepDrafts();
+    redraw();
+    const card = elements.get(`draft ${draft.key}`);
+    card?.querySelector("textarea").focus();
+    // The buttons below the box should show, too.
+    const pane = document.querySelector(".reader-scroll");
+    const hidden = card
+      ? card.getBoundingClientRect().bottom + 16 - pane.getBoundingClientRect().bottom
+      : 0;
+    if (hidden > 0) pane.scrollTop += hidden;
+  }
+
+  function edit(id) {
+    const open = drafts.find(draft => draft.id === id);
+    if (open) {
+      elements.get(`draft ${open.key}`)?.querySelector("textarea").focus();
+      return;
+    }
+    const mark = marks().find(one => one.id === id);
+    if (mark) write({ ...plain(mark), text: mark.note || "", was: mark.note || "" });
+  }
+
+  function forget(draft) {
+    drafts = drafts.filter(one => one !== draft);
+    keepDrafts();
+  }
+
+  function cancel(draft) {
+    const range = ranges.get(draft.id);
+    forget(draft);
+    redraw();
+    if (range) window.rillFocusRange(range);
+    if (draft.text.trim() !== draft.was) {
+      say("Note discarded.", { undo: () => { noticeBox.hide(); write(draft); } });
+    }
+  }
+
+  async function save(draft) {
+    const text = draft.text.trim();
+    if (draft.saving) return;
+    if (text.length > longestNote) {
+      draft.problem = `A note can have ${longestNote.toLocaleString("en-US")} characters. ` +
+        `This one has ${text.length.toLocaleString("en-US")}.`;
+      redraw();
+      return;
+    }
+    // The server may have saved the last try without the answer getting here.
+    if (draft.isNew && draft.sent && draft.sent !== text) draft.id = newId();
+    draft.sent = text;
+    draft.saving = true;
+    draft.problem = null;
+    redraw();
+    const result = draft.isNew
+      ? await send("save", { ...place(draft), note: text })
+      : await send("note", { highlight_id: draft.id, note: text });
+    draft.saving = false;
+    if (!result.ok) {
+      draft.problem = result.lost
+        ? "Not saved, because Rill isn't connected. Your text is still here, even if you " +
+          "reload this tab."
+        : `${result.message || "Not saved. Rill couldn't reach its database."} ` +
+          "Your text is still here.";
+      redraw();
+      return;
+    }
+    const inside = elements.get(`draft ${draft.key}`)?.contains(document.activeElement);
+    forget(draft);
+    const mark = { ...plain(draft), note: text || null };
+    if (draft.isNew) {
+      pending.push(mark);
+      settle(mark, result);
+    } else {
+      saved = saved.map(one => (one.id === draft.id ? { ...one, note: mark.note } : one));
+      redraw();
+      if (result.undo) sayUndo("Note deleted.", result.undo);
+    }
+    if (inside) focus(draft.id);
+  }
+
+  async function deleteNote(id) {
+    const result = await send("note", { highlight_id: id, note: null });
+    if (result.ok) {
+      saved = saved.map(one => (one.id === id ? { ...one, note: null } : one));
+      redraw();
+      focus(id);
+      sayUndo("Note deleted.", result.undo);
+    } else say("Rill couldn't delete that note. Try again.", { error: true });
+  }
+
+  function focus(id) {
+    const card = elements.get(`note ${id}`);
+    if (card) card.focus({ preventScroll: true });
+    else if (ranges.has(id)) window.rillFocusRange(ranges.get(id));
+  }
+
+  // Scrolls to a highlight. TRUE when it's in the story.
+  function show(id) {
+    const range = ranges.get(id);
+    if (!range) return false;
+    window.rillShowNotes();
+    window.rillScrollToRange(range);
+    focus(id);
+    return true;
+  }
+
+  // The menu on a highlight ---------------------------------------------------
+
+  let chosen = null;
+  const menu = () => document.getElementById("highlight-actions");
+
+  function openMenu(id, line, opener = null) {
+    const mark = marks().find(one => one.id === id);
+    if (!mark || !menu()) return;
+    chosen = { id, quote: mark.quote, opener };
+    const label = mark.note ? "Edit note" : "Add a note";
+    const write = menu().querySelector('[data-highlight="note"]');
+    write.setAttribute("aria-label", label);
+    write.querySelector(".label-long").textContent = label;
+    write.querySelector(".label-short").textContent = mark.note ? "Edit note" : "Note";
+    window.rillPlaceMenu(menu(), line ? [line] : Array.from(ranges.get(id).getClientRects()));
+    if (opener) write.focus({ preventScroll: true });
+  }
+
+  function closeMenu() {
+    if (!menu() || menu().hidden) return false;
+    const { opener } = chosen;
+    const inside = menu().contains(document.activeElement);
+    menu().hidden = true;
+    chosen = null;
+    if (inside && opener?.isConnected) opener.focus({ preventScroll: true });
+    return true;
+  }
+  window.rillCloseHighlightMenu = closeMenu;
+
+  window.rillChooseHighlight = function (action) {
+    const { id, quote } = chosen;
+    closeMenu();
+    if (action === "note") edit(id);
+    else if (action === "remove") remove(id);
+    else {
+      navigator.clipboard.writeText(quote).then(
+        () => say("Copied."),
+        () => say("Your browser blocked copying.", { error: true })
+      );
+    }
+  };
+
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest || event.target.closest("#highlight-actions, .my-highlight")) return;
+    closeMenu();
+    if (!event.target.closest("#reader-document") || !window.rillNotesShown() ||
+        event.target.closest("a, button, summary, input, textarea, .story-note, .article-footer") ||
+        !window.getSelection().isCollapsed) return;
+    const { clientX: x, clientY: y } = event;
+    for (const [id, range] of ranges) {
+      const line = window.rillStoryPieces(range)
+        .flatMap(piece => Array.from(piece.getClientRects()))
+        .find(({ left, right, top, bottom }) =>
+          x >= left && x <= right && y >= top - 3 && y <= bottom + 3);
+      if (line && !drafts.some(draft => draft.id === id)) {
+        openMenu(id, line);
+        return;
+      }
+    }
+  });
+
+  // The copy the Reader highlighted, when the story has changed since.
+  window.rillShowHighlightedCopy = function (button) {
+    window.rillStartAtHighlight(button, () => {
+      window.Shiny?.setInputValue(
+        "highlighted_copy",
+        { highlight_id: button.dataset.highlightId, nonce: Math.random() },
+        { priority: "event" }
+      );
+    });
+  };
+
+  window.rillHighlights = { read, items, show };
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const box = document.getElementById("reader-notice");
+    if (!box) return;
+    noticeBox = window.rillNotice(box, () => { undoing = null; });
+    box.querySelector(".rill-notice-undo").addEventListener("click", () => undoing?.());
+    window.Shiny?.addCustomMessageHandler("rill-highlight-result", result => {
+      waiting.get(result.request)?.(result);
+    });
+    window.jQuery?.(document).on("shiny:disconnected.rillHighlights", () => {
+      waiting.forEach(settle => settle({ ok: false, lost: true }));
+    });
+  });
+})();

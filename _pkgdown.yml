@@ -11,6 +11,7 @@ articles:
     navbar: ~
     contents:
       - articles/configuration
+      - articles/highlights
       - articles/agents
       - articles/reading-copies
       - articles/hosting
