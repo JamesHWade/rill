@@ -224,6 +224,35 @@ newsletter_server <- function(
     ignoreInit = TRUE
   )
 
+  shiny::observeEvent(input$rate_issue, {
+    issue <- state()$issue
+    rating <- input$rate_issue$rating
+    saved <- identical(issue$issue_id, input$rate_issue$issue_id) &&
+      (is.null(rating) || rating %in% c("helpful", "not_helpful")) &&
+      tryCatch(
+        {
+          newsletter_rate(store, actor_id, issue, rating)
+          TRUE
+        },
+        error = function(error) {
+          telemetry_log(
+            "warn",
+            "newsletter.rating_failed",
+            list("error.type" = class(error)[[1L]])
+          )
+          shiny::showNotification(
+            "Rill couldn't save your choice. Try again.",
+            type = "error"
+          )
+          FALSE
+        }
+      )
+    # The browser already shows the choice. Put the page right again.
+    if (!saved) {
+      bump()
+    }
+  })
+
   output$newsletter_badge <- shiny::renderUI({
     issues <- state()$issues
     if (length(issues) && is.null(issues[[1L]]$opened_at)) {
@@ -264,7 +293,15 @@ newsletter_server <- function(
         ) {
           newsletter_due_at(store, actor_id, timezone())
         },
-        reconsidering = reconsidering()
+        reconsidering = reconsidering(),
+        # Read each time, since rating an issue doesn't draw the page again.
+        rating = if (!is.null(state$issue)) {
+          newsletter_rating_state(
+            newsletter_ratings(store, actor_id),
+            state$issue,
+            state$issues
+          )
+        }
       )
     },
     close = \() unwatch()

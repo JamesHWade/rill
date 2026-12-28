@@ -230,6 +230,15 @@ every Sunday at 5 am in your time zone. Rill writes only while you have it open,
 so an issue may start when you first look that day. It usually takes one or two
 minutes, and a dot beside **Newsletter** says when it's ready.
 
+At the end of an issue, choose **More like this** or **Less like this**. One tap
+saves it, and **Undo** takes it back. A writer you liked comes back sooner, in
+about three weeks instead of six, and one you didn't sits out the next round. The
+latest rating of each writer counts, and none of them goes away for good. Rill
+also passes on up to 8 issues you rated in the last 60 days, as the title of the
+issue, the titles of its stories, and your choice. They help the agent choose
+between stories that would serve about equally well. It never gets your reasons
+or comments.
+
 An issue takes three steps, and four when the edit needs another try:
 
 1. Rill sends the title, site and length of the stories that arrived since the
@@ -257,9 +266,10 @@ Rill and Orientation never use it as a source.
 
 You can rate a whole Orientation or an Ask Rill answer as helpful or not, with
 optional reasons and a comment. Those ratings are for review, and don't change
-what Rill does. Ratings are private to the Reader and keep a copy of the rated
-answer. **My saved ratings** lets you review, change,
-withdraw, or download them.
+what Rill does. Ratings of Orientation's picks and notes, and of newsletter
+issues, do; see above. All ratings are private to the Reader and keep a copy of
+what was rated. **My saved ratings** lets you review, change, withdraw, or
+download them.
 
 With the Reader's permission, an operator can read them with
 `list_reader_feedback()`. `reader_feedback_samples()` and

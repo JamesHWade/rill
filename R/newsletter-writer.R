@@ -57,7 +57,7 @@ newsletter_brief <- function(name) {
   paste(readLines(path, encoding = "UTF-8"), collapse = "\n")
 }
 
-newsletter_pick_prompt <- function(stories, form) {
+newsletter_pick_prompt <- function(stories, form, steering = NULL) {
   titles <- vapply(stories, \(story) substr(story$title, 1L, 200L), "")
   sites <- vapply(stories, `[[`, "", "site")
   words <- vapply(stories, \(story) as.numeric(story$words), numeric(1))
@@ -75,7 +75,7 @@ newsletter_pick_prompt <- function(stories, form) {
       collapse = "\n"
     ),
     "\n</titles>\n\n",
-    form
+    paste(c(form, newsletter_steering_prompt(steering)), collapse = "\n\n")
   )
 }
 
@@ -243,7 +243,9 @@ write_newsletter_async <- function(
   issues <- store_list_newsletter_issues(store, reader_id)
   covers_from <- newsletter_covers_from(issues, now)
   stories <- newsletter_stories(store, reader_id, covers_from)
-  style <- newsletter_next_style(issues)
+  rated <- newsletter_ratings(store, reader_id)
+  style <- newsletter_next_style(issues, newsletter_style_ratings(rated))
+  steering <- newsletter_steering(rated, now)
   issue <- list(
     reader_id = reader_id,
     issue_id = NULL,
@@ -275,6 +277,7 @@ write_newsletter_async <- function(
         style = style,
         covers_from = format(covers_from, tz = "UTC", usetz = TRUE),
         story_count = length(stories),
+        reader_ratings = I(steering$ratings %||% character()),
         model = model,
         data_destination = destination$label,
         data_destination_id = destination$id,
@@ -448,7 +451,7 @@ write_newsletter_async <- function(
         ask(
           "pick",
           newsletter_brief("pick"),
-          newsletter_pick_prompt(stories, form)
+          newsletter_pick_prompt(stories, form, steering)
         )
       }) |>
       promises::then(write) |>

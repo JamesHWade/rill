@@ -2,8 +2,7 @@
 # the manner of a writer the Reader likes. An issue is Rill's own writing, never
 # a source, so it is kept apart from the Library. See ADR 0017.
 
-# In the order Rill first tries them. After that, the one it used longest ago
-# comes next.
+# In the order Rill first tries them. After that, they take turns.
 newsletter_styles <- function() {
   c(
     levine = "Matt Levine",
@@ -15,12 +14,25 @@ newsletter_styles <- function() {
   )
 }
 
-newsletter_next_style <- function(issues) {
+# The writer who has waited longest comes next. Waiting counts double for one the
+# Reader wants more of, and half for one they want less of. `ratings` has the
+# latest rating of each, by style.
+newsletter_next_style <- function(issues, ratings = character()) {
   styles <- names(newsletter_styles())
   used <- vapply(issues, `[[`, "", "style")
-  # Issues come newest first, so a style that never appears sorts last.
-  last_used <- match(styles, used, nomatch = length(used) + 1L)
-  styles[[which.max(last_used)]]
+  # Issues come newest first. A writer who hasn't had a turn has waited at least
+  # a full round.
+  waited <- match(
+    styles,
+    used,
+    nomatch = max(length(used) + 1L, length(styles))
+  )
+  rating <- unname(ratings[styles])
+  waited <- waited *
+    ifelse(rating %in% "helpful", 2, ifelse(rating %in% "not_helpful", 0.5, 1))
+  first <- which(waited == max(waited))
+  liked <- first[rating[first] %in% "helpful"]
+  styles[[c(liked, first)[[1L]]]]
 }
 
 # Consent ---------------------------------------------------------------------

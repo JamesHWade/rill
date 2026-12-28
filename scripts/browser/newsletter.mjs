@@ -39,6 +39,41 @@ async function audit(page, name) {
   assert.equal(await page.evaluate(() => window.rillUiAudit().horizontalOverflow), false, name);
 }
 
+// One tap or key press saves a choice, and another takes it back.
+async function rate(page, phone) {
+  const rating = page.locator('.newsletter-issue .pick-rating');
+  const choice = name => rating.getByRole('button', {name});
+  const pressed = async name => await choice(name).getAttribute('aria-pressed');
+  const press = async (button, key) => {
+    if (phone) return button.click();
+    await button.focus();
+    await page.keyboard.press(key);
+  };
+  const effect = () => rating.getByRole('status').innerText();
+  await rating.scrollIntoViewIfNeeded();
+  assert.equal(await rating.getByText('Saved privately.').isVisible(), false);
+  const before = await effect();
+
+  await press(choice('More like this'), 'Enter');
+  assert.equal(await pressed('More like this'), 'true');
+  assert.match(await effect(), /^Saved privately\. /);
+  const more = await effect();
+  await press(choice('Less like this'), 'Space');
+  assert.equal(await pressed('More like this'), 'false');
+  assert.equal(await pressed('Less like this'), 'true');
+  assert.match(await effect(), /^Saved privately\. /);
+  for (const button of await rating.getByRole('button').all()) {
+    const {width, height} = await button.boundingBox();
+    assert.ok(Math.min(width, height) >= 24, `Too small to tap: ${width} by ${height}.`);
+  }
+
+  await press(choice('Undo'), 'Enter');
+  assert.equal(await effect(), before);
+  assert.equal(await choice('More like this').evaluate(node => node === document.activeElement), true);
+  await press(choice('More like this'), 'Enter');
+  assert.equal(await effect(), more);
+}
+
 async function check(width) {
   const phone = width < 768;
   const invited = await open('offer', width);
@@ -70,6 +105,8 @@ async function check(width) {
   await issue.waitFor();
   await page.waitForFunction(() => !document.querySelector('.newsletter-badge'));
   await audit(page, `${width}-issue`);
+  await rate(page, phone);
+  await audit(page, `${width}-rated`);
 
   // Back from a story, the issue is where the Reader left it.
   const link = page.locator('.newsletter-body a').nth(3);
@@ -89,6 +126,7 @@ async function check(width) {
   await page.getByRole('button', {name: /The week before/}).click();
   await page.locator('#rill-newsletter[data-issue-id="older-issue"]').waitFor();
   await page.waitForFunction(() => document.querySelector('.reader-scroll').scrollTop === 0);
+  await page.locator('.pick-rating[data-rating=""]').waitFor();
   const changed = page.locator('.newsletter-body a').first();
   const used = await changed.getAttribute('data-document-id');
   await changed.click();
@@ -101,6 +139,11 @@ async function check(width) {
   await page.waitForFunction(() => document.activeElement !== document.body);
   await page.locator('.path-return').click();
   await page.locator('#rill-newsletter[data-issue-id="older-issue"]').waitFor();
+
+  // The choice is still there when the Reader comes back to the issue.
+  await page.locator('.newsletter-archive button').first().click();
+  await page.locator('#rill-newsletter:not([data-issue-id="older-issue"])').waitFor();
+  await page.locator('.pick-rating[data-rating="helpful"]').waitFor();
 
   await go(/^Orientation/);
   await issue.waitFor({state: 'detached'});

@@ -225,40 +225,12 @@ orientation_rating_effect <- function(destination_state, kind = "pick") {
 }
 
 pick_rating_ui <- function(card_id, rating = NULL, effect) {
-  choice <- function(value, label, icon) {
-    shiny::tags$button(
-      type = "button",
-      class = "pick-rating-choice",
-      `data-value` = value,
-      `aria-pressed` = tolower(identical(rating, value)),
-      onclick = "rillRatePick(this)",
-      bsicons::bs_icon(icon),
-      label
-    )
-  }
-  shiny::tags$section(
-    class = "pick-rating",
-    `aria-labelledby` = "pick-rating-title",
-    `data-card-id` = card_id,
-    `data-rating` = rating %||% "",
-    shiny::tags$h2(id = "pick-rating-title", "Was this a good pick?"),
-    shiny::tags$div(
-      class = "pick-rating-choices",
-      choice("helpful", "More like this", "hand-thumbs-up"),
-      choice("not_helpful", "Less like this", "hand-thumbs-down")
-    ),
-    shiny::tags$p(
-      class = "pick-rating-effect",
-      role = "status",
-      shiny::tags$span(class = "pick-rating-saved", "Saved privately. "),
-      effect,
-      shiny::tags$button(
-        type = "button",
-        class = "pick-rating-undo",
-        onclick = "rillRatePick(this)",
-        "Undo"
-      )
-    )
+  rating_ui(
+    "pick-rating-title",
+    "Was this a good pick?",
+    rating,
+    effect,
+    `data-card-id` = card_id
   )
 }
 

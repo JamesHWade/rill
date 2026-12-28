@@ -2819,7 +2819,7 @@
       "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
     },
     "R/reader-feedback-eval.R": {
-      "checksum": "9408418a3c7de3e6a3b7ae0718f0b2d6"
+      "checksum": "d3dc64101630031bf36ff83e921d2d38"
     },
     "R/queue-preview.R": {
       "checksum": "5f4c81960cedbc993c162dd25de049ad"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "d7dd96fa38acb9de85bbfd99d5d49341"
+      "checksum": "7d2c3debac4d6e25c7fd3e67a16aec1f"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2996,7 +2996,7 @@
       "checksum": "b61973fd0d04b387f327f443969ebc9a"
     },
     "R/server.R": {
-      "checksum": "dac23c2f6c9126901616534538a9a92f"
+      "checksum": "4dd665ef70c118bc4f904338a3a84d0a"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3011,7 +3011,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "17f5303a3cb13a41c912686ae9f7d18d"
+      "checksum": "a9bfabc8d7de8bd72a549d264d94bb78"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3206,28 +3206,28 @@
       "checksum": "a5bf83e68fe5949344f2ebd1d681442e"
     },
     "R/newsletter-writer.R": {
-      "checksum": "ab13aeaabcc3f64215b141fcdcf696bb"
+      "checksum": "cda206a778810c0016cdeedb3515399d"
     },
     "R/newsletter.R": {
-      "checksum": "326d10967e4d037b4787deaa7958f0ae"
+      "checksum": "63169d9f1baabf61528185f35ffcbccc"
     },
     "R/orientation-notes.R": {
       "checksum": "0a655abb1a7e1d8ab3e3f3d05451a1e3"
     },
     "R/orientation-ratings.R": {
-      "checksum": "323cb4b3bc60b8f1b7a4f8df7cdfc346"
+      "checksum": "d6fdcd78486f68a84106551f4c79931f"
     },
     "R/server-newsletter.R": {
-      "checksum": "188e19918b1bf682cbd15bdaaf3fcd1f"
+      "checksum": "bcffb8fb75340deeacab2b42d9df6b0d"
     },
     "R/ui-newsletter.R": {
-      "checksum": "a71296b16034c3d57daba5f5a9de169e"
+      "checksum": "1417cd6d56fd19dd806585cc861bfea3"
     },
     "R/ui-orientation-reading.R": {
       "checksum": "67ed845909161aa04b02bf3e112a1df4"
     },
     "inst/app/www/notes.js": {
-      "checksum": "25b0da1090673d583285c97d01408b49"
+      "checksum": "b3a7db1a12b90675adc16d6919370738"
     },
     "inst/app/www/rill-otter-choosing.png": {
       "checksum": "94755e4596d9657cb81a5ab2aee12863"
@@ -3264,6 +3264,9 @@
     },
     "inst/sql/027_newsletter.sql": {
       "checksum": "0706cf66aee4b6fb6d0134f431ac9c78"
+    },
+    "R/newsletter-ratings.R": {
+      "checksum": "411ec0f6d17335c7d23277e188e20d41"
     }
   },
   "users": null

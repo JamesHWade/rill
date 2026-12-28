@@ -22,8 +22,10 @@ cross-Reader aggregation, external export, automatic learning, or promotion to
 Reader Memory. Review uses explicit examples and available version information;
 missing feedback is unknown, not approval.
 
-[ADR 0014](0014-let-ratings-of-picks-steer-orientation.md) makes one exception:
-ratings of a single pick, or of a note on it, give the next Orientation a hint.
+There are two exceptions. Ratings of a single pick, or of a note on it, give the
+next Orientation a hint ([ADR 0014](0014-let-ratings-of-picks-steer-orientation.md)).
+Ratings of a newsletter issue change when its writer returns, and give the next
+issue a hint ([ADR 0018](0018-let-ratings-of-issues-steer-the-newsletter.md)).
 
 Text from an unfinished answer may remain in a browser session's server-side
 feedback buffer after failure or interruption. This buffer disappears with the

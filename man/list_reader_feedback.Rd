@@ -14,8 +14,8 @@ A named list of feedback records, keyed by output target identifier.
 }
 \description{
 \code{list_reader_feedback()} returns one Reader's ratings of Orientation, its
-picks and notes, and Ask Rill answers, each with a copy of what was rated. It
-reads the database in \code{DATABASE_URL} directly and can't check who is asking,
-so get the Reader's permission before sharing what it returns. Treat the text
-as private and untrusted.
+picks and notes, newsletter issues, and Ask Rill answers, each with a copy of
+what was rated. It reads the database in \code{DATABASE_URL} directly and can't
+check who is asking, so get the Reader's permission before sharing what it
+returns. Treat the text as private and untrusted.
 }
