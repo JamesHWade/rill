@@ -82,8 +82,15 @@ function insertion(body, line, inbox) {
     if (start < 0) return body.length;
     line = start;
     while (line + 1 < lines.length && !/^#{1,2}\s/.test(lines[line + 1])) line++;
-  } else if (line == null) return body.length;
-  else while (line + 1 < lines.length && lines[line + 1].trim() && !/^#/.test(lines[line + 1])) line++;
+  } else if (line == null) {
+    return body.length;
+  } else {
+    while (line + 1 < lines.length && lines[line + 1].trim() && !/^#/.test(lines[line + 1])) line++;
+    // Obsidian can put the block ID on its own line after a blank line.
+    let next = line + 1;
+    while (next < lines.length && !lines[next].trim()) next++;
+    if (next < lines.length && /^\^[a-zA-Z0-9-]+$/.test(lines[next].trim())) line = next;
+  }
   while (line > 0 && !lines[line].trim()) line--;
   return lines
     .slice(0, line + 1)

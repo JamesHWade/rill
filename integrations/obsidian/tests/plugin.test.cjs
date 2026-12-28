@@ -62,6 +62,21 @@ test("insert after the linked paragraph, leaving the next section alone", () => 
     inbox.replace("A thought.", "A thought.\n\n" + value),
   );
 });
+test("inserting a paragraph keeps the source and its detached block ID together", () => {
+  for (const eol of ["\n", "\r\n"]) {
+    const source = ["About [[Source]].", "More here.", "", "^existing-observation"].join(eol);
+    const next = eol + eol + "Another paragraph." + eol;
+    for (const tail of ["", next]) {
+      const body = source + tail;
+      const at = api.insertion(body, 0, false);
+      assert.equal(api.append(body, at, value), source + eol + eol + value + (tail || eol));
+    }
+    for (const other of ["^not an id", "Another paragraph." + eol + eol + "^another"]) {
+      const body = "[[Source]]" + eol + eol + other;
+      assert.equal(api.insertion(body, 0, false), "[[Source]]".length);
+    }
+  }
+});
 function fixture() {
   const source = { path: "Source.md", basename: "Saved copy", stat: { mtime: 0 } };
   const draft = { path: "Draft.md", basename: "Draft", stat: { mtime: 1 }, text: "My draft." };
