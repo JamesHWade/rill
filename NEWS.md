@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Unread holds the last 30 days, so stories you never got to no longer pile up. Older ones aren't marked as read. They stay in **All stories**, in their feed, and in search. A story you opened, starred, saved, or captured waits in Unread until you read it.
+
 * Rill checks for updates in the background without flashing a bar across the top of the page.
 
 * Scrollbars are slim and take the page's colors, with no gray track. They darken while you point at the pane.

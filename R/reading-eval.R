@@ -211,6 +211,15 @@ reading_eval_add_story <- function(store, document) {
     )
   )
   store_save_document(store, document)
+  # The stories keep the dates they were written with, and a saved story stays in
+  # Unread however old it is.
+  store_set_entry_flag(
+    store,
+    store$private_reader_id,
+    document$entry_id,
+    "saved",
+    TRUE
+  )
 }
 
 reading_eval_wait <- function(ended, case, seconds = 30) {

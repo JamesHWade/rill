@@ -212,11 +212,7 @@ store_mark_entries_read <- function(
     before = before,
     as_of = as_of
   )
-  entries <- entries[
-    !entries$entry_id %in% memory_read_entry_ids(store, reader_id),
-    ,
-    drop = FALSE
-  ]
+  entries <- entries[memory_unread(store, reader_id, entries), , drop = FALSE]
   for (row in seq_len(nrow(entries))) {
     index <- memory_state_index(
       store,

@@ -795,7 +795,12 @@ expect_orientation_unread_total_contract <- function(store, reader_id) {
   entries$entry_id <- paste0("count-entry-", seq_len(nrow(entries)))
   entries$external_id <- entries$entry_id
   entries$url <- paste0("https://example.com/", entries$entry_id)
-  entries$published_at <- "2000-01-01 00:00:00 UTC"
+  # Older than the sample stories, but still in Unread.
+  entries$published_at <- format(
+    Sys.time() - 20 * 86400,
+    "%F %T UTC",
+    tz = "UTC"
+  )
   store_upsert_entries(store, entries)
   testthat::expect_equal(
     nrow(store_list_entries(store, reader_id, limit = 500L)),

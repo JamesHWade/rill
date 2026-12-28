@@ -55,17 +55,39 @@ library_visible_sql <- function(reader = "$1") {
     library_followed_sql(),
     " OR ",
     library_kept_sql(reader),
-    " OR EXISTS (SELECT 1 FROM documents own WHERE own.entry_id = e.entry_id",
-    " AND own.reader_id = ",
-    reader,
-    "))"
+    " OR ",
+    library_captured_sql(reader),
+    ")"
   )
 }
 
+library_captured_sql <- function(reader = "$1") {
+  paste0(
+    "EXISTS (SELECT 1 FROM documents own WHERE own.entry_id = e.entry_id",
+    " AND own.reader_id = ",
+    reader,
+    ")"
+  )
+}
+
+# How long a story waits in Unread. One that the Reader opened, starred, saved,
+# or captured waits until they read it (ADR 0023).
+unread_days <- 30L
+
 # COALESCE hides the test from the planner. Its statistics say that a Reader who
 # has caught up has nothing unread, and it then reads new stories the slow way.
-library_unread_sql <- function() {
-  "COALESCE(s.read_at IS NULL, true)"
+library_unread_sql <- function(reader = "$1") {
+  paste0(
+    "(COALESCE(s.read_at IS NULL, true) AND (",
+    entry_date_sql(),
+    " >= now() - interval '",
+    unread_days,
+    " days' OR ",
+    kept_state_sql("s"),
+    " OR ",
+    library_captured_sql(reader),
+    "))"
+  )
 }
 
 # An index finds recent unread stories at once, but it has to step over every
@@ -225,7 +247,7 @@ store_count_unread <- function(
     before = before,
     as_of = as_of
   )
-  sum(!entries$entry_id %in% memory_read_entry_ids(store, reader_id))
+  sum(memory_unread(store, reader_id, entries))
 }
 
 memory_followed_feed_ids <- function(store, reader_id) {
@@ -258,21 +280,15 @@ memory_library_entries <- function(
     drop = FALSE
   ]
   active_ids <- subscriptions$feed_id[subscriptions$status == "active"]
-  owned_entry_ids <- vapply(
-    Filter(
-      \(document) identical(document$reader_id, reader_id),
-      store$memory$documents
-    ),
-    `[[`,
-    character(1),
-    "entry_id"
-  )
   keep <- entries$feed_id %in%
     memory_followed_feed_ids(store, reader_id) |
     (entries$feed_id %in%
       subscriptions$feed_id &
       entries$entry_id %in%
-        c(owned_entry_ids, memory_kept_entry_ids(store, reader_id)))
+        c(
+          memory_captured_entry_ids(store, reader_id),
+          memory_kept_entry_ids(store, reader_id)
+        ))
 
   if (!is.null(feed_id) && nzchar(feed_id)) {
     keep <- keep & entries$feed_id == feed_id
@@ -312,7 +328,32 @@ memory_kept_entry_ids <- function(store, reader_id) {
   ]
 }
 
+memory_captured_entry_ids <- function(store, reader_id) {
+  vapply(
+    Filter(
+      \(document) identical(document$reader_id, reader_id),
+      store$memory$documents
+    ),
+    `[[`,
+    character(1),
+    "entry_id"
+  )
+}
+
 memory_read_entry_ids <- function(store, reader_id) {
   state <- store$memory$state
   state$entry_id[state$reader_id == reader_id & !is.na(state$read_at)]
+}
+
+# The same rule as `library_unread_sql()`, for each row of `entries`.
+memory_unread <- function(store, reader_id, entries) {
+  recent <- as.numeric(entry_effective_time(entries)) >=
+    as.numeric(Sys.time()) - unread_days * 24 * 60 * 60
+  waits <- recent |
+    entries$entry_id %in%
+      c(
+        memory_kept_entry_ids(store, reader_id),
+        memory_captured_entry_ids(store, reader_id)
+      )
+  waits & !entries$entry_id %in% memory_read_entry_ids(store, reader_id)
 }

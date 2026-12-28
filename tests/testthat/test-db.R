@@ -50,13 +50,14 @@ testthat::test_that("bulk read state records its reason and respects scope", {
   ]
   recent_id <- feed_entries[[1]]
   old_id <- feed_entries[[2]]
-  now <- as.POSIXct("2026-08-31 12:00:00", tz = "UTC")
+  now <- Sys.time()
+  hours_ago <- \(hours) format(now - hours * 3600, "%F %T UTC", tz = "UTC")
   store$memory$entries$published_at[
     store$memory$entries$entry_id == recent_id
-  ] <- "2026-08-31 11:00:00 UTC"
+  ] <- hours_ago(1)
   store$memory$entries$published_at[
     store$memory$entries$entry_id == old_id
-  ] <- "2026-08-29 11:00:00 UTC"
+  ] <- hours_ago(49)
 
   store_mark_opened(store, actor_id, old_id)
   store_mark_unread(store, actor_id, old_id)

@@ -246,7 +246,7 @@ testthat::test_that("the bulk cutoff excludes stories that arrived later", {
     late <- add_library_story(
       store,
       "late-story",
-      published_at = "2001-01-01 00:00:00 UTC",
+      published_at = format(Sys.time() - 20 * 86400, "%F %T UTC", tz = "UTC"),
       inserted_at = format(Sys.time() + 60, "%F %T UTC", tz = "UTC")
     )
 
@@ -276,6 +276,53 @@ testthat::test_that("the bulk cutoff excludes stories that arrived later", {
       ),
       late
     )
+  }
+})
+
+testthat::test_that("old stories leave Unread but stay in the Library", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    store_mark_entries_read(store, "reader", reason = "bulk_all")
+    days_ago <- \(days) {
+      format(Sys.time() - days * 86400, "%F %T UTC", tz = "UTC")
+    }
+    ages <- c(recent = 29, old = 31, starred = 31, saved = 31, opened = 31)
+    for (id in names(ages)) {
+      add_library_story(store, id, published_at = days_ago(ages[[id]]))
+    }
+    add_library_story(
+      store,
+      "undated",
+      published_at = NA_character_,
+      inserted_at = days_ago(0)
+    )
+    capture <- capture_document(store, capture_test_payload(), "reader")
+    store_set_entry_flag(store, "reader", "starred", "starred", TRUE)
+    store_set_entry_flag(store, "reader", "saved", "saved", TRUE)
+    store_mark_opened(store, "reader", "opened")
+    store_mark_unread(store, "reader", "opened")
+
+    waiting <- c(
+      setdiff(names(ages), "old"),
+      "undated",
+      capture$entry_id
+    )
+    unread <- store_list_entries(store, "reader")
+    feeds <- store_list_feeds(store, "reader", active_only = FALSE)
+    testthat::expect_setequal(unread$entry_id, waiting)
+    testthat::expect_identical(
+      store_count_unread(store, "reader"),
+      length(waiting)
+    )
+    testthat::expect_equal(sum(feeds$unread_count), length(waiting))
+    testthat::expect_setequal(
+      store_mark_entries_read(store, "reader", reason = "bulk_all"),
+      waiting
+    )
+
+    old <- store_list_entries(store, "reader", view = "all", entry_ids = "old")
+    testthat::expect_identical(old$entry_id, "old")
+    testthat::expect_identical(is.na(old$read_at), TRUE)
   }
 })
 

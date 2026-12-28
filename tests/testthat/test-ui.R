@@ -125,7 +125,7 @@ testthat::test_that("empty queues suggest the relevant next action", {
   testthat::expect_match(starred, "Star a story", fixed = TRUE)
   testthat::expect_match(
     scoped,
-    "No unread stories from The R Blog",
+    "Nothing unread from The R Blog in the last 30 days",
     fixed = TRUE
   )
   testthat::expect_match(today, "Nothing published today", fixed = TRUE)
