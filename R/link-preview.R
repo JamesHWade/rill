@@ -927,7 +927,7 @@ link_preview_video_payload <- function(
   embed_url,
   meta = NULL
 ) {
-  is_youtube <- grepl("youtube-nocookie\\.com", embed_url, fixed = TRUE)
+  is_youtube <- grepl("youtube-nocookie.com", embed_url, fixed = TRUE)
   site <- meta$site %||% if (is_youtube) "YouTube" else "Vimeo"
   title <- meta$title %||% if (is_youtube) "YouTube video" else "Vimeo video"
   html <- NULL

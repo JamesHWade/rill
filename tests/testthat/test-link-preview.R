@@ -325,11 +325,25 @@ testthat::test_that("modal extraction sanitizes markup, isolates IDs, and handle
   )
   testthat::expect_identical(video$payload$kind, "video")
   testthat::expect_identical(video$payload$title, "River Talk")
+  testthat::expect_identical(video$payload$note, "YouTube video")
+  testthat::expect_match(video$payload$provenance, "YouTube", fixed = TRUE)
   testthat::expect_match(
     video$payload$html,
     "https://www.youtube-nocookie.com/embed/18PIeJoxYtc",
     fixed = TRUE
   )
+
+  # Even when metadata fetch fails, YouTube links keep YouTube provenance.
+  yt_fallback <- link_preview_video_payload(
+    "https://youtu.be/18PIeJoxYtc",
+    "https://youtu.be/18PIeJoxYtc",
+    mode = "card",
+    embed_url = "https://www.youtube-nocookie.com/embed/18PIeJoxYtc"
+  )
+  testthat::expect_identical(yt_fallback$site, "YouTube")
+  testthat::expect_identical(yt_fallback$title, "YouTube video")
+  testthat::expect_identical(yt_fallback$note, "YouTube video")
+  testthat::expect_match(yt_fallback$provenance, "YouTube", fixed = TRUE)
 
   # Verified raster images render; SVGs are refused safely.
   png <- c(as.raw(c(137, 80, 78, 71, 13, 10, 26, 10)), raw(20L))
