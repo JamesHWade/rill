@@ -236,7 +236,8 @@
         undone();
         noticeBox.hide();
         document.querySelector(".reader-scroll").focus({ preventScroll: true });
-      } else say("Rill couldn't undo that. Try again.", { undo: undoing, error: true });
+      } else if (result.message) say(result.message, { error: true });
+      else say("Rill couldn't undo that. Try again.", { undo: undoing, error: true });
     }});
   }
 
@@ -355,15 +356,6 @@
     }
   }
 
-  // The server may save this without its answer getting here, so the next try says
-  // what this one did, even after a reload. The note then replaces those words.
-  function sendNew(draft, text) {
-    const was = [draft.sent, draft.was].filter(Boolean);
-    draft.sent = text;
-    keepDrafts();
-    return send("save", { ...place(draft), note: text, was });
-  }
-
   async function save(draft) {
     const text = draft.text.trim();
     if (draft.saving) return;
@@ -373,17 +365,26 @@
       redraw();
       return;
     }
+    // The server may save this without its answer getting here, so the next try says
+    // what each one before it did, even after a reload. The note then replaces
+    // whichever of those is there.
+    const { tries = [] } = draft;
+    const was = [...tries, draft.was].filter(Boolean);
+    draft.tries = [text, ...tries.filter(one => one !== text)];
+    keepDrafts();
+    const sendNew = () => send("save", { ...place(draft), note: text, was });
     draft.saving = true;
     draft.problem = null;
     redraw();
     let result = draft.isNew
-      ? await sendNew(draft, text)
+      ? await sendNew()
       : await send("note", { highlight_id: draft.id, note: text });
     if (result.gone && !draft.isNew) {
       // The highlight has joined another since the box was opened, or was removed.
       draft.isNew = true;
       draft.id = newId();
-      result = await sendNew(draft, text);
+      keepDrafts();
+      result = await sendNew();
     }
     draft.saving = false;
     if (!result.ok) {

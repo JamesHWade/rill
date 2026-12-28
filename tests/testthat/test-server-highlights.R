@@ -85,6 +85,13 @@ testthat::test_that("a change that can't be saved says why", {
       save(action = "note", note = "Kind.")$message,
       "removed that highlight somewhere else"
     )
+    save()
+    joined <- save(highlight_id = "wider", passage = "and the captain waved")
+    save(action = "note", highlight_id = "wider", note = "Kind.")
+    testthat::expect_match(
+      save(action = "undo", undo = joined$undo)$message,
+      "Not undone, because that highlight has changed since."
+    )
     testthat::expect_length(logged, 0L)
 
     testthat::with_mocked_bindings(

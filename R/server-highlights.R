@@ -100,6 +100,9 @@ highlights_server <- function(
       answer$message <- highlight_problem(result, request$action)
       if (is.null(answer$message)) {
         log_highlight_failure(request$action, result)
+      } else {
+        # What the Reader sees may be out of date.
+        tick(shiny::isolate(tick()) + 1L)
       }
     } else {
       answer$ok <- TRUE
@@ -120,6 +123,9 @@ highlights_server <- function(
 highlight_problem <- function(error, action) {
   if (inherits(error, "rill_highlight_note_too_long")) {
     return(paste("Not saved.", conditionMessage(error)))
+  }
+  if (inherits(error, "rill_highlight_changed")) {
+    return("Not undone, because that highlight has changed since.")
   }
   if (!inherits(error, "rill_highlight_not_found")) {
     return(NULL)

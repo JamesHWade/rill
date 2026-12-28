@@ -319,8 +319,7 @@ async function keepsWords(width) {
   const page = await visit(width);
   const editor = page.locator('.my-note-editor');
   const field = editor.locator('textarea');
-  const saves = async text => {
-    await editor.getByRole('button', {name: 'Save'}).click();
+  const saved = async text => {
     await page.waitForFunction(text => {
       const all = document.getElementById('story-highlights')?.children || [];
       return all.length === 1 && all[0].dataset.note === text;
@@ -328,13 +327,18 @@ async function keepsWords(width) {
     await page.locator('.my-note').getByText(text, {exact: true}).waitFor();
     assert.equal(await editor.count(), 0);
   };
+  const saves = async text => {
+    await editor.getByRole('button', {name: 'Save'}).click();
+    await saved(text);
+  };
   const edit = async text => {
     await press(page, 'The numbers are');
     await choose(page, 'Edit note');
     await field.fill(text);
   };
 
-  // Rill saves the note, but the tab reloads before its answer gets there.
+  // Rill saves the note, but the tab reloads before its answer gets there. The
+  // next try doesn't get there at all.
   await select(page, 'The numbers are for the harbor office', {mouse: false});
   await choose(page, 'Add a note');
   await page.evaluate(() =>
@@ -344,8 +348,14 @@ async function keepsWords(width) {
   await page.locator('#story-highlights [data-note="First try."]').waitFor({state: 'attached'});
   await open(page);
   assert.equal(await field.inputValue(), 'First try.');
+  await say(page, 'down');
+  await field.fill('A try that got lost.');
+  await editor.getByRole('button', {name: 'Save'}).click();
+  await editor.getByText("Not saved. Rill couldn't reach its database.").waitFor();
+  await say(page, 'up');
   await field.fill('Second try.');
-  await saves('Second try.');
+  await editor.getByRole('button', {name: 'Try again'}).click();
+  await saved('Second try.');
 
   // Another highlight takes this one in while its note is open.
   await edit('Third try.');
@@ -356,6 +366,13 @@ async function keepsWords(width) {
   await quiet(page);
   assert.equal(await field.inputValue(), 'Third try.');
   await saves('Third try.');
+
+  // Taking the join back after another change would lose that one.
+  await edit('A newer note.');
+  await saves('A newer note.');
+  await notice(page).getByRole('button', {name: 'Undo'}).click();
+  await notice(page).getByText('Not undone, because that highlight has changed since.').waitFor();
+  await page.locator('.my-note').getByText('A newer note.', {exact: true}).waitFor();
 
   // Removing a highlight can be undone, and so can losing what's in its box.
   await edit('Fourth try.');
