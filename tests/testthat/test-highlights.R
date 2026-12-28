@@ -95,6 +95,36 @@ testthat::test_that("an open note goes to the highlight that took its own in", {
   )
 })
 
+testthat::test_that("joined notes keep everything, however long that is", {
+  store <- highlight_test_store()
+  long <- strrep(c("a", "b"), 3000L)
+  mark_test_passage(store, "Nobody minded", id = "a", note = long[[1L]])
+  mark_test_passage(store, "captain waved", id = "b", note = long[[2L]])
+
+  both <- mark_test_passage(store, "minded, and the captain", id = "c")
+
+  testthat::expect_identical(
+    both$highlight$note,
+    paste(long, collapse = "\n\n")
+  )
+  # It can be changed without making it shorter first, but not made longer.
+  shorter <- sub("a", "", both$highlight$note)
+  highlight_set_note(store, "reader-1", "c", shorter)
+  testthat::expect_error(
+    highlight_set_note(store, "reader-1", "c", paste(shorter, "c")),
+    class = "rill_highlight_note_too_long"
+  )
+  highlight_remove(store, "reader-1", "c")
+  again <- mark_test_passage(
+    store,
+    "minded",
+    id = "d",
+    note = sub("b", "", shorter),
+    was = shorter
+  )
+  testthat::expect_identical(again$highlight$note, sub("b", "", shorter))
+})
+
 testthat::test_that("saving again after another device joined it adds nothing", {
   store <- highlight_test_store()
   mark_test_passage(store, "captain waved", id = "a", note = "One")

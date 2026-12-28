@@ -6,8 +6,13 @@ highlight_note_max_characters <- function() {
   5000L
 }
 
+# Notes that were joined can be longer. One stays as long as it was when changed.
+highlight_note_longest <- function(was = NULL) {
+  max(highlight_note_max_characters(), nchar(was))
+}
+
 # Rill keeps what the Reader typed, apart from space around it.
-highlight_note <- function(note) {
+highlight_note <- function(note, longest = highlight_note_max_characters()) {
   if (is.null(note)) {
     return(NULL)
   }
@@ -18,9 +23,9 @@ highlight_note <- function(note) {
     )
   }
   note <- trimws(gsub("\r\n?", "\n", enc2utf8(note)))
-  if (nchar(note) > highlight_note_max_characters()) {
+  if (nchar(note) > longest) {
     cli::cli_abort(
-      "That note is longer than {highlight_note_max_characters()} characters.",
+      "That note is longer than {longest} characters.",
       class = "rill_highlight_note_too_long"
     )
   }
@@ -159,8 +164,8 @@ highlight_save <- function(
   was = NULL,
   now = Sys.time()
 ) {
-  note <- highlight_note(note)
-  was <- unlist(lapply(was, highlight_note))
+  was <- unlist(lapply(was, highlight_note, longest = Inf))
+  note <- highlight_note(note, highlight_note_longest(was))
   if (!store_scalar_string(highlight_id) || !store_scalar_string(passage)) {
     abort_highlight_not_found()
   }
@@ -291,7 +296,7 @@ highlight_notes <- function(notes, note, was = NULL) {
     }
   }
   notes <- trimws(c(notes, note))
-  highlight_note(paste(notes[nzchar(notes)], collapse = "\n\n"))
+  highlight_note(paste(notes[nzchar(notes)], collapse = "\n\n"), longest = Inf)
 }
 
 # Write, change, or delete the note on a highlight. NULL or blank deletes it.
@@ -305,7 +310,7 @@ highlight_set_note <- function(
   highlight_change(store, reader_id, function(store) {
     before <- highlight_get(store, reader_id, highlight_id)
     highlight <- before
-    highlight$note <- highlight_note(note)
+    highlight$note <- highlight_note(note, highlight_note_longest(before$note))
     if (identical(highlight$note, before$note)) {
       return(list(highlight = before, undo = NULL))
     }
