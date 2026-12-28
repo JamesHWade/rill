@@ -21,7 +21,8 @@ count that only grows says nothing about what to read next.
 
 - Lists, counts, bulk changes, and Orientation share one rule, so they agree.
   Orientation no longer considers a story older than 30 days unless the Reader
-  kept it.
+  kept it, and drops an open pick once its story leaves Unread. Picks the Reader
+  finished keep their place.
 - The dot on a story still means that the Reader hasn't read it, so an old story
   keeps its dot in All stories.
 - A Feed's back catalog doesn't enter Unread when the Reader follows it.

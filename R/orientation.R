@@ -373,7 +373,7 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
   # An open session asks every few seconds, so this has to cost far less than the
   # state it guards. Read stories, arrivals, and Subscriptions stand in for the
   # unread total. Only the newest unread stories and the picks, which may be read,
-  # are watched for a new copy.
+  # are watched for a new copy, and the picks for leaving Unread.
   rows <- DBI::dbGetQuery(
     store$pool,
     paste(
@@ -403,11 +403,13 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       "ORDER BY",
       entry_sort_sql("newest"),
       "LIMIT 100) watched),",
-      "(SELECT string_agg(COALESCE(document_id, ''), ',' ORDER BY entry_id)",
+      "(SELECT string_agg(concat(document_id, unread), ',' ORDER BY entry_id)",
       "FROM (SELECT e.entry_id,",
       library_document_sql(),
-      "AS document_id",
-      library_from_sql(),
+      "AS document_id,",
+      library_unread_sql(),
+      "AS unread",
+      library_from_sql(state = TRUE),
       library_document_joins_sql(),
       "WHERE",
       library_visible_sql(),
@@ -423,22 +425,27 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
 
 # Every pick the Reader can still see, and what became of it: `open`, `read`, or
 # `dismissed`. A pick keeps its place once it is finished with, so the page
-# doesn't change under the Reader. One whose story left the Library, or whose
-# copy was replaced before it was read, is dropped.
+# doesn't change under the Reader. Before that, one whose story left Unread, or
+# whose copy was replaced, is dropped.
 orientation_picks <- function(store, reader_id, orientation) {
   cards <- orientation$cards %||% list()
   if (!length(cards)) {
     return(list())
   }
   entry_ids <- vapply(cards, `[[`, character(1), "entry_id")
-  entries <- store_list_entries(
-    store,
-    reader_id,
-    view = "all",
-    limit = length(cards),
-    include_content = FALSE,
-    entry_ids = entry_ids
-  )
+  listed <- function(view) {
+    store_list_entries(
+      store,
+      reader_id,
+      view = view,
+      limit = length(cards),
+      include_content = FALSE,
+      entry_ids = entry_ids
+    )
+  }
+  # Unread comes first, so a story read in between counts as read, not as gone.
+  unread_ids <- listed("unread")$entry_id
+  entries <- listed("all")
   documents <- store_list_documents(
     store,
     reader_id,
@@ -462,7 +469,7 @@ orientation_picks <- function(store, reader_id, orientation) {
       "dismissed"
     } else if (store_scalar_string(as.character(entry$read_at))) {
       "read"
-    } else if (current) {
+    } else if (current && card$entry_id %in% unread_ids) {
       "open"
     } else {
       return(NULL)
@@ -490,6 +497,9 @@ orientation_open_picks <- function(picks) {
 }
 
 orientation_progress <- function(picks) {
+  if (!length(picks)) {
+    return("The last picks are no longer current.")
+  }
   open <- length(orientation_open_picks(picks))
   if (open) {
     return(paste(open, if (open == 1L) "pick left." else "picks left."))
@@ -530,7 +540,7 @@ orientation_status <- function(
   due <- orientation_is_due(orientation, picks, candidates)
   orientation$picks <- picks
   orientation$cards <- lapply(orientation_open_picks(picks), orientation_card)
-  if (length(picks) && length(orientation$cards) < length(picked)) {
+  if (length(orientation$cards) < length(picked)) {
     orientation$status <- orientation_progress(picks)
   }
   orientation$themes <- orientation_live_themes(
