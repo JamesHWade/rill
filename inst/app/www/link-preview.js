@@ -340,7 +340,8 @@
   function positionCard(link, pointerY = null) {
     const card = cardEl();
     if (!card || card.hidden || !link?.isConnected) return;
-    const rect = linkLineRect(link, pointerY);
+    const lineRect = linkLineRect(link, pointerY);
+    const fullRect = link.getBoundingClientRect();
     const margin = 12;
     const gap = 10;
     const vw = window.innerWidth;
@@ -348,13 +349,15 @@
     const width = card.offsetWidth || 340;
     const height = card.offsetHeight || 160;
 
-    const spaceBelow = vh - rect.bottom - margin;
-    const spaceAbove = rect.top - margin;
+    // Clear the full link vertically so a wrapped link is never covered by its
+    // own card, while aligning horizontally to the hovered line.
+    const spaceBelow = vh - fullRect.bottom - margin;
+    const spaceAbove = fullRect.top - margin;
     const placeAbove = spaceBelow < height + gap && spaceAbove > spaceBelow;
-    const rawTop = placeAbove ? rect.top - height - gap : rect.bottom + gap;
+    const rawTop = placeAbove ? fullRect.top - height - gap : fullRect.bottom + gap;
     const top = Math.max(margin, Math.min(vh - height - margin, rawTop));
 
-    const idealLeft = rect.left + Math.min(rect.width / 2, 80) - width / 4;
+    const idealLeft = lineRect.left + Math.min(lineRect.width / 2, 80) - width / 4;
     const left = Math.max(margin, Math.min(vw - width - margin, idealLeft));
 
     card.style.top = `${Math.round(top)}px`;
