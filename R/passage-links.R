@@ -76,7 +76,12 @@ passage_link_read <- function(store, reader_id, id) {
     list(
       entry_id = doc$entry_id,
       title = doc$title,
-      source = doc$canonical_url %||% doc$source_url
+      reader = digest::digest(reader_id, algo = "xxhash64"),
+      source = if (store_scalar_string(doc$canonical_url)) {
+        doc$canonical_url
+      } else {
+        doc$source_url
+      }
     )
   )
 }

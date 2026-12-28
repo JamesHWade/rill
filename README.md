@@ -30,6 +30,9 @@ and Orientation say when they go beyond its text.
   that need a login can be captured in your own browser and sent to Rill.
 - Highlights passages in a story, keeps your notes on them, and lists them all on
   one page.
+- [Link to a passage](docs/deployment/local.md#cite-a-passage) in an exact
+  reading copy. The optional [Rill Passages plugin](integrations/obsidian/)
+  lets you develop it in Obsidian and jump back to your paragraph.
 - Ask Rill answers questions about the open story, or a passage you select in
   it, and links its answers to the exact words they rest on.
 - Orientation, when turned on, picks up to three unread stories and shows the
