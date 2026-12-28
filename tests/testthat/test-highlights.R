@@ -53,6 +53,48 @@ testthat::test_that("the browser can ask to save the same highlight twice", {
   testthat::expect_length(store_list_highlights(store, "reader-1"), 1L)
 })
 
+testthat::test_that("a note changed before it's saved again replaces the first one", {
+  store <- highlight_test_store()
+  save <- function(..., passage = "Nobody minded", id = "a") {
+    mark_test_passage(store, passage, id = id, ...)$highlight$note
+  }
+  save(note = "One")
+  testthat::expect_identical(save(note = "Two", was = "One"), "Two")
+  # Another device has added to it since.
+  highlight_set_note(store, "reader-1", "a", "Mine.\n\nTwo")
+  testthat::expect_identical(save(note = "2", was = list("Two")), "Mine.\n\n2")
+  testthat::expect_identical(save(note = "Three"), "Mine.\n\n2\n\nThree")
+  testthat::expect_identical(save(note = "", was = "2"), "Mine.\n\nThree")
+  testthat::expect_identical(save(), "Mine.\n\nThree")
+})
+
+testthat::test_that("an open note goes to the highlight that took its own in", {
+  store <- highlight_test_store()
+  mark_test_passage(store, "captain waved", id = "first", note = "Kind.")
+  mark_test_passage(
+    store,
+    "Nobody minded",
+    id = "other",
+    note = "Kind. Not so."
+  )
+  mark_test_passage(store, "minded, and the captain", id = "joined")
+
+  mark_test_passage(
+    store,
+    "captain waved",
+    id = "written",
+    note = "Kinder.",
+    was = list("Kinder", "Kind.")
+  )
+
+  highlight <- store_list_highlights(store, "reader-1")
+  testthat::expect_length(highlight, 1L)
+  testthat::expect_identical(
+    highlight[[1L]]$note,
+    "Kind. Not so.\n\nKinder."
+  )
+})
+
 testthat::test_that("highlighting inside a highlight changes nothing", {
   store <- highlight_test_store()
   mark_test_passage(store, "Nobody minded", id = "a")

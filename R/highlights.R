@@ -145,7 +145,9 @@ abort_highlight_not_found <- function() {
 }
 
 # Highlight a passage of a copy. One that overlaps earlier highlights joins them
-# and keeps their notes.
+# and keeps their notes. `was` is what the note said when the Reader began to
+# change it, and when they last tried to save it. The note takes the place of
+# those words where a highlight has them.
 highlight_save <- function(
   store,
   reader_id,
@@ -154,9 +156,11 @@ highlight_save <- function(
   passage,
   occurrence = 1L,
   note = NULL,
+  was = NULL,
   now = Sys.time()
 ) {
   note <- highlight_note(note)
+  was <- unlist(lapply(was, highlight_note))
   if (!store_scalar_string(highlight_id) || !store_scalar_string(passage)) {
     abort_highlight_not_found()
   }
@@ -170,9 +174,16 @@ highlight_save <- function(
       reader_id,
       entry_id = document$entry_id
     )
-    # The browser asks again when it didn't hear back.
+    # The browser asks again when it didn't hear back. The Reader may have
+    # changed the note by then.
     saved <- Find(\(one) identical(one$highlight_id, highlight_id), existing)
     if (!is.null(saved)) {
+      notes <- highlight_notes(saved$note, note, c(was, note))
+      if (!identical(notes, saved$note)) {
+        saved$note <- notes
+        saved$updated_at <- now
+        store_change_highlights(store, reader_id, save = list(saved))
+      }
       return(list(highlight = saved, undo = NULL))
     }
 
@@ -198,12 +209,15 @@ highlight_save <- function(
     starts <- vapply(locations[overlaps], `[[`, 1L, "start")
     ends <- vapply(locations[overlaps], `[[`, 1L, "end")
     joined <- joined[order(starts)]
+    notes <- highlight_notes(unlist(lapply(joined, `[[`, "note")), note, was)
     if (
-      length(joined) == 1L && is.null(note) && starts <= start && ends >= end
+      length(joined) == 1L &&
+        starts <= start &&
+        ends >= end &&
+        identical(notes, joined[[1L]]$note)
     ) {
       return(list(highlight = joined[[1L]], undo = NULL))
     }
-    notes <- unlist(lapply(joined, `[[`, "note"))
     highlight <- c(
       list(
         highlight_id = highlight_id,
@@ -212,9 +226,7 @@ highlight_save <- function(
       ),
       highlight_passage(min(start, starts), max(end, ends), story)
     )
-    highlight$note <- highlight_note(
-      if (length(c(notes, note))) paste(c(notes, note), collapse = "\n\n")
-    )
+    highlight$note <- notes
     highlight$created_at <- now
     highlight$updated_at <- now
     store_change_highlights(
@@ -230,6 +242,27 @@ highlight_save <- function(
       }
     )
   })
+}
+
+# One note from those on joined highlights and the new one, which goes last. If a
+# note has the words in `was` as a part of its own, the new one replaces them.
+highlight_notes <- function(notes, note, was = NULL) {
+  apart <- \(text) paste0("\n\n", text, "\n\n")
+  for (words in was) {
+    at <- which(grepl(apart(words), apart(notes), fixed = TRUE))
+    if (length(at)) {
+      notes[[at[[1L]]]] <- sub(
+        apart(words),
+        if (is.null(note)) "\n\n" else apart(note),
+        apart(notes[[at[[1L]]]]),
+        fixed = TRUE
+      )
+      note <- NULL
+      break
+    }
+  }
+  notes <- trimws(c(notes, note))
+  highlight_note(paste(notes[nzchar(notes)], collapse = "\n\n"))
 }
 
 # Write, change, or delete the note on a highlight. NULL or blank deletes it.
