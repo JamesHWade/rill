@@ -39,6 +39,7 @@ reader_pane_ui <- function(config) {
         tabindex = "-1",
         shiny::uiOutput("reader_header", container = shiny::tags$div),
         shiny::uiOutput("changed_highlights", container = shiny::tags$div),
+        shiny::tags$div(id = "passage-returns"),
         shiny::uiOutput("reader_body", container = shiny::tags$div),
         shiny::uiOutput("story_notes", container = shiny::tags$div),
         shiny::uiOutput("story_highlights", container = shiny::tags$div),

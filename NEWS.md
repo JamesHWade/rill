@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Choose **Develop in Obsidian** in the passage link dialog to work on a thought in your own vault. The optional Rill Passages plugin can add a return link to this browser.
+
 * Choose **Link to passage** on a highlight to cite the exact words and reading copy, even after the story changes or the highlight is removed.
 
 * Highlight passages in any story and write notes on them. Select some text and choose **Highlight** or **Add a note**, or press H. Choose a highlight to edit its note, copy it, or remove it, and **Undo** takes back anything you delete. Your highlights stay with the copy you read, so when a story changes, Rill says which ones the new text no longer has and shows you the old one (#231).

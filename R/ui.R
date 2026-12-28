@@ -38,6 +38,7 @@ rill_ui <- function(config) {
       shiny::tags$link(rel = "stylesheet", href = rill_asset("styles.css")),
       shiny::tags$script(src = rill_asset("comfort.js")),
       shiny::tags$script(src = rill_asset("app.js")),
+      shiny::tags$script(src = rill_asset("obsidian.js")),
       shiny::tags$script(src = rill_asset("address.js")),
       shiny::tags$script(src = rill_asset("passage-links.js")),
       shiny::tags$script(src = rill_asset("notice.js")),

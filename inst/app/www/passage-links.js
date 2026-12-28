@@ -7,7 +7,7 @@
   }
 
   function message(text) {
-    window.Shiny.showNotification({html: text, type: "warning", duration: 6});
+    window.Shiny.notifications.show({html: text, type: "warning", duration: 6000});
   }
 
   function share(record) {
@@ -42,6 +42,9 @@
     dialog.querySelector(".passage-close").onclick = () => dialog.close();
     dialog.onclose = () => dialog.remove();
     document.body.append(dialog);
+    document.dispatchEvent(new CustomEvent("rill:link-dialog", {
+      detail: {dialog, record, link: field.value}
+    }));
     dialog.showModal();
   }
 

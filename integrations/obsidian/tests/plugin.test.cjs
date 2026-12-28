@@ -1,0 +1,109 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const fs = require("node:fs");
+const Plugin = class {};
+const types = {
+  Plugin,
+  PluginSettingTab: Plugin,
+  Modal: Plugin,
+  ItemView: Plugin,
+  FuzzySuggestModal: Plugin,
+};
+const source = fs.readFileSync(require.resolve("../main.js"), "utf8");
+const api = new Function(
+  "require",
+  "module",
+  source +
+    "\nreturn {readerBase,parseRequest,related,insertion,append,paragraph,citations,RillPassages}",
+)((name) => {
+  assert.equal(name, "obsidian");
+  return types;
+}, {});
+const base = "https://reader.example.org/";
+const id = "a".repeat(64);
+const input = {
+  link: base + "#passage=" + id,
+  source: "https://example.org/story",
+  title: "The logbook",
+  mode: "write",
+};
+const request = api.parseRequest(input, base);
+const value = api.paragraph("A useful contradiction.", request);
+
+test("only the configured installation can supply a citation", () => {
+  for (const s of [
+    "javascript:alert(1)",
+    "http://news.org",
+    "https://user@news.org/",
+    "https://host/?token=abc",
+  ])
+    assert.throws(() => api.readerBase(s));
+  assert.equal(api.readerBase("http://localhost:3981"), "http://localhost:3981/");
+  for (const link of [
+    base + "#passage=bad",
+    input.link + "&extra=1",
+    "https://other.example/#passage=" + id,
+  ])
+    assert.throws(() => api.parseRequest({ ...input, link }, base));
+  assert.throws(() => api.parseRequest({ ...input, mode: "save" }, base));
+  assert.throws(() => api.paragraph("Question\n## Another heading", request));
+});
+test("insert after the linked paragraph, leaving the next section alone", () => {
+  const body = "# Heading\r\n\r\n[[Source]]\r\nMore.\r\n\r\n## Later\r\n";
+  const text = api.append(body, api.insertion(body, 2, false), value);
+  assert.equal(text, body.replace("More.", "More.\r\n\r\n" + value));
+  assert.deepEqual(api.citations(text, base), [
+    { id, link: input.link, thought: "A useful contradiction." },
+  ]);
+  assert.deepEqual(api.citations(text, "https://unrelated/"), []);
+  const inbox = "## One question\n\nA thought.\n\n## Next\n";
+  assert.equal(
+    api.append(inbox, api.insertion(inbox, null, true), value),
+    inbox.replace("A thought.", "A thought.\n\n" + value),
+  );
+});
+function fixture() {
+  const source = { path: "Source.md", basename: "Saved copy", stat: { mtime: 0 } };
+  const draft = { path: "Draft.md", basename: "Draft", stat: { mtime: 1 }, text: "My draft." };
+  const sourceCache = { frontmatter: { source: input.source + "?ref=one" } };
+  const cache = { links: [{ link: "Source", position: { start: { line: 0 } } }] };
+  const files = [source, draft];
+  const app = {
+    vault: {
+      getMarkdownFiles: () => files,
+      getFileByPath: (path) => files.find((f) => f.path === path),
+      read: async (f) => f.text,
+      process: async (f, fn) => {
+        f.text = fn(f.text);
+      },
+    },
+    metadataCache: {
+      getFirstLinkpathDest: (name) => (name === "Source" ? source : null),
+      getFileCache: (f) => (f === source ? sourceCache : cache),
+    },
+  };
+  const p = Object.assign(new api.RillPassages(), { app, base, writing: new Set(), recent: new Map() });
+  return { app, p, draft, cache, files };
+}
+test("a source property and a wikilink find a renamed draft without reading the vault bodies", () => {
+  const { app, draft } = fixture();
+  assert.deepEqual(api.related(app, request), [{ file: draft, line: 0 }]);
+  assert.deepEqual(api.related(app, { ...request, source: "" }), []);
+});
+test("conflicts stop a save, a retry reuses it and a second click cannot race", async () => {
+  const { p, draft, cache, files } = fixture();
+  const save = (body) => p.save(request, { file: draft }, body, body.length, value);
+  await assert.rejects(save("stale"), /changed/);
+  const first = save(draft.text);
+  await assert.rejects(save(draft.text), /already being saved/);
+  await first;
+  const text = draft.text;
+  draft.path = "Renamed.md";
+  assert.equal(await save(text), draft);
+  assert.equal(draft.text, text);
+  p.recent.clear();
+  cache.blocks = { ["rill-" + id]: {} };
+  assert.equal(await p.find(id), draft);
+  files.push({ ...draft, path: "Second.md" });
+  await assert.rejects(p.find(id), /duplicate/);
+});

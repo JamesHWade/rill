@@ -483,6 +483,20 @@ async function passageLinks(width) {
   await dialog.getByText('Link copied.').waitFor();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(link, /^https?:\/\/[^/?#]+\/#passage=[0-9a-f]{64}$/);
+  await dialog.locator('summary').click();
+  const send = dialog.getByText('Open in Obsidian', {exact:false});
+  await dialog.locator('input[placeholder]').fill('My notes & ideas');
+  const handoff = new URL(await send.getAttribute('href'));
+  assert.equal(handoff.protocol,'obsidian:');
+  assert.ok(handoff.search.includes('My%20notes%20%26%20ideas'));
+  assert.equal(handoff.searchParams.get('link'),link);
+  assert.equal(handoff.searchParams.get('vault'),'My notes & ideas');
+  assert.equal(handoff.searchParams.get('quote'),late);
+  assert.equal(handoff.searchParams.has('note'),false);
+  // Suppress the OS app launch. The companion returns this same link with
+  // written=1 only when the writer checks the box and saves the paragraph.
+  await send.evaluate(a=>a.addEventListener('click', e=>e.preventDefault(),{once:true}));
+  await send.click();
   await page.shot('passage-link');
   await dialog.getByText('Done').click();
   await press(page, 'ferry is late');
@@ -493,7 +507,7 @@ async function passageLinks(width) {
   const address = new URL(link);
   address.searchParams.set('highlights',page.store);
   await page.goto('about:blank');
-  await page.goto(address.href);
+  await page.goto(address.href + '&written=1');
   await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
   assert.equal(await page.evaluate(() => {
     const range = [...CSS.highlights.get('rill-passage')][0];
@@ -501,6 +515,15 @@ async function passageLinks(width) {
     return target && range.compareBoundaryPoints(Range.START_TO_START, target);
   }), 0);
   assert.equal(page.url(), address.href);
+  const pencil = page.getByText('Written about in Obsidian',{exact:false});
+  await pencil.waitFor();
+  const back = new URL(await pencil.getAttribute('href'));
+  assert.equal(back.searchParams.get('mode'),'open');
+  assert.equal(back.searchParams.get('link'),link);
+  assert.equal(back.searchParams.get('vault'),'My notes & ideas');
+  assert.equal(back.searchParams.has('quote'),false);
+  await page.locator('#passage-returns button').click();
+  await pencil.waitFor({state:'hidden'});
   await page.close();
   console.log('passage links at ' + width + ': ok');
 }

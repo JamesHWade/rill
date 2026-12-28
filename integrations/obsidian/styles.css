@@ -1,0 +1,50 @@
+.rill-compose blockquote,
+.rill-source {
+  border-inline-start: 3px solid var(--text-accent);
+  padding: 0.6rem 0.9rem;
+  margin: 0.8rem 0;
+  background: var(--background-secondary);
+  overflow-wrap: anywhere;
+}
+.rill-compose textarea {
+  width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+}
+.rill-compose h2,
+.rill-compose strong {
+  overflow-wrap: anywhere;
+}
+.rill-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.rill-controls select {
+  max-width: 100%;
+}
+.rill-addition,
+.rill-context {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rill-addition {
+  padding: 0.8rem;
+  margin: 0.8rem 0;
+  background: var(--background-modifier-success);
+  border-radius: var(--radius-s);
+}
+.rill-context {
+  color: var(--text-muted);
+}
+.rill-sidebar .rill-source p {
+  margin: 0.25rem 0;
+}
+.rill-sidebar a {
+  font-size: var(--font-ui-small);
+}
+.rill-citation {
+  color: var(--text-accent);
+  text-decoration: underline;
+}

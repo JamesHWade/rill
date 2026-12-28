@@ -5458,3 +5458,12 @@ button.highlight-row-passage:hover span {
   border-radius: .5rem;
 }
 .passage-link .passage-copy { color: var(--on-primary); background: var(--green); }
+
+.obsidian-handoff { margin-top: .75rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.obsidian-handoff summary { color: var(--green-deep); font-weight: 600; cursor: pointer; }
+.obsidian-handoff p { margin: .65rem 0; color: var(--muted); font-size: .92rem; }
+.obsidian-handoff input { display: block; margin: .3rem 0 .75rem; }
+.obsidian-handoff label { display: block; }
+.obsidian-handoff a, #passage-returns a { color: var(--green-deep); text-underline-offset: .2rem; }
+#passage-returns:not(:empty) { margin: .65rem auto; padding: .65rem 1rem; max-width: var(--measure); background: var(--green-soft); border-radius: .75rem; }
+#passage-returns button { border: none; color: var(--green-deep); background: transparent; margin-left: .65rem; font-size: .9rem; }

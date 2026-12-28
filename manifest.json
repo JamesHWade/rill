@@ -2846,7 +2846,7 @@
       "checksum": "b38630ea116d02ff1c8e90bd7437eb56"
     },
     ".Rbuildignore": {
-      "checksum": "309820b5cc5e6db0eb9a8e7096aefb23"
+      "checksum": "bc58f814fa973215be3b01688f06568a"
     },
     "app.R": {
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "38560faa96fe24276da381e4ccc273c7"
+      "checksum": "f422792e7e76f5a4834584c9438228ae"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3002,7 +3002,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "e4cfdc2e68088faf231656501eafbe41"
+      "checksum": "04f2069313d9f968bf8856d6fe3617b5"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -3071,7 +3071,7 @@
       "checksum": "63f4fa1f5bf8b69eefa47171550b53a3"
     },
     "R/ui-reader.R": {
-      "checksum": "2c745f8db58d3d8e65d521e5961a2588"
+      "checksum": "08a85119cd74fe832f1d98daf81edf2b"
     },
     "R/ui-shell.R": {
       "checksum": "9eb6e6d2d779452d6c63a2979034a396"
@@ -3299,13 +3299,16 @@
       "checksum": "0c420b545bda54a5b73ddcd8e578b9d6"
     },
     "R/passage-links.R": {
-      "checksum": "d2fda1077ae3c2610733c8447f145264"
+      "checksum": "40cbc88b9880052fc3f6434a29d3c298"
     },
     "inst/app/www/passage-links.js": {
-      "checksum": "e3540a00624066c772fbaf32d31df638"
+      "checksum": "fa61df34d0c4e415357b4aa77b6c2b41"
     },
     "inst/sql/029_passage_links.sql": {
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
+    },
+    "inst/app/www/obsidian.js": {
+      "checksum": "6c2c5bb437f1f6dbc2c4315ac0291510"
     }
   },
   "users": null
