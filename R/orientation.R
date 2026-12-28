@@ -371,9 +371,10 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
   }
 
   # An open session asks every few seconds, so this has to cost far less than the
-  # state it guards. Read stories, arrivals, Subscriptions, and the last story to
-  # grow too old for Unread stand in for the unread total. Only the newest unread
-  # stories and the picks, which may be read, are watched for a new copy.
+  # state it guards. Read stories, arrivals, Subscriptions, the last story to grow
+  # too old for Unread, and the old ones kept there stand in for the unread total.
+  # Only the newest unread stories and the picks, which may be read, are watched
+  # for a new copy.
   rows <- DBI::dbGetQuery(
     store$pool,
     paste(
@@ -392,6 +393,17 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       "(SELECT max(",
       entry_date_sql(),
       ") FROM entries e WHERE",
+      entry_date_sql(),
+      "<",
+      unread_cutoff_sql(),
+      "),",
+      "(SELECT count(*) FROM entries e",
+      library_state_sql(),
+      "WHERE e.entry_id IN (SELECT entry_id FROM entry_state kept",
+      "WHERE kept.reader_id = $1 AND kept.read_at IS NULL AND",
+      kept_state_sql("kept"),
+      "UNION SELECT entry_id FROM documents WHERE reader_id = $1)",
+      "AND s.read_at IS NULL AND",
       entry_date_sql(),
       "<",
       unread_cutoff_sql(),

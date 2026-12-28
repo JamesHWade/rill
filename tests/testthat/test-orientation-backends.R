@@ -66,39 +66,63 @@ testthat::test_that("an open pick goes when its story leaves Unread, and a finis
   }
 })
 
-testthat::test_that("an open page notices when any story grows too old for Unread", {
+testthat::test_that("an open page notices when an old story leaves or joins Unread", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader")
     entries <- sample_rill_data()$entries
-    # An open page also watches the newest 100 stories. These keep the old one
+    # An open page also watches the newest 100 stories. These keep the others
     # out of that list.
     newer <- entries[rep(1L, 100L), ]
     newer$entry_id <- newer$external_id <- paste0("newer-", 1:100)
     newer$published_at <- utc_now()
     store_upsert_entries(store, newer)
-    old <- format(Sys.time() - 29.5 * 86400, "%F %T UTC", tz = "UTC")
-    add_library_story(store, "old", published_at = old)
+    days_ago <- \(days) {
+      format(Sys.time() - days * 86400, "%F %T UTC", tz = "UTC")
+    }
+    for (age in c(29.5, 40, 50)) {
+      add_library_story(
+        store,
+        paste0("old-", age),
+        published_at = days_ago(age)
+      )
+    }
+    page <- function() {
+      list(
+        unread = store_count_unread(store, "reader"),
+        token = store_orientation_poll_token(store, "reader")
+      )
+    }
+    expect_noticed <- function(before, change) {
+      after <- page()
+      testthat::expect_equal(after$unread, before$unread + change)
+      testthat::expect_length(unique(c(before$token, after$token)), 2L)
+    }
 
-    unread <- store_count_unread(store, "reader")
-    token <- store_orientation_poll_token(store, "reader")
-    testthat::expect_identical(
-      store_orientation_poll_token(store, "reader"),
-      token
-    )
+    start <- page()
+    testthat::expect_identical(page(), start)
     # The same as waiting a day.
     testthat::with_mocked_bindings(
-      {
-        testthat::expect_equal(
-          store_count_unread(store, "reader"),
-          unread - 1L
-        )
-        testthat::expect_length(
-          unique(c(token, store_orientation_poll_token(store, "reader"))),
-          2L
-        )
-      },
+      expect_noticed(start, -1L),
       unread_days = 29L
     )
+
+    # Another session, or the browser extension, can keep an old story.
+    store_set_entry_flag(store, "reader", "newer-1", "saved", TRUE)
+    testthat::expect_identical(page(), start)
+    store_set_entry_flag(store, "reader", "old-40", "saved", TRUE)
+    expect_noticed(start, 1L)
+    store_set_entry_flag(store, "reader", "old-40", "saved", FALSE)
+    testthat::expect_identical(page(), start)
+    captured <- capture_document(
+      store,
+      capture_test_payload(
+        source_url = "https://example.org/old-50",
+        canonical_url = "https://example.org/old-50"
+      ),
+      "reader"
+    )
+    testthat::expect_identical(captured$entry_id, "old-50")
+    expect_noticed(start, 1L)
   }
 })
 
