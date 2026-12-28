@@ -160,6 +160,21 @@ testthat::test_that("recent ratings go along when stories are picked", {
   )
 })
 
+testthat::test_that("an issue starts after one rating, or several", {
+  for (backend in c("memory", "postgres")) {
+    for (count in 1:2) {
+      store <- newsletter_test_store(backend)
+      for (id in paste0("issue-", seq_len(count))) {
+        issue <- newsletter_test_issue(issue_id = id)
+        newsletter_rate(store, "reader-1", issue, "helpful")
+      }
+      ended <- await_orientation(write_test_newsletter(store))
+      testthat::expect_null(ended$error)
+      testthat::expect_length(ended$run$pinned_inputs$reader_ratings, count)
+    }
+  }
+})
+
 testthat::test_that("without recent ratings the request is as it was", {
   store <- newsletter_test_store(count = 0L)
   stories <- list(list(title = "Story", site = "Rill", words = 200))

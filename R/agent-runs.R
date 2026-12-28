@@ -190,12 +190,14 @@ validate_agent_run_replay <- function(
   pinned_inputs,
   retry_of_run_id
 ) {
+  # Compare both as they read back from the database.
+  saved <- function(inputs) {
+    inputs <- agent_run_inputs(agent_run_json(inputs), kind)
+    as.character(canonical_json(inputs))
+  }
   if (
     !identical(run$kind, kind) ||
-      !identical(
-        as.character(canonical_json(run$pinned_inputs)),
-        as.character(canonical_json(pinned_inputs))
-      ) ||
+      !identical(saved(run$pinned_inputs), saved(pinned_inputs)) ||
       !identical(run$retry_of_run_id %||% NULL, retry_of_run_id %||% NULL)
   ) {
     cli::cli_abort(
