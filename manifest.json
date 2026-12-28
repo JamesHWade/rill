@@ -3284,7 +3284,7 @@
       "checksum": "d1f1abd9934b4d31c462eb9456d6ad18"
     },
     "inst/app/www/highlights.js": {
-      "checksum": "ad5e995f96a47ed61c15d10635d4e48c"
+      "checksum": "e58905cad61647a1c05ad43b24846e97"
     },
     "inst/app/www/notice.js": {
       "checksum": "ac94ecb206e8ff053c6a2bff8ec9dadb"
@@ -3293,7 +3293,7 @@
       "checksum": "ba5ee123db9921c81f1d138b30efa69e"
     },
     "R/ui-highlights-page.R": {
-      "checksum": "bfc9d309d67c7a444afb29b69c555a0c"
+      "checksum": "0e2880ab5426ebb3127b91acd8b1df76"
     }
   },
   "users": null

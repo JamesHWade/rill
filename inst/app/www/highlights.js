@@ -242,6 +242,9 @@
       })) : Array.from(source.querySelectorAll("[data-row]"), one => ({
         id: one.dataset.row,
         entryId: one.querySelector("[data-entry-id]").dataset.entryId,
+        documentId: one.dataset.documentId,
+        passage: one.querySelector(".highlight-row-passage").textContent.trim(),
+        occurrence: Number(one.dataset.occurrence),
         note: one.querySelector(".highlight-row-note").textContent || null
       }));
       if (source) {

@@ -149,6 +149,8 @@ highlight_row_ui <- function(highlight, timezone, now) {
   shiny::tags$div(
     class = "highlight-row",
     `data-row` = highlight$highlight_id,
+    `data-document-id` = highlight$document_id,
+    `data-occurrence` = highlight$occurrence,
     shiny::tags$button(
       type = "button",
       class = "highlight-row-passage",

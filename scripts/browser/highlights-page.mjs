@@ -185,10 +185,25 @@ async function check(width) {
   await page.getByText('The copy you highlighted', {exact: true}).waitFor();
   await page.locator('.my-note').getByText('The margins are the *real* record.').waitFor();
 
-  // Nothing is lost while the database is away.
+  // A highlight that's removed on another device comes back with the note that's
+  // being written on it here.
   await page.getByRole('button', {name: 'Highlights', exact: true}).first().click();
   await page.locator('.highlight-row').first().waitFor();
   await quiet(page);
+  await row('On crossing 7 she').getByRole('button', {name: 'Add a note'}).click();
+  await page.keyboard.type('Still mine.');
+  const other = await visit(width, '&highlighted=yes');
+  await showHighlights(other);
+  await other.locator('.highlight-row', {hasText: 'On crossing 7 she'})
+    .getByRole('button', {name: 'Remove'}).click();
+  await other.getByText('17 passages from 3 stories', {exact: true}).waitFor();
+  await other.context().close();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await row('On crossing 7 she').getByText('Still mine.', {exact: true}).waitFor();
+  await page.getByText('18 passages from 3 stories', {exact: true}).waitFor();
+  await quiet(page);
+
+  // Nothing is lost while the database is away.
   await page.evaluate(() =>
     window.Shiny.setInputValue('audit_highlights', 'down', {priority: 'event'}));
   await page.waitForTimeout(150);
