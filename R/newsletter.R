@@ -138,7 +138,8 @@ newsletter_due_at <- function(store, reader_id, timezone = Sys.timezone()) {
 }
 
 # What the newsletter's page needs to know. `issue` is the one with `issue_id`,
-# or else the latest. `problem` says why the last attempt gave no issue:
+# or else the latest. `history` has the weeks without an issue too, since those
+# also took a writer's turn. `problem` says why the last attempt gave no issue:
 # "failed", "skipped" by the writer, or "quiet" when too little came in.
 newsletter_page_state <- function(store, reader_id, config, issue_id = NULL) {
   if (isTRUE(config$demo_mode)) {
@@ -146,6 +147,7 @@ newsletter_page_state <- function(store, reader_id, config, issue_id = NULL) {
     return(list(
       destination = newsletter_destination_state(store, reader_id, config),
       issues = list(issue),
+      history = list(issue),
       issue = issue
     ))
   }
@@ -161,6 +163,7 @@ newsletter_page_state <- function(store, reader_id, config, issue_id = NULL) {
   list(
     destination = newsletter_destination_state(store, reader_id, config),
     issues = written,
+    history = issues,
     issue = if (!is.na(shown)) {
       store_get_newsletter_issue(store, reader_id, shown)
     },

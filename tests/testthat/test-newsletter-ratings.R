@@ -120,6 +120,34 @@ testthat::test_that("the page says when the writer will really return", {
   )
 })
 
+testthat::test_that("the page counts turns the way the next issue does", {
+  config <- newsletter_server_config()
+  store <- newsletter_test_store()
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  now <- Sys.time()
+  styles <- names(newsletter_styles())
+  for (week in seq_along(styles)) {
+    quiet <- if (week > 1L) list(title = NULL, body = NULL, skipped = "Quiet.")
+    issue <- newsletter_test_issue(
+      issue_id = paste0("issue-", week),
+      style = styles[[week]],
+      written_at = now - (length(styles) - week) * 7 * 86400
+    )
+    store_save_newsletter_issue(store, utils::modifyList(issue, as.list(quiet)))
+  }
+  issues <- store_list_newsletter_issues(store, "reader-1")
+  testthat::expect_identical(newsletter_next_style(issues), "levine")
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    show_newsletter(session)
+    testthat::expect_match(
+      newsletter_page_html(output),
+      "Matt Levine will be back next week."
+    )
+  })
+})
+
 testthat::test_that("recent ratings go along when stories are picked", {
   store <- newsletter_test_store()
   agents <- newsletter_test_agents()

@@ -299,7 +299,7 @@ newsletter_server <- function(
           newsletter_rating_state(
             newsletter_ratings(store, actor_id),
             state$issue,
-            state$issues
+            state$history
           )
         }
       )
