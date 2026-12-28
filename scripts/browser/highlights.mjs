@@ -314,6 +314,61 @@ async function highlights(width) {
   console.log(`${width}: ok`);
 }
 
+// What the Reader wrote stays, whatever happens to its highlight.
+async function keepsWords(width) {
+  const page = await visit(width);
+  const editor = page.locator('.my-note-editor');
+  const field = editor.locator('textarea');
+  const saves = async text => {
+    await editor.getByRole('button', {name: 'Save'}).click();
+    await page.waitForFunction(text => {
+      const all = document.getElementById('story-highlights')?.children || [];
+      return all.length === 1 && all[0].dataset.note === text;
+    }, text);
+    await page.locator('.my-note').getByText(text, {exact: true}).waitFor();
+    assert.equal(await editor.count(), 0);
+  };
+  const edit = async text => {
+    await press(page, 'The numbers are');
+    await choose(page, 'Edit note');
+    await field.fill(text);
+  };
+
+  // Rill saves the note, but the tab reloads before its answer gets there.
+  await select(page, 'The numbers are for the harbor office', {mouse: false});
+  await choose(page, 'Add a note');
+  await page.evaluate(() =>
+    window.Shiny.addCustomMessageHandler('rill-highlight-result', _answer => {}));
+  await field.fill('First try.');
+  await editor.getByRole('button', {name: 'Save'}).click();
+  await page.locator('#story-highlights [data-note="First try."]').waitFor({state: 'attached'});
+  await open(page);
+  assert.equal(await field.inputValue(), 'First try.');
+  await field.fill('Second try.');
+  await saves('Second try.');
+
+  // Another highlight takes this one in while its note is open.
+  await edit('Third try.');
+  await select(page, 'harbor office', {to: 'margins are hers', mouse: false});
+  await choose(page, 'Highlight');
+  await notice(page).getByText('Joined with a highlight you already had.').waitFor();
+  await yellow(page, 'The numbers are for the harbor office, but the margins are hers');
+  await quiet(page);
+  assert.equal(await field.inputValue(), 'Third try.');
+  await saves('Third try.');
+
+  // Removing a highlight can be undone, and so can losing what's in its box.
+  await edit('Fourth try.');
+  await page.locator('.my-highlight').press('Enter');
+  await choose(page, 'Remove');
+  await editor.waitFor({state: 'detached'});
+  await undo(page);
+  assert.equal(await field.inputValue(), 'Fourth try.');
+  await saves('Fourth try.');
+  await page.context().close();
+  console.log(`${width}: keeps words`);
+}
+
 // Rill's own marks look different, and the Reader can mark across them.
 async function besideRill() {
   const page = await browser.newPage({viewport: {width: 1760, height: 900}, reducedMotion: 'reduce'});
@@ -354,6 +409,7 @@ async function besideRill() {
 
 try {
   for (const width of only || [390, 1440, 320]) await highlights(width);
+  for (const width of only || [390, 1440]) await keepsWords(width);
   await besideRill();
   assert.deepEqual(errors, []);
   console.log('highlights: ok');

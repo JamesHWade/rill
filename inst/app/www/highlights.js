@@ -66,7 +66,8 @@
     drafts.filter(here).forEach(draft => {
       const marked = list.find(({ id }) => id === draft.id);
       if (marked) marked.draft = draft;
-      else if (draft.isNew) list.push({ ...draft, draft });
+      // One for a new highlight, or for one that's gone, stays where its passage is.
+      else if (draft.passage) list.push({ ...draft, draft, unmarked: true });
     });
     return list;
   }
@@ -145,11 +146,13 @@
       const range = window.rillFindPassage(mark.passage, mark.occurrence, text);
       if (range) ranges.set(mark.id, range);
       const cards = [];
-      if (range && !mark.draft?.isNew) cards.push(handle(mark));
+      if (range && !mark.unmarked) cards.push(handle(mark));
       if (mark.draft) cards.push(editor(mark.draft));
       else if (range && mark.note) cards.push(note(mark));
       cards.forEach(card => shown.add(card));
-      return cards.map(card => ({ card, range, name: "my-highlight" }));
+      // The highlight that took this one in is already yellow.
+      const name = mark.unmarked && range && covering(range) ? null : "my-highlight";
+      return cards.map(card => ({ card, range, name }));
     });
     elements.forEach((card, key) => { if (!shown.has(card)) elements.delete(key); });
     return list;
@@ -171,6 +174,7 @@
       saved = Array.from(source?.children || [], one => ({
         id: one.dataset.highlightId,
         entryId: story.dataset.entryId,
+        documentId: story.dataset.documentId,
         passage: one.dataset.passage,
         quote: one.dataset.passage,
         occurrence: Number(one.dataset.occurrence),
@@ -225,10 +229,11 @@
   }
 
   // `undo` is what the server calls the change.
-  function sayUndo(message, undo) {
+  function sayUndo(message, undo, undone = () => {}) {
     say(message, { undo: async () => {
       const result = await send("undo", { undo });
       if (result.ok) {
+        undone();
         noticeBox.hide();
         document.querySelector(".reader-scroll").focus({ preventScroll: true });
       } else say("Rill couldn't undo that. Try again.", { undo: undoing, error: true });
@@ -288,6 +293,12 @@
     if (!mark) return;
     const range = ranges.get(id);
     removed.set(id, false);
+    const written = drafts.filter(draft => draft.id === id);
+    const restore = () => {
+      drafts.push(...written);
+      keepDrafts();
+      redraw();
+    };
     drafts = drafts.filter(draft => draft.id !== id);
     keepDrafts();
     redraw();
@@ -295,10 +306,10 @@
     const result = await send("remove", { highlight_id: id });
     if (result.ok) {
       removed.set(id, true);
-      sayUndo(mark.note ? "Highlight and note removed." : "Highlight removed.", result.undo);
+      sayUndo(mark.note ? "Highlight and note removed." : "Highlight removed.", result.undo, restore);
     } else {
       removed.delete(id);
-      redraw();
+      restore();
       say("Rill couldn't remove that highlight. Try again.", { error: true });
     }
   }
@@ -344,6 +355,15 @@
     }
   }
 
+  // The server may save this without its answer getting here, so the next try says
+  // what this one did, even after a reload. The note then replaces those words.
+  function sendNew(draft, text) {
+    const was = [draft.sent, draft.was].filter(Boolean);
+    draft.sent = text;
+    keepDrafts();
+    return send("save", { ...place(draft), note: text, was });
+  }
+
   async function save(draft) {
     const text = draft.text.trim();
     if (draft.saving) return;
@@ -353,15 +373,18 @@
       redraw();
       return;
     }
-    // The server may have saved the last try without the answer getting here.
-    if (draft.isNew && draft.sent && draft.sent !== text) draft.id = newId();
-    draft.sent = text;
     draft.saving = true;
     draft.problem = null;
     redraw();
-    const result = draft.isNew
-      ? await send("save", { ...place(draft), note: text })
+    let result = draft.isNew
+      ? await sendNew(draft, text)
       : await send("note", { highlight_id: draft.id, note: text });
+    if (result.gone && !draft.isNew) {
+      // The highlight has joined another since the box was opened, or was removed.
+      draft.isNew = true;
+      draft.id = newId();
+      result = await sendNew(draft, text);
+    }
     draft.saving = false;
     if (!result.ok) {
       draft.problem = result.lost
@@ -375,11 +398,11 @@
     const inside = elements.get(`draft ${draft.key}`)?.contains(document.activeElement);
     forget(draft);
     const mark = { ...plain(draft), note: text || null };
+    saved = saved.map(one => (one.id === draft.id ? { ...one, note: mark.note } : one));
     if (draft.isNew) {
       pending.push(mark);
       settle(mark, result);
     } else {
-      saved = saved.map(one => (one.id === draft.id ? { ...one, note: mark.note } : one));
       redraw();
       if (result.undo) sayUndo("Note deleted.", result.undo);
     }

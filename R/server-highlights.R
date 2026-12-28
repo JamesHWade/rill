@@ -66,7 +66,8 @@ highlights_server <- function(
         request$document_id,
         request$passage,
         request$occurrence %||% 1L,
-        request$note
+        request$note,
+        was = request$was
       ),
       note = highlight_set_note(
         store,
@@ -95,6 +96,7 @@ highlights_server <- function(
     answer <- list(request = request$request)
     if (inherits(result, "error")) {
       answer$ok <- FALSE
+      answer$gone <- inherits(result, "rill_highlight_not_found")
       answer$message <- highlight_problem(result, request$action)
       if (is.null(answer$message)) {
         log_highlight_failure(request$action, result)

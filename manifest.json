@@ -3278,13 +3278,13 @@
       "checksum": "5b4eca8bfb536f04db13006577f7989f"
     },
     "R/server-highlights.R": {
-      "checksum": "7ca3839d327ab124f3dab3b2a0575229"
+      "checksum": "bc94747e02e6ebbd942ae5b36f9f457c"
     },
     "R/ui-highlights.R": {
       "checksum": "d1f1abd9934b4d31c462eb9456d6ad18"
     },
     "inst/app/www/highlights.js": {
-      "checksum": "9690b03962f62496d9dc18e4c7f7ff58"
+      "checksum": "61644ff8015f3e893f01d299e0db6386"
     },
     "inst/app/www/notice.js": {
       "checksum": "ac94ecb206e8ff053c6a2bff8ec9dadb"

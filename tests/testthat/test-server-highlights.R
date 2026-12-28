@@ -27,6 +27,16 @@ testthat::test_that("the browser's changes are saved, answered and undone", {
     testthat::expect_identical(saved$ok, TRUE)
     testthat::expect_match(marked(), 'data-occurrence="2"', fixed = TRUE)
     testthat::expect_match(marked(), "&lt;b&gt;Again&lt;/b&gt;", fixed = TRUE)
+    ask(
+      "save",
+      highlight_id = "mine",
+      document_id = document$document_id,
+      passage = "ferrywaslate",
+      occurrence = 2L,
+      note = "Again",
+      was = list("<b>Again</b>")
+    )
+    testthat::expect_no_match(marked(), "&lt;b&gt;", fixed = TRUE)
 
     deleted <- ask("note", highlight_id = "mine", note = NULL)
     testthat::expect_no_match(marked(), "Again")
@@ -64,10 +74,9 @@ testthat::test_that("a change that can't be saved says why", {
       utils::tail(answers(), 1L)[[1L]]
     }
 
-    testthat::expect_match(
-      save(passage = "a private thought")$message,
-      "couldn't find that passage"
-    )
+    lost <- save(passage = "a private thought")
+    testthat::expect_match(lost$message, "couldn't find that passage")
+    testthat::expect_identical(lost$gone, TRUE)
     testthat::expect_match(
       save(note = strrep("a", 5001L))$message,
       "longer than 5000 characters"
@@ -83,6 +92,7 @@ testthat::test_that("a change that can't be saved says why", {
       store_change_highlights = \(...) stop("near 'a private thought'")
     )
     testthat::expect_identical(answer$ok, FALSE)
+    testthat::expect_identical(answer$gone, FALSE)
     testthat::expect_null(answer$message)
     testthat::expect_length(logged, 1L)
     testthat::expect_no_match(
