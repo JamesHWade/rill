@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Point at a link in a story, footnote, or newsletter issue to preview it in place, or click a link to read the page in a modal without leaving Rill. Command-click, Control-click, and middle-click still open it in a new tab.
+
 * Rill checks for updates in the background without flashing a bar across the top of the page.
 
 * Scrollbars are slim and take the page's colors, with no gray track. They darken while you point at the pane.

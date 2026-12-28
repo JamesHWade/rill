@@ -23,7 +23,8 @@ rill_session_callback <- function(session, callback) {
 rill_server <- function(
   config,
   store,
-  preview_fetch = queue_preview_fetch_async
+  preview_fetch = queue_preview_fetch_async,
+  link_preview_fetch = link_preview_fetch_async
 ) {
   force(config)
   force(store)
@@ -35,6 +36,14 @@ rill_server <- function(
       actor_id,
       session,
       fetch = preview_fetch
+    )
+    link_preview_session <- link_preview_server(
+      input,
+      session,
+      config,
+      store,
+      actor_id,
+      fetch = link_preview_fetch
     )
     session_id <- rill_id(
       "session",
@@ -2343,6 +2352,7 @@ rill_server <- function(
       article_preparer$close()
       orientation_session$close()
       newsletter_session$close()
+      link_preview_session$close()
     })
 
     if (isTRUE(config$refresh_on_start)) {
