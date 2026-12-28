@@ -235,17 +235,19 @@ async function newPicks(name, options) {
   await page.keyboard.press('Enter');
   await told.getByRole('button', {name: `“${words}”`}).waitFor();
   await status(saved, told);
-  // These picks came before Rill had those words, so a reload doesn't show them.
-  await load();
-  assert.equal(await told.isVisible(), false);
 
+  // The next picks show the latest words, not the ones saved here before them.
+  await page.waitForTimeout(1100);
+  await box.fill('Newer words.');
+  await box.press('Enter');
+  await panel.getByText('Newer words.', {exact: true}).waitFor();
   await nextPicks(next);
-  await told.getByRole('button', {name: `“${words}”`}).waitFor();
+  await told.getByRole('button', {name: '“Newer words.”'}).waitFor();
   assert.equal(await told.getByRole('status').textContent(), '');
   await page.locator('.reader-scroll').first().evaluate(el => el.scrollTo(0, 0));
   await audit('told');
-  await told.getByRole('button', {name: `“${words}”`}).click();
-  assert.equal(await lateBox.inputValue(), words);
+  await told.getByRole('button', {name: '“Newer words.”'}).click();
+  assert.equal(await lateBox.inputValue(), 'Newer words.');
   await lateBox.fill('More craft.');
   await told.getByRole('button', {name: 'Save', exact: true}).click();
   await told.getByRole('button', {name: '“More craft.”'}).waitFor();
@@ -256,13 +258,16 @@ async function newPicks(name, options) {
   assert.equal(await focused(), 'Undo');
   await page.keyboard.press('Enter');
   await told.getByRole('button', {name: '“More craft.”'}).waitFor();
+  // These picks came before that change, so a reload shows what they were given.
   await load();
-  assert.equal(await told.isVisible(), false);
+  await told.getByRole('button', {name: `“${words}”`}).waitFor();
   await nextPicks(next);
-  await told.getByRole('button', {name: '“More craft.”'}).click();
-  await told.getByRole('button', {name: 'Delete', exact: true}).click();
-  await status('Deleted.', told);
-  await load();
+  for (const said of ['More craft.', words]) {
+    await told.getByRole('button', {name: `“${said}”`}).click();
+    await told.getByRole('button', {name: 'Delete', exact: true}).click();
+    await status('Deleted.', told);
+    await load();
+  }
   assert.equal(await told.isVisible(), false);
 
   // Words that weren't saved before a reload go with the picks on the page.

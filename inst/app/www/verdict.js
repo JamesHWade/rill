@@ -15,6 +15,7 @@
   // Drafts from storage that no panel has yet, by the Orientation they are about.
   let kept = {};
   let reader = null;
+  let current = null;
   let last = null;
 
   const panels = () => Array.from(document.querySelectorAll("[data-verdict]"));
@@ -35,7 +36,8 @@
   }
 
   // Words about an Orientation that's gone from the page. They show under the
-  // question of the one that replaced it, and stay there once they're saved.
+  // question of the one that replaced it. Once they're saved or deleted, they
+  // stay there until the next one, which has its own to show.
   function late() {
     const here = panels().filter(panel => !isTold(panel)).map(panel => panel.dataset.verdict);
     if (!here.length) return null;
@@ -273,6 +275,10 @@
   function read(panel) {
     drawn.add(panel);
     if (!panel.dataset.verdict) return;
+    if (!isTold(panel) && !panel.closest(".modal") && panel.dataset.verdict !== current) {
+      current = panel.dataset.verdict;
+      states.forEach(state => { if (!state.saving) state.fromTold = false; });
+    }
     const state = stateFor(panel.dataset.verdict);
     if (!state.latest) {
       state.saved = { ...nothing, ...JSON.parse(panel.dataset.saved) };
@@ -377,6 +383,7 @@
     else if (name === "cancel") cancel(panel, state);
     else if (name === "clear" || name === "delete") {
       state.marked = null;
+      state.fromTold = isTold(panel);
       takeBack(state, name === "clear" ? nothing : { words: "" });
       focus(panel, '[data-verdict-do="undo"]');
     } else if (name === "undo") {
