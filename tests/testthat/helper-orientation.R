@@ -208,6 +208,35 @@ orientation_test_working_agent <- function() {
   agent
 }
 
+# A model's reply: a call to one tool, or the end of its turn.
+orientation_test_reply <- function(
+  name = NULL,
+  arguments = list(),
+  id = "call"
+) {
+  message <- list(role = "assistant", content = "Done.")
+  if (!is.null(name)) {
+    message$content <- NULL
+    message$tool_calls <- list(list(
+      id = id,
+      type = "function",
+      `function` = list(
+        name = name,
+        arguments = as.character(jsonlite::toJSON(
+          arguments,
+          auto_unbox = TRUE
+        ))
+      )
+    ))
+  }
+  httr2::response_json(
+    body = list(
+      choices = list(list(index = 0L, message = message)),
+      usage = list(prompt_tokens = 10L, completion_tokens = 10L)
+    )
+  )
+}
+
 orientation_test_output <- function(document) {
   list(
     status = "One story deserves attention.",

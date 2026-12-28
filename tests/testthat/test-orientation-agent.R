@@ -701,36 +701,13 @@ testthat::test_that("ellmer returns a rejected quotation to the model for correc
       evidence = "A paraphrase that is not in the source."
     ))
   )
-  response <- function(name = NULL, arguments = list(), id = "call") {
-    message <- list(role = "assistant", content = "Done.")
-    if (!is.null(name)) {
-      message$content <- NULL
-      message$tool_calls <- list(list(
-        id = id,
-        type = "function",
-        `function` = list(
-          name = name,
-          arguments = as.character(jsonlite::toJSON(
-            arguments,
-            auto_unbox = TRUE
-          ))
-        )
-      ))
-    }
-    httr2::response_json(
-      body = list(
-        choices = list(list(index = 0L, message = message)),
-        usage = list(prompt_tokens = 10L, completion_tokens = 10L)
-      )
-    )
-  }
-  rejected <- response("submit_orientation", output, "bad-quote")
+  rejected <- orientation_test_reply("submit_orientation", output, "bad-quote")
   output$cards[[1L]]$evidence <- "This story comes with Rill's demo"
   responses <- list(
-    response("read_orientation_candidates", id = "read"),
+    orientation_test_reply("read_orientation_candidates", id = "read"),
     rejected,
-    response("submit_orientation", output, "corrected-quote"),
-    response()
+    orientation_test_reply("submit_orientation", output, "corrected-quote"),
+    orientation_test_reply()
   )
   testthat::expect_warning(
     result <- httr2::with_mocked_responses(
@@ -779,6 +756,54 @@ testthat::test_that("ellmer returns a rejected quotation to the model for correc
     store_save_orientation(store, orientation)$cards[[1L]]$evidence,
     output$cards[[1L]]$evidence
   )
+})
+
+testthat::test_that("a first draft with topics is checked like any other", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidates <- orientation_candidates(store, "reader-1", limit = 2L)
+  output <- orientation_test_output(candidates[[1L]]$document)
+  # Sends drafts as a model would, so ellmer turns the topics into a data frame.
+  submit <- function(...) {
+    state <- rill_orientation_tool_state()
+    chat <- ellmer::chat_openai_compatible(
+      base_url = "https://provider.example/v1",
+      model = "gpt-test",
+      credentials = \() "test-key"
+    )
+    chat$register_tool(rill_orientation_source_tool(candidates, state))
+    chat$register_tool(rill_orientation_submit_tool(state))
+    drafts <- lapply(c(...), function(note) {
+      output$themes <- list(list(
+        name = "Getting started",
+        note = note,
+        entry_ids = list(candidates[[2L]]$entry$entry_id)
+      ))
+      orientation_test_reply("submit_orientation", output, rlang::hash(note))
+    })
+    httr2::with_mocked_responses(
+      c(
+        list(orientation_test_reply("read_orientation_candidates")),
+        drafts,
+        list(orientation_test_reply())
+      ),
+      chat$chat("Maintain Orientation.", echo = "none")
+    )
+    state
+  }
+
+  plain <- "Each story explains one way to add a feed."
+  state <- submit(plain)
+  testthat::expect_identical(state$submission_attempts, 1L)
+  testthat::expect_identical(state$submission_calls, 1L)
+
+  testthat::expect_warning(
+    state <- submit("A deep dive into feeds.", plain),
+    "Say what is specific to the story instead of: \"deep dive\".",
+    fixed = TRUE,
+    class = "ellmer_tool_failure"
+  )
+  testthat::expect_identical(state$submission_attempts, 2L)
+  testthat::expect_identical(state$submission_calls, 1L)
 })
 
 testthat::test_that("Orientation output themes are bounded to unpicked candidates", {
