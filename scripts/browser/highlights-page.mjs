@@ -162,6 +162,17 @@ async function check(width) {
   await focused(page, 'On crossing 12 she');
   await undo(page);
   assert.equal(await page.locator('.my-note-editor textarea').inputValue(), 'Never mind.');
+
+  // A new list gives the cursor back before the next key.
+  assert.equal(await page.evaluate(() => new Promise(resolve => {
+    const list = document.getElementById('highlights_list');
+    new MutationObserver((_changes, observer) => {
+      if (!list.querySelector('[data-row]')) return;
+      observer.disconnect();
+      setTimeout(() => resolve(document.activeElement.tagName), 0);
+    }).observe(list, {childList: true, subtree: true});
+    window.Shiny.setInputValue('retry_highlights', Math.random(), {priority: 'event'});
+  })), 'TEXTAREA');
   await page.getByRole('button', {name: 'Cancel'}).click();
 
   // Removing one in the middle of the list leaves the page where it is.

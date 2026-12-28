@@ -194,7 +194,9 @@
   let waiting = null;
   function sync() {
     window.cancelAnimationFrame(waiting);
-    waiting = window.requestAnimationFrame(update);
+    // A box that lost the cursor to a new list gets it back before the next key.
+    if (window.rillHighlights.holdsFocus()) update();
+    else waiting = window.requestAnimationFrame(update);
   }
 
   function update() {
