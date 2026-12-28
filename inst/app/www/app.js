@@ -2011,6 +2011,10 @@
       dialogOwnedEscapeEvents.add(event);
       return;
     }
+    if (window.rillCloseLinkPreview?.()) {
+      event.preventDefault();
+      return;
+    }
 
     if (event.target.closest?.(".rill-menu")?.querySelector(".show")) return;
     if (event.target.closest?.(".my-note-editor, #highlight-actions")) return;
