@@ -1080,7 +1080,13 @@ rill_server <- function(
       document = shiny::reactive({
         if (!is.null(selected_id())) selected_document()
       }),
-      older = shiny::reactive(!is.null(older_copy()))
+      older = shiny::reactive(!is.null(older_copy())),
+      uses = function() {
+        highlight_uses_text(
+          question_destination_state(store, actor_id, config),
+          newsletter_session$destination()
+        )
+      }
     )
 
     # A story covers the page it was opened from. Anything else leaves the page.

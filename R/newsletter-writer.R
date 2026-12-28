@@ -57,7 +57,12 @@ newsletter_brief <- function(name) {
   paste(readLines(path, encoding = "UTF-8"), collapse = "\n")
 }
 
-newsletter_pick_prompt <- function(stories, form, steering = NULL) {
+newsletter_pick_prompt <- function(
+  stories,
+  form,
+  steering = NULL,
+  highlights = list()
+) {
   titles <- vapply(stories, \(story) substr(story$title, 1L, 200L), "")
   sites <- vapply(stories, `[[`, "", "site")
   words <- vapply(stories, \(story) as.numeric(story$words), numeric(1))
@@ -75,7 +80,14 @@ newsletter_pick_prompt <- function(stories, form, steering = NULL) {
       collapse = "\n"
     ),
     "\n</titles>\n\n",
-    paste(c(form, newsletter_steering_prompt(steering)), collapse = "\n\n")
+    paste(
+      c(
+        form,
+        newsletter_steering_prompt(steering),
+        newsletter_highlights_prompt(highlights, "pick")
+      ),
+      collapse = "\n\n"
+    )
   )
 }
 
@@ -191,8 +203,8 @@ newsletter_failure_message <- function(run) {
   reason <- run$terminal_reason %||% ""
   explanation <- if (identical(reason, "checks_failed")) {
     paste(
-      "The draft had quotations or links that Rill couldn't match to the",
-      "stories, so it wasn't published."
+      "The draft had a quotation or link that Rill couldn't match to the",
+      "stories, or it repeated one of your notes, so it wasn't published."
     )
   } else {
     agent_run_explanation(run)
@@ -246,6 +258,8 @@ write_newsletter_async <- function(
   rated <- newsletter_ratings(store, reader_id)
   style <- newsletter_next_style(issues, newsletter_style_ratings(rated))
   steering <- newsletter_steering(rated, now)
+  highlights <- newsletter_highlights(store, reader_id, covers_from)
+  notes <- lapply(highlights, `[[`, "note")
   issue <- list(
     reader_id = reader_id,
     issue_id = NULL,
@@ -278,10 +292,11 @@ write_newsletter_async <- function(
         covers_from = format(covers_from, tz = "UTC", usetz = TRUE),
         story_count = length(stories),
         reader_ratings = I(steering$ratings %||% character()),
+        reader_highlights = I(vapply(highlights, `[[`, "", "highlight_id")),
         model = model,
         data_destination = destination$label,
         data_destination_id = destination$id,
-        policy_version = "newsletter-v1"
+        policy_version = "newsletter-v2"
       ),
       worker_id = worker_id,
       wall_time_seconds = newsletter_wall_time_seconds()
@@ -374,14 +389,14 @@ write_newsletter_async <- function(
           supplied,
           paste0(house, "\n\n", form),
           draft,
-          newsletter_check(draft, sources)
+          newsletter_check(draft, sources, notes)
         )
       ),
       function(text) {
         if (!is.null(newsletter_skip_reason(text))) {
           return(text)
         }
-        if (!length(newsletter_check(text, sources)$errors)) {
+        if (!length(newsletter_check(text, sources, notes)$errors)) {
           return(text)
         }
         if (!again) {
@@ -403,7 +418,14 @@ write_newsletter_async <- function(
     }
     supplied <<- newsletter_sources_prompt(sources, run$run_id)
     promises::then(
-      ask("write", house, paste0(supplied, "\n\n", form)),
+      ask(
+        "write",
+        house,
+        paste(
+          c(supplied, newsletter_highlights_prompt(highlights, "write"), form),
+          collapse = "\n\n"
+        )
+      ),
       function(draft) {
         if (is.null(newsletter_skip_reason(draft))) {
           edit(draft, again = TRUE)
@@ -451,7 +473,7 @@ write_newsletter_async <- function(
         ask(
           "pick",
           newsletter_brief("pick"),
-          newsletter_pick_prompt(stories, form, steering)
+          newsletter_pick_prompt(stories, form, steering, highlights)
         )
       }) |>
       promises::then(write) |>

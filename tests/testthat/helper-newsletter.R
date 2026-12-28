@@ -469,3 +469,17 @@ show_newsletter <- function(session, issue_id = NULL) {
     )
   )
 }
+
+# Mark a passage of a test story, with a note.
+mark_newsletter_test_passage <- function(store, index, note, ...) {
+  entry_id <- paste0("story-", index)
+  highlight_save(
+    store,
+    "reader-1",
+    paste0("highlight-", index),
+    store_get_document(store, "reader-1", entry_id)$document_id,
+    "The mayor",
+    note = note,
+    ...
+  )
+}

@@ -50,6 +50,66 @@ testthat::test_that("titles go out first, then only the picked stories' text", {
   testthat::expect_match(prompts[[3L]], "<draft>\n# The goat had", fixed = TRUE)
 })
 
+testthat::test_that("the week's highlights help choose and write", {
+  for (backend in c("memory", "postgres")) {
+    store <- newsletter_test_store(backend)
+    plain <- newsletter_test_agents()
+    await_orientation(write_test_newsletter(store, plain))
+
+    store <- newsletter_test_store(backend)
+    mark_newsletter_test_passage(store, 4L, "Goats again, of all things.")
+    mark_newsletter_test_passage(
+      store,
+      5L,
+      "From last month.",
+      now = Sys.time() - 30 * 86400
+    )
+    agents <- newsletter_test_agents()
+    ended <- await_orientation(write_test_newsletter(store, agents))
+    prompts <- agents$log$prompts
+    for (prompt in prompts[1:2]) {
+      testthat::expect_match(
+        prompt,
+        '{"marked":"The mayor","note":"Goats again, of all things.","story":"Story 4"}',
+        fixed = TRUE
+      )
+      testthat::expect_no_match(prompt, "last month")
+    }
+    testthat::expect_no_match(prompts[[3L]], "of all things")
+    testthat::expect_identical(
+      as.character(ended$run$pinned_inputs$reader_highlights),
+      "highlight-4"
+    )
+
+    # Apart from them, the requests are the same.
+    without <- function(prompt) {
+      gsub(
+        "The reader marked these.*?</highlights_[0-9a-f]+>(\n\n)?",
+        "",
+        gsub("story_[0-9a-f]{12}", "story_", prompt)
+      )
+    }
+    testthat::expect_identical(
+      trimws(without(prompts[1:2])),
+      trimws(without(plain$log$prompts[1:2]))
+    )
+    testthat::expect_no_match(plain$log$prompts, "highlights")
+  }
+})
+
+testthat::test_that("an issue that repeats a note isn't published", {
+  store <- newsletter_test_store()
+  mark_newsletter_test_passage(store, 3L, NULL)
+  mark_newsletter_test_passage(store, 4L, "A goat should run the whole town.")
+  telling <- paste0(newsletter_test_draft, " A goat should run the whole town!")
+  agents <- newsletter_test_agents(c("1", telling, telling, telling))
+  ended <- await_orientation(write_test_newsletter(store, agents))
+
+  testthat::expect_identical(ended$run$terminal_reason, "checks_failed")
+  testthat::expect_length(store_list_newsletter_issues(store, "reader-1"), 0L)
+  testthat::expect_match(agents$log$prompts[[3L]], "reader's private notes")
+})
+
 testthat::test_that("the editor gets one chance to fix what blocks an issue", {
   invented <- "# Goats\n\nA [goat](S1) had \u201ca great year\u201d."
   store <- newsletter_test_store()

@@ -36,6 +36,23 @@ highlighted story was opened, so it already stays when its Feed is archived
 In a story, yellow is always the Reader's. Rill's own marks are a blue-green
 underline, so nobody has to wonder who marked a passage.
 
+## What a model sees
+
+Two features send Highlights to the model provider, and only after the Reader has
+agreed to that feature. The pages that ask for that agreement say so, and the
+Highlights page does too, for a Reader who agreed before there were any.
+
+- **Ask Rill** gets the Highlights in the copy it is asked about, with their Notes.
+  They tell it what the Reader cares about. They are untrusted context, like Reader
+  Memory, and the only passages it can cite are the story's.
+- **The newsletter** gets those from the time an Issue covers, to help pick stories
+  and choose details. Each is shortened, and the latest ones go first when there are
+  too many. A Note is never a fact and is never repeated: an Issue that has six words
+  in a row from one isn't published unless a story says the same.
+
+Each Run records which Highlights went with it, not what they said. Without any, the
+requests are the same as before. Orientation doesn't use them.
+
 ## Considered options
 
 - **Save the page's text and position.** That breaks when Rill renders a story
@@ -48,6 +65,11 @@ underline, so nobody has to wonder who marked a passage.
   choose between on a phone, and joining them loses nothing.
 - **Tags and colors.** Each needs a system the Reader has to keep up. They can be
   added later.
+- **Keep Highlights from every model.** That was the first plan. The Reader chose to
+  let the two features use them, because what a person marks says more about what
+  they care about than what they open.
+- **Keep them as Reader Memory.** That holds what the Reader accepted as lasting
+  preferences. A note on one passage isn't one.
 
 ## Consequences
 

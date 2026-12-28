@@ -225,6 +225,15 @@ answer_is_reading <- function(text) {
   grepl("^my reading\\b", text, ignore.case = TRUE)
 }
 
+# What the Reader did isn't in the story, so no passage can back it.
+answer_is_note <- function(text) {
+  grepl(
+    "^(your (notes?|highlights?)|you (wrote|noted|marked|highlighted))\\b",
+    text,
+    ignore.case = TRUE
+  )
+}
+
 answer_is_gap <- function(text) {
   text == answer_unavailable() |
     grepl(
@@ -438,6 +447,7 @@ answer_missing_citations <- function(statements, marked) {
   !marked &
     grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) &
     !answer_is_reading(plain) &
+    !answer_is_note(plain) &
     !answer_is_gap(plain) &
     !grepl("^[0-9]+\\.$", plain)
 }

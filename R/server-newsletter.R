@@ -240,6 +240,7 @@ newsletter_server <- function(
 
   list(
     on_page = on_page,
+    destination = \() state()$destination,
     # Coming back from a story keeps the issue it was in.
     show = function(issue = NULL) {
       if (store_scalar_string(issue)) {

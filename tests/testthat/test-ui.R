@@ -411,8 +411,8 @@ testthat::test_that("Orientation settings disclose their Data Destination", {
   testthat::expect_match(
     confirmation_html,
     paste(
-      "the rest of your Library, your reading history, Reader Memory, or any",
-      "credentials"
+      "the rest of your Library, your reading history, your highlights and",
+      "notes, Reader Memory, or any credentials"
     ),
     fixed = TRUE
   )
@@ -590,7 +590,10 @@ testthat::test_that("the reader includes source-bounded Ask Rill chat", {
   testthat::expect_match(html, 'id="reader_agent_context"', fixed = TRUE)
   testthat::expect_match(
     html,
-    "Your questions and the story's text go to OpenAI",
+    paste(
+      "Your questions, the story's text, and your highlights and notes on it",
+      "go to OpenAI"
+    ),
     fixed = TRUE
   )
 })

@@ -166,7 +166,7 @@ question_destination_confirmation_ui <- function(
       paste0(
         "When you ask about a story, Rill sends ",
         destination$label,
-        " your question, the story's text, ",
+        " your question, the story's text, your highlights and notes on it, ",
         if (memory) "your accepted Reader Memory, ",
         "and what you and Rill have already said about that story."
       )

@@ -85,12 +85,13 @@ RILL_ORIENTATION_MODEL=chatgpt/gpt-6.1-terra
 ## Ask Rill
 
 Open a story and choose **Ask Rill**. The panel beside the story sends your
-question and the story's stored copy to the provider, and the footer names
-where it goes. Rill sends the first 120,000 bytes of the copy, about 20,000
-English words, and says so in the panel when a story is longer. The agent is
-told to back its answer with passages from the story, to keep the story's
-claims apart from its own reading, and to say when the story doesn't answer the
-question.
+question, the story's stored copy, and any
+[highlights and notes](highlights.html) you made in it to the provider, and the
+footer names where it goes. Rill sends the first 120,000 bytes of the copy, about
+20,000 English words, and says so in the panel when a story is longer. The agent
+is told to back its answer with passages from the story, never with your notes,
+to keep the story's claims apart from its own reading, and to say when the story
+doesn't answer the question.
 
 To ask about one part of a story, select it. **Explain** asks what the passage
 means, and **Ask about this** puts it in the question box for you to add your
@@ -191,9 +192,9 @@ provider.
 
 When it updates, Orientation sends the stored text of up to 36 of the newest
 unread stories. That reveals which of those stories are unread. It does not
-send the rest of your Library, your reading history, Reader Memory, or
-credentials. If you have rated picks or notes, it also sends the hint described
-above. It skims the openings first, then reads the stories it means to
+send the rest of your Library, your reading history, your highlights and notes,
+Reader Memory, or credentials. If you have rated picks or notes, it also sends the
+hint described above. It skims the openings first, then reads the stories it means to
 pick in full. Only very long ones are cut short.
 
 Rill checks every quoted passage against the text it supplied and returns
@@ -246,6 +247,12 @@ also passes on up to 8 issues you rated in the last 60 days, as the title of the
 issue, the titles of its stories, and your choice. They help the agent choose
 between stories that would serve about equally well. It never gets your reasons
 or comments.
+
+The passages you [highlighted](highlights.html) since the last issue go along too,
+with your notes, the title of each story, and at most 300 characters of a passage and
+500 of a note. They help the agent pick stories and choose details. It is told never
+to repeat your notes, and Rill doesn't publish an issue that has six words in a row
+from one of them, unless a story says the same.
 
 An issue takes three steps, and four when the edit needs another try:
 

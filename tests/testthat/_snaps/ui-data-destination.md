@@ -19,7 +19,7 @@
     Output
       
       Send questions to OpenAI?
-      When you ask about a story, Rill sends OpenAI at api.openai.com your question, the story's text, and what you and Rill have already said about that story.
+      When you ask about a story, Rill sends OpenAI at api.openai.com your question, the story's text, your highlights and notes on it, and what you and Rill have already said about that story.
       Rill sends nothing until you ask. It doesn't send the rest of your Library or your reading history.
       OpenAI runs outside this Rill installation, so Rill can't control whether it keeps or trains on this text. Your agreement with OpenAI does.
       Read the provider's data policy (opens in a new tab)

@@ -88,3 +88,28 @@ testthat::test_that("highlights are dated in the Reader's timezone", {
   testthat::expect_identical(day("2026-12-19 12:00"), "December 19")
   testthat::expect_identical(day("2025-12-26 12:00"), "December 26, 2025")
 })
+
+testthat::test_that("the page says when highlights leave Rill", {
+  store <- highlight_test_store()
+  config <- newsletter_server_config()
+  said <- function() {
+    highlight_uses_text(
+      question_destination_state(store, "reader-1", config),
+      newsletter_destination_state(store, "reader-1", config)
+    )
+  }
+  testthat::expect_null(said())
+  set_newsletter_enabled(store, "reader-1", TRUE, config)
+  testthat::expect_identical(
+    said(),
+    "They go to OpenAI each week for your newsletter."
+  )
+  set_questions_enabled(store, "reader-1", TRUE, config)
+  testthat::expect_identical(
+    said(),
+    paste(
+      "They go to OpenAI when you ask about their story and each week for your",
+      "newsletter."
+    )
+  )
+})

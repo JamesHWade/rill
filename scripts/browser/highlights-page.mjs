@@ -77,6 +77,7 @@ async function check(width) {
   assert.deepEqual(await titles(page),
     ['What the recipe cards left out', 'Say what it does next', "The ferry's other logbook"]);
   assert.equal(await page.locator('#rill-app').evaluate(app => app.dataset.page), 'highlights');
+  await page.getByText('They go to OpenAI when you ask about their story.', {exact: true}).waitFor();
   assert.equal(await page.locator('.reader-scroll').evaluate(pane =>
     pane.scrollWidth <= pane.clientWidth), true, `The page fits at ${width}px`);
   await page.shot('page');

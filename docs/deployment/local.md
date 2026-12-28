@@ -112,10 +112,11 @@ RILL_RUN_RECORDS_DAYS=14
 ```
 
 From then on, each question, Orientation and newsletter leaves a file in
-`~/.rill/run-records`. It holds your questions, the instructions and story text
-the model got, what it asked for, and what Rill refused. The files stay on this
-Mac, only your account can read them, and they aren't in Rill's backups. Time
-Machine does copy them, unless you exclude the folder.
+`~/.rill/run-records`. It holds your questions, and the instructions, story text,
+highlights and notes the model got. It also holds what the model asked for and
+what Rill refused. The files stay on this Mac, only your account can read them,
+and they aren't in Rill's backups. Time Machine does copy them, unless you exclude
+the folder.
 
 Rill deletes each file after that many days. To stop, remove the line and run
 `restart`. The next feed check deletes the files that are left.

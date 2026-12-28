@@ -497,6 +497,67 @@ testthat::test_that("Retry requires every original exchange in order", {
   }
 })
 
+testthat::test_that("a question carries the open story's highlights", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  config$actor_id <- "reader-1"
+  fakes <- local_fake_reader_agents()
+  sent <- function() {
+    vapply(fakes$latest()$highlights, \(one) one$note %||% one$passage, "")
+  }
+  for (backend in c("memory", "postgres")) {
+    store <- highlight_test_store(backend)
+    allow_test_questions(store, config)
+    add_newsletter_test_story(store, 2L)
+    ask <- function(key, retry = NULL) {
+      asked <- ask_rill(
+        store,
+        config,
+        "reader-1",
+        "session",
+        store_get_document(store, "reader-1", "story-1"),
+        "Why?",
+        key,
+        retry_of = retry
+      )
+      fakes$latest()$fail()
+      wait_until(asked$live$ended)
+      store_get_agent_run(store, "reader-1", asked$run$run_id)
+    }
+
+    none <- ask("none")
+    testthat::expect_length(sent(), 0L)
+    testthat::expect_disjoint(names(none$pinned_inputs), "highlight_ids")
+
+    mark_test_passage(store, "captain waved", note = "Kind of them")
+    mark_test_passage(store, "Bring a coat")
+    highlight_save(
+      store,
+      "reader-1",
+      "other",
+      store_get_document(store, "reader-1", "story-2")$document_id,
+      "The mayor",
+      note = "About another story"
+    )
+    failed <- ask("failed")
+    testthat::expect_identical(sent(), c("Kind of them", "Bring a coat"))
+    testthat::expect_identical(
+      failed$pinned_inputs$highlight_ids,
+      list("captain waved", "Bring a coat")
+    )
+    testthat::expect_no_match(
+      as.character(canonical_json(failed$pinned_inputs)),
+      "Kind of them"
+    )
+
+    # Trying again sends none that were made or removed since.
+    highlight_remove(store, "reader-1", "Bring a coat")
+    mark_test_passage(store, "Nobody minded")
+    ask("retry", failed)
+    testthat::expect_identical(sent(), "Kind of them")
+  }
+})
+
 testthat::test_that("a long conversation sends only its latest part", {
   exchange <- function(run_id, bytes, destination = "here") {
     list(

@@ -144,8 +144,9 @@ local_fake_reader_agents <- function(.env = parent.frame()) {
   fakes$documents <- character()
   fakes$latest <- \() fakes$agents[[length(fakes$agents)]]
   testthat::local_mocked_bindings(
-    rill_reader_agent = function(document, ..., evidence) {
+    rill_reader_agent = function(document, ..., evidence, highlights) {
       agent <- fake_reader_agent(evidence)
+      agent$highlights <- highlights
       fakes$agents <- c(fakes$agents, list(agent))
       fakes$documents <- c(fakes$documents, document$document_id)
       agent

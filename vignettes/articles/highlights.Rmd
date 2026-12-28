@@ -54,6 +54,19 @@ marked it.
 
 Archiving a feed keeps the stories you highlighted.
 
+## Who sees them
+
+Other people who use the same Rill never see your highlights or notes. A model
+provider does in two cases, and only if you turned that feature on:
+
+- When you [ask Rill](agents.html#ask-rill) about a story, your highlights and notes in
+  it go with the question. Those in other stories don't.
+- [The newsletter](agents.html#newsletter) gets the ones since the last issue, to see
+  what caught your eye. It never repeats your notes.
+
+Orientation doesn't use them. The Highlights page names the provider if either
+feature is on.
+
 ## If Rill can't save
 
 A highlight that can't be saved disappears again, and Rill says so. A note stays in
