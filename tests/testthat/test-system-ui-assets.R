@@ -178,7 +178,8 @@ testthat::test_that("every action in the page has a script behind it", {
         "passage.js",
         "highlights.js",
         "notes.js",
-        "stream.js"
+        "stream.js",
+        "verdict.js"
       ),
       function(name) {
         readLines(rill_package_file("app", "www", name), warn = FALSE)

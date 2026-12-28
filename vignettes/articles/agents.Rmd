@@ -162,6 +162,15 @@ picks: up to 12 story titles and 6 notes from the last 60 days. They help it
 choose between stories that deserve attention about equally, and never hide a
 story from it.
 
+Below the picks, Rill asks two questions about the whole Orientation: **Were
+these the right stories?** and **Did Rill's notes help?** Your answer saves when
+you tap it, and tapping it again takes it back. If only some stories were right,
+cross out the ones that missed. In the box under the questions, say what you
+want more or less of. Rill follows that the next time it picks, and the next
+Orientation shows what you wrote under its question. **Clear** takes back
+everything you said. If nothing stood out, there is one question: **Is that
+right?**
+
 While you read a pick, **Next** and **Previous** move between picks. The small
 stream in the toolbar has a stone for each one. After the last pick, **Next**
 goes back to Orientation.
@@ -194,7 +203,9 @@ When it updates, Orientation sends the stored text of up to 36 of the newest
 unread stories. That reveals which of those stories are unread. It does not
 send the rest of your Library, your reading history, your highlights and notes,
 Reader Memory, or credentials. If you have rated picks or notes, it also sends the
-hint described above. It skims the openings first, then reads the stories it means to
+hint described above. If you have said how an Orientation did, it sends your
+answers, the titles of its picks, and what you wrote, for the latest five from
+the last 60 days. It skims the openings first, then reads the stories it means to
 pick in full. Only very long ones are cut short.
 
 Rill checks every quoted passage against the text it supplied and returns
@@ -280,12 +291,12 @@ Rill and Orientation never use it as a source.
 
 ## Rating answers
 
-You can rate a whole Orientation or an Ask Rill answer as helpful or not, with
-optional reasons and a comment. Those ratings are for review, and don't change
-what Rill does. Ratings of Orientation's picks and notes, and of newsletter
-issues, do; see above. All ratings are private to the Reader and keep a copy of
-what was rated. **My saved ratings** lets you review, change, withdraw, or
-download them.
+You can rate an Ask Rill answer as helpful or not, with optional reasons and a
+comment. Those ratings are for review, and don't change what Rill does. What you
+say about Orientation, its picks and its notes does, and so do ratings of
+newsletter issues; see above. All of these are private to the Reader and keep a
+copy of what was rated. **My saved ratings** lets you review, change, withdraw,
+or download them.
 
 With the Reader's permission, an operator can read them with
 `list_reader_feedback()`. `reader_feedback_samples()` and

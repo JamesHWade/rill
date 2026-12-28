@@ -533,12 +533,19 @@ rill_server <- function(
       selected_id(resumed_document$entry_id)
       selected_document_id(resumed_document$document_id)
     }
+    verdicts <- orientation_verdicts_server(
+      session,
+      store,
+      actor_id,
+      orientation_session$destination
+    )
     feedback_controller <- reader_feedback_server(
       store,
       actor_id,
       ask_rill_session$run,
       session,
-      partial = ask_rill_session$partial
+      partial = ask_rill_session$partial,
+      verdict_dialog = verdicts$dialog
     )
 
     article_preparer <- article_preparation_controller(
@@ -1120,14 +1127,10 @@ rill_server <- function(
       }
       if (is.null(selected_id())) {
         state <- orientation_session$state()
-        feedback_token <- feedback_controller$set_orientation(
-          state$orientation,
-          state$candidates
-        )
         header <- orientation_ui(
           state$orientation,
           state$candidates,
-          feedback_token = feedback_token,
+          verdict = verdicts$view(state$orientation, state$candidates),
           preparing = orientation_session$preparing(),
           failure = orientation_session$display_failure(),
           can_look_again = isTRUE(orientation_session$destination()$enabled) &&

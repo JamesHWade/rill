@@ -1187,7 +1187,8 @@ testthat::test_that("scripts and styles change address with their contents", {
     "search.js",
     "passage.js",
     "notes.js",
-    "stream.js"
+    "stream.js",
+    "verdict.js"
   )) {
     testthat::expect_match(html, rill_asset(name), fixed = TRUE)
     testthat::expect_match(

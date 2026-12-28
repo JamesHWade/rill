@@ -32,14 +32,81 @@ is_orientation_verdict <- function(record) {
 }
 
 # What the Reader said about one Orientation, or NULL.
-orientation_verdict <- function(store, reader_id, revision_id) {
+orientation_verdict <- function(
+  store,
+  reader_id,
+  revision_id,
+  records = store_list_reader_feedback(store, reader_id)
+) {
   Find(
     function(record) {
       is_orientation_verdict(record) &&
         identical(record$snapshot$source_id, revision_id)
     },
-    store_list_reader_feedback(store, reader_id)
+    records
   )
+}
+
+# The picks as the Reader sees them, each with the source it came from.
+orientation_judged_cards <- function(store, reader_id, orientation) {
+  lapply(orientation$picks, function(pick) {
+    c(
+      orientation_card(pick),
+      list(source = feedback_pick_source(store, reader_id, pick))
+    )
+  })
+}
+
+# The documents of the picks that the Reader rated "Less like this".
+orientation_passed_on <- function(cards, records) {
+  rated <- vapply(
+    Filter(
+      function(record) {
+        identical(record$snapshot$kind, "pick") &&
+          identical(record$rating, "not_helpful")
+      },
+      records
+    ),
+    \(record) record$snapshot$source_id,
+    character(1)
+  )
+  passed <- Filter(\(card) isTRUE(card$card_id %in% rated), cards)
+  vapply(passed, `[[`, character(1), "document_id")
+}
+
+# The Orientation as the page shows it, which is what a verdict is about: the
+# picks with their sources, and the topics that still have unread stories.
+orientation_feedback_source <- function(
+  store,
+  reader_id,
+  orientation,
+  candidates
+) {
+  orientation$cards <- orientation_judged_cards(store, reader_id, orientation)
+  orientation$picks <- NULL
+  orientation$introduction <- NULL
+  if (!length(orientation$cards)) {
+    orientation$question <- NULL
+  }
+  entry_ids <- vapply(
+    candidates,
+    \(candidate) candidate$entry$entry_id %||% "",
+    character(1)
+  )
+  orientation$themes <- lapply(
+    orientation_live_themes(
+      orientation$themes %||% list(),
+      candidates,
+      orientation$cards
+    ),
+    function(theme) {
+      theme$sources <- lapply(theme$entry_ids, function(entry_id) {
+        feedback_source_metadata(candidates[[match(entry_id, entry_ids)]])
+      })
+      theme
+    }
+  )
+  orientation
 }
 
 # Keeps what the Reader said about an Orientation, or withdraws it once nothing
@@ -152,18 +219,25 @@ orientation_verdict_guidance <- function() {
 
 # What the current Orientation was told in the Reader's own words: the latest
 # that its request carried and that they haven't taken back.
-orientation_told <- function(store, reader_id, orientation) {
-  if (is.null(orientation)) {
-    return(NULL)
-  }
+orientation_told <- function(
+  store,
+  reader_id,
+  orientation,
+  records = store_list_reader_feedback(store, reader_id)
+) {
   run <- store_get_agent_run(store, reader_id, orientation$agent_run_id)
   given <- as.character(unlist(run$pinned_inputs$reader_ratings))
   if (!length(given)) {
     return(NULL)
   }
-  records <- store_list_reader_feedback(store, reader_id)
+  # Words the Reader changed after that wait for the next one.
+  asked <- as.POSIXct(run$requested_at, tz = "UTC")
   records <- Filter(
-    \(record) is_orientation_verdict(record) && nzchar(record$comment),
+    function(record) {
+      is_orientation_verdict(record) &&
+        nzchar(record$comment) &&
+        as.POSIXct(record$updated_at, tz = "UTC") <= asked
+    },
     records[intersect(given, names(records))]
   )
   # The request lists them latest first.

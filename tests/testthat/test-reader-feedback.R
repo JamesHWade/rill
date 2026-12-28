@@ -312,54 +312,6 @@ testthat::test_that("operator feedback review requires a durable store and close
   )
 })
 
-
-testthat::test_that("empty Orientation selections do not offer or create ratings", {
-  store <- local_orientation_backend_store("memory", "reader")
-  source <- list(
-    reader_id = "reader",
-    revision_id = "revision",
-    agent_run_id = "missing",
-    question = "Hidden question",
-    introduction = "Hidden introduction",
-    status = "No current selection",
-    cards = list(list(document_id = "gone", interpretation = "Hidden claim"))
-  )
-  html <- as.character(orientation_ui(source, list()))
-  testthat::expect_match(html, "Nothing stands out", fixed = TRUE)
-  testthat::expect_length(
-    xml2::xml_find_all(xml2::read_html(html), "//*[@id='rate_orientation']"),
-    0L
-  )
-  shiny::testServer(
-    function(input, output, session) {
-      controller <- reader_feedback_server(
-        store,
-        "reader",
-        shiny::reactiveVal(NULL),
-        session
-      )
-    },
-    {
-      controller$set_orientation(source, list())
-      session$setInputs(rate_orientation = 1)
-      testthat::expect_null(controller$pending())
-      token <- controller$set_orientation(
-        with_test_picks(
-          source,
-          list(list(document = list(document_id = "gone")))
-        ),
-        list()
-      )
-      session$setInputs(rate_orientation = token)
-      testthat::expect_identical(
-        controller$pending()$snapshot$output$question,
-        "Hidden question"
-      )
-    }
-  )
-})
-
-
 testthat::test_that("feedback previews label source evidence separately from interpretation", {
   preview <- xml2::read_html(as.character(feedback_output_ui(list(
     introduction = "Generated overview",
@@ -502,178 +454,6 @@ testthat::test_that("failed streamed text is available for rating only in its se
     )
   }
 })
-
-
-testthat::test_that("Orientation ratings freeze each displayed source identity with its excerpt", {
-  for (backend in c("memory", "postgres")) {
-    store <- local_orientation_backend_store(backend, "reader")
-    source <- list(
-      reader_id = "reader",
-      revision_id = "revision",
-      agent_run_id = "missing",
-      question = "How do these sources differ?",
-      cards = list(
-        list(
-          document_id = "a",
-          interpretation = "Claim A",
-          evidence = "Excerpt A"
-        ),
-        list(
-          document_id = "b",
-          interpretation = "Claim B",
-          evidence = "Excerpt B"
-        )
-      )
-    )
-    candidates <- list(
-      list(
-        document = list(
-          document_id = "b",
-          source_url = "https://example.org/b"
-        ),
-        entry = list(
-          title = "Source B",
-          feed_title = "Site B",
-          published_at = "2000-01-02 12:00:00"
-        )
-      ),
-      list(
-        document = list(
-          document_id = "a",
-          title = "Source A",
-          site = "Site A",
-          canonical_url = "https://example.org/a",
-          markdown = "Unquoted private body",
-          acquisition_method = "web_extraction",
-          producer = "test-extractor",
-          captured_at = "2000-01-03 12:00:00",
-          content_hash = "hash-a"
-        ),
-        entry = list(published_at = "2000-01-01 12:00:00")
-      )
-    )
-    shiny::testServer(
-      function(input, output, session) {
-        controller <- reader_feedback_server(
-          store,
-          "reader",
-          shiny::reactiveVal(NULL),
-          session
-        )
-      },
-      {
-        show <- function() {
-          controller$set_orientation(
-            with_test_picks(source, candidates),
-            list()
-          )
-        }
-        session$setInputs(rate_orientation = show())
-        frozen <- controller$pending()
-        candidates[[2]]$document$title <- "Changed title"
-        show()
-        session$setInputs(feedback_rating = "helpful", feedback_save = 1)
-        saved <- store_list_reader_feedback(store, "reader")[[frozen$target_id]]
-        cards <- saved$snapshot$output$cards
-        testthat::expect_identical(
-          vapply(cards, function(card) card$source$title, character(1)),
-          c("Source A", "Source B")
-        )
-        testthat::expect_identical(
-          vapply(cards, function(card) card$source$site, character(1)),
-          c("Site A", "Site B")
-        )
-        testthat::expect_identical(
-          cards[[1]]$source$original_url,
-          "https://example.org/a"
-        )
-        testthat::expect_identical(
-          cards[[1]]$source$published_at,
-          "2000-01-01 12:00:00"
-        )
-        testthat::expect_identical(cards[[1]]$source$content_hash, "hash-a")
-        testthat::expect_null(cards[[1]]$source$markdown)
-        preview <- xml2::read_html(as.character(feedback_output_ui(
-          saved$snapshot$output
-        )))
-        testthat::expect_identical(
-          xml2::xml_find_chr(
-            preview,
-            "string((//dl)[1]/dd[preceding-sibling::dt[1]='Title'])"
-          ),
-          "Source A"
-        )
-        testthat::expect_identical(
-          xml2::xml_find_chr(
-            preview,
-            "string((//dl)[2]/dd[preceding-sibling::dt[1]='Title'])"
-          ),
-          "Source B"
-        )
-        testthat::expect_identical(
-          xml2::xml_text(xml2::xml_find_all(preview, ".//blockquote")),
-          c("Excerpt A", "Excerpt B")
-        )
-      }
-    )
-  }
-})
-
-
-testthat::test_that("Orientation rating clicks must match the rendered view", {
-  for (change in c("revision", "visible_sources")) {
-    store <- local_orientation_backend_store("memory", "reader")
-    source <- list(
-      reader_id = "reader",
-      revision_id = "revision-1",
-      agent_run_id = "missing",
-      question = "First question",
-      cards = list(list(document_id = "a", interpretation = "Claim"))
-    )
-    candidates <- list(list(
-      document = list(document_id = "a", title = "First source")
-    ))
-    shiny::testServer(
-      function(input, output, session) {
-        controller <- reader_feedback_server(
-          store,
-          "reader",
-          shiny::reactiveVal(NULL),
-          session
-        )
-      },
-      {
-        show <- function() {
-          controller$set_orientation(
-            with_test_picks(source, candidates),
-            list()
-          )
-        }
-        old_token <- show()
-        testthat::expect_identical(show(), old_token)
-        if (identical(change, "revision")) {
-          source$revision_id <- "revision-2"
-          source$question <- "Second question"
-        } else {
-          candidates[[1]]$document$title <- "Changed source"
-        }
-        current_token <- show()
-        session$setInputs(rate_orientation = old_token)
-        testthat::expect_null(controller$pending())
-        session$setInputs(rate_orientation = current_token)
-        testthat::expect_identical(
-          controller$pending()$snapshot$output$question,
-          source$question
-        )
-        testthat::expect_identical(
-          controller$pending()$snapshot$output$cards[[1]]$source$title,
-          candidates[[1]]$document$title
-        )
-      }
-    )
-  }
-})
-
 
 testthat::test_that("response rating clicks cannot move to a newer attempt", {
   store <- local_orientation_backend_store("memory", "reader")
@@ -857,87 +637,27 @@ testthat::test_that("saved outputs sort deterministically without losing distinc
   testthat::expect_identical(feedback_saved_records(list()), list())
 })
 
-testthat::test_that("Orientation feedback freezes visible themes with their sources", {
-  for (backend in c("memory", "postgres")) {
-    store <- local_orientation_backend_store(backend, "reader")
-    candidates <- orientation_candidates(store, "reader", limit = 3L)
-    entry_ids <- vapply(
-      candidates,
-      \(candidate) candidate$entry$entry_id,
-      character(1)
-    )
-    for (theme_only in c(FALSE, TRUE)) {
-      source <- list(
-        reader_id = "reader",
-        revision_id = paste0("revision-", theme_only),
-        agent_run_id = "missing",
-        question = "What should I read?",
-        status = "A source and a theme.",
-        cards = if (theme_only) {
-          list()
-        } else {
-          list(list(
-            document_id = candidates[[1L]]$document$document_id,
-            entry_id = entry_ids[[1L]],
-            interpretation = "A useful source.",
-            why_now = "Useful now",
-            evidence = "This story comes with Rill's demo"
-          ))
-        },
-        themes = list(
-          list(
-            name = "Related reading",
-            note = "These sources share a topic.",
-            entry_ids = c(entry_ids[[2L]], "gone")
-          ),
-          list(name = "Gone", note = "No longer visible.", entry_ids = "gone")
-        )
+testthat::test_that("an earlier rating of an Orientation opens and withdraws", {
+  store <- local_orientation_backend_store("memory", "reader")
+  target <- orientation_test_verdict_target(store, "reader")
+  feedback_save(store, "reader", target, "helpful", "clarity", "Clear.")
+  shiny::testServer(
+    function(input, output, session) {
+      controller <- reader_feedback_server(
+        store,
+        "reader",
+        shiny::reactiveVal(NULL),
+        session
       )
-      shiny::testServer(
-        function(input, output, session) {
-          controller <- reader_feedback_server(
-            store,
-            "reader",
-            shiny::reactiveVal(NULL),
-            session
-          )
-        },
-        {
-          source <- with_test_picks(source, candidates)
-          token <- controller$set_orientation(source, candidates)
-          html <- as.character(orientation_ui(
-            source,
-            candidates,
-            feedback_token = token
-          ))
-          testthat::expect_match(html, 'id="rate_orientation"', fixed = TRUE)
-          testthat::expect_match(html, 'id="rill-orientation"', fixed = TRUE)
-          session$setInputs(rate_orientation = token)
-          frozen <- controller$pending()
-          themes <- frozen$snapshot$output$themes
-          testthat::expect_length(themes, 1L)
-          testthat::expect_identical(themes[[1L]]$entry_ids, entry_ids[[2L]])
-          testthat::expect_identical(
-            canonical_json(themes[[1L]]$sources[[1L]]),
-            canonical_json(feedback_source_metadata(candidates[[2L]]))
-          )
-          preview <- as.character(feedback_output_ui(frozen$snapshot$output))
-          testthat::expect_match(preview, "Related reading", fixed = TRUE)
-          testthat::expect_match(preview, "1 unread story", fixed = TRUE)
-          testthat::expect_match(
-            preview,
-            themes[[1L]]$sources[[1L]]$document_id,
-            fixed = TRUE
-          )
-          source$themes[[1L]]$note <- "Changed after the dialog opened."
-          controller$set_orientation(source, candidates)
-          session$setInputs(feedback_rating = "helpful", feedback_save = 1)
-          saved <- store_list_reader_feedback(store, "reader")[[
-            frozen$target_id
-          ]]
-          testthat::expect_identical(saved$snapshot$output$themes, themes)
-        }
+    },
+    {
+      session$setInputs(
+        saved_feedback_id = target$target_id,
+        edit_feedback = 1
       )
+      testthat::expect_identical(controller$pending(), target)
+      session$setInputs(feedback_withdraw = 1)
+      testthat::expect_length(store_list_reader_feedback(store, "reader"), 0L)
     }
-  }
+  )
 })
