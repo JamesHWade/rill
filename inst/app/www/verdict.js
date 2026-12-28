@@ -1,0 +1,437 @@
+// What the Reader says about an Orientation. An answer saves as soon as they tap
+// it, and their words when they choose Save. The server draws the page again
+// whenever a story arrives or a pick is read, so what they said and what they're
+// still writing live here, by the Orientation they are about.
+(function () {
+  const draftKey = "rill-orientation-words";
+  const nothing = { stories: null, notes: null, missed: [], words: "" };
+  // `saved` is what the server has and `shown` is what the page says. `draft` is
+  // text that isn't saved yet, or null. `marked` is what the Reader crossed out,
+  // for when they answer "Some" again. `cleared` is what Undo brings back.
+  const states = new Map();
+  const waiting = new Map();
+  const drawn = new WeakSet();
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let kept = {};
+  let last = null;
+
+  try {
+    kept = JSON.parse(window.sessionStorage.getItem(draftKey) || "{}");
+  } catch (_error) {
+    // Without storage, a draft lasts as long as the page.
+  }
+
+  const panels = () => Array.from(document.querySelectorAll("[data-verdict]"));
+  const isTold = panel => panel.classList.contains("verdict-told");
+  const isEmpty = said => !said.stories && !said.notes && !said.words;
+  const unsaved = state => state.draft !== null && state.draft.trim() !== state.shown.words &&
+    (state.draft.trim() !== "" || state.editing);
+
+  function stateFor(about) {
+    if (!states.has(about)) {
+      states.set(about, {
+        about, saved: nothing, shown: nothing, marked: null, draft: kept[about] ?? null,
+        editing: false, saving: false, problem: null, cleared: null, latest: null, sent: null,
+        wasHere: false, fromTold: false
+      });
+    }
+    return states.get(about);
+  }
+
+  // Words about an Orientation that's gone from the page. They show under the
+  // question of the one that replaced it, and stay there once they're saved.
+  function late() {
+    const here = panels().filter(panel => !isTold(panel)).map(panel => panel.dataset.verdict);
+    if (!here.length) return null;
+    return Array.from(states.values()).findLast(state =>
+      state.wasHere && !here.includes(state.about) && (state.saving || unsaved(state) ||
+        (state.fromTold && (state.shown.words || state.cleared)))) || null;
+  }
+
+  // Rill can't save words about an Orientation it no longer has, such as after
+  // the page loads again. They move to the box for the one on the page.
+  function adoptWords(about, words) {
+    const panel = panels().find(panel => !isTold(panel) && !panel.closest(".modal"));
+    const state = panel && stateFor(panel.dataset.verdict);
+    if (!state || state.about === about) return;
+    states.delete(about);
+    delete kept[about];
+    if (state.draft === null && !state.shown.words) state.draft = words;
+    keepDrafts();
+  }
+
+  // Drafts stay in this tab, so reloading the page doesn't lose them.
+  function keepDrafts() {
+    kept = Object.fromEntries(Object.entries(kept).filter(([about]) => !states.has(about)));
+    states.forEach(state => { if (unsaved(state)) kept[state.about] = state.draft; });
+    try {
+      if (Object.keys(kept).length) {
+        window.sessionStorage.setItem(draftKey, JSON.stringify(kept));
+      } else window.sessionStorage.removeItem(draftKey);
+    } catch (_error) {
+      // The draft is still in the box.
+    }
+  }
+
+  // Saving --------------------------------------------------------------------
+
+  // Each change carries everything said so far, so the last one decides.
+  function send(state, change) {
+    const request = String(Math.random()).slice(2);
+    const said = { ...(state.latest ? state.sent : state.shown), ...change };
+    state.latest = request;
+    state.sent = said;
+    // Until the server has new words, they stay in the box.
+    state.shown = state.saving ? { ...said, words: state.shown.words } : said;
+    state.problem = null;
+    const timer = window.setTimeout(() => finish(false), 10000);
+    function finish(ok, gone = false) {
+      window.clearTimeout(timer);
+      waiting.delete(request);
+      if (ok) state.saved = said;
+      if (state.latest !== request) return;
+      state.latest = null;
+      state.shown = state.saved;
+      if (!ok) {
+        state.problem = state.saving ? "words" : "answer";
+        state.cleared = null;
+      } else if (state.saving) {
+        state.draft = null;
+        state.editing = false;
+      }
+      state.saving = false;
+      if (gone && state.draft) adoptWords(state.about, state.draft);
+      keepDrafts();
+      update();
+    }
+    waiting.set(request, finish);
+    if (window.rillUiAudit?.().connectionState !== "connected") {
+      window.setTimeout(() => finish(false));
+    } else {
+      window.Shiny.setInputValue(
+        "orientation_verdict", { about: state.about, request, ...said }, { priority: "event" }
+      );
+    }
+    update();
+  }
+
+  function answer(state, change) {
+    state.cleared = null;
+    send(state, change);
+  }
+
+  function saveWords(state, panel) {
+    if (state.saving || !unsaved(state)) return;
+    state.fromTold = Boolean(panel) && isTold(panel);
+    state.saving = true;
+    answer(state, { words: state.draft.trim() });
+  }
+
+  function takeBack(state, change) {
+    state.draft = null;
+    state.editing = false;
+    state.cleared = state.shown;
+    send(state, change);
+  }
+
+  // Drawing -------------------------------------------------------------------
+
+  const put = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+  const hide = (element, hidden) => { if (element.hidden !== hidden) element.hidden = hidden; };
+  const press = (button, on) => {
+    if (button.getAttribute("aria-pressed") !== String(on)) button.setAttribute("aria-pressed", on);
+  };
+
+  function promptFor(panel, { stories, notes }) {
+    const prompts = JSON.parse(panel.dataset.prompts);
+    const off = value => value === "some" || value === "no";
+    const name = off(stories) && off(notes) ? "both" : off(stories) ? "stories"
+      : off(notes) ? "notes" : stories || notes ? "good" : "open";
+    return prompts[name] || prompts.open;
+  }
+
+  // What the line under the box says, and what it offers.
+  function footFor(panel, state) {
+    const told = isTold(panel);
+    const { saved, shown } = state;
+    if (state.saving) return ["Saving…"];
+    if (state.problem === "words") {
+      return ["Not saved. Your words are still here.", ["save", "Try again"]];
+    }
+    if (state.problem) return ["Not saved. It’s back to what Rill had. Try again."];
+    if (state.cleared) {
+      const [doing, done] = told ? ["Deleting…", "Deleted."] : ["Clearing…", "Cleared."];
+      return [state.latest ? doing : done, ["undo", "Undo"]];
+    }
+    const stop = state.editing || state === late() ? [["cancel", "Cancel"]] : [];
+    if (told && state.editing && shown.words) stop.push(["delete", "Delete"]);
+    if (unsaved(state)) {
+      const answered = !told && (saved.stories || saved.notes) && !state.editing;
+      return [`${answered ? "Your answers are saved. " : ""}Choose Save to keep ${
+        state.editing ? "your change" : "what you wrote"}.`, ...stop];
+    }
+    if (state.editing) return ["", ...stop];
+    if (told) return [state.fromTold && shown.words ? panel.dataset.after : ""];
+    if (isEmpty(saved)) return [panel.dataset.before];
+    if (isEmpty(shown)) return [""];
+    return [panel.dataset.after, ["clear", "Clear"]];
+  }
+
+  function drawFoot(panel, state) {
+    const foot = panel.querySelector(".verdict-foot");
+    const [text, ...actions] = footFor(panel, state);
+    foot.classList.toggle("is-wrong", Boolean(state.problem));
+    put(foot.querySelector('[role="status"]'), text);
+    const box = foot.querySelector(".verdict-foot-actions");
+    const names = actions.map(([name]) => name).join(" ");
+    if (box.dataset.names !== names) {
+      box.dataset.names = names;
+      box.replaceChildren(...actions.map(([name, label]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.verdictDo = name;
+        button.textContent = label;
+        return button;
+      }));
+    }
+    // It stays on the page when empty, so a screen reader hears what comes next.
+    foot.classList.toggle("is-empty", !text && !actions.length);
+  }
+
+  function drawWords(panel, state) {
+    const writing = state.editing || state.saving || !state.shown.words;
+    const field = panel.querySelector("textarea");
+    const text = state.draft ?? (state.editing ? state.shown.words : "");
+    if (field.value !== text) field.value = text;
+    field.readOnly = state.saving;
+    const prompt = promptFor(panel, state.shown);
+    if (field.placeholder !== prompt) {
+      field.placeholder = prompt;
+      field.setAttribute("aria-label", prompt);
+    }
+    hide(panel.querySelector(".verdict-save"), !unsaved(state) || state.saving);
+    hide(panel.querySelector(".verdict-box"), !writing);
+    hide(panel.querySelector(".verdict-said"), writing);
+    const said = panel.querySelector(isTold(panel) ? "button span" : ".verdict-said > span");
+    put(said, isTold(panel) && state.shown.words ? `“${state.shown.words}”` : state.shown.words);
+  }
+
+  function drawAnswers(panel, state) {
+    const { shown } = state;
+    panel.querySelectorAll(".verdict-answers").forEach(group => {
+      const buttons = Array.from(group.children);
+      const at = buttons.findIndex(({ dataset, value }) => shown[dataset.question] === value);
+      buttons.forEach((button, index) => press(button, index === at));
+      // The water stays where it was while it drains away.
+      if (at >= 0) group.style.setProperty("--at", at);
+      group.classList.toggle("is-answered", at >= 0);
+    });
+    const missed = panel.querySelector(".verdict-missed");
+    if (!missed) return;
+    hide(missed, shown.stories !== "some");
+    missed.querySelectorAll("button").forEach(button => {
+      press(button, shown.missed.includes(button.dataset.documentId));
+    });
+  }
+
+  function draw(panel, lateState) {
+    const told = isTold(panel);
+    const showsLate = told && Boolean(lateState);
+    const about = showsLate ? lateState.about : panel.dataset.verdict;
+    if (told) {
+      hide(panel.querySelector(".verdict-late"),
+        !showsLate || !(lateState.saving || unsaved(lateState)));
+      if (!about) {
+        hide(panel, true);
+        return;
+      }
+    }
+    const state = stateFor(about);
+    if (!told) {
+      state.wasHere = true;
+      drawAnswers(panel, state);
+    }
+    drawWords(panel, state);
+    drawFoot(panel, state);
+    if (told) {
+      hide(panel, !state.shown.words && !state.editing && !state.cleared && !showsLate);
+    }
+  }
+
+  // Takes in what the server sent with a new panel. A change it hasn't answered
+  // yet is newer than that.
+  function read(panel) {
+    drawn.add(panel);
+    if (!panel.dataset.verdict) return;
+    const state = stateFor(panel.dataset.verdict);
+    if (!state.latest) {
+      state.saved = { ...nothing, ...JSON.parse(panel.dataset.saved) };
+      state.shown = state.saved;
+      if (unsaved(state) && state.shown.words) state.editing = true;
+    }
+  }
+
+  // The same place in a panel that replaced the one the Reader was in.
+  function followCursor() {
+    if (!last || last.isConnected) return;
+    const was = last;
+    last = null;
+    if (document.activeElement !== document.body &&
+        !document.activeElement?.classList.contains("reader-scroll")) return;
+    const { question, documentId, verdictDo } = was.dataset;
+    const inside = question ? `[data-question="${question}"][value="${was.value}"]`
+      : documentId ? `[data-document-id="${CSS.escape(documentId)}"]`
+        : verdictDo ? `[data-verdict-do="${verdictDo}"]` : "textarea";
+    const place = panels().filter(panel => !panel.hidden)
+      .flatMap(panel => Array.from(panel.querySelectorAll(inside)))
+      .find(element => element.offsetParent);
+    if (!place) return;
+    place.focus({ preventScroll: true });
+    if (place.matches("textarea")) place.setSelectionRange(was.selectionStart, was.selectionEnd);
+  }
+
+  function update() {
+    const all = panels();
+    all.forEach(panel => { if (!drawn.has(panel)) read(panel); });
+    Object.entries(kept).forEach(([about, words]) => {
+      if (!states.has(about)) adoptWords(about, words);
+    });
+    const lateState = late();
+    all.forEach(panel => draw(panel, lateState));
+    followCursor();
+  }
+
+  // The Reader ---------------------------------------------------------------
+
+  const panelOf = element => element.closest?.("[data-verdict]");
+  function stateOf(panel) {
+    const lateState = isTold(panel) ? late() : null;
+    return stateFor(lateState ? lateState.about : panel.dataset.verdict);
+  }
+  const focus = (panel, selector) =>
+    panel.querySelector(selector)?.focus({ preventScroll: true });
+
+  function choose(button, panel, state) {
+    const { question } = button.dataset;
+    const value = state.shown[question] === button.value ? null : button.value;
+    const change = { [question]: value };
+    if (question === "stories") {
+      if (state.shown.stories === "some") state.marked = state.shown.missed;
+      change.missed = value !== "some" ? []
+        : state.marked || JSON.parse(panel.dataset.passedOn);
+    }
+    answer(state, change);
+    if (value && !calm.matches) {
+      button.classList.add("is-new");
+      button.addEventListener("animationend", () => button.classList.remove("is-new"),
+        { once: true });
+    }
+  }
+
+  function cross(button, state) {
+    const { documentId } = button.dataset;
+    const { missed } = state.shown;
+    answer(state, {
+      missed: missed.includes(documentId)
+        ? missed.filter(id => id !== documentId) : [...missed, documentId]
+    });
+  }
+
+  function edit(panel, state) {
+    state.editing = true;
+    state.cleared = null;
+    state.draft = state.shown.words;
+    update();
+    const field = panel.querySelector("textarea");
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+
+  function cancel(panel, state) {
+    state.editing = false;
+    state.draft = null;
+    state.problem = null;
+    state.fromTold = false;
+    keepDrafts();
+    update();
+    focus(panel, '[data-verdict-do="edit"]');
+  }
+
+  function act(name, panel, state) {
+    if (name === "save") {
+      saveWords(state, panel);
+      // The box gives way to the words, so the cursor goes with them.
+      focus(panel, "textarea");
+    } else if (name === "edit") edit(panel, state);
+    else if (name === "cancel") cancel(panel, state);
+    else if (name === "clear" || name === "delete") {
+      state.marked = null;
+      takeBack(state, name === "clear" ? nothing : { words: "" });
+      focus(panel, '[data-verdict-do="undo"]');
+    } else if (name === "undo") {
+      const said = state.cleared;
+      answer(state, said);
+      focus(panel, isTold(panel) ? '[data-verdict-do="edit"]' : "[data-question]");
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest?.("button");
+    if (!button) return;
+    // What the Reader wrote right above it counts, even if they didn't save it.
+    if (button.id === "look_again") {
+      states.forEach(state => { if (state.wasHere) saveWords(state); });
+      return;
+    }
+    const panel = panelOf(button);
+    if (!panel) return;
+    const state = stateOf(panel);
+    if (button.dataset.question) choose(button, panel, state);
+    else if (button.dataset.documentId) cross(button, state);
+    else act(button.dataset.verdictDo, panel, state);
+  }, true);
+
+  document.addEventListener("input", function (event) {
+    const panel = panelOf(event.target);
+    if (!panel) return;
+    const state = stateOf(panel);
+    state.draft = event.target.value;
+    state.problem = null;
+    state.cleared = null;
+    keepDrafts();
+    update();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.isComposing || !event.target.matches?.("textarea")) return;
+    const panel = panelOf(event.target);
+    if (!panel) return;
+    const state = stateOf(panel);
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      saveWords(state, panel);
+    } else if (event.key === "Escape" && state.editing) {
+      event.preventDefault();
+      event.stopPropagation();
+      cancel(panel, state);
+    }
+  }, true);
+
+  document.addEventListener("focusin", function (event) {
+    last = panelOf(event.target) ? event.target : null;
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    new MutationObserver(function (changes) {
+      if (changes.some(({ addedNodes }) => Array.from(addedNodes).some(node =>
+        node.matches?.("[data-verdict]") || node.querySelector?.("[data-verdict]")))) update();
+    }).observe(document.body, { childList: true, subtree: true });
+    window.Shiny?.addCustomMessageHandler("rill-verdict-saved", ({ request, ok, gone }) => {
+      waiting.get(request)?.(ok, gone);
+    });
+    window.jQuery?.(document).on("shiny:disconnected.rillVerdict", () => {
+      waiting.forEach(finish => finish(false));
+    });
+    update();
+  });
+})();

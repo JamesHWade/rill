@@ -946,3 +946,59 @@ orientation_test_verdict_target <- function(
     )
   )
 }
+
+# A server that keeps what the Reader says, and how the browser tells it.
+verdicts_test_app <- function(store, reader_id) {
+  function(input, output, session) {
+    verdicts <- orientation_verdicts_server(
+      session,
+      store,
+      reader_id,
+      \() list(demo_mode = TRUE)
+    )
+  }
+}
+
+answer_verdict <- function(session) {
+  answers <- list()
+  session$sendCustomMessage <- function(type, message) {
+    testthat::expect_identical(type, "rill-verdict-saved")
+    answers[[length(answers) + 1L]] <<- message
+  }
+  function(about, ...) {
+    request <- paste0("request-", length(answers) + 1L)
+    session$setInputs(
+      orientation_verdict = list(request = request, about = about, ...)
+    )
+    answer <- utils::tail(answers, 1L)[[1L]]
+    testthat::expect_identical(answer$request, request)
+    answer
+  }
+}
+
+# An Orientation as the page has it, with `picks` from the store's stories.
+verdict_test_orientation <- function(store, reader_id, revision, picks = 2L) {
+  candidates <- orientation_candidates(store, reader_id, limit = picks)
+  with_test_picks(
+    list(
+      reader_id = reader_id,
+      orientation_id = "orientation",
+      revision_id = revision,
+      agent_run_id = "missing",
+      question = "What gets rebuilt?",
+      status = "Current",
+      cards = lapply(candidates, function(candidate) {
+        document_id <- candidate$document$document_id
+        list(
+          card_id = paste0("card-", document_id),
+          document_id = document_id,
+          entry_id = candidate$entry$entry_id,
+          interpretation = "It moves slowly.",
+          why_now = "It opened today.",
+          evidence = "The gates were rebuilt."
+        )
+      })
+    ),
+    candidates
+  )
+}

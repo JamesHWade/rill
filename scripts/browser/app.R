@@ -272,6 +272,7 @@ stress_store <- function(store) {
 # again. `?highlights=` names the store. With `highlighted=yes`, it starts with
 # highlights in that story and two others.
 highlight_stores <- new.env()
+verdict_stores <- new.env()
 highlight_story_markdown <- c(
   "The *Maren* has crossed the sound every winter since 1931. Nobody aboard minds when the ferry is late.",
   "Before the **morning crossing**, Ines Vale writes the depth of the water in a [ledger](https://example.com/ledger) that her grandfather began. The numbers are for the harbor office, but the margins are hers.",
@@ -378,6 +379,44 @@ save_highlight_story <- function(
 }
 # `audit_highlights` says "down" to refuse every change, as a database that has
 # gone away does.
+# `audit_verdict` says "down" to refuse what the Reader says about an
+# Orientation, "next" to bring in other picks, and "nothing" for none.
+save_feedback <- feedback_write
+assignInNamespace(
+  "feedback_write",
+  function(store, ...) {
+    if (isTRUE(store$memory$feedback_down)) {
+      stop("The fixture's database is down.")
+    }
+    save_feedback(store, ...)
+  },
+  "rill"
+)
+# The next Orientation, from a run that was given what the Reader said.
+next_orientation <- function(store, picks = TRUE) {
+  reader <- config$actor_id
+  orientation <- store$memory$sample_orientation %||%
+    store_get_orientation(store, reader)
+  store$memory$sample_orientation <- orientation
+  id <- length(store$memory$agent_runs) + 1L
+  orientation$dismissals <- list()
+  orientation$agent_run_id <- paste0("next-run-", id)
+  orientation$revision_id <- paste0("next-revision-", id)
+  orientation$question <- "What should a new reader try next?"
+  if (picks) {
+    orientation$cards <- rev(orientation$cards)
+  } else {
+    orientation$cards <- orientation$themes <- list()
+    orientation$status <- "Rill checked 6 unread stories and none needs you now."
+  }
+  run <- sample_rill_orientation_run(orientation)
+  run$requested_at <- Sys.time()
+  run$pinned_inputs$reader_ratings <- I(
+    orientation_steering(store, reader)$ratings %||% character()
+  )
+  store$memory$agent_runs[[run$run_id]] <- run
+  store_save_orientation(store, orientation)
+}
 change_highlights <- store_change_highlights
 assignInNamespace(
   "store_change_highlights",
@@ -412,10 +451,14 @@ app <- shiny::shinyApp(
       identity_show_denied_modal(config, query$access)
       return(invisible(NULL))
     }
-    store <- if (is.null(query$highlights)) {
-      rill_store(config)
-    } else {
+    # `?verdict=<name>` keeps what the Reader said between page loads.
+    store <- if (!is.null(query$highlights)) {
       highlight_store(query$highlights, identical(query$highlighted, "yes"))
+    } else if (!is.null(query$verdict)) {
+      verdict_stores[[query$verdict]] <- verdict_stores[[query$verdict]] %||%
+        rill_store(config)
+    } else {
+      rill_store(config)
     }
     if (!identical(query$questions, "ask")) {
       set_questions_enabled(store, config$actor_id, TRUE, config)
@@ -634,6 +677,12 @@ app <- shiny::shinyApp(
           store,
           c("A correction runs below.", highlight_story_markdown[-2L])
         )
+      }
+    })
+    shiny::observeEvent(input$audit_verdict, {
+      store$memory$feedback_down <- identical(input$audit_verdict, "down")
+      if (input$audit_verdict %in% c("next", "nothing")) {
+        next_orientation(store, picks = identical(input$audit_verdict, "next"))
       }
     })
     # Plain text that reaches the chat without answer_markdown().

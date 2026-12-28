@@ -36,29 +36,14 @@ try {
     }
     await page.goto(`${url}?feedback=fixture`);
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
-    await page.getByRole('button', {name: 'Rate this Orientation', exact: true}).waitFor();
+    const verdict = page.locator('.verdict');
+    await verdict.waitFor();
     await audit('orientation-ready', false);
-    await page.getByRole('button', {name: 'Rate this Orientation', exact: true}).click();
-    await page.getByRole('dialog').waitFor();
-    assert.equal(await page.getByRole('radio', {name: 'Helpful', exact: true}).isChecked(), false);
-    await page.getByRole('button', {name: 'Save rating', exact: true}).click();
-    await page.getByText('Choose Helpful or Not helpful before saving.', {exact: true}).waitFor();
-    await page.getByRole('radio', {name: 'Helpful', exact: true}).check();
-    await page.getByRole('dialog').getByText('Source Document', {exact: true}).first().waitFor();
-    assert.equal(await page.getByRole('region', {name: 'Output being rated'}).evaluate(el => getComputedStyle(el).maxHeight), 'none');
-    await page.getByText('Add reasons or a comment (optional)', {exact: true}).click();
-    await page.getByRole('checkbox', {name: 'Clarity', exact: true}).check();
-    await page.getByLabel('Optional comment (up to 2,000 characters)', {exact: true}).fill('The source boundary is clear.');
-    await audit('orientation-rating');
-    await page.getByRole('button', {name: 'Save rating', exact: true}).click();
-    await page.getByRole('dialog').waitFor({state: 'hidden'});
-    await page.getByRole('button', {name: 'Rate this Orientation', exact: true}).click();
-    await page.getByRole('dialog').waitFor();
-    assert.equal(await page.getByRole('radio', {name: 'Helpful', exact: true}).isChecked(), true);
-    assert.equal(await page.getByLabel('Optional comment (up to 2,000 characters)', {exact: true}).inputValue(), 'The source boundary is clear.');
-    await page.getByRole('radio', {name: 'Not helpful', exact: true}).check();
-    await page.getByRole('button', {name: 'Save rating', exact: true}).click();
-    await page.getByRole('dialog').waitFor({state: 'hidden'});
+    await verdict.locator('[data-question="stories"][value="some"]').click();
+    await verdict.locator('.verdict-missed button').first().click();
+    await verdict.locator('textarea').fill('The source boundary is clear.');
+    await verdict.getByRole('button', {name: 'Save', exact: true}).click();
+    await verdict.locator('.verdict-said').getByText('The source boundary is clear.', {exact: true}).waitFor();
     await page.locator('.orientation-read').first().click();
     await page.getByRole('button', {name: 'Ask Rill', exact: true}).click();
     await page.getByRole('link', {name: 'Rate an earlier response', exact: true}).click();
@@ -86,12 +71,21 @@ try {
     await page.waitForFunction(() => document.activeElement?.id === 'choose_feedback_response');
     await page.getByRole('button', {name: 'My saved ratings', exact: true}).click();
     await audit('saved-ratings');
-    await page.getByRole('radio', {name: /Orientation · Not helpful/}).check();
+    await page.getByRole('radio', {name: /Orientation · Stories: some/}).check();
     await page.getByRole('button', {name: 'Review rating', exact: true}).click();
-    await page.getByRole('button', {name: 'Cancel', exact: true}).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('heading', {name: 'What you said about this Orientation'}).waitFor();
+    await dialog.locator('.verdict-said').getByText('The source boundary is clear.', {exact: true}).waitFor();
+    assert.equal(await dialog.locator('.verdict-missed [aria-pressed="true"]').count(), 1);
+    await dialog.locator('[data-question="notes"][value="no"]').click();
+    await dialog.getByRole('status').filter({hasText: 'Saved until the demo restarts.'}).waitFor();
+    await dialog.getByText('Review the Orientation it is about', {exact: true}).click();
+    await dialog.getByText('Source Document', {exact: true}).first().waitFor();
+    await audit('orientation-verdict');
+    await dialog.getByRole('button', {name: 'Close', exact: true}).last().click();
     await page.getByRole('dialog').waitFor({state: 'hidden'});
     await page.getByRole('button', {name: 'My saved ratings', exact: true}).click();
-    assert.equal(await page.getByRole('radio', {name: /Orientation · Not helpful/}).isChecked(), true);
+    assert.equal(await page.getByRole('radio', {name: /Orientation · Stories: some · Notes: no/}).isChecked(), true);
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -100,7 +94,10 @@ try {
     const downloaded = await fs.readFile(await download.path(), 'utf8');
     const records = Object.values(JSON.parse(downloaded));
     assert.equal(records.length, 2);
-    assert.equal(records.find(r => r.snapshot.kind === 'orientation').rating, 'not_helpful');
+    const judged = records.find(r => r.snapshot.kind === 'orientation');
+    assert.deepEqual(judged.answers, {stories: 'some', notes: 'no'});
+    assert.deepEqual(judged.missed, [judged.snapshot.output.cards[0].document_id]);
+    assert.equal(judged.comment, 'The source boundary is clear.');
     assert.equal(records.find(r => r.snapshot.kind === 'question').snapshot.provenance.model, 'fixture-model');
     assert.ok(!downloaded.includes('PRIVATE_OTHER_READER_OUTPUT'));
     await page.getByRole('radio', {name: /Explain the source boundary.*Ask Rill/}).check();

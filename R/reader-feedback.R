@@ -776,21 +776,21 @@ feedback_dialog <- function(target, existing = NULL, return_focus = NULL) {
 }
 
 # `partial(run_id)` returns what the Reader saw of an answer that never
-# finished, or NULL. Rill doesn't keep unfinished answers.
+# finished, or NULL. Rill doesn't keep unfinished answers. `verdict_dialog()`
+# shows what the Reader said about an Orientation, which saves itself.
 reader_feedback_server <- function(
   store,
   reader_id,
   active_run,
   session,
-  partial = \(run_id) NULL
+  partial = \(run_id) NULL,
+  verdict_dialog = \(record, return_focus) NULL
 ) {
   input <- session$input
   output <- session$output
   feedback_pending <- shiny::reactiveVal(NULL)
   # Moves when a rating is saved or withdrawn here, for what else shows it.
   edited <- shiny::reactiveVal(0L)
-  feedback_visible_orientation <- NULL
-  feedback_visible_token <- NULL
   visible_answer <- function(run) {
     verified_answer(
       run,
@@ -822,6 +822,11 @@ reader_feedback_server <- function(
   feedback_return_focus <- NULL
   feedback_open <- function(target) {
     existing <- store_list_reader_feedback(store, reader_id)[[target$target_id]]
+    if (is_orientation_verdict(existing)) {
+      feedback_pending(NULL)
+      shiny::showModal(verdict_dialog(existing, feedback_return_focus))
+      return()
+    }
     feedback_pending(target)
     shiny::showModal(feedback_dialog(target, existing, feedback_return_focus))
   }
@@ -917,26 +922,6 @@ reader_feedback_server <- function(
     feedback_attempt(function() {
       run <- store_get_agent_run(store, reader_id, input$feedback_response_id)
       feedback_open(question_target(run))
-    })
-  })
-  shiny::observeEvent(input$rate_orientation, {
-    shiny::req(feedback_visible_orientation)
-    if (!identical(input$rate_orientation, feedback_visible_token)) {
-      feedback_pending(NULL)
-      shiny::showNotification(
-        "Orientation changed. Review the current selection and try again.",
-        type = "message"
-      )
-      return(invisible(NULL))
-    }
-    feedback_return_focus <<- "rate_orientation"
-    feedback_attempt(function() {
-      feedback_open(feedback_target(
-        store,
-        reader_id,
-        "orientation",
-        feedback_visible_orientation
-      ))
     })
   })
   shiny::observeEvent(input$feedback_save, {
@@ -1041,54 +1026,6 @@ reader_feedback_server <- function(
   })
   list(
     pending = feedback_pending,
-    edited = edited,
-    set_orientation = function(orientation, candidates) {
-      feedback_visible_orientation <<- orientation
-      if (!is.null(feedback_visible_orientation)) {
-        feedback_visible_orientation$picks <<- NULL
-        feedback_visible_orientation$cards <<- lapply(
-          orientation$picks,
-          function(pick) {
-            c(
-              orientation_card(pick),
-              list(source = feedback_pick_source(store, reader_id, pick))
-            )
-          }
-        )
-        feedback_visible_orientation$introduction <<- NULL
-        if (!length(feedback_visible_orientation$cards)) {
-          feedback_visible_orientation$question <<- NULL
-        }
-        feedback_visible_orientation$themes <<- orientation_live_themes(
-          orientation$themes %||% list(),
-          candidates,
-          feedback_visible_orientation$cards
-        )
-        entry_ids <- vapply(
-          candidates,
-          \(candidate) candidate$entry$entry_id %||% "",
-          character(1)
-        )
-        feedback_visible_orientation$themes <<- lapply(
-          feedback_visible_orientation$themes,
-          function(theme) {
-            theme$sources <- lapply(theme$entry_ids, function(entry_id) {
-              feedback_source_metadata(candidates[[match(entry_id, entry_ids)]])
-            })
-            theme
-          }
-        )
-        if (
-          !length(feedback_visible_orientation$cards) &&
-            !length(feedback_visible_orientation$themes)
-        ) {
-          feedback_visible_orientation <<- NULL
-        }
-      }
-      feedback_visible_token <<- if (!is.null(feedback_visible_orientation)) {
-        rill_id("feedback-view", canonical_json(feedback_visible_orientation))
-      }
-      invisible(feedback_visible_token)
-    }
+    edited = edited
   )
 }

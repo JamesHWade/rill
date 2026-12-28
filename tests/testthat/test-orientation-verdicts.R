@@ -240,7 +240,11 @@ testthat::test_that("an Orientation knows what it was told", {
     # What the Reader said since then waits for the next one.
     orientation_verdict_save(store, "reader-1", targets[[2L]], words = "Later.")
     testthat::expect_identical(told(), "First.")
-    orientation_verdict_save(store, "reader-1", targets[[1L]], stories = "yes")
+    later <- format(Sys.time() + 60, tz = "UTC", usetz = TRUE)
+    testthat::with_mocked_bindings(
+      orientation_verdict_save(store, "reader-1", targets[[1L]], words = "No."),
+      utc_now = \() later
+    )
     testthat::expect_null(told())
   }
 })

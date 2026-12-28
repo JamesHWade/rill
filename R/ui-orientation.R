@@ -149,14 +149,15 @@ orientation_destination_confirmation_ui <- function(state) {
   )$allTags()
 }
 
-# With a pick still open, the picks stay while Rill looks again.
+# With a pick still open, the picks stay while Rill looks again. `verdict` has
+# the questions about this Orientation, and what it was told.
 orientation_ui <- function(
   orientation,
   candidates,
   preparing = FALSE,
   processing_note = NULL,
   failure = NULL,
-  feedback_token = NULL,
+  verdict = NULL,
   unread_total = NULL,
   can_look_again = FALSE,
   destination = NULL
@@ -207,15 +208,16 @@ orientation_ui <- function(
         shiny::tags$header(
           class = "stream-spring",
           shiny::tags$h1(id = "orientation-title", orientation$question),
+          verdict$told,
           basis
         ),
         orientation_picks_ui(picks, orientation),
-        shiny::tags$div(class = "stream-mouth", rest),
+        shiny::tags$div(class = "stream-mouth", verdict$questions, rest),
         orientation_otter_ui()
       )
     } else {
       shiny::tagList(
-        orientation_rest_ui(orientation, picks, basis, can_look_again),
+        orientation_rest_ui(orientation, picks, basis, can_look_again, verdict),
         if (length(picks)) {
           shiny::tags$section(
             class = "orientation-finished",
@@ -226,10 +228,7 @@ orientation_ui <- function(
         rest
       )
     },
-    orientation_foot_ui(
-      processing_note,
-      if (length(picks) || length(themes)) feedback_token
-    ),
+    orientation_foot_ui(processing_note),
     if (length(open)) {
       shiny::tags$p(
         class = "visually-hidden orientation-live-status",
@@ -397,7 +396,8 @@ orientation_rest_ui <- function(
   orientation,
   picks,
   basis,
-  can_look_again = FALSE
+  can_look_again = FALSE,
+  verdict = NULL
 ) {
   read <- sum(vapply(picks, \(pick) identical(pick$state, "read"), logical(1)))
   shiny::tags$header(
@@ -423,7 +423,10 @@ orientation_rest_ui <- function(
         orientation$status
       }
     ),
+    verdict$told,
     if (!length(picks)) basis,
+    # The Reader says how it did, and then Look again can use it.
+    verdict$questions,
     if (can_look_again) {
       shiny::tagList(
         shiny::tags$p(
@@ -476,7 +479,7 @@ orientation_notice_ui <- function(failure, kept = FALSE) {
   )
 }
 
-orientation_foot_ui <- function(processing_note, feedback_token = NULL) {
+orientation_foot_ui <- function(processing_note) {
   shiny::tags$footer(
     class = "orientation-foot",
     shiny::tags$p(
@@ -485,14 +488,7 @@ orientation_foot_ui <- function(processing_note, feedback_token = NULL) {
         "interpretation."
       ),
       orientation_processing_ui(processing_note)
-    ),
-    if (store_scalar_string(feedback_token)) {
-      feedback_action_button(
-        "rate_orientation",
-        "Rate this Orientation",
-        feedback_token
-      )
-    }
+    )
   )
 }
 

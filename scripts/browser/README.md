@@ -68,6 +68,12 @@ Run `node story-notes.mjs` to check that Rill's notes stay beside their passages
 when a picture loads late, and that a story Rill turns down doesn't keep the
 next one from getting focus.
 
+Run `node orientation-verdict.mjs` to check the questions below Orientation's
+picks at 320, 390, and 1440 pixels: that answers and words last through a reload,
+a failed save, a lost connection, and new picks arriving, and that the keyboard
+reaches everything. `?verdict=<name>` keeps what was said between page loads.
+Screenshots go to `artifacts/orientation-verdict/`.
+
 Run `node highlights.mjs` to highlight passages and write notes on them, with a
 mouse, by touch, and by keyboard, at 320, 390, and 1440 pixels. It also checks
 that nothing is lost when a change can't be saved, the connection drops, or the

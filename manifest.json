@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "9e9eec62a9afb81f62afd71827d39eba"
+      "checksum": "2cc8e246bbe3f339268a68875dd010de"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2981,7 +2981,7 @@
       "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
     },
     "R/orientation-verdicts.R": {
-      "checksum": "e35a2446435c735d5db6beba13768b7c"
+      "checksum": "24c8f1cc030abfffc8f6a72f25b45b7d"
     },
     "R/orientation.R": {
       "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
@@ -2999,13 +2999,13 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "e54c12fd0b12c26b1d4450378df58fdb"
+      "checksum": "995892b78fe119ac178df9a760db0c52"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "b29a3055f3ae93d1fc68626e7ac09ca7"
+      "checksum": "c8e96054a68fb9b8f770973d7ebe348e"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -3014,7 +3014,7 @@
       "checksum": "34bbf3194f462446829880b0e71c10a7"
     },
     "R/reader-feedback.R": {
-      "checksum": "f5271eb4a4a7cacb4950dd21d22bd3c5"
+      "checksum": "7376bb54234f87332da29855eb8bab43"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
@@ -3058,6 +3058,9 @@
     "R/server-library.R": {
       "checksum": "7d40215bea333d17f317ddbc0223f93d"
     },
+    "R/server-orientation-verdicts.R": {
+      "checksum": "76459f4379b4285def36a3e32f6bba59"
+    },
     "R/server-orientation.R": {
       "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
     },
@@ -3067,8 +3070,11 @@
     "R/ui-library.R": {
       "checksum": "397d00667de81680e28db919506151af"
     },
+    "R/ui-orientation-verdicts.R": {
+      "checksum": "3968dd76da9bc43c4ed2a7f04aae4cc8"
+    },
     "R/ui-orientation.R": {
-      "checksum": "fd376994a8ca6516c5787f77673af5a5"
+      "checksum": "1dc86db53602a118be8576cf6167bf10"
     },
     "R/ui-queue.R": {
       "checksum": "63f4fa1f5bf8b69eefa47171550b53a3"
@@ -3189,6 +3195,9 @@
     },
     "R/chatgpt-login.R": {
       "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
+    },
+    "inst/app/www/verdict.js": {
+      "checksum": "c1d94351446bcaedb11392cb81ec3821"
     },
     "inst/COPYRIGHTS": {
       "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
