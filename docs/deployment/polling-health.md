@@ -3,7 +3,8 @@
 `scripts/check-polling.R` tells you whether Rill is still checking Feeds. It
 reads the polling and article preparation records in PostgreSQL, prints a short
 report, and exits with an error if polling needs attention. It doesn't start a
-poll, apply migrations or change any data.
+poll, apply migrations or change any data. Refreshing Feeds in the app doesn't
+count as a run.
 
 Run it from a checkout of the same revision as the poller, with Rill's package
 dependencies installed and the poller's `DATABASE_URL` and

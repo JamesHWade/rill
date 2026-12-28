@@ -2987,10 +2987,10 @@
       "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
     },
     "R/polling-health.R": {
-      "checksum": "c8902762612488b92b810e413bd0c533"
+      "checksum": "5f935c984c74ff799084f90895cb0aab"
     },
     "R/polling.R": {
-      "checksum": "90eed5097050e5370eae7c4ac0b76166"
+      "checksum": "063a41cfc311b097573768422d0a06d3"
     },
     "R/reader-admissions.R": {
       "checksum": "24039291b14560bee2ba1cd1f1f9fa50"

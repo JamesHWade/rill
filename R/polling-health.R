@@ -114,6 +114,11 @@ polling_health_check <- function(
 
 polling_health_memory_snapshot <- function(store) {
   runs <- store$memory$feed_poll_runs
+  runs <- runs[
+    !startsWith(runs$run_id, reader_refresh_run_prefix),
+    ,
+    drop = FALSE
+  ]
   completed <- runs[
     runs$status != "running" & !is.na(runs$completed_at),
     ,
@@ -159,7 +164,9 @@ polling_health_memory_snapshot <- function(store) {
 
   outcomes <- store$memory$feed_poll_outcomes
   successful <- outcomes[
-    outcomes$status != "failed" & !is.na(outcomes$completed_at),
+    outcomes$status != "failed" &
+      !is.na(outcomes$completed_at) &
+      !startsWith(outcomes$run_id, reader_refresh_run_prefix),
     ,
     drop = FALSE
   ]
@@ -215,22 +222,28 @@ polling_health_memory_snapshot <- function(store) {
 }
 
 polling_health_postgres_snapshot <- function(store) {
+  scheduled_only <- "NOT starts_with(run_id, $1)"
+  prefix <- list(reader_refresh_run_prefix)
   running <- DBI::dbGetQuery(
     store$pool,
     paste(
       "SELECT count(*)::integer AS running_count,",
       "min(started_at) AS running_started_at",
-      "FROM feed_poll_runs WHERE status = 'running'"
-    )
+      "FROM feed_poll_runs WHERE status = 'running' AND",
+      scheduled_only
+    ),
+    params = prefix
   )
   last <- DBI::dbGetQuery(
     store$pool,
     paste(
       "SELECT run_id, status, completed_at, due_count, succeeded_count,",
       "failed_count, failure_threshold FROM feed_poll_runs",
-      "WHERE status <> 'running' AND completed_at IS NOT NULL",
+      "WHERE status <> 'running' AND completed_at IS NOT NULL AND",
+      scheduled_only,
       "ORDER BY completed_at DESC, started_at DESC, run_id DESC LIMIT 1"
-    )
+    ),
+    params = prefix
   )
   last_run <- NULL
   if (nrow(last)) {
@@ -256,8 +269,10 @@ polling_health_postgres_snapshot <- function(store) {
     store$pool,
     paste(
       "SELECT max(completed_at) FILTER (WHERE status <> 'failed')",
-      "AS last_successful_acquisition_at FROM feed_poll_outcomes"
-    )
+      "AS last_successful_acquisition_at FROM feed_poll_outcomes WHERE",
+      scheduled_only
+    ),
+    params = prefix
   )
   preparation <- tryCatch(
     {

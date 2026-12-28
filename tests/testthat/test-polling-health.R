@@ -319,3 +319,36 @@ testthat::test_that("the hourly schedule stays healthy until it misses a check",
   testthat::expect_identical(before$status, "healthy")
   testthat::expect_identical(missed$status, "stale")
 })
+
+testthat::test_that("a Reader's refresh doesn't count as a scheduled run", {
+  stores <- list(
+    memory = rill_store(list(demo_mode = TRUE, actor_id = "reader"))
+  )
+  if (nzchar(Sys.getenv("RILL_TEST_DATABASE_URL"))) {
+    stores$postgres <- rill_store(list(
+      demo_mode = FALSE,
+      database_url = local_startup_database_url(),
+      actor_id = "reader"
+    ))
+    withr::defer(rill_store_close(stores$postgres))
+  }
+  no_feeds <- \(...) list()
+
+  for (store in stores) {
+    refresh_reader_feeds(store, "reader", character(), fetch = no_feeds)
+    refreshed <- polling_health_check(store)
+    run_due_feed_polling(
+      store,
+      interval_minutes = 60L,
+      failure_threshold = 5L,
+      fetch = function(feeds) {
+        lapply(seq_len(nrow(feeds)), \(i) simpleError("offline"))
+      },
+      now = "2026-09-03 09:17:00 UTC"
+    )
+    scheduled <- polling_health_check(store)
+
+    testthat::expect_identical(refreshed$status, "no_run")
+    testthat::expect_type(scheduled$last_run, "list")
+  }
+})
