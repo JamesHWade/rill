@@ -236,20 +236,20 @@ testthat::test_that("feed management exposes OPML import and export", {
   )))$html
   testthat::expect_match(selected, 'id="feed_groups"', fixed = TRUE)
   testthat::expect_match(selected, 'id="save_feed_groups"', fixed = TRUE)
-  testthat::expect_match(selected, 'id="unsubscribe_feed"', fixed = TRUE)
+  testthat::expect_match(selected, 'id="archive_feed"', fixed = TRUE)
 
   capture <- htmltools::renderTags(feed_organization_control_ui(list(
     title = "Local captures",
     folder = "Captured",
     source_kind = "capture"
   )))$html
-  testthat::expect_no_match(capture, 'id="unsubscribe_feed"', fixed = TRUE)
+  testthat::expect_no_match(capture, 'id="archive_feed"', fixed = TRUE)
 
   inactive <- htmltools::renderTags(feed_organization_control_ui(list(
     status = "inactive"
   )))$html
   testthat::expect_match(inactive, 'id="restore_feed"', fixed = TRUE)
-  testthat::expect_no_match(inactive, 'id="unsubscribe_feed"', fixed = TRUE)
+  testthat::expect_no_match(inactive, 'id="archive_feed"', fixed = TRUE)
 })
 
 testthat::test_that("the Reader sees where Rill is looking for a Feed", {

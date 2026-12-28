@@ -133,7 +133,7 @@ rill_server <- function(
 
     # An error in an observer ends the session, so reading actions report
     # store failures instead. A story can leave the Library while its queue
-    # is on screen, for example after unsubscribing on another device.
+    # is on screen, for example after archiving on another device.
     attempt_reader_action <- function(action, failure) {
       tryCatch(action(), error = function(error) {
         if (inherits(error, "rill_entry_forbidden")) {
@@ -281,10 +281,16 @@ rill_server <- function(
       invisible(event)
     }
 
-    feeds <- shiny::reactive({
+    library_feeds <- shiny::reactive({
       refresh_tick()
       library_state_tick()
-      store_list_feeds(store, actor_id)
+      store_list_feeds(store, actor_id, active_only = FALSE)
+    })
+    feeds <- shiny::reactive({
+      rows <- library_feeds()
+      rows <- rows[rows$status == "active", , drop = FALSE]
+      rownames(rows) <- NULL
+      rows
     })
 
     calendar_window <- shiny::reactive({
@@ -643,7 +649,9 @@ rill_server <- function(
         selected_group_ids,
         selected_ungrouped,
         selected_folder,
-        \() shiny::isolate(input$open_feed_groups)
+        \() shiny::isolate(input$open_feed_groups),
+        # Stories kept from archived Feeds are in Unread too.
+        unread = sum(library_feeds()$unread_count)
       )
     })
 
@@ -693,6 +701,15 @@ rill_server <- function(
       record_event,
       bump_refresh
     )
+    feed_review <- feed_review_server(
+      input,
+      session,
+      store,
+      actor_id,
+      selected_feed,
+      record_event,
+      bump_refresh
+    )
     feed_management <- feed_management_server(
       input,
       output,
@@ -707,7 +724,8 @@ rill_server <- function(
       status_kind,
       status_text,
       feed_refresh,
-      feed_search
+      feed_search,
+      feed_review
     )
 
     output$orientation_destination_settings <- shiny::renderUI({
@@ -1404,8 +1422,8 @@ rill_server <- function(
         position <- as.integer(request$position %||% NA_integer_)
         pinned_document_id <- NULL
         provenance <- NULL
-        # An issue keeps stories from feeds the Reader has left. There is no
-        # reading state to change for those.
+        # An issue keeps its stories after the Reader archives their feeds.
+        # There is no reading state to change once the Library drops one.
         outside_library <- FALSE
         if (identical(surface, "orientation")) {
           pinned_document_id <- request$document_id %||% NULL
@@ -1945,14 +1963,13 @@ rill_server <- function(
       store,
       actor_id,
       selected_feed,
-      selected_entry,
-      clear_selection,
       status_kind,
       status_text,
       record_event,
       bump_refresh,
       feed_management,
-      feed_refresh
+      feed_refresh,
+      feed_review
     )
 
     shiny::observeEvent(

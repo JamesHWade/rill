@@ -273,7 +273,7 @@ newsletter_server <- function(
 
 # What a link in an issue opens. The recorded copy knows its story, even after
 # two feeds were merged. It is `pinned` when the Reader would otherwise see
-# another copy, or none because they left the feed.
+# another copy, or none because they archived the feed.
 newsletter_selection <- function(store, reader_id, entry_id, document_id) {
   recorded <- if (store_scalar_string(document_id)) {
     store_get_document_by_id(store, reader_id, document_id)

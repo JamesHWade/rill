@@ -98,7 +98,7 @@ async function check(width) {
   await page.getByRole('button', {name: 'Read the current copy'}).click();
   await story.getByText('Corrected on Monday.').waitFor();
   await page.getByText('The copy the newsletter used').waitFor({state: 'detached'});
-  assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
+  await page.waitForFunction(() => document.activeElement !== document.body);
   await page.locator('.path-return').click();
   await page.locator('#rill-newsletter[data-issue-id="older-issue"]').waitFor();
 

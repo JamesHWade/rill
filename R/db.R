@@ -132,6 +132,7 @@ rill_store <- function(config) {
       subscribed_at = subscription_feeds$created_at,
       updated_at = subscription_feeds$created_at,
       deactivated_at = NA_character_,
+      kept_at = NA_character_,
       stringsAsFactors = FALSE
     )
     memory$feed_groups <- empty_feed_groups()

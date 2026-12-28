@@ -76,6 +76,22 @@ full_reading_document <- function(document) {
 # Only public subscription entries are eligible; a worker receives no Reader
 # state, private captures, authentication configuration, or database credentials
 # in its serialized request.
+# A Reader can have a story prepared when they follow its Feed, or when they kept
+# the story from a Feed they archived.
+preparation_reader_sql <- function(reader) {
+  paste0(
+    "EXISTS (SELECT 1 FROM subscriptions s",
+    " JOIN readers r ON r.reader_id = s.reader_id",
+    " WHERE s.feed_id = e.feed_id AND r.status = 'active' AND (",
+    reader,
+    "::text IS NULL OR s.reader_id = ",
+    reader,
+    ") AND (s.status = 'active' OR ",
+    library_kept_sql("s.reader_id"),
+    "))"
+  )
+}
+
 preparation_entry <- function(store, entry_id, reader_id = NULL) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
@@ -88,32 +104,32 @@ preparation_entry <- function(store, entry_id, reader_id = NULL) {
         "WHERE e.entry_id = $1 AND f.source_kind = 'subscription'",
         "AND",
         has_article_page_sql,
-        "AND EXISTS (SELECT 1 FROM subscriptions s",
-        "JOIN readers r ON r.reader_id = s.reader_id",
-        "WHERE s.feed_id = e.feed_id AND s.status = 'active'",
-        "AND r.status = 'active' AND ($2::text IS NULL OR s.reader_id = $2))"
+        "AND",
+        preparation_reader_sql("$2")
       ),
       params = list(entry_id, reader_id %||% NA_character_)
     )
   } else {
-    subscriptions <- store$memory$subscriptions
     readers <- store$memory$readers
-    eligible <- subscriptions$status == "active" &
-      subscriptions$reader_id %in% readers$reader_id[readers$status == "active"]
-    if (!is.null(reader_id)) {
-      eligible <- eligible & subscriptions$reader_id == reader_id
-    }
+    readers <- readers$reader_id[readers$status == "active"]
+    readers <- intersect(readers, reader_id %||% readers)
     feeds <- store$memory$feeds
-    ids <- intersect(
-      subscriptions$feed_id[eligible],
-      feeds$feed_id[feeds$source_kind == "subscription"]
-    )
     entries <- store$memory$entries
     rows <- entries[
-      entries$entry_id == entry_id & entries$feed_id %in% ids,
+      entries$entry_id == entry_id &
+        entries$feed_id %in%
+          feeds$feed_id[feeds$source_kind == "subscription"],
       ,
       drop = FALSE
     ]
+    offered <- \(reader) {
+      rows$feed_id %in%
+        memory_followed_feed_ids(store, reader) |
+        rows$entry_id %in% memory_kept_entry_ids(store, reader)
+    }
+    if (!any(vapply(readers, \(reader) any(offered(reader)), logical(1)))) {
+      rows <- rows[0L, , drop = FALSE]
+    }
     feed <- feeds[match(rows$feed_id, feeds$feed_id), , drop = FALSE]
     rows$feed_title <- feed$title
     rows <- rows[has_article_page(rows, feed$site_url), , drop = FALSE]
@@ -163,9 +179,8 @@ preparation_candidates <- function(
         "OR (",
         preparation_backend_changed_sql("p", "$5"),
         "))",
-        "AND EXISTS (SELECT 1 FROM subscriptions s JOIN readers r ON r.reader_id = s.reader_id",
-        "WHERE s.feed_id = e.feed_id AND s.status = 'active' AND r.status = 'active'",
-        "AND ($3::text IS NULL OR s.reader_id = $3))",
+        "AND",
+        preparation_reader_sql("$3"),
         "ORDER BY COALESCE(e.published_at, e.inserted_at) DESC, e.entry_id LIMIT $4"
       ),
       params = list(

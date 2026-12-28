@@ -30,11 +30,31 @@ library_followed_sql <- function() {
   "(sub.status = 'active' AND f.source_kind <> 'capture')"
 }
 
-# A Reader keeps their own Captures after unsubscribing (ADR 0007).
+kept_state_sql <- function(alias) {
+  flags <- c("last_opened_at IS NOT NULL", "starred", "saved")
+  paste0("(", paste0(alias, ".", flags, collapse = " OR "), ")")
+}
+
+# Archiving a Feed leaves the stories its Reader opened, starred, or saved
+# (ADR 0015).
+library_kept_sql <- function(reader = "$1") {
+  paste0(
+    "(f.source_kind <> 'capture' AND EXISTS (SELECT 1 FROM entry_state kept",
+    " WHERE kept.reader_id = ",
+    reader,
+    " AND kept.entry_id = e.entry_id AND ",
+    kept_state_sql("kept"),
+    "))"
+  )
+}
+
+# A Reader keeps their own Captures after archiving a Feed (ADR 0007).
 library_visible_sql <- function(reader = "$1") {
   paste0(
     "(",
     library_followed_sql(),
+    " OR ",
+    library_kept_sql(reader),
     " OR EXISTS (SELECT 1 FROM documents own WHERE own.entry_id = e.entry_id",
     " AND own.reader_id = ",
     reader,
@@ -62,12 +82,14 @@ library_recent_sql <- function(date) {
   )
 }
 
-# The Reading Copy: a followed Feed offers the Reader's selection or the shared
-# default, and any other Entry offers only the Reader's own Captures.
+# The Reading Copy: a followed Feed or a kept story offers the Reader's selection
+# or the shared default, and any other Entry offers only their own Captures.
 library_document_sql <- function(reader = "$1") {
   paste(
     "CASE WHEN",
     library_followed_sql(),
+    "OR",
+    library_kept_sql(reader),
     "THEN COALESCE(selected.document_id, public.document_id) ELSE (",
     "SELECT own.document_id FROM documents own WHERE own.reader_id =",
     reader,
@@ -249,7 +271,8 @@ memory_library_entries <- function(
     memory_followed_feed_ids(store, reader_id) |
     (entries$feed_id %in%
       subscriptions$feed_id &
-      entries$entry_id %in% owned_entry_ids)
+      entries$entry_id %in%
+        c(owned_entry_ids, memory_kept_entry_ids(store, reader_id)))
 
   if (!is.null(feed_id) && nzchar(feed_id)) {
     keep <- keep & entries$feed_id == feed_id
@@ -279,6 +302,14 @@ memory_library_entries <- function(
         as.POSIXct(as_of, tz = "UTC")
   }
   entries[keep %in% TRUE, , drop = FALSE]
+}
+
+memory_kept_entry_ids <- function(store, reader_id) {
+  state <- store$memory$state
+  state$entry_id[
+    state$reader_id == reader_id &
+      (!is.na(state$last_opened_at) | state$starred | state$saved)
+  ]
 }
 
 memory_read_entry_ids <- function(store, reader_id) {

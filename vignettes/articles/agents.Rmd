@@ -217,7 +217,7 @@ its writer and says that they had nothing to do with it. Links in an issue open
 the story in Rill, and **Newsletter** in the toolbar goes back to where you were.
 If a story has changed since, you get the copy the issue was written from, and
 **Read the current copy** shows the new one. An issue keeps its stories even if
-you leave their feeds. Earlier issues are listed at the end.
+you archive their feeds. Earlier issues are listed at the end.
 
 Choose **Newsletter** in the Library to read about it and turn it on. The page
 names the provider and its endpoint, and says what Rill sends. It needs a link to

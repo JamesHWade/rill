@@ -25,8 +25,13 @@ store_list_feeds <- function(
         ") AS unread FROM entries e",
         library_state_sql(),
         "WHERE e.entry_id IN",
-        "(SELECT entry_id FROM documents WHERE reader_id = $1)",
-        "GROUP BY e.feed_id)",
+        "(SELECT entry_id FROM documents WHERE reader_id = $1",
+        "UNION SELECT kept.entry_id FROM entry_state kept",
+        "JOIN subscriptions gone ON gone.feed_id = kept.feed_id",
+        "AND gone.reader_id = $1 AND gone.status = 'inactive'",
+        "WHERE kept.reader_id = $1 AND",
+        kept_state_sql("kept"),
+        ") GROUP BY e.feed_id)",
         "SELECT f.feed_id, f.feed_url, f.site_url, f.title, sub.folder,",
         "f.source_kind, f.etag, f.last_modified, f.poll_status,",
         "f.last_polled_at, f.created_at, sub.display_title, sub.status,",
@@ -206,6 +211,7 @@ store_subscribe_feed <- function(
       subscribed_at = now,
       updated_at = now,
       deactivated_at = NA_character_,
+      kept_at = NA_character_,
       stringsAsFactors = FALSE
     )
   )

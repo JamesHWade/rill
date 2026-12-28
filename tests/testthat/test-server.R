@@ -2337,7 +2337,7 @@ testthat::test_that("organizing a selected feed updates its Subscription", {
       "feed_moved"
     )
 
-    session$setInputs(unsubscribe_feed = 1L)
+    session$setInputs(archive_feed = 1L)
     session$flushReact()
     testthat::expect_disjoint(
       store_list_feeds(store, config$actor_id)$feed_id,
@@ -2398,7 +2398,7 @@ testthat::test_that("feed management keeps browsing separate and restores subscr
       select_entry = NULL,
       managed_feed = "",
       restore_feed = 0L,
-      unsubscribe_feed = 0L,
+      archive_feed = 0L,
       refresh_selected_feed = 0L,
       rename_feed = 0L
     )
@@ -2424,7 +2424,7 @@ testthat::test_that("feed management keeps browsing separate and restores subscr
     testthat::expect_identical(current_job()$process$get_pid(), worker_pid)
     testthat::expect_identical(selected_id(), entry_id)
 
-    session$setInputs(unsubscribe_feed = 1L)
+    session$setInputs(archive_feed = 1L)
     testthat::expect_identical(selected_id(), entry_id)
     testthat::expect_disjoint(
       store_list_feeds(store, config$actor_id)$feed_id,
@@ -3542,9 +3542,30 @@ testthat::test_that("folder selection scopes queues and resets when selecting a 
 })
 
 
+testthat::test_that("the unread total counts stories kept from archived Feeds", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  reader_id <- config$actor_id
+  entry <- store_list_entries(store, reader_id)[1L, ]
+  store_set_entry_flag(store, reader_id, entry$entry_id, "starred", TRUE)
+  for (feed_id in store_list_feeds(store, reader_id)$feed_id) {
+    store_unsubscribe_feed(store, reader_id, feed_id)
+  }
+
+  later::with_temp_loop(shiny::testServer(rill_server(config, store), {
+    testthat::expect_equal(nrow(feeds()), 0L)
+    nav <- xml2::read_html(output$feed_nav$html)
+    testthat::expect_identical(
+      xml2::xml_text(xml2::xml_find_all(nav, ".//button/small")),
+      "1"
+    )
+  }))
+})
+
 testthat::test_that("feed management preserves empty Groups after their last feed leaves", {
   withr::local_envvar(DATABASE_URL = "")
-  for (action in c("move", "unsubscribe")) {
+  for (action in c("move", "archive")) {
     config <- rill_config()
     store <- rill_store(config)
     managed_id <- store_list_feeds(store, config$actor_id)$feed_id[[1]]
@@ -3553,7 +3574,7 @@ testthat::test_that("feed management preserves empty Groups after their last fee
       session$setInputs(
         select_group = NULL,
         move_feed = NULL,
-        unsubscribe_feed = NULL
+        archive_feed = NULL
       )
       id <- store_list_groups(store, config$actor_id)$group_id[
         store_list_groups(store, config$actor_id)$name == "Temporary"
@@ -3564,7 +3585,7 @@ testthat::test_that("feed management preserves empty Groups after their last fee
       if (action == "move") {
         session$setInputs(move_feed = 1L)
       } else {
-        session$setInputs(unsubscribe_feed = 1L)
+        session$setInputs(archive_feed = 1L)
       }
       testthat::expect_null(selected_folder())
       testthat::expect_identical(selected_feed_title(), "Temporary")

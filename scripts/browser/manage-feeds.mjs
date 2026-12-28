@@ -37,7 +37,7 @@ async function manage(width, doubled) {
   assert.ok(labels.slice(0, 2).every(label => label.startsWith('Needs attention')));
   assert.match(labels[0], /116 · Ungrouped/);
   assert.match(labels[1], /Zinnia field notes · About Rill, Community/);
-  assert.match(labels.at(-1), /Unsubscribed .*114/);
+  assert.match(labels.at(-1), /Archived .*114/);
   assert.ok(await options.first().evaluate(el => {
     const body = el.closest('.modal-body');
     const bounds = body.getBoundingClientRect();
@@ -61,7 +61,7 @@ async function manage(width, doubled) {
   assert.equal(await picker.inputValue(), 'needs attention');
   await options.first().waitFor();
   assert.equal(await options.count(), 2);
-  await picker.fill('unsubscribed');
+  await picker.fill('archived');
   await options.first().waitFor();
   assert.equal(await options.count(), 1);
   await page.keyboard.press('Enter');

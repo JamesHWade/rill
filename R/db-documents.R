@@ -95,10 +95,21 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
     ))
 }
 
-memory_follows_entry <- function(store, reader_id, entry_id) {
+document_kept_sql <- function() {
+  paste(
+    "EXISTS (SELECT 1 FROM entry_state kept WHERE kept.reader_id = $1",
+    "AND kept.entry_id = d.entry_id AND",
+    kept_state_sql("kept"),
+    ")"
+  )
+}
+
+# Whether the shared copies of an Entry are open to this Reader.
+memory_shares_entry <- function(store, reader_id, entry_id) {
   entries <- store$memory$entries
   entries$feed_id[match(entry_id, entries$entry_id)] %in%
-    memory_followed_feed_ids(store, reader_id)
+    memory_followed_feed_ids(store, reader_id) ||
+    entry_id %in% memory_kept_entry_ids(store, reader_id)
 }
 
 store_get_document_by_id <- function(store, reader_id, document_id) {
@@ -114,6 +125,8 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
           "WHERE e.entry_id = d.entry_id AND s.reader_id = $1",
           "AND s.status = 'active')"
         ),
+        "OR",
+        document_kept_sql(),
         "OR EXISTS (SELECT 1 FROM agent_runs ar WHERE ar.reader_id = $1",
         "AND (ar.pinned_inputs ->> 'document_id' = d.document_id",
         paste(
@@ -149,7 +162,7 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
     return(NULL)
   }
   if (
-    memory_follows_entry(store, reader_id, document$entry_id) ||
+    memory_shares_entry(store, reader_id, document$entry_id) ||
       memory_document_is_pinned(store, reader_id, document_id)
   ) {
     return(document)
@@ -212,13 +225,12 @@ store_list_documents <- function(
   if (!is.null(entry_ids)) {
     visible <- visible[visible$entry_id %in% entry_ids, , drop = FALSE]
   }
-  followed <- memory_followed_feed_ids(store, reader_id)
   selections <- store$memory$document_selections
   selections <- selections[selections$reader_id == reader_id, , drop = FALSE]
   documents <- Map(
-    function(entry_id, feed_id) {
+    function(entry_id) {
       selected <- selections$document_id[selections$entry_id == entry_id]
-      ids <- if (feed_id %in% followed) {
+      ids <- if (memory_shares_entry(store, reader_id, entry_id)) {
         c(selected, unname(store$memory$document_heads[entry_id]))
       } else {
         own <- Filter(
@@ -242,8 +254,7 @@ store_list_documents <- function(
       }
       document
     },
-    visible$entry_id,
-    visible$feed_id
+    visible$entry_id
   )
   Filter(Negate(is.null), documents)
 }
@@ -315,11 +326,13 @@ store_select_document <- function(
         "SELECT $1, e.feed_id, d.entry_id, d.document_id, d.ownership_key, $3",
         "FROM documents d JOIN entries e ON e.entry_id = d.entry_id",
         "WHERE d.document_id = $2 AND (d.reader_id = $1 OR (",
-        "d.reader_id IS NULL AND EXISTS (SELECT 1 FROM subscriptions s",
+        "d.reader_id IS NULL AND (EXISTS (SELECT 1 FROM subscriptions s",
         paste(
           "WHERE s.reader_id = $1 AND s.feed_id = e.feed_id",
-          "AND s.status = 'active')))"
+          "AND s.status = 'active') OR"
         ),
+        document_kept_sql(),
+        ")))",
         "ON CONFLICT (reader_id, entry_id) DO UPDATE SET",
         "feed_id = EXCLUDED.feed_id, document_id = EXCLUDED.document_id,",
         paste(
@@ -347,7 +360,7 @@ store_select_document <- function(
     )
   }
   public_access <- is.na(document$reader_id) &&
-    memory_follows_entry(store, reader_id, document$entry_id)
+    memory_shares_entry(store, reader_id, document$entry_id)
   if (!identical(document$reader_id, reader_id) && !public_access) {
     cli::cli_abort(
       "That Document is not available to this Reader.",

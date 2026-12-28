@@ -146,6 +146,50 @@ assignInNamespace(
   "rill"
 )
 shiny::addResourcePath("rill-assets", rill_package_file("app", "www"))
+# A Reader who has followed five Feeds for a year and opens one of them.
+curation_store <- function(store, reader) {
+  ago <- \(days) format(Sys.time() - days * 86400, tz = "UTC", usetz = TRUE)
+  titles <- c(
+    "Tidewater Notebook",
+    "Every Gadget Daily",
+    "The Slow Kitchen",
+    "Harbor Lights",
+    "Old Maps Weekly"
+  )
+  feeds <- store$memory$feeds[rep(1L, 5L), ]
+  feeds$feed_id <- paste0("curation-feed-", 1:5)
+  feeds$title <- titles
+  feeds$feed_url <- paste0("https://example.com/feed/", 1:5)
+  feeds$site_url <- paste0("https://example.com/site/", 1:5)
+  feeds$poll_status <- c("ok", "ok", "ok", "ok", "gone")
+  store$memory$feeds <- feeds
+  subscriptions <- store$memory$subscriptions[rep(1L, 5L), ]
+  subscriptions$feed_id <- feeds$feed_id
+  subscriptions$subscribed_at <- ago(400)
+  store$memory$subscriptions <- subscriptions
+  counts <- c(12L, 31L, 6L, 1L, 1L)
+  entries <- store$memory$entries[rep(1L, sum(counts)), ]
+  entries$entry_id <- paste0("curation-entry-", seq_len(sum(counts)))
+  entries$external_id <- entries$entry_id
+  entries$feed_id <- rep(feeds$feed_id, counts)
+  entries$title <- paste(rep(titles, counts), "issue", sequence(counts))
+  entries$url <- paste0("https://example.com/story/", seq_len(sum(counts)))
+  days <- sequence(counts) +
+    ifelse(entries$feed_id == feeds$feed_id[[4L]], 480, 0)
+  entries$published_at <- entries$inserted_at <- vapply(days, ago, "")
+  store$memory$entries <- entries
+  store$memory$documents <- list()
+  store$memory$document_heads <- character()
+  for (index in seq_len(12L)) {
+    store_mark_opened(store, reader, entries$entry_id[[index]])
+  }
+  last <- entries$entry_id[[45L]]
+  store_mark_opened(store, reader, last)
+  state <- store$memory$state
+  store$memory$state$last_opened_at[state$entry_id == last] <- ago(150)
+  store
+}
+
 stress_store <- function(store) {
   feeds <- store$memory$feeds[rep(1L, 116L), ]
   feeds$feed_id <- paste0("audit-feed-", seq_len(116L))
@@ -397,6 +441,9 @@ app <- shiny::shinyApp(
           producer = "browser-fixture"
         )
       )
+    }
+    if (identical(query$curation, "fixture")) {
+      curation_store(store, config$actor_id)
     }
     if (identical(query$timeline, "fixture")) {
       store$memory$entries$preview_image_url[[

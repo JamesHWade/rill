@@ -13,7 +13,7 @@ testthat::test_that("Manage feeds lists problems first and preserves Subscriptio
       "Needs attention \u00b7 Cooking \u00b7 Food, Home" = "failed",
       "Needs attention \u00b7 Zoology \u00b7 Nature" = "gone",
       "Books \u00b7 Ungrouped" = "healthy",
-      "Unsubscribed \u00b7 Art \u00b7 Archive" = "inactive"
+      "Archived \u00b7 Art \u00b7 Archive" = "inactive"
     )
   )
   testthat::expect_identical(

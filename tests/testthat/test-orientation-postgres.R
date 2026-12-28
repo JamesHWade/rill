@@ -305,6 +305,7 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
       "022_data_destinations",
       "023_conversation_exchanges",
       "024_run_retention",
+      "025_kept_feeds",
       "027_newsletter"
     )
   )
