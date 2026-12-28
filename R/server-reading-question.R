@@ -14,19 +14,20 @@ reading_question_ui <- function(current, matches, orientation, newsletter) {
       paste("Send to", destination$name, "when choosing", name)
     )
   }
+  editor <- if (is.null(current)) tag$div else tag$details
   tag$details(
     class = "reading-question",
     open = if (!is.null(current)) NA,
     tag$summary(
-      if (is.null(current)) "Follow a question" else "Your reading question"
+      if (is.null(current)) "Follow a question" else "Reading question"
     ),
     if (!is.null(current)) {
       tag$div(
         tag$h2(current$question),
         if (length(matches)) {
-          tag$p("Related words in your Library")
+          tag$p("Matches in your Library")
         } else {
-          tag$p("No matches yet. Come back after new stories arrive.")
+          tag$p("No matches in your Library yet.")
         },
         lapply(matches, function(hit) {
           tag$button(
@@ -40,30 +41,28 @@ reading_question_ui <- function(current, matches, orientation, newsletter) {
         })
       )
     },
-    tag$details(
+    editor(
       class = "question-editor",
-      open = if (is.null(current)) NA,
-      tag$summary(
-        if (is.null(current)) "Choose a question" else "Edit or stop following"
-      ),
+      if (!is.null(current)) tag$summary("Edit or stop following"),
       tag$form(
         "data-version" = current$question_id %||% "",
-        tag$label(
-          "One question to keep in mind",
-          tag$textarea(
-            name = "question",
-            maxlength = 400L,
-            rows = 3L,
-            placeholder = "What evidence would change my mind?",
-            current$question %||% ""
+        tag$textarea(
+          "aria-label" = "Question",
+          name = "question",
+          maxlength = 400L,
+          rows = 3L,
+          current$question %||% ""
+        ),
+        if (is.null(current)) {
+          tag$p(
+            "Rill searches your Library for matching stories."
           )
-        ),
-        tag$p(
-          "Rill searches your Library. Replacing a question removes the old one."
-        ),
+        } else {
+          tag$p("A new question replaces this one.")
+        },
         if (isTRUE(orientation$enabled) || identical(newsletter$status, "on")) {
           tag$p(
-            "Only the options you check send this question to a model. Editing the question resets sharing."
+            "Sharing is optional. Editing the question turns it off."
           )
         },
         share(
@@ -81,7 +80,7 @@ reading_question_ui <- function(current, matches, orientation, newsletter) {
         tag$button(
           type = "submit",
           class = "question-save",
-          "Follow this question"
+          if (is.null(current)) "Follow" else "Save changes"
         ),
         if (!is.null(current)) {
           tag$button(type = "submit", value = "clear", "Stop following")
@@ -134,7 +133,7 @@ reading_question_server <- function(
             }
             if (!enabled || !identical(value, destination$id)) {
               cli::cli_abort(
-                "The provider changed. Reopen Highlights to review it.",
+                "The provider changed. Reopen Highlights to choose where to share.",
                 class = "rill_question_invalid"
               )
             }
@@ -186,7 +185,7 @@ reading_question_server <- function(
       if (isTRUE(request$clear)) {
         "Question removed."
       } else {
-        "Following your question."
+        "Question saved."
       }
     )
   })

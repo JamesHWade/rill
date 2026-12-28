@@ -3308,13 +3308,13 @@
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
     },
     "inst/app/www/obsidian.js": {
-      "checksum": "f74f88acc4a766626d049a7daf3a3b76"
+      "checksum": "c849187ec03ecce62bbe07d355e56750"
     },
     "R/reading-questions.R": {
       "checksum": "3a08c626fb5fffd95afe18edae8ba611"
     },
     "R/server-reading-question.R": {
-      "checksum": "02655d20ba382ee47d1c8d5564254521"
+      "checksum": "588e4851b13dd4bd03470836e37b8ddd"
     },
     "inst/sql/030_reading_questions.sql": {
       "checksum": "e60e36cc6e223193dcab42b90b325430"

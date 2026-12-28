@@ -368,6 +368,10 @@ async function question(width) {
   await text.waitFor();
   assert.equal(page.url().includes('#question'), false);
   assert.equal(await panel.locator('input[type=checkbox]').count(),0,'demo stays local');
+  assert.equal(await text.getAttribute('placeholder'), 'Paste your question');
+  assert.equal(await panel.locator('summary').count(), 1);
+  await page.shot('paste-question');
+  await audit(page);
   const words='Who owns the ferry ledger?';
   await text.fill(words);
   await panel.locator('.question-save').click();

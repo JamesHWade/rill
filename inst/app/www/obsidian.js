@@ -15,7 +15,9 @@
         return;
       }
       field.closest(".reading-question").open = true;
-      field.closest(".question-editor").open = true;
+      const editor = field.closest("details.question-editor");
+      if (editor) editor.open = true;
+      if (!field.value) field.placeholder = "Paste your question";
       field.select();
       field.focus();
       field.scrollIntoView({block:"center"});

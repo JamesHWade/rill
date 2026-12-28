@@ -340,7 +340,7 @@ async function copyQuestion(base, value) {
   } catch {
     throw Error("Clipboard unavailable. Copy the question and paste it in Highlights.");
   }
-  new Notice("Paste your question in Rill and choose who can use it.");
+  new Notice("Question copied.");
   window.open(base + "#question", "_blank", "noopener,noreferrer");
 }
 
@@ -354,22 +354,19 @@ class AskAboutIdea extends Modal {
     const el = this.contentEl;
     el.addClass("rill-compose");
     this.setTitle("Follow a question");
-    el.createEl("h3", { text: "What would change your mind?" });
     el.createEl("blockquote", { text: this.thought });
     const field = el.createEl("textarea", {
       attr: {
         maxlength: 400,
         rows: 3,
         "aria-label": "Question to follow",
-        placeholder: "What evidence would make you revise this idea?",
       },
     });
     if (this.thought.endsWith("?") && this.thought.length <= 400) field.value = this.thought;
-    el.createEl("p", { text: "Paste the question into Highlights to review it before saving." });
     const actions = el.createDiv({ cls: "rill-controls" });
     const open = control(
       actions,
-      "Copy question and open Rill",
+      "Copy and open Rill",
       async () => {
         await copyQuestion(this.plugin.base, field.value);
         this.close();

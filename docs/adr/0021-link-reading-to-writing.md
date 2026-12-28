@@ -35,14 +35,13 @@ ask the Reader to resolve duplicate blocks.
 An optional return link sends only the Passage Link with `&written=1`.
 The browser remembers a pencil for that Reader and Document. Clearing site
 data can remove the pencil. The Markdown survives. A new browser can recover
-a paragraph by choosing **Develop in Obsidian** again. There is no vault
+a paragraph by choosing **Write in Obsidian** again. There is no vault
 service to expose, synchronize or monitor.
 
 ## From writing to a reading question
 
 The Reader can follow one Reading Question at a time. The plugin puts a
-selection on the clipboard and opens `#question`. The Reader pastes and
-reviews the wording before Rill saves it. A link or a clipboard change alone
+selection on the clipboard and opens `#question`. The Reader pastes the question and chooses **Follow**. A link or a clipboard change alone
 cannot replace the question.
 
 Rill looks for up to five terms in the Reader's Library. It ranks stories by

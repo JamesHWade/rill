@@ -17,13 +17,12 @@ The plugin looks for a clipping with a matching `source` URL or note title. It o
 
 ## Follow a question across stories
 
-Suppose you wrote “The ferry only ran late on market days.” In **From Rill**,
-choose **Follow a question…** under that sentence. Try “When did the ferry
-run late on quiet days?” You can also select a question in any note and run
-**Copy selected question and open Rill**.
+In **From Rill**, choose **Follow a question…** under a paragraph. Enter
+a question and choose **Copy and open Rill**. To use a question you already
+wrote, select it in any note and run **Copy selected question and open Rill**.
 
 The plugin copies the question to the system clipboard and opens
-`#question` in your reader. Paste it, edit it and choose **Follow this question**.
+`#question` in your reader. Paste the question and choose **Follow**.
 The URL contains no question text. If you use a clipboard manager, it may keep
 a copy.
 
