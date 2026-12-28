@@ -1071,6 +1071,7 @@ rill_server <- function(
     })
     shiny::outputOptions(output, "story_notes", suspendWhenHidden = FALSE)
 
+    passage_links_server(input, session, store, actor_id)
     highlights_session <- highlights_server(
       input,
       output,
@@ -1532,6 +1533,22 @@ rill_server <- function(
           selection <- attempt_reader_action(
             \() {
               if (identical(surface, "highlights")) {
+                if (!is.null(request$passage_id)) {
+                  link <- passage_link_read(store, actor_id, request$passage_id)
+                  entry <- store_get_entry(store, actor_id, link$entry_id)
+                  current <- if (!is.null(entry)) {
+                    reading_document(store, actor_id, entry)
+                  }
+                  return(list(
+                    entry_id = link$entry_id,
+                    pinned = if (
+                      !identical(current$document_id, link$document_id)
+                    ) {
+                      link$document_id
+                    },
+                    outside_library = is.null(entry)
+                  ))
+                }
                 return(highlights_session$select(request$highlight_id))
               }
               newsletter_selection(

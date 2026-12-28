@@ -3,8 +3,22 @@
 (function () {
   const prefix = "#story=";
   let shown = null;
+  let cited = null;
+
+  function passageId() {
+    return /^#passage=([a-f0-9]{64})$/.exec(location.hash)?.[1] || null;
+  }
+
+  document.addEventListener("rill:passage", ({detail}) => {
+    if (!passageId() || detail?.passage_id !== passageId()) return;
+    cited = detail;
+    opening = shown === detail.entry_id ? null : detail.entry_id;
+    window.rillSelectEntry(detail.entry_id, null, "highlights", {
+      passage_id: detail.passage_id, document_id: detail.document_id
+    });
+  });
   // A story the address names that isn't on screen yet.
-  let opening = addressedStory();
+  let opening = addressedStory() || passageId();
   let leaving = false;
 
   function addressedStory() {
@@ -18,7 +32,9 @@
 
   function syncAddress() {
     const addressed = addressedStory();
-    if (leaving || opening || shown === addressed) return;
+    if (leaving || opening) return;
+    if (passageId() && cited?.entry_id === shown) return;
+    if (!passageId() && shown === addressed) return;
     if (!shown) {
       if (window.history.state?.rillStory) {
         leaving = true;
@@ -30,7 +46,7 @@
       return;
     }
     const address = prefix + encodeURIComponent(shown);
-    if (addressed) {
+    if (addressed || passageId()) {
       // The next story takes this one's place, so Back still leads to the queue.
       window.history.replaceState(window.history.state, "", address);
     } else {
@@ -39,6 +55,14 @@
   }
 
   function openAddressedStory() {
+    cited = null;
+    if (passageId()) {
+      opening = passageId();
+      window.Shiny.setInputValue("passage_link", {
+        action: "open", passage_id: opening
+      }, {priority: "event"});
+      return;
+    }
     const id = addressedStory();
     opening = id;
     if (!id) return;
@@ -51,11 +75,16 @@
   }
 
   document.addEventListener("rill:ready", openAddressedStory);
+  document.addEventListener("rill:passage-missing", () => {
+    opening = null;
+    cited = null;
+    syncAddress();
+  });
 
   document.addEventListener("rill:story", function (event) {
     shown = event.detail.id;
     document.title = event.detail.title ? `${event.detail.title} \u00b7 Rill` : "Rill";
-    if (shown) opening = null;
+    if (shown && (!passageId() || cited || opening !== passageId())) opening = null;
     syncAddress();
   });
 
@@ -65,6 +94,8 @@
       syncAddress();
       return;
     }
+    if (passageId()) return openAddressedStory();
+    cited = opening = null;
     const id = addressedStory();
     if (id === shown) return;
     if (id) {

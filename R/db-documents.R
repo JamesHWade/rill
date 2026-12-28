@@ -47,7 +47,9 @@ newsletter_pin_sql <- function() {
 highlight_pin_sql <- function() {
   paste(
     "OR EXISTS (SELECT 1 FROM highlights h WHERE h.reader_id = $1",
-    "AND h.document_id = d.document_id)"
+    "AND h.document_id = d.document_id)",
+    "OR EXISTS (SELECT 1 FROM passage_links p WHERE p.reader_id = $1",
+    "AND p.document_id = d.document_id)"
   )
 }
 
@@ -99,6 +101,11 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
     orientation_pin ||
     newsletter_pin ||
     highlight_pin ||
+    any(vapply(
+      store$memory$passage_links[[reader_id]],
+      \(p) identical(p$document_id, document_id),
+      logical(1)
+    )) ||
     any(vapply(
       store$memory$exchanges,
       function(x) {

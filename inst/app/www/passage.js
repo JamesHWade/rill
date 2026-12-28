@@ -63,8 +63,8 @@
     else window.requestAnimationFrame(() => whenUncovered(then, deadline));
   }
 
-  function showPassage(quote) {
-    const range = findPassage(quote);
+  function showPassage(quote, occurrence = null) {
+    const range = findPassage(quote, occurrence);
     if (!range) return;
     markPassage(range);
     scrollToRange(range);

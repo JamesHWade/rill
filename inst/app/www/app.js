@@ -1402,7 +1402,8 @@
         "basis_hash",
         "rationale_hash",
         "orientation_id",
-        "highlight_id"
+        "highlight_id",
+        "passage_id"
       ].forEach(function (key) {
         if (Object.prototype.hasOwnProperty.call(provenance, key)) {
           payload[key] = provenance[key];

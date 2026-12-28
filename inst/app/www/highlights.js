@@ -606,7 +606,8 @@
   window.rillChooseHighlight = function (action) {
     const { id, quote } = chosen;
     closeMenu();
-    if (action === "note") edit(id);
+    if (action === "link") window.rillLinkPassage(id);
+    else if (action === "note") edit(id);
     else if (action === "remove") remove(id);
     else {
       navigator.clipboard.writeText(quote).then(
