@@ -141,6 +141,15 @@ testthat::test_that("words from the Reader's notes block an issue", {
     problems("The *goat* had better records, than we do", note),
     "private notes: \u201cthe goat had better records than\u201d",
   )
+  for (hidden in c(
+    "The goat had better records than we do.",
+    "The goat&nbsp;had better&#32;records than we do.",
+    "The go*at* had bet**ter** rec[ords](S1) than we do.",
+    "The goat had bet&shy;ter rec\u200bords than we do.",
+    "The goat had\nbetter\n\n- records\n- than we do."
+  )) {
+    testthat::expect_match(problems(hidden, note), "goat had better records")
+  }
   testthat::expect_match(
     problems("Just like my office!", "just like my office"),
     "notes"

@@ -105,14 +105,16 @@ newsletter_highlights_prompt <- function(highlights, step) {
 }
 
 # Any six words in a row that come from one of the Reader's notes and not from a
-# story. All of a shorter note counts too, down to four words.
+# story. All of a shorter note counts too, down to four words. `text` is read as
+# the page shows it, so markup and entities can't break up a run. Neither can
+# characters that nobody sees.
 newsletter_note_problems <- function(text, stories, notes) {
   words <- function(text) {
-    found <- gregexpr("[\\p{L}\\p{N}]+", tolower(enc2utf8(text)), perl = TRUE)
-    regmatches(tolower(enc2utf8(text)), found)[[1L]]
+    text <- gsub("\\p{Cf}", "", tolower(enc2utf8(text)), perl = TRUE)
+    regmatches(text, gregexpr("[\\p{L}\\p{N}]+", text, perl = TRUE))[[1L]]
   }
   joined <- \(words) paste0(" ", paste(words, collapse = " "), " ")
-  issue <- joined(words(newsletter_prose(text)))
+  issue <- joined(words(paste(newsletter_paragraphs(text), collapse = " ")))
   known <- joined(words(paste(
     vapply(stories, \(story) paste(story$title, story$text), ""),
     collapse = " "
