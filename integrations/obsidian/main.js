@@ -197,7 +197,10 @@ class Develop extends Modal {
     const options = [...this.matches, this.inbox()];
     if (!this.target.inbox && !options.some((o) => o.file === this.target.file))
       options.push(this.target);
-    const select = choices.createEl("select", { attr: { "aria-label": "Destination note" } });
+    const select = choices.createEl("select", {
+      cls: "dropdown",
+      attr: { "aria-label": "Destination note" },
+    });
     options.forEach((o, i) => {
       const opt = select.createEl("option", { text: o.file?.path || "Create Writing Inbox.md" });
       opt.value = String(i);
@@ -222,6 +225,8 @@ class Develop extends Modal {
       },
     });
     const hint = el.createEl("div", { cls: "rill-help", attr: { "aria-live": "polite" } });
+    hint.id = "rill-hint-" + this.request.id;
+    box.setAttribute("aria-describedby", hint.id);
     const actions = el.createDiv({ cls: "rill-controls" });
     const preview = control(actions, "Preview addition", () => this.preview(), true);
     box.value = this.thought;
@@ -231,9 +236,12 @@ class Develop extends Modal {
       try {
         paragraph(box.value, this.request);
       } catch (err) {
-        problem = err.message;
+        problem = /[\r\n]/.test(box.value.trim())
+          ? "Remove the line break to keep this thought in one paragraph."
+          : err.message;
       }
       preview.disabled = !!problem;
+      box.setAttribute("aria-invalid", String(Boolean(problem && box.value.trim())));
       hint.setText(
         problem && box.value.trim()
           ? problem
@@ -249,7 +257,10 @@ class Develop extends Modal {
       }
     };
     control(actions, "Cancel", () => this.close());
-    box.focus();
+    // Obsidian puts focus on the first control after onOpen returns.
+    box.ownerDocument.defaultView.requestAnimationFrame(() => {
+      if (box.isConnected) box.focus();
+    });
   }
   async preview() {
     const value = paragraph(this.thought, this.request);
@@ -346,7 +357,7 @@ class RillView extends ItemView {
       const card = el.createDiv({ cls: "rill-source" });
       card.createEl("p", { text: item.thought });
       card.createEl("a", {
-        text: "Read the original passage ↗",
+        text: "Read the original passage",
         href: item.link,
         cls: "external-link",
       });

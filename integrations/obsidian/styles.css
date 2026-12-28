@@ -40,7 +40,10 @@
 .rill-sidebar .rill-source p {
   margin: 0.25rem 0;
 }
-.rill-sidebar a {
+.rill-sidebar .rill-source a.external-link {
+  color: var(--text-normal);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   font-size: var(--font-ui-small);
 }
 .rill-citation {
@@ -92,7 +95,13 @@
   background: var(--text-normal);
   color: var(--background-primary);
 }
-.rill-compose button.mod-cta:hover {
+.rill-compose button.mod-cta:disabled {
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  opacity: 1;
+}
+.rill-compose button.mod-cta:not(:disabled):hover {
   background: color-mix(in srgb, var(--text-normal) 87%, var(--background-primary));
 }
 .rill-compose .rill-addition {
