@@ -562,6 +562,18 @@
     return isPage(surface) ? surface : "story_list";
   }
 
+  // Moves focus a frame later, when the pane it goes to is on screen. A Reader
+  // who has gone to a text field by then stays in it. Otherwise the rest of what
+  // they type would be taken as shortcuts.
+  function placeFocus(place, movedOn = null) {
+    const before = document.activeElement;
+    window.requestAnimationFrame(function () {
+      const now = document.activeElement;
+      if (now !== before && isEditableTarget(now) && !focusWasLost()) movedOn?.();
+      else place();
+    });
+  }
+
   function focusStory(entryId, { reveal = false, keepPlace = false } = {}) {
     function applyFocus(onlyIfLost = false) {
       if (onlyIfLost && !focusWasLost()) return;
@@ -593,9 +605,7 @@
       card.focus({ preventScroll: !reveal });
     }
 
-    window.requestAnimationFrame(function () {
-      applyFocus();
-    });
+    placeFocus(() => applyFocus());
     [150, 500].forEach(function (delay) {
       window.setTimeout(function () {
         applyFocus(true);
@@ -620,9 +630,7 @@
       target.focus({ preventScroll: true });
     }
 
-    window.requestAnimationFrame(function () {
-      applyFocus();
-    });
+    placeFocus(() => applyFocus());
     window.setTimeout(function () {
       applyFocus(true);
     }, 150);
@@ -642,7 +650,7 @@
   }
 
   function focusReader({ onlyIfLost = false } = {}) {
-    window.requestAnimationFrame(function () {
+    placeFocus(function () {
       // A closing dialog returns focus to its button, which may be next.
       if (onlyIfLost && (modalReturnsFocus || !focusWasLost())) return;
       if (window.rillOpensAtPassage?.()) {
@@ -658,6 +666,8 @@
 
       if (target === heading) target.setAttribute("tabindex", "-1");
       target.focus({ preventScroll: true });
+      pendingReaderFocus = false;
+    }, function () {
       pendingReaderFocus = false;
     });
   }
@@ -847,7 +857,7 @@
   }
 
   function focusLibrary() {
-    window.requestAnimationFrame(function () {
+    placeFocus(function () {
       const heading = document.querySelector(".library-heading");
       if (!heading) return;
       heading.setAttribute("tabindex", "-1");

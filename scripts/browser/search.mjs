@@ -85,6 +85,17 @@ async function search(width) {
   await page.screenshot({path: new URL(`table-${width}.png`, output).pathname});
   if (touch) await page.evaluate(() => window.rillOpenQueue());
 
+  // The queue takes focus a frame after it opens, but not from a Reader who is
+  // already in the search field.
+  if (touch) {
+    assert.equal(await page.evaluate(() => new Promise(done => {
+      window.rillOpenQueue();
+      const field = document.getElementById('story_search');
+      field.focus();
+      requestAnimationFrame(() => requestAnimationFrame(() => done(document.activeElement === field)));
+    })), true);
+  }
+
   // Letters typed in the field stay letters. Escape clears, then closes.
   await page.locator('#story_search').fill('');
   await page.locator('#story_search').pressSequentially('jksf?');
