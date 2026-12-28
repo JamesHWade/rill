@@ -138,6 +138,18 @@ expect_highlight_joining_contract <- function(store) {
   testthat::expect_equal(joined$highlight$created_at, now + 2)
   highlight_undo(store, "reader-1", joined$undo)
   testthat::expect_equal(store_list_highlights(store, "reader-1"), before)
+
+  # One that's put back joins what has been marked there since.
+  removed <- highlight_remove(store, "reader-1", "captain waved")
+  mark_test_passage(store, "minded, and the captain", note = "Three")
+  highlight_undo(store, "reader-1", removed$undo)
+  highlight <- store_list_highlights(store, "reader-1")
+  testthat::expect_length(highlight, 1L)
+  testthat::expect_identical(
+    highlight[[1L]]$passage,
+    "Nobody minded, and the captain waved"
+  )
+  testthat::expect_identical(highlight[[1L]]$note, "One\n\nThree\n\nTwo")
 }
 
 expect_highlight_pin_contract <- function(store) {

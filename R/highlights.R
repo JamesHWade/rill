@@ -165,19 +165,15 @@ highlight_save <- function(
     abort_highlight_not_found()
   }
   highlight_change(store, reader_id, function(store) {
-    document <- store_get_document_by_id(store, reader_id, document_id)
-    if (is.null(document)) {
-      abort_highlight_not_found()
-    }
-    existing <- store_list_highlights(
-      store,
-      reader_id,
-      entry_id = document$entry_id
-    )
     # The browser asks again when it didn't hear back. The Reader may have
     # changed the note by then.
-    saved <- Find(\(one) identical(one$highlight_id, highlight_id), existing)
-    if (!is.null(saved)) {
+    saved <- store_list_highlights(
+      store,
+      reader_id,
+      highlight_id = highlight_id
+    )
+    if (length(saved)) {
+      saved <- saved[[1L]]
       notes <- highlight_notes(saved$note, note, was)
       if (!identical(notes, saved$note)) {
         saved$note <- notes
@@ -186,62 +182,94 @@ highlight_save <- function(
       }
       return(list(highlight = saved, undo = NULL))
     }
-
-    story <- highlight_story(document)
-    matches <- highlight_matches(passage, story)
-    if (!isTRUE(occurrence %in% seq_len(nrow(matches)))) {
-      abort_highlight_not_found()
-    }
-    start <- matches$start[[occurrence]]
-    end <- matches$end[[occurrence]]
-    locations <- lapply(
-      existing,
-      highlight_location,
-      document_id = document$document_id,
-      story = story
+    wanted <- list(
+      highlight_id = highlight_id,
+      document_id = document_id,
+      passage = passage,
+      occurrence = occurrence,
+      note = note,
+      created_at = now,
+      updated_at = now
     )
-    overlaps <- vapply(
-      locations,
-      \(at) !is.null(at) && at$start <= end && at$end >= start,
-      logical(1)
-    )
-    joined <- existing[overlaps]
-    starts <- vapply(locations[overlaps], `[[`, 1L, "start")
-    ends <- vapply(locations[overlaps], `[[`, 1L, "end")
-    joined <- joined[order(starts)]
-    notes <- highlight_notes(unlist(lapply(joined, `[[`, "note")), note, was)
-    if (
-      length(joined) == 1L &&
-        starts <= start &&
-        ends >= end &&
-        identical(notes, joined[[1L]]$note)
-    ) {
-      return(list(highlight = joined[[1L]], undo = NULL))
-    }
-    highlight <- c(
-      list(
-        highlight_id = highlight_id,
-        document_id = document$document_id,
-        entry_id = document$entry_id
-      ),
-      highlight_passage(min(start, starts), max(end, ends), story)
-    )
-    highlight$note <- notes
-    highlight$created_at <- now
-    highlight$updated_at <- now
-    store_change_highlights(
-      store,
-      reader_id,
-      remove = vapply(joined, `[[`, "", "highlight_id"),
-      save = list(highlight)
-    )
-    list(
-      highlight = highlight,
-      undo = if (length(joined)) {
-        list(remove = highlight_id, restore = joined, left = highlight)
-      }
-    )
+    highlight_put(store, reader_id, wanted, was, now)
   })
+}
+
+# Puts a highlight where its copy has the passage. Any others there join it.
+highlight_put <- function(
+  store,
+  reader_id,
+  wanted,
+  was = NULL,
+  now = Sys.time()
+) {
+  document <- store_get_document_by_id(store, reader_id, wanted$document_id)
+  if (is.null(document)) {
+    abort_highlight_not_found()
+  }
+  story <- highlight_story(document)
+  matches <- highlight_matches(wanted$passage, story)
+  if (!isTRUE(wanted$occurrence %in% seq_len(nrow(matches)))) {
+    abort_highlight_not_found()
+  }
+  start <- matches$start[[wanted$occurrence]]
+  end <- matches$end[[wanted$occurrence]]
+  existing <- store_list_highlights(
+    store,
+    reader_id,
+    entry_id = document$entry_id
+  )
+  locations <- lapply(
+    existing,
+    highlight_location,
+    document_id = document$document_id,
+    story = story
+  )
+  overlaps <- vapply(
+    locations,
+    \(at) !is.null(at) && at$start <= end && at$end >= start,
+    logical(1)
+  )
+  joined <- existing[overlaps]
+  starts <- vapply(locations[overlaps], `[[`, 1L, "start")
+  ends <- vapply(locations[overlaps], `[[`, 1L, "end")
+  joined <- joined[order(starts)]
+  notes <- highlight_notes(
+    unlist(lapply(joined, `[[`, "note")),
+    wanted$note,
+    was
+  )
+  if (
+    length(joined) == 1L &&
+      starts <= start &&
+      ends >= end &&
+      identical(notes, joined[[1L]]$note)
+  ) {
+    return(list(highlight = joined[[1L]], undo = NULL))
+  }
+  highlight <- c(
+    list(
+      highlight_id = wanted$highlight_id,
+      document_id = document$document_id,
+      entry_id = document$entry_id
+    ),
+    highlight_passage(min(start, starts), max(end, ends), story)
+  )
+  highlight$note <- notes
+  highlight$created_at <- if (length(joined)) now else wanted$created_at
+  highlight$updated_at <- if (length(joined)) now else wanted$updated_at
+  store_change_highlights(
+    store,
+    reader_id,
+    remove = vapply(joined, `[[`, "", "highlight_id"),
+    save = list(highlight)
+  )
+  list(
+    highlight = highlight,
+    undo = if (length(joined)) {
+      list(remove = wanted$highlight_id, restore = joined, left = highlight)
+    }
+  )
 }
 
 # One note from those on joined highlights and the new one, which goes last. If a
@@ -324,6 +352,10 @@ highlight_undo <- function(store, reader_id, undo) {
         "That highlight has changed since.",
         class = "rill_highlight_changed"
       )
+    }
+    # Nothing kept others off a removed highlight's words.
+    if (is.null(undo$left)) {
+      return(highlight_put(store, reader_id, undo$restore[[1L]]))
     }
     store_change_highlights(
       store,
