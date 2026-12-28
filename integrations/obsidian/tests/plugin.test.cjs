@@ -107,6 +107,14 @@ test("conflicts stop a save, a retry reuses it and a second click cannot race", 
   files.push({ ...draft, path: "Second.md" });
   await assert.rejects(p.find(id), /duplicate/);
 });
+test("a renamed open note is reachable before its block is indexed again", async () => {
+  const { p, app, draft } = fixture();
+  draft.path = "Moved.md";
+  draft.text = value;
+  app.workspace = { activeEditor: { file: draft, editor: { getValue: () => draft.text } } };
+  assert.equal(await p.find(id), draft);
+  assert.equal(await p.find("b".repeat(64)), undefined);
+});
 test("preview context shows the thought without cutting through a citation", () => {
   assert.equal(api.previewContext(value, 0).after, "A useful contradiction. Source in Rill ↗");
   assert.equal(

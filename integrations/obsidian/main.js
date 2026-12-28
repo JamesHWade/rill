@@ -486,6 +486,11 @@ class RillPassages extends Plugin {
         .getMarkdownFiles()
         .filter((file) => this.app.metadataCache.getFileCache(file)?.blocks?.[block(id)]),
     );
+    // On a rename, the editor can know the new path before the block index.
+    const active = this.app.workspace?.activeEditor;
+    if (active?.file && active.editor?.getValue().includes("^" + block(id))) {
+      files.add(active.file);
+    }
     const recent = this.recent.get(id);
     if (recent && this.app.vault.getFileByPath(recent.path) === recent) files.add(recent);
     let found;
