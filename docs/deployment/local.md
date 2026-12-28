@@ -134,8 +134,8 @@ Each line starts with the record name. The first count shows how many requested
 quotations Rill found. The second shows how many statements passed its checks.
 A sentence with two citations counts once. Uncited statements count separately
 from statements Rill replaced with **Passage unavailable**. The report skips
-uncited interpretations labeled **My reading** and explicit gaps such as
-“The story does not say.”
+uncited interpretations labeled **My reading**, sentences about your own
+highlights and notes, and explicit gaps such as “The story does not say.”
 
 Each rejection names the first check that failed. A marker can point to a
 missing passage, a negation can reverse the meaning, or a quantity or direct
