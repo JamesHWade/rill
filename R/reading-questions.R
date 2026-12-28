@@ -118,8 +118,43 @@ question_guidance <- function(current) {
   )
 }
 
-# Look up a few terms separately. A title matching two should outrank one
-# matching just the last word. Fetch snippets only for the winners.
+# Count one vote per word and story across the full visible Library. Each
+# search already deduplicates matches from a feed and its reading copy.
+ranked_question_entries <- function(store, reader_id, words) {
+  terms <- lapply(words, parse_search_query)
+  if (identical(store$mode, "postgres")) {
+    searches <- vapply(seq_along(terms) + 1L, search_entries_sql, "")
+    return(DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "SELECT e.entry_id, e.title, e.published_at",
+        library_from_sql(),
+        "JOIN (SELECT entry_id, count(*) AS score FROM (",
+        paste(searches, collapse = " UNION ALL "),
+        ") matches GROUP BY entry_id) ranks ON ranks.entry_id = e.entry_id",
+        "WHERE",
+        library_visible_sql(),
+        "ORDER BY ranks.score DESC,",
+        entry_date_sql(),
+        "DESC, e.entry_id LIMIT 3"
+      ),
+      params = c(list(reader_id), lapply(terms, search_tsquery))
+    ))
+  }
+  rows <- memory_library_entries(store, reader_id)
+  scores <- integer(nrow(rows))
+  for (term in terms) {
+    hits <- memory_search_entries(store, reader_id, rows, term)
+    scores <- scores + (rows$entry_id %in% hits$entry_id)
+  }
+  ranked <- order(
+    -scores,
+    -as.numeric(entry_effective_time(rows)),
+    rows$entry_id
+  )
+  rows[utils::head(ranked[scores[ranked] > 0L], 3L), , drop = FALSE]
+}
+
 question_matches <- function(store, reader_id, current) {
   words <- unique(search_words(search_fold(current$question)))
   words <- setdiff(
@@ -161,33 +196,10 @@ question_matches <- function(store, reader_id, current) {
   if (!length(words)) {
     return(list())
   }
-  hits <- lapply(words, \(word) {
-    store_list_entries(
-      store,
-      reader_id,
-      view = "all",
-      limit = 12L,
-      include_content = FALSE,
-      search = word
-    )
-  })
-  rows <- do.call(rbind, hits)
+  rows <- ranked_question_entries(store, reader_id, words)
   if (!nrow(rows)) {
     return(list())
   }
-  counts <- table(rows$entry_id)
-  rows <- rows[!duplicated(rows$entry_id), , drop = FALSE]
-  rows <- utils::head(
-    rows[
-      order(
-        -as.integer(counts[rows$entry_id]),
-        -as.numeric(parse_story_time(rows$published_at))
-      ),
-      ,
-      drop = FALSE
-    ],
-    3L
-  )
   pieces <- store_search_snippets(
     store,
     reader_id,
