@@ -87,7 +87,8 @@ orientation_disclosure <- function(destination) {
     ratings = paste(
       "If you ask for more or less like a pick, or mark a note as not",
       "useful, later updates include that choice with the story's title or",
-      "the note. You can take a choice back."
+      "the note. If you say how an Orientation did, they include your answers,",
+      "the titles of its picks, and what you wrote. You can take any of it back."
     ),
     kept = paste(
       "Rill doesn't send the rest of your Library, your reading history,",

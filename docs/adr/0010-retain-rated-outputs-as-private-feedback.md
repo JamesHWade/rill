@@ -22,8 +22,10 @@ cross-Reader aggregation, external export, automatic learning, or promotion to
 Reader Memory. Review uses explicit examples and available version information;
 missing feedback is unknown, not approval.
 
-There are two exceptions. Ratings of a single pick, or of a note on it, give the
+There are three exceptions. Ratings of a single pick, or of a note on it, give the
 next Orientation a hint ([ADR 0014](0014-let-ratings-of-picks-steer-orientation.md)).
+So does what the Reader says about a whole Orientation, which has two answers
+instead of one rating ([ADR 0022](0022-let-the-reader-say-how-an-orientation-did.md)).
 Ratings of a newsletter issue change when its writer returns, and give the next
 issue a hint ([ADR 0018](0018-let-ratings-of-issues-steer-the-newsletter.md)).
 

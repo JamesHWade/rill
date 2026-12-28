@@ -10,8 +10,9 @@ kept and withdrawn like any other rating. They differ in one way: the next
 Orientation request carries recent ones as a hint.
 
 [ADR 0010](0010-retain-rated-outputs-as-private-feedback.md) rules out automatic
-learning from ratings. That still holds for ratings of an Orientation as a whole
-and of Ask Rill answers, which are for review. A control that says "More like
+learning from ratings. That still holds for ratings of Ask Rill answers, which
+are for review. ([ADR 0022](0022-let-the-reader-say-how-an-orientation-did.md)
+later let what the Reader says about a whole Orientation count too.) A control that says "More like
 this" promises to do something, so it has to.
 
 The hint is small and plain:
@@ -27,7 +28,7 @@ passively counts, and neither does **Not for me**, which only sets a pick aside.
 
 The page says what a rating does, and which provider will see it, where the
 Reader makes it. The confirmation that turns Orientation on says so too. The
-reasons and comments a Reader adds to a rating are never sent.
+reasons and comments a Reader adds to a rating of a pick are never sent.
 
 Each Agent Run records the identifiers of the ratings it was given, so a
 surprising pick can be traced to them.

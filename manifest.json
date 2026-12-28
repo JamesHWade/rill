@@ -2981,7 +2981,7 @@
       "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
     },
     "R/orientation-verdicts.R": {
-      "checksum": "fc86521b2a03db33e7908a753d6dd131"
+      "checksum": "e35a2446435c735d5db6beba13768b7c"
     },
     "R/orientation.R": {
       "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
@@ -3068,7 +3068,7 @@
       "checksum": "397d00667de81680e28db919506151af"
     },
     "R/ui-orientation.R": {
-      "checksum": "234a3217fce77ad7fa4eb54701d77873"
+      "checksum": "fd376994a8ca6516c5787f77673af5a5"
     },
     "R/ui-queue.R": {
       "checksum": "63f4fa1f5bf8b69eefa47171550b53a3"
@@ -3218,7 +3218,7 @@
       "checksum": "0a655abb1a7e1d8ab3e3f3d05451a1e3"
     },
     "R/orientation-ratings.R": {
-      "checksum": "d6fdcd78486f68a84106551f4c79931f"
+      "checksum": "5d2983bb97a12f394ab5cb627ba1f7bd"
     },
     "R/server-newsletter.R": {
       "checksum": "bf6e8a48c0f58c9d308150ecac193009"

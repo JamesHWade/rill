@@ -79,7 +79,8 @@ A Reader's explicit assessment of a particular agent output or execution,
 retaining the rated output and its provenance for review. It remains private
 and is neither Source Evidence nor Reader Memory. A rating of one pick, or of a
 note on it, also gives the next Orientation a hint until it is withdrawn or 60
-days old. A rating of an Issue does the same for the next Issue, and changes how
+days old. So does what a Reader says about a whole Orientation: whether its
+stories were right, whether Rill's notes helped, and their own words. A rating of an Issue does the same for the next Issue, and changes how
 soon its writer returns.
 _Avoid_: Implicit preference, approval
 
