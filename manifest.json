@@ -2828,7 +2828,7 @@
       "checksum": "c14a8612cac22202bc6fb59ab25f41de"
     },
     "R/queue-actions.R": {
-      "checksum": "fc131e21ea4dc3468f3754cd5e887fff"
+      "checksum": "ef80261b24dc5f4724abe6a27e5b0797"
     },
     "inst/app/www/queue.js": {
       "checksum": "9b27e63560a175413a4dde47be38702e"
@@ -2999,7 +2999,7 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "feb70a44a60809b44696450190a0b45d"
+      "checksum": "63e2ec98b8a15edf16a827c867905c2e"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3119,7 +3119,7 @@
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
     },
     "R/db-library.R": {
-      "checksum": "d170581eca184d1245cc7f03e69b2dc1"
+      "checksum": "5db2671bf06d190dc95c7ef727caba67"
     },
     "inst/sql/018_fast_library.sql": {
       "checksum": "88814a82ae0df81fe463e7707e13c9bf"

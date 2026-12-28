@@ -257,7 +257,12 @@ reader_queue_server <- function(
               }
             )
           }
-          refresh(request$entry_id, counts = reading)
+          refresh(
+            request$entry_id,
+            counts = reading ||
+              (changed &&
+                store_flag_moves_unread(store, reader_id, request$entry_id))
+          )
           list(
             id = request$id,
             entry_id = request$entry_id,

@@ -3504,6 +3504,52 @@ testthat::test_that("queue saves are scoped and do not open the story", {
 })
 
 
+testthat::test_that("saving from the list recounts Unread only when that moves a story", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  old <- format(Sys.time() - 60 * 24 * 60 * 60, "%Y-%m-%d %H:%M:%S", tz = "UTC")
+  add_library_story(store, "recent")
+  add_library_story(store, "old", published_at = old, inserted_at = old)
+
+  later::with_temp_loop(shiny::testServer(rill_server(config, store), {
+    unread_after <- function(entry_id, action) {
+      before <- library_state_tick()
+      session$setInputs(
+        queue_action = list(
+          id = paste(entry_id, action),
+          entry_id = entry_id,
+          action = action
+        )
+      )
+      Sys.sleep(0.2)
+      later::run_now()
+      session$flushReact()
+      nav <- xml2::read_html(output$feed_nav$html)
+      total <- xml2::xml_text(xml2::xml_find_first(nav, ".//button/small"))
+      list(
+        recounted = library_state_tick() > before,
+        change = as.integer(total) - unread
+      )
+    }
+    session$setInputs(view = "all", queue_action = NULL)
+    unread <- store_count_unread(store, config$actor_id)
+
+    testthat::expect_identical(
+      unread_after("recent", "save"),
+      list(recounted = FALSE, change = 0L)
+    )
+    testthat::expect_identical(
+      unread_after("old", "save"),
+      list(recounted = TRUE, change = 1L)
+    )
+    testthat::expect_identical(
+      unread_after("old", "unsave"),
+      list(recounted = TRUE, change = 0L)
+    )
+  }))
+})
+
 testthat::test_that("folder selection scopes queues and resets when selecting a feed", {
   local_three_feed_demo()
   withr::local_envvar(DATABASE_URL = "")

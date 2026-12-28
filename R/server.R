@@ -167,8 +167,9 @@ rill_server <- function(
       })
     }
 
-    # Counts and Orientation depend only on what is read, so starring and saving
-    # leave them alone.
+    # Counts and Orientation depend on which stories are unread. Starring and
+    # saving change that only for an old story its Reader never opened, so the
+    # reader's own Star and Save leave them alone.
     bump_entry_refresh <- function(entry_id, counts = TRUE) {
       queue_state_tick(shiny::isolate(queue_state_tick()) + 1L)
       if (identical(entry_id, shiny::isolate(selected_id()))) {

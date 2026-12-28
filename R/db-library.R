@@ -345,11 +345,25 @@ memory_read_entry_ids <- function(store, reader_id) {
   state$entry_id[state$reader_id == reader_id & !is.na(state$read_at)]
 }
 
+entry_is_recent <- function(entries) {
+  as.numeric(entry_effective_time(entries)) >=
+    as.numeric(Sys.time()) - unread_days * 24 * 60 * 60
+}
+
+# Whether starring or saving this story decides if it is in Unread. That takes
+# an old story its Reader never opened, or one that left the Library with its
+# last flag.
+store_flag_moves_unread <- function(store, reader_id, entry_id) {
+  entry <- store_get_entry(store, reader_id, entry_id)
+  is.null(entry) ||
+    (is.na(entry$read_at) &&
+      is.na(entry$last_opened_at) &&
+      !entry_is_recent(entry))
+}
+
 # The same rule as `library_unread_sql()`, for each row of `entries`.
 memory_unread <- function(store, reader_id, entries) {
-  recent <- as.numeric(entry_effective_time(entries)) >=
-    as.numeric(Sys.time()) - unread_days * 24 * 60 * 60
-  waits <- recent |
+  waits <- entry_is_recent(entries) |
     entries$entry_id %in%
       c(
         memory_kept_entry_ids(store, reader_id),

@@ -315,14 +315,28 @@ testthat::test_that("old stories leave Unread but stay in the Library", {
       length(waiting)
     )
     testthat::expect_equal(sum(feeds$unread_count), length(waiting))
+    moves <- \(id) store_flag_moves_unread(store, "reader", id)
+    testthat::expect_identical(
+      Filter(moves, names(ages)),
+      c("old", "starred", "saved")
+    )
     testthat::expect_setequal(
       store_mark_entries_read(store, "reader", reason = "bulk_all"),
       waiting
     )
+    testthat::expect_identical(moves("saved"), FALSE)
 
     old <- store_list_entries(store, "reader", view = "all", entry_ids = "old")
     testthat::expect_identical(old$entry_id, "old")
     testthat::expect_identical(is.na(old$read_at), TRUE)
+
+    # Its last flag also takes a story out of an archived Feed.
+    store_mark_unread(store, "reader", "saved")
+    store_unsubscribe_feed(store, "reader", old$feed_id)
+    testthat::expect_equal(store_count_unread(store, "reader"), 1L)
+    store_set_entry_flag(store, "reader", "saved", "saved", FALSE)
+    testthat::expect_equal(store_count_unread(store, "reader"), 0L)
+    testthat::expect_identical(moves("saved"), TRUE)
   }
 })
 
