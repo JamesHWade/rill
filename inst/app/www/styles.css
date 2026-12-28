@@ -155,8 +155,6 @@ body,
 body {
   /* The brand's second color is an accent, too light for text. */
   --bs-secondary-color: var(--muted);
-  --shiny-pulse-background: var(--green);
-  --shiny-pulse-height: 2px;
 
   color: var(--ink);
   background: var(--paper);

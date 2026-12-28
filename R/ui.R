@@ -12,6 +12,8 @@ rill_ui <- function(config) {
       )
     ),
     fillable_mobile = TRUE,
+    # Session checks make Shiny busy even when the page hasn't changed.
+    shiny::useBusyIndicators(pulse = FALSE),
     shiny::tags$head(
       shiny::tags$meta(
         name = "viewport",
