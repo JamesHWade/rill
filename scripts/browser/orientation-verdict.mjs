@@ -277,7 +277,29 @@ async function newPicks(name, options) {
   await load();
   assert.equal(await panel.locator('.verdict-row').count(), 1);
   assert.equal(await box.inputValue(), words);
+
+  // Words wait while the box has others, and then go in it.
+  const draft = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('rill-orientation-words')));
+  await page.evaluate(() => {
+    const kept = JSON.parse(sessionStorage.getItem('rill-orientation-words'));
+    kept.words['an-earlier-orientation'] = 'Older words.';
+    sessionStorage.setItem('rill-orientation-words', JSON.stringify(kept));
+  });
+  await load();
+  assert.equal(await box.inputValue(), words);
+  assert.equal((await draft()).words['an-earlier-orientation'], 'Older words.');
   await box.fill('');
+  await load();
+  assert.equal(await box.inputValue(), 'Older words.');
+
+  // Someone else who signs in to this tab doesn't get them.
+  await page.evaluate(() => {
+    const kept = JSON.parse(sessionStorage.getItem('rill-orientation-words'));
+    sessionStorage.setItem('rill-orientation-words', JSON.stringify({...kept, reader: 'someone-else'}));
+  });
+  await load();
+  assert.equal(await box.inputValue(), '');
+  assert.equal(await draft(), null);
   await panel.getByRole('button', {name: 'No', exact: true}).click();
   await status(saved);
   assert.equal(await box.getAttribute('placeholder'), 'What did Rill miss?');

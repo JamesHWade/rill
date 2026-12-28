@@ -56,7 +56,7 @@ testthat::test_that("the questions fit how many picks there were", {
       )
     })
     xml2::read_html(as.character(
-      orientation_verdict_ui("revision", cards, effect)
+      orientation_verdict_ui("reader", "revision", cards, effect)
     ))
   }
   asked <- function(picks) {
@@ -101,8 +101,8 @@ testthat::test_that("what the Reader wrote is only ever text", {
   record <- store_list_reader_feedback(store, "reader")[[1L]]
   effect <- list(before = "Before.", after = "After.")
   for (html in list(
-    orientation_told_ui(record, effect),
-    orientation_verdict_ui("revision-1", list(), effect, record),
+    orientation_told_ui("reader", record, effect),
+    orientation_verdict_ui("reader", "revision-1", list(), effect, record),
     orientation_verdict_dialog(record, effect)
   )) {
     page <- xml2::read_html(as.character(html))
@@ -115,10 +115,14 @@ testthat::test_that("what the Reader wrote is only ever text", {
       jsonlite::fromJSON(xml2::xml_attr(saved, "data-saved"))$words,
       words
     )
+    testthat::expect_identical(
+      xml2::xml_attr(saved, "data-reader"),
+      digest::digest("reader", algo = "xxhash64")
+    )
   }
   # Nothing told yet still leaves a place for words about the last picks.
   testthat::expect_match(
-    as.character(orientation_told_ui(NULL, effect)),
+    as.character(orientation_told_ui("reader", NULL, effect)),
     'data-verdict=""',
     fixed = TRUE
   )

@@ -12,14 +12,10 @@
   const waiting = new Map();
   const drawn = new WeakSet();
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Drafts from storage that no panel has yet, by the Orientation they are about.
   let kept = {};
+  let reader = null;
   let last = null;
-
-  try {
-    kept = JSON.parse(window.sessionStorage.getItem(draftKey) || "{}");
-  } catch (_error) {
-    // Without storage, a draft lasts as long as the page.
-  }
 
   const panels = () => Array.from(document.querySelectorAll("[data-verdict]"));
   const isTold = panel => panel.classList.contains("verdict-told");
@@ -53,11 +49,25 @@
   function adoptWords(about, words) {
     const panel = panels().find(panel => !isTold(panel) && !panel.closest(".modal"));
     const state = panel && stateFor(panel.dataset.verdict);
-    if (!state || state.about === about) return;
+    // They wait while that box has other words.
+    if (!state || state.about === about || state.draft?.trim() || state.shown.words) return;
+    state.draft = words;
     states.delete(about);
     delete kept[about];
-    if (state.draft === null && !state.shown.words) state.draft = words;
     keepDrafts();
+  }
+
+  // Someone else can sign in to the same tab, and what one Reader wrote is
+  // neither shown to another nor saved as theirs.
+  function restoreDrafts(panel) {
+    reader = panel.dataset.reader;
+    try {
+      const stored = JSON.parse(window.sessionStorage.getItem(draftKey) || "null");
+      if (stored?.reader === reader) kept = stored.words;
+      else window.sessionStorage.removeItem(draftKey);
+    } catch (_error) {
+      // Without storage, a draft lasts as long as the page.
+    }
   }
 
   // Drafts stay in this tab, so reloading the page doesn't lose them.
@@ -66,7 +76,7 @@
     states.forEach(state => { if (unsaved(state)) kept[state.about] = state.draft; });
     try {
       if (Object.keys(kept).length) {
-        window.sessionStorage.setItem(draftKey, JSON.stringify(kept));
+        window.sessionStorage.setItem(draftKey, JSON.stringify({ reader, words: kept }));
       } else window.sessionStorage.removeItem(draftKey);
     } catch (_error) {
       // The draft is still in the box.
@@ -292,6 +302,7 @@
 
   function update() {
     const all = panels();
+    if (reader === null && all.length) restoreDrafts(all[0]);
     all.forEach(panel => { if (!drawn.has(panel)) read(panel); });
     Object.entries(kept).forEach(([about, words]) => {
       if (!states.has(about)) adoptWords(about, words);

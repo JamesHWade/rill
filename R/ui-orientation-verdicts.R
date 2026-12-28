@@ -26,8 +26,11 @@ orientation_verdict_json <- function(value) {
 }
 
 # `about` names the Orientation, and is the same wherever it is shown.
-orientation_verdict_data <- function(about, record, effect) {
+# `reader_id` keeps unsaved words from showing to someone else who signs in to
+# the same tab.
+orientation_verdict_data <- function(reader_id, about, record, effect) {
   list(
+    `data-reader` = digest::digest(reader_id, algo = "xxhash64"),
     `data-verdict` = about,
     `data-saved` = orientation_verdict_json(list(
       stories = record$answers$stories,
@@ -70,6 +73,7 @@ orientation_verdict_foot_ui <- function() {
 # `cards` are the picks it had. `passed_on` names the documents of those already
 # rated "Less like this", which start out crossed off.
 orientation_verdict_ui <- function(
+  reader_id,
   about,
   cards,
   effect,
@@ -105,7 +109,7 @@ orientation_verdict_ui <- function(
     shiny::tags$section,
     class = "verdict",
     `aria-label` = "How Rill did",
-    !!!orientation_verdict_data(about, record, effect),
+    !!!orientation_verdict_data(reader_id, about, record, effect),
     `data-passed-on` = orientation_verdict_json(I(passed_on)),
     `data-prompts` = orientation_verdict_json(prompts),
     row("stories"),
@@ -145,11 +149,12 @@ orientation_verdict_ui <- function(
 
 # What this Orientation was told, under its question. It's always here, because
 # words the Reader was still writing when new picks arrived go in it too.
-orientation_told_ui <- function(record, effect) {
+orientation_told_ui <- function(reader_id, record, effect) {
   rlang::exec(
     shiny::tags$div,
     class = "verdict-told",
     !!!orientation_verdict_data(
+      reader_id,
       record$snapshot$source_id %||% "",
       record,
       effect
@@ -184,6 +189,7 @@ orientation_verdict_dialog <- function(record, effect, return_focus = NULL) {
     size = "l",
     easyClose = TRUE,
     orientation_verdict_ui(
+      record$snapshot$reader_id,
       record$snapshot$source_id,
       record$snapshot$output$cards,
       effect,

@@ -119,6 +119,7 @@ orientation_verdicts_server <- function(
       }
       list(
         questions = orientation_verdict_ui(
+          reader_id,
           about,
           cards,
           effect(),
@@ -126,6 +127,7 @@ orientation_verdicts_server <- function(
           passed_on = orientation_passed_on(cards, records)
         ),
         told = orientation_told_ui(
+          reader_id,
           orientation_told(store, reader_id, orientation, records),
           effect()
         )

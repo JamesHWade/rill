@@ -3059,7 +3059,7 @@
       "checksum": "7d40215bea333d17f317ddbc0223f93d"
     },
     "R/server-orientation-verdicts.R": {
-      "checksum": "76459f4379b4285def36a3e32f6bba59"
+      "checksum": "80e02a2fb2101d9e898a25193e0e05f5"
     },
     "R/server-orientation.R": {
       "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
@@ -3071,7 +3071,7 @@
       "checksum": "397d00667de81680e28db919506151af"
     },
     "R/ui-orientation-verdicts.R": {
-      "checksum": "3968dd76da9bc43c4ed2a7f04aae4cc8"
+      "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
     },
     "R/ui-orientation.R": {
       "checksum": "1dc86db53602a118be8576cf6167bf10"
@@ -3197,7 +3197,7 @@
       "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
     },
     "inst/app/www/verdict.js": {
-      "checksum": "c1d94351446bcaedb11392cb81ec3821"
+      "checksum": "9fbb80a68843c02891b6f6731f10318e"
     },
     "inst/COPYRIGHTS": {
       "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
