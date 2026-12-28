@@ -375,6 +375,7 @@ store_get_entry_for_document_pin <- function(store, reader_id, document_id) {
           "jsonb_build_object('document_id', d.document_id)))"
         ),
         newsletter_pin_sql(),
+        highlight_pin_sql(),
         ")))"
       ),
       params = list(reader_id, document_id)

@@ -2948,7 +2948,7 @@
       "checksum": "8fecf2687010d4706fd7076e717a74ea"
     },
     "R/db.R": {
-      "checksum": "5a62ae4da291fbad5caf6393e7815abb"
+      "checksum": "9e02eef855ecc3a40200016aae55843d"
     },
     "R/defuddle.R": {
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
@@ -3035,10 +3035,10 @@
       "checksum": "47acc1fe8ec19e11815621de2642282d"
     },
     "R/db-documents.R": {
-      "checksum": "0b368fb65cb3a85a15ac9f28999238eb"
+      "checksum": "76ba0813bfe4f2105183922f65060d6d"
     },
     "R/db-entries.R": {
-      "checksum": "586fc8abbd73e2e2c79f5037d27efd82"
+      "checksum": "c21ddc37ec7240fcb52cd80cbff5ce5d"
     },
     "R/db-feeds.R": {
       "checksum": "2a281109cc849638347a622e421ec189"
@@ -3270,6 +3270,12 @@
     },
     "R/newsletter-schedule.R": {
       "checksum": "d2ef44ad6e49e14501175edefa53426a"
+    },
+    "R/highlights.R": {
+      "checksum": "c67737fbe65c8d0c4714c864f1df7e46"
+    },
+    "inst/sql/028_highlights.sql": {
+      "checksum": "5b4eca8bfb536f04db13006577f7989f"
     }
   },
   "users": null

@@ -83,6 +83,18 @@ days old. A rating of an Issue does the same for the next Issue, and changes how
 soon its writer returns.
 _Avoid_: Implicit preference, approval
 
+**Highlight**:
+A passage of one Document that a Reader marked, kept in the Document's own words.
+It belongs to the Reader, and nothing follows from making one. The marks an agent
+makes on a story are not Highlights.
+_Avoid_: Annotation, bookmark, Source Evidence, User Engagement
+
+**Note**:
+What a Reader wrote on one of their Highlights. It is the Reader's own thought,
+not a claim from the source and not Reader Memory. A note that Rill wrote is
+always called Rill's note.
+_Avoid_: Comment, Reader Memory, Reading Artifact
+
 **Carry-forward**:
 The transition from reading into a durable conclusion or follow-up after User
 Engagement. It never occurs from passive behavior alone.

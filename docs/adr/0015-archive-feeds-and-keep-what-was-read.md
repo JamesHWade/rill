@@ -14,6 +14,9 @@ vanished with the Feed that brought it. Rill now treats an explicit act on a
 story the way it treats a Capture. An Entry the Reader never opened, starred, or
 saved is still unavailable, and so are its Documents.
 
+A story with a Highlight was opened, so it stays as well, along with the copy that
+was highlighted ([ADR 0020](0020-keep-highlights-with-the-copy-they-were-made-in.md)).
+
 ## Suggesting Feeds to archive
 
 **Manage feeds** lists up to eight Feeds that look finished with, and why:
