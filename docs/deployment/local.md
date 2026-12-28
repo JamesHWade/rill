@@ -206,3 +206,17 @@ the other's unfinished questions.
 - Anyone holding your unlocked phone can read your Library. If you lose the
   phone, remove it from your Tailscale machines page.
 - Browser captures use `RILL_CAPTURE_TOKEN` instead of your Tailscale account.
+
+## Cite a passage
+
+Open a yellow highlight and choose **Link to passage**. The link opens the
+exact reading copy, including the right occurrence when a sentence appears
+twice. It still works if you merge or remove the highlight. Creating the link
+keeps a separate copy of the quoted words and pins the source in your Library.
+Someone else cannot use the link to get into your Library.
+
+Rill uses the address where you opened the reader, without query parameters.
+If you use multiple addresses, set `RILL_LINK_BASE_URL` to the full HTTPS
+address of the same Rill installation, including its path, and restart Rill.
+Check that a signed-out visit requires authentication and a signed-in visit
+opens the original passage. The setting changes new citations only.

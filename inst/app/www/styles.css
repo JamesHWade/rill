@@ -5417,3 +5417,44 @@ button.highlight-row-passage:hover span {
     outline-offset: -2px;
   }
 }
+
+.passage-link {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: 90dvh;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow);
+  padding: 1.35rem;
+  font: 1rem/1.5 var(--ui-font);
+}
+.passage-link::backdrop { background: rgb(10 29 27 / 36%); }
+.passage-link h2 { font: 1.5rem var(--reading-font); }
+.passage-link blockquote {
+  border-left: .25rem solid var(--mark);
+  font: 1.1rem/1.5 var(--reading-font);
+  padding-left: .8rem;
+  max-height: 21dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 1rem 0;
+}
+.passage-link input {
+  width: 100%;
+  color: inherit;
+  background: var(--queue);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .5rem;
+}
+.passage-buttons { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 .3rem; }
+.passage-link button {
+  padding: .45rem .85rem;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  border: 0;
+  border-radius: .5rem;
+}
+.passage-link .passage-copy { color: var(--on-primary); background: var(--green); }

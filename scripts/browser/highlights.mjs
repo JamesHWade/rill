@@ -257,6 +257,8 @@ async function highlights(width) {
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.highlight), 'link');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await yellow(page, `${depth} ${late}`);
   await notice(page).getByText('Highlight removed.').waitFor();
@@ -466,10 +468,49 @@ async function besideRill() {
   console.log('beside Rill: ok');
 }
 
+async function passageLinks(width) {
+  const page = await visit(width, width === 320 ? 'dark' : 'light');
+  await select(page, late, {nth: 1, mouse: false});
+  await choose(page, 'Highlight');
+  await yellow(page, late);
+  await quiet(page);
+  await press(page, 'ferry is late');
+  await choose(page, 'Link to passage');
+  const dialog = page.getByRole('dialog', {name:'Link to passage'});
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('blockquote').textContent(), late);
+  await dialog.getByText('Copy link').click();
+  await dialog.getByText('Link copied.').waitFor();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(link, /^https?:\/\/[^/?#]+\/#passage=[0-9a-f]{64}$/);
+  await page.shot('passage-link');
+  await dialog.getByText('Done').click();
+  await press(page, 'ferry is late');
+  await choose(page, 'Remove');
+  await yellow(page,'');
+  await quiet(page);
+  await say(page, 'changed');
+  const address = new URL(link);
+  address.searchParams.set('highlights',page.store);
+  await page.goto('about:blank');
+  await page.goto(address.href);
+  await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
+  assert.equal(await page.evaluate(() => {
+    const range = [...CSS.highlights.get('rill-passage')][0];
+    const target = window.rillFindPassage(range.toString(), 2);
+    return target && range.compareBoundaryPoints(Range.START_TO_START, target);
+  }), 0);
+  assert.equal(page.url(), address.href);
+  await page.close();
+  console.log('passage links at ' + width + ': ok');
+}
 try {
-  for (const width of only || [390, 1440, 320]) await highlights(width);
-  for (const width of only || [390, 1440]) await keepsWords(width);
-  await besideRill();
+  for (const width of only || [320, 1440]) await passageLinks(width);
+  if (!process.env.PASSAGES_ONLY) {
+    for (const width of only || [390, 1440, 320]) await highlights(width);
+    for (const width of only || [390, 1440]) await keepsWords(width);
+    await besideRill();
+  }
   assert.deepEqual(errors, []);
   console.log('highlights: ok');
 } finally {

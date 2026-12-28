@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Choose **Link to passage** on a highlight to cite the exact words and reading copy, even after the story changes or the highlight is removed.
+
 * Highlight passages in any story and write notes on them. Select some text and choose **Highlight** or **Add a note**, or press H. Choose a highlight to edit its note, copy it, or remove it, and **Undo** takes back anything you delete. Your highlights stay with the copy you read, so when a story changes, Rill says which ones the new text no longer has and shows you the old one (#231).
 
 * The new **Highlights** page in the Library lists every passage you marked, by story, with your notes. Choose one to open the story there. Search as you type, change or remove a highlight in place, and **Download** what's listed as a Markdown file (#231).

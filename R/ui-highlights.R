@@ -39,6 +39,7 @@ highlight_actions_ui <- function() {
     hidden = NA,
     action("note", "Add a note", "pencil", short = "Note"),
     action("copy", "Copy", "copy"),
+    action("link", "Link to passage", "link-45deg", short = "Link"),
     action("remove", "Remove", "trash")
   )
 }
