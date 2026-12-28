@@ -1090,6 +1090,14 @@ rill_server <- function(
       }
     )
 
+    reading_question_server(
+      input,
+      output,
+      store,
+      actor_id,
+      config,
+      highlights_session$on_page
+    )
     # A story covers the page it was opened from. Anything else leaves the page.
     hide_pages <- function(except = "") {
       if (!identical(except, "newsletter")) {

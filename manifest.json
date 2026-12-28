@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "f422792e7e76f5a4834584c9438228ae"
+      "checksum": "75ae23d010a653fee800b99443f4ad07"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2948,7 +2948,7 @@
       "checksum": "8fecf2687010d4706fd7076e717a74ea"
     },
     "R/db.R": {
-      "checksum": "4c9298ca60bfe076662ceb2513b1a779"
+      "checksum": "5d88960ed80a5ed61239d89556154f52"
     },
     "R/defuddle.R": {
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
@@ -2978,7 +2978,7 @@
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "6754cc01d98e26ecd2045e883a4de021"
+      "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
     },
     "R/orientation.R": {
       "checksum": "1b6a9c9f7b122da74ad7f8cf387950dc"
@@ -2996,7 +2996,7 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "865e6394e42fe75b1837e6482cb9b6c9"
+      "checksum": "83beab9a8e50a08295bb056e715bc05a"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3206,7 +3206,7 @@
       "checksum": "0583b576f6d5465744cc2ff953fe94d3"
     },
     "R/newsletter-writer.R": {
-      "checksum": "eddd10d68b21252af65a1c5640e7e579"
+      "checksum": "0db56731404fe273e14230a24d00913f"
     },
     "R/newsletter.R": {
       "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"
@@ -3293,7 +3293,7 @@
       "checksum": "ba5ee123db9921c81f1d138b30efa69e"
     },
     "R/ui-highlights-page.R": {
-      "checksum": "e88c3ccb6cc3a9c5b5205b7ab01d96c3"
+      "checksum": "128a2dd877f2d24de3653e1e97df57a9"
     },
     "R/highlights-model.R": {
       "checksum": "0c420b545bda54a5b73ddcd8e578b9d6"
@@ -3308,7 +3308,16 @@
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
     },
     "inst/app/www/obsidian.js": {
-      "checksum": "848140acfc1b6ac058956073ba8dbaa9"
+      "checksum": "f74f88acc4a766626d049a7daf3a3b76"
+    },
+    "R/reading-questions.R": {
+      "checksum": "1a4d19dc3f064a9f9e7c475f9cdbbc76"
+    },
+    "R/server-reading-question.R": {
+      "checksum": "02655d20ba382ee47d1c8d5564254521"
+    },
+    "inst/sql/030_reading_questions.sql": {
+      "checksum": "e60e36cc6e223193dcab42b90b325430"
     }
   },
   "users": null

@@ -58,7 +58,8 @@ orientation_previous_wording <- function(orientation) {
 orientation_maintenance_prompt <- function(
   boundary,
   previous = NULL,
-  steering = NULL
+  steering = NULL,
+  reading_focus = NULL
 ) {
   instruction <- paste(
     "Maintain the Reader's Orientation for the pinned source boundary",
@@ -70,7 +71,11 @@ orientation_maintenance_prompt <- function(
     "Select only what materially helps the Reader decide what to read next."
   )
   instruction <- paste(
-    c(instruction, orientation_steering_prompt(steering)),
+    c(
+      instruction,
+      orientation_steering_prompt(steering),
+      question_guidance(reading_focus)
+    ),
     collapse = " "
   )
   wording <- orientation_previous_wording(previous)
@@ -259,6 +264,10 @@ maintain_orientation_async <- function(
     )
   )
 
+  focus <- question_for(store, reader_id, "orientation", destination)
+  if (!is.null(focus)) {
+    pinned_inputs$reading_question_id <- focus$question_id
+  }
   diagnostics$at("run_start")
   earlier_run <- function(request_key) {
     store_get_agent_run(
@@ -394,12 +403,6 @@ maintain_orientation_async <- function(
 
   response <- tryCatch(
     {
-      diagnostics$at("prompt_construction")
-      prompt <- orientation_maintenance_prompt(
-        boundary,
-        state$orientation,
-        steering
-      )
       diagnostics$at("destination_recheck")
       assert_orientation_destination_enabled(
         destination_check,
@@ -409,6 +412,19 @@ maintain_orientation_async <- function(
       if (inherits(agent, "error")) {
         stop(agent)
       }
+      diagnostics$at("prompt_construction")
+      prompt <- orientation_maintenance_prompt(
+        boundary,
+        state$orientation,
+        steering,
+        reading_focus = recheck_question(
+          store,
+          reader_id,
+          "orientation",
+          destination,
+          focus
+        )
+      )
       diagnostics$at("agent_execution")
       agent$run_async(
         prompt,

@@ -61,7 +61,8 @@ newsletter_pick_prompt <- function(
   stories,
   form,
   steering = NULL,
-  highlights = list()
+  highlights = list(),
+  reading_focus = NULL
 ) {
   titles <- vapply(stories, \(story) substr(story$title, 1L, 200L), "")
   sites <- vapply(stories, `[[`, "", "site")
@@ -84,7 +85,8 @@ newsletter_pick_prompt <- function(
       c(
         form,
         newsletter_steering_prompt(steering),
-        newsletter_highlights_prompt(highlights, "pick")
+        newsletter_highlights_prompt(highlights, "pick"),
+        question_guidance(reading_focus)
       ),
       collapse = "\n\n"
     )
@@ -263,7 +265,8 @@ write_newsletter_async <- function(
   style <- newsletter_next_style(issues, newsletter_style_ratings(rated))
   steering <- newsletter_steering(rated, now)
   highlights <- newsletter_highlights(store, reader_id, covers_from)
-  notes <- lapply(highlights, `[[`, "note")
+  focus <- question_for(store, reader_id, "newsletter", destination)
+  notes <- c(lapply(highlights, `[[`, "note"), as.list(focus$question))
   issue <- list(
     reader_id = reader_id,
     issue_id = NULL,
@@ -297,6 +300,7 @@ write_newsletter_async <- function(
         story_count = length(stories),
         reader_ratings = I(steering$ratings %||% character()),
         reader_highlights = I(vapply(highlights, `[[`, "", "highlight_id")),
+        reading_question_id = focus$question_id,
         model = model,
         data_destination = destination$label,
         data_destination_id = destination$id,
@@ -484,7 +488,19 @@ write_newsletter_async <- function(
         ask(
           "pick",
           newsletter_brief("pick"),
-          newsletter_pick_prompt(stories, form, steering, highlights)
+          newsletter_pick_prompt(
+            stories,
+            form,
+            steering,
+            highlights,
+            reading_focus = recheck_question(
+              store,
+              reader_id,
+              "newsletter",
+              destination,
+              focus
+            )
+          )
         )
       }) |>
       promises::then(write) |>

@@ -177,7 +177,8 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
       "026_settled_sites",
       "027_newsletter",
       "028_highlights",
-      "029_passage_links"
+      "029_passage_links",
+      "030_reading_questions"
     )
   )
   testthat::expect_match(migrations$checksum, "^[0-9a-f]{64}$")

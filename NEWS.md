@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Follow one question from Highlights. See related stories in your Library and choose whether it can guide Orientation, the newsletter or both.
+
 * Choose **Write in Obsidian** on a passage link to add a paragraph to a note. The optional Rill Passages plugin can add a return link to this browser.
 
 * Choose **Link to passage** on a highlight to cite the exact words and reading copy, even after the story changes or the highlight is removed.

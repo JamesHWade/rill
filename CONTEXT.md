@@ -89,6 +89,18 @@ It belongs to the Reader, and nothing follows from making one. The marks an agen
 makes on a story are not Highlights.
 _Avoid_: Annotation, bookmark, Source Evidence, User Engagement
 
+**Passage Link**:
+A Reader's citation of one passage in one Document, including which occurrence
+they meant. It survives changes to the Highlight. Opening it requires the
+same Reader's access to the Document.
+_Avoid_: Public link, Highlight ID
+
+**Reading Question**:
+One question the Reader chooses to follow across stories. Rill looks for its
+words in the Library. The Reader can separately allow Orientation and the
+newsletter to use it when choosing stories. It has no weight as evidence.
+_Avoid_: Ask Rill exchange, inferred interest, Reader Memory
+
 **Note**:
 What a Reader wrote on one of their Highlights. It is the Reader's own thought,
 not a claim from the source and not Reader Memory. A note that Rill wrote is
