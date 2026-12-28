@@ -16,7 +16,8 @@ const browser = await chromium.launch({channel: 'chrome', headless: true});
 const errors = [];
 let stores = 0;
 
-async function visit(width, scheme = 'light') {
+// With a `store`, this is another device of the same Reader.
+async function visit(width, scheme = 'light', store = null) {
   const touch = width < 768;
   const context = await browser.newContext({
     viewport: {width, height: 900}, hasTouch: touch, isMobile: touch, colorScheme: scheme,
@@ -26,7 +27,7 @@ async function visit(width, scheme = 'light') {
   page.setDefaultTimeout(Number(process.env.RILL_BROWSER_TIMEOUT || 15000));
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(reveal);
-  page.store = `${width}-${process.pid}-${stores += 1}`;
+  page.store = store || `${width}-${process.pid}-${stores += 1}`;
   page.shot = name => page.screenshot({path: new URL(`${name}-${width}.png`, output).pathname});
   await open(page);
   return page;
@@ -394,6 +395,19 @@ async function keepsWords(width) {
   await editor.waitFor({state: 'detached'});
   await undo(page);
   assert.equal(await field.inputValue(), 'Fourth try.');
+  await saves('Fourth try.');
+
+  // Another device changes the same note while this one does.
+  await edit('Fifth try.');
+  const other = await visit(width, 'light', page.store);
+  await press(other, 'The numbers are');
+  await choose(other, 'Edit note');
+  await other.locator('.my-note-editor textarea').fill('From my phone.');
+  await other.locator('.my-note-editor').getByRole('button', {name: 'Save'}).click();
+  await other.locator('.my-note').getByText('From my phone.', {exact: true}).waitFor();
+  await other.context().close();
+  await saves('From my phone.\n\nFifth try.');
+  await edit('Fourth try.');
   await saves('Fourth try.');
 
   // Joined notes can be longer than one alone, and can still be changed.

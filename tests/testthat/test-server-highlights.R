@@ -92,6 +92,18 @@ testthat::test_that("a change that can't be saved says why", {
       save(action = "undo", undo = joined$undo)$message,
       "Not undone, because that highlight has changed since."
     )
+    note <- \() highlight_get(store, "reader-1", "wider")$note
+    save(action = "note", highlight_id = "wider", note = "Two.", was = list())
+    testthat::expect_identical(note(), "Kind.\n\nTwo.")
+    save(
+      action = "note",
+      highlight_id = "wider",
+      note = "2.",
+      was = list("Two.")
+    )
+    testthat::expect_identical(note(), "Kind.\n\n2.")
+    save(action = "note", highlight_id = "wider", note = NULL)
+    testthat::expect_null(note())
     testthat::expect_length(logged, 0L)
 
     testthat::with_mocked_bindings(

@@ -21,7 +21,8 @@ that join, and their notes, can be longer.
 To change one later, choose the yellow passage. You can add or edit its note, copy
 the passage, or remove the highlight, which removes its note too. A note also has
 **Edit** and **Delete**, and deleting it keeps the highlight. **Undo** takes back
-anything you remove. From the keyboard, <kbd>Tab</kbd> stops at each highlight.
+anything you remove. From the keyboard, <kbd>Tab</kbd> stops at each highlight. If you
+change a note on two devices at once, it keeps both versions.
 
 If you mark across an earlier highlight, the two become one, and both notes are
 kept. **Undo** splits them again, but only until the message goes away.

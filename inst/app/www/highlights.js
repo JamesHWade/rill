@@ -134,6 +134,7 @@
     const problem = found.querySelector(".my-note-problem");
     if (problem.textContent !== (draft.problem || "")) problem.textContent = draft.problem || "";
     found.querySelector("textarea").readOnly = Boolean(draft.saving);
+    button(found, "cancel").disabled = Boolean(draft.saving);
     button(found, "save").textContent =
       draft.saving ? "Saving…" : draft.problem ? "Try again" : "Save";
     return found;
@@ -313,7 +314,7 @@
     } else {
       removed.delete(id);
       restore();
-      say("Rill couldn't remove that highlight. Try again.", { error: true });
+      say(result.message || "Rill couldn't remove that highlight. Try again.", { error: true });
     }
   }
 
@@ -349,6 +350,7 @@
   }
 
   function cancel(draft) {
+    if (draft.saving) return;
     const range = ranges.get(draft.id);
     forget(draft);
     redraw();
@@ -369,9 +371,9 @@
       redraw();
       return;
     }
-    // The server may save this without its answer getting here, so the next try says
-    // what each one before it did, even after a reload. The note then replaces
-    // whichever of those is there.
+    // `was` is what this replaces. Another device may have written something else
+    // since, and that stays. The server may also save this without its answer getting
+    // here, so the next try names each one before it, even after a reload.
     const { tries = [] } = draft;
     const was = [...tries, draft.was].filter(Boolean);
     draft.tries = [text, ...tries.filter(one => one !== text)];
@@ -382,7 +384,7 @@
     redraw();
     let result = draft.isNew
       ? await sendNew()
-      : await send("note", { highlight_id: draft.id, note: text });
+      : await send("note", { highlight_id: draft.id, note: text, was });
     if (result.gone && !draft.isNew) {
       // The highlight has joined another since the box was opened, or was removed.
       draft.isNew = true;
@@ -421,7 +423,7 @@
       redraw();
       focus(id);
       sayUndo("Note deleted.", result.undo);
-    } else say("Rill couldn't delete that note. Try again.", { error: true });
+    } else say(result.message || "Rill couldn't delete that note. Try again.", { error: true });
   }
 
   function focus(id) {

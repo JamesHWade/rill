@@ -73,7 +73,8 @@ highlights_server <- function(
         store,
         reader_id,
         request$highlight_id,
-        request$note
+        request$note,
+        was = request$was
       ),
       remove = highlight_remove(store, reader_id, request$highlight_id),
       undo = highlight_undo(store, reader_id, undos[[request$undo]])
