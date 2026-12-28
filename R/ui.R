@@ -58,11 +58,13 @@ rill_ui <- function(config) {
       shiny::tags$script(src = rill_asset("highlights.js")),
       shiny::tags$script(src = rill_asset("notes.js")),
       shiny::tags$script(src = rill_asset("stream.js")),
-      shiny::tags$script(src = rill_asset("verdict.js"))
+      shiny::tags$script(src = rill_asset("verdict.js")),
+      shiny::tags$script(src = rill_asset("link-preview.js"))
     ),
     rill_skip_links_ui(),
     rill_system_status_ui(),
     shortcut_help_ui(),
+    link_preview_ui(),
     bslib::as_fill_carrier(
       shiny::tags$main(
         id = "rill-app",
