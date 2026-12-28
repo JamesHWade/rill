@@ -77,6 +77,10 @@ async function drag(selector, dx, release = true, dy = 0) {
 try {
   await page.goto(url);
   await ready();
+  // A session check can make Shiny busy even when no output changes.
+  const root = page.locator('html');
+  assert.equal(await root.getAttribute('data-shiny-busy-pulse'), null);
+  assert.notEqual(await root.getAttribute('data-shiny-busy-spinners'), null);
   await audit("orientation", 390);
   await page.evaluate(() => window.rillOpenLibrary());
   await page.getByRole('radio', { name: 'All stories', exact: true }).check();

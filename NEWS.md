@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Rill checks for updates in the background without flashing a bar across the top of the page.
+
 * Follow one question from Highlights. See related stories in your Library and choose whether it can guide Orientation, the newsletter or both.
 
 * Open a passage in Obsidian or a configured Notes browser tab. Write directly in the note and choose **Add citation** to link the paragraph to the words you read. Rill Passages finds the paragraph again after you rename the note.

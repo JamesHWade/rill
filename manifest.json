@@ -2882,7 +2882,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "47f2d1cc4cfa5eca2e558c6dbd310891"
+      "checksum": "9e9eec62a9afb81f62afd71827d39eba"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3002,7 +3002,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "8f63eb303eef288e6700a0963bc5cacb"
+      "checksum": "b29a3055f3ae93d1fc68626e7ac09ca7"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
