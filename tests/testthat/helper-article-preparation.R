@@ -31,7 +31,7 @@ local_article_preparation_pause <- function(.env = parent.frame()) {
 flush_article_preparation <- function(controller) {
   for (index in seq_len(100L)) {
     if (
-      is.null(controller$state$job) &&
+      !length(controller$active()) &&
         !length(controller$state$queue) &&
         !controller$state$draining
     ) {

@@ -14,6 +14,8 @@
 
 * Rill's marks in a story are now a blue-green underline that matches its notes, and so is the passage that Ask Rill shows you. Yellow is only for your own highlights. The **Notes** button hides both kinds (#231).
 
+* With local Defuddle, the reader and the scheduled feed check each prepare up to four articles at once. You can load a finished article while a slower one is still downloading.
+
 * Orientation has a new page. Each pick shows its whole passage on a marker, with Rill's note beside it, and a stream runs past them to your other unread topics. The page takes the full width and the unread list folds away until you choose **Browse all unread** or a view. There are new pages for when Rill is looking, when you've finished, when nothing stands out, and when an update fails (#118).
 
 * Orientation can be turned on from the page itself, which says what goes to the model provider and what stays in Rill. **Not now** hides the offer on that device (#118).

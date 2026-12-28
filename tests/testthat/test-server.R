@@ -316,7 +316,7 @@ testthat::test_that("cold and warm opens render while a real worker is still blo
       "[[:alnum:]]"
     )
     article_preparer$poll()
-    job <- article_preparer$state$job
+    job <- article_preparer$active()[[entry$entry_id]]
     testthat::expect_identical(job$process$is_alive(), TRUE)
     testthat::expect_identical(file.exists(gate), FALSE)
     testthat::expect_match(
@@ -2875,7 +2875,7 @@ testthat::test_that("Today finishes when all stories already have full copies", 
       "Finished checking today's stories for full articles."
     )
     testthat::expect_length(preparation_failures(), 0L)
-    testthat::expect_null(article_preparer$state$job)
+    testthat::expect_length(article_preparer$active(), 0L)
     testthat::expect_identical(article_preparer$state$queue, character())
   }))
 })

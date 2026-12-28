@@ -638,41 +638,93 @@ poll_article_preparation <- function(job, store, config, timeout = 120) {
   result
 }
 
-# The scheduled poller is already a background process. Its bounded acquisition
-# pass runs after the Feed polling transaction has released its lock.
+# Only extraction runs concurrently. The caller claims and saves each article
+# on its own connection, as soon as that worker finishes.
+article_preparation_workers <- function(store, config, reader_id, updated) {
+  # Each local job starts R and Node or Deno. Hosted jobs share one endpoint.
+  capacity <- if (identical(config$defuddle_backend, "local")) 4L else 1L
+  workers <- new.env(parent = emptyenv())
+  workers$jobs <- list()
+  workers$slots <- \() capacity - length(workers$jobs)
+  workers$start <- function(id, retry = FALSE) {
+    job <- start_article_preparation(store, config, reader_id, id, retry)
+    if (!is.null(job$failure)) {
+      updated(id, job)
+    } else {
+      # A cached copy or another session's claim needs no worker.
+      workers$jobs[[id]] <- job
+      updated(id, NULL)
+    }
+  }
+  workers$collect <- function(timeout = 120) {
+    for (id in names(workers$jobs)) {
+      result <- poll_article_preparation(
+        workers$jobs[[id]],
+        store,
+        config,
+        timeout
+      )
+      if (!is.null(result)) {
+        workers$jobs[[id]] <- NULL
+        updated(id, result)
+      }
+    }
+  }
+  workers$close <- function() {
+    for (job in workers$jobs) {
+      close_article_preparation(job)
+    }
+    workers$jobs <- list()
+  }
+  workers
+}
+
+# The scheduled poller runs after the Feed transaction has released its lock.
 prepare_recent_articles <- function(store, config, limit = 100L, budget = 600) {
   ids <- preparation_candidates(
     store,
     limit = limit,
     backend = config$defuddle_backend
   )
-  started <- Sys.time()
-  prepared <- failed <- 0L
-  for (id in ids) {
-    if (as.numeric(difftime(Sys.time(), started, units = "secs")) >= budget) {
+  deadline <- Sys.time() + budget
+  counts <- new.env(parent = emptyenv())
+  counts$prepared <- counts$failed <- 0L
+  workers <- article_preparation_workers(
+    store,
+    config,
+    NULL,
+    function(id, result) {
+      if (is.null(result)) {
+        return()
+      }
+      if (is.null(result$failure)) {
+        counts$prepared <- counts$prepared + 1L
+      } else {
+        counts$failed <- counts$failed + 1L
+      }
+    }
+  )
+  on.exit(workers$close(), add = TRUE)
+  repeat {
+    while (length(ids) && workers$slots() > 0L && Sys.time() < deadline) {
+      workers$start(ids[[1L]])
+      ids <- ids[-1L]
+    }
+    if (!length(workers$jobs)) {
       break
     }
-    job <- start_article_preparation(store, config, NULL, id)
-    if (is.null(job)) {
-      next
+    remaining <- as.numeric(difftime(deadline, Sys.time(), units = "secs"))
+    if (remaining <= 0) {
+      workers$collect(timeout = 0)
+      break
     }
-    if (!is.null(job$failure)) {
-      failed <- failed + 1L
-      next
-    }
-    remaining <- max(
-      0,
-      budget - as.numeric(difftime(Sys.time(), started, units = "secs"))
+    # Never wait for the oldest worker to finish before checking the others.
+    workers$jobs[[1L]]$process$wait(
+      timeout = min(50, ceiling(remaining * 1000))
     )
-    job$process$wait(timeout = min(120, remaining) * 1000)
-    result <- poll_article_preparation(job, store, config, timeout = 0)
-    if (is.null(result$failure)) {
-      prepared <- prepared + 1L
-    } else {
-      failed <- failed + 1L
-    }
+    workers$collect()
   }
-  list(prepared = prepared, failed = failed)
+  list(prepared = counts$prepared, failed = counts$failed)
 }
 
 article_preparation_controller <- function(
@@ -683,7 +735,7 @@ article_preparation_controller <- function(
   idle = \() NULL
 ) {
   state <- new.env(parent = emptyenv())
-  state$job <- NULL
+  workers <- article_preparation_workers(store, config, reader_id, updated)
   state$queue <- character()
   state$retry <- character()
   state$scheduled <- FALSE
@@ -705,44 +757,30 @@ article_preparation_controller <- function(
     }
     tryCatch(
       {
-        if (!is.null(state$job)) {
-          result <- poll_article_preparation(state$job, store, config)
-          if (is.null(result)) {
-            schedule()
-            return(invisible(NULL))
-          }
-          id <- state$job$entry_id
-          state$job <- NULL
-          updated(id, result)
-        }
-        if (length(state$queue)) {
+        workers$collect()
+        # Bound the work in one Shiny turn even if every copy is cached.
+        for (slot in seq_len(min(workers$slots(), length(state$queue)))) {
           id <- state$queue[[1]]
           state$queue <- state$queue[-1]
           retry <- id %in% state$retry
           state$retry <- setdiff(state$retry, id)
           request <- state$requested[[id]]
           state$requested[[id]] <- NULL
-          started <- telemetry_span(
+          telemetry_span(
             "article.prepare.dispatch",
-            start_article_preparation(store, config, reader_id, id, retry),
+            workers$start(id, retry),
             attributes = list(
               "queue.wait_ms" = (proc.time()[[3L]] - request$at) * 1000
             ),
             parent = request$context
           )
-          if (!is.null(started$failure)) {
-            updated(id, started)
-          } else {
-            state$job <- started
-            updated(id, NULL)
-          }
         }
-        if (!is.null(state$job) || length(state$queue)) schedule()
+        if (length(workers$jobs) || length(state$queue)) schedule()
       },
       error = function(error) {
-        close_article_preparation(state$job)
-        state$job <- NULL
+        workers$close()
         state$queue <- character()
+        state$retry <- character()
         state$requested <- list()
         updated(
           NULL,
@@ -750,7 +788,7 @@ article_preparation_controller <- function(
         )
       }
     )
-    if (state$draining && is.null(state$job) && !length(state$queue)) {
+    if (state$draining && !length(workers$jobs) && !length(state$queue)) {
       state$draining <- FALSE
       idle()
     }
@@ -761,6 +799,7 @@ article_preparation_controller <- function(
       if (state$closed) {
         return(invisible(NULL))
       }
+      ids <- setdiff(ids, names(workers$jobs))
       state$queue <- utils::head(unique(c(ids, state$queue)), 500L)
       for (id in ids) {
         state$requested[[id]] <- list(
@@ -780,15 +819,16 @@ article_preparation_controller <- function(
       schedule()
       invisible(NULL)
     },
-    busy = \(id) id %in% c(state$queue, state$job$entry_id),
+    busy = \(id) id %in% c(state$queue, names(workers$jobs)),
+    active = \() workers$jobs,
     poll = poll,
     state = state,
     close = function() {
       state$closed <- TRUE
       state$draining <- FALSE
-      close_article_preparation(state$job)
-      state$job <- NULL
+      workers$close()
       state$queue <- character()
+      state$retry <- character()
       state$requested <- list()
       invisible(NULL)
     }
