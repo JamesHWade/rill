@@ -554,12 +554,13 @@ async function browserNotes(width) {
   await open.click();
   const tab = await loading;
   await tab.waitForURL(dest.href);
-  const details = await tab.evaluate(({origin, id}) => new Promise(resolve => {
-    window.onmessage = e => resolve(e.data);
+  await tab.evaluate(({origin, id}) => {
+    window.onmessage = e => { window.excerpt = e.data; };
     opener.postMessage({type:'rill-written', id}, origin);
     opener.postMessage({type:'rill-ready', id:'wrong'}, origin);
     opener.postMessage({type:'rill-ready', id}, origin);
-  }), {origin: new URL(url).origin, id});
+  }, {origin: new URL(url).origin, id});
+  const details = await (await tab.waitForFunction(() => window.excerpt)).jsonValue();
   assert.equal(details.id, id);
   assert.equal(details.type, 'rill-excerpt');
   assert.equal(details.details.link, link);
@@ -570,8 +571,45 @@ async function browserNotes(width) {
   assert.equal(await pencil.count(), 0);
   await tab.evaluate(({origin, id}) =>
     opener.postMessage({type:'rill-written', id}, origin), {origin: new URL(url).origin, id});
-  assert.equal(await pencil.getAttribute('href'), dest.href.replace('rill-write=', 'rill-open='));
+  const notesReturn = dest.href.replace('rill-write=', 'rill-open=');
+  assert.equal(await pencil.getAttribute('href'), notesReturn);
   await tab.close();
+
+  // Choosing a different destination only changes the order of future launches.
+  // Neither dismissing the handoff nor citing a second passage moves the first.
+  await select(page, depth, {mouse: false});
+  await choose(page, 'Highlight');
+  await yellow(page, depth + ' ' + late);
+  await quiet(page);
+  const other = page.locator('.my-highlight', {hasText: depth});
+  await other.press('Enter');
+  await choose(page, 'Link to passage');
+  const appLink = new URL(await dialog.locator('input[readonly]').inputValue());
+  await dialog.locator('summary').click();
+  await dialog.locator('input[placeholder]').fill('Desktop only');
+  const app = dialog.locator('.notes-app');
+  await app.evaluate(a => a.addEventListener('click', e => e.preventDefault(), {once:true}));
+  await app.click();
+  await dialog.getByText('Done').click();
+  assert.equal(await pencil.getAttribute('href'), notesReturn);
+
+  const back = await page.context().newPage();
+  appLink.searchParams.set('highlights', page.store);
+  await back.goto(appLink.href + '&written=1');
+  const desktop = page.locator('#passage-returns a[href^="obsidian:"]');
+  const appReturn = new URL(await desktop.getAttribute('href'));
+  assert.equal(appReturn.searchParams.get('vault'), 'Desktop only');
+  assert.equal(new URL(appReturn.searchParams.get('link')).hash, appLink.hash);
+  await back.close();
+  await other.press('Enter');
+  await choose(page, 'Link to passage');
+  await dialog.locator('.notes-app:first-child').waitFor();
+  const dismiss = page.waitForEvent('popup');
+  await open.click();
+  await (await dismiss).close();
+  await dialog.getByText('Done').click();
+  assert.deepEqual(await pencil.evaluateAll(links => links.map(a => a.href).sort()),
+    [notesReturn, appReturn.href].sort());
   await page.close();
   console.log('browser Notes at ' + width + ': ok');
 }

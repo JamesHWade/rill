@@ -11,7 +11,9 @@ Write about a Rill highlight in an existing note. Follow its citation back to th
 
 ## Open Notes in a browser
 
-If you run Obsidian in a browser with Ignis, install and enable the plugin in its profile too. Set the same **Rill address** there. Configure the [Notes address in Rill](../../docs/deployment/local.md#cite-a-passage) to add **Open in Notes** beside **Open in Obsidian**. Each browser puts your last choice first.
+If you run Obsidian in a browser with Ignis, install and enable the plugin in its profile too. Set the same **Rill address** there. Configure the [Notes address in Rill](../../docs/deployment/local.md#cite-a-passage) to add **Open in Notes** beside **Open in Obsidian**.
+
+Each browser puts your last choice first. Each return link remembers where you cited that passage. You can cite one passage in Notes and another in a desktop vault and go back to either one.
 
 Sign in to Notes when prompted. On a new browser, Ignis may ask whether you trust the vault. The plugin can run only after you allow it. If signing in takes you to the vault home, reopen the link from Rill.
 

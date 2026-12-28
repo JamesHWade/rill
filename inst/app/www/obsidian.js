@@ -88,16 +88,27 @@
   const notes = document.querySelector('meta[name="rill-notes-base"]');
   const preference = reader => "rill-destination:" + reader;
 
-  function notesUrl(id, mode) {
+  function notesUrl(id, mode, vault = notes.dataset.vault) {
     const url = new URL(notes.content);
-    if (notes.dataset.vault) url.searchParams.set("vault", notes.dataset.vault);
+    if (vault) url.searchParams.set("vault", vault);
     url.hash = "rill-" + mode + "=" + id;
     return url;
   }
 
+  // Last choice orders the launch buttons. Only a confirmed citation can
+  // change where a passage returns, even if a launch is later dismissed.
+  function rememberLaunch(record, destination, vault) {
+    store(preference(record.reader), destination);
+    store(pending(record.passage_id), JSON.stringify({time: Date.now(), destination, vault}));
+  }
+
+  function rememberReturn(id, scope, destination, vault) {
+    return store(key(id), JSON.stringify({scope, destination, vault}));
+  }
+
   // The link works by ID alone. Release the excerpt only to the exact tab
   // we opened, once the plugin has loaded there, never to a sign-in page.
-  function launchNotes(event, record, link, vault) {
+  function launchNotes(event, record, link) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const id = record.passage_id;
@@ -108,8 +119,8 @@
         "Allow pop-ups for Notes, or copy the passage link.";
       return;
     }
-    store(preference(record.reader), "notes");
-    render();
+    const vault = notes.dataset.vault || "";
+    rememberLaunch(record, "notes", vault);
     const details = Object.fromEntries(protocol(link, "", record).searchParams);
     const scope = record.reader + ":" + record.document_id;
     let sent = false;
@@ -124,7 +135,8 @@
         sent = true;
       } else if (sent && data.type === "rill-written") {
         cleanup();
-        store(key(id), JSON.stringify({scope, vault}));
+        store(pending(id), null);
+        rememberReturn(id, scope, "notes", vault);
         render();
       }
     }
@@ -151,20 +163,20 @@
     const vault = panel.querySelector("input");
     const launch = panel.querySelector(".notes-app") || panel.querySelector("a");
     const name = "rill-vault:" + record.reader;
-    vault.value = getReturn(record.passage_id)?.vault ?? read(name) ?? "";
+    const saved = getReturn(record.passage_id);
+    const appVault = saved?.destination === "notes" ? null : saved?.vault;
+    vault.value = appVault ?? read(name) ?? "";
     const update = () => { launch.href = protocol(link, vault.value.trim(), record).href; };
     vault.oninput = update;
     update();
     launch.onclick = () => {
-      store(preference(record.reader), "app");
       store(name, vault.value.trim());
-      store(pending(record.passage_id), JSON.stringify({time: Date.now(), vault: vault.value.trim()}));
-      render();
+      rememberLaunch(record, "app", vault.value.trim());
     };
     if (notes) {
       const web = panel.querySelector(".notes-web");
       web.href = notesUrl(record.passage_id, "write").href;
-      web.onclick = event => launchNotes(event, record, link, vault.value.trim());
+      web.onclick = event => launchNotes(event, record, link);
       if (read(preference(record.reader)) === "app") launch.parentElement.prepend(launch);
     }
     dialog.append(panel);
@@ -184,11 +196,10 @@
     try { handoff = JSON.parse(read(pending(id))); } catch { /* Offer confirmation. */ }
     const time = handoff?.time;
     store(pending(id), null);
+    const scope = record.reader + ":" + record.document_id;
     if (time && Date.now() - time < 30 * 60 * 1000) {
-      store(key(id), JSON.stringify({
-        scope: record.reader + ":" + record.document_id, vault: handoff.vault
-      }));
-    } else {
+      rememberReturn(id, scope, handoff.destination || "app", handoff.vault);
+    } else if (getReturn(id)?.scope !== scope && read(key(id)) !== scope) {
       offered = record;
     }
     render();
@@ -203,15 +214,19 @@
     const {reader, documentId} = item.dataset;
     const scope = reader + ":" + documentId;
     if (offered?.reader === reader && offered.document_id === documentId) {
-      const add = document.createElement("button");
-      add.textContent = notes && read(preference(reader)) === "notes"
-        ? "Show the Notes return link here" : "Show the Obsidian return link here";
-      add.onclick = () => {
-        if (!store(key(offered.passage_id), JSON.stringify({scope, vault: ""}))) return;
-        offered = null;
-        render();
-      };
-      box.append(add);
+      // A callback from another browser has no local launch to match.
+      for (const destination of notes ? ["notes", "app"] : ["app"]) {
+        const add = document.createElement("button");
+        add.textContent = destination === "notes"
+          ? "Show the Notes return link here" : "Show the Obsidian return link here";
+        add.onclick = () => {
+          const vault = destination === "notes" ? notes.dataset.vault : "";
+          if (!rememberReturn(offered.passage_id, scope, destination, vault)) return;
+          offered = null;
+          render();
+        };
+        box.append(add);
+      }
     }
     let keys;
     try { keys = Object.keys(localStorage).filter(k => k.startsWith("rill-return:")); }
@@ -225,8 +240,9 @@
       const open = document.createElement("a");
       const base = document.querySelector('meta[name="rill-link-base"]')?.content;
       const link = new URL("#passage=" + id, base || location.origin + location.pathname);
-      if (notes && read(preference(reader)) === "notes") {
-        open.href = notesUrl(id, "open").href;
+      if (saved?.destination === "notes") {
+        if (!notes) continue;
+        open.href = notesUrl(id, "open", saved.vault).href;
         open.target = "_blank";
         open.rel = "noopener noreferrer";
         open.textContent = "✎ Open in Notes";
@@ -247,7 +263,7 @@
     const container = document.getElementById("story_highlights");
     if (container) new MutationObserver(render).observe(container,{childList:true});
     window.addEventListener("storage", event => {
-      if (!event.key || event.key.startsWith("rill-return:") || event.key.startsWith("rill-destination:")) render();
+      if (!event.key || event.key.startsWith("rill-return:")) render();
     });
   });
 })();
