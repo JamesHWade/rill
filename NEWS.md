@@ -26,6 +26,8 @@
 
 * Manage feeds suggests sites that the stories you open keep linking to, and names those stories. Rill contacts a site only when you add it, and **Not for me** is remembered (#118).
 
+* Search keeps what you type if you start right after returning to the list from a story on a phone. The first letters could close the search and act as shortcuts instead (#118).
+
 * Wide tables scroll inside the article so short words stay whole on narrow screens (#165).
 
 * Ask Rill flags simple contradictions such as “The ferry does not carry bicycles” when the cited passage says it does (#122).
