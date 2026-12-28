@@ -18,6 +18,137 @@ testthat::test_that("PostgreSQL keeps finished Orientation picks in place", {
   expect_orientation_finished_picks_contract(store, "finished-picks-reader")
 })
 
+testthat::test_that("an open pick goes when its story leaves Unread, and a finished one stays", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    cards <- seed_orientation_backend(store, "reader")$cards
+    entries <- sample_rill_data()$entries
+    age <- function(rows) {
+      rows$published_at <- format(
+        Sys.time() - 31 * 86400,
+        "%F %T UTC",
+        tz = "UTC"
+      )
+      store_upsert_entries(store, rows)
+    }
+    states <- function(state) {
+      vapply(state$orientation$picks, `[[`, character(1), "state")
+    }
+    # An open page also watches the newest 100 stories. These keep the picks out
+    # of that list.
+    newer <- entries[rep(1L, 100L), ]
+    newer$entry_id <- newer$external_id <- paste0("newer-", 1:100)
+    newer$published_at <- utc_now()
+    store_upsert_entries(store, newer)
+    store_mark_opened(store, "reader", cards[[1L]]$entry_id)
+
+    token <- store_orientation_poll_token(store, "reader")
+    age(entries[entries$entry_id %in% cards[[1L]]$entry_id, ])
+    testthat::expect_identical(
+      states(orientation_status(store, "reader")),
+      c("read", "open")
+    )
+    age(entries[entries$entry_id %in% cards[[2L]]$entry_id, ])
+    testthat::expect_identical(
+      states(orientation_status(store, "reader")),
+      "read"
+    )
+    testthat::expect_identical(
+      identical(store_orientation_poll_token(store, "reader"), token),
+      FALSE
+    )
+
+    store_set_entry_flag(store, "reader", cards[[2L]]$entry_id, "saved", TRUE)
+    testthat::expect_identical(
+      states(orientation_status(store, "reader")),
+      c("read", "open")
+    )
+  }
+})
+
+testthat::test_that("an open page notices when an old story leaves or joins Unread", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    entries <- sample_rill_data()$entries
+    # An open page also watches the newest 100 stories. These keep the others
+    # out of that list.
+    newer <- entries[rep(1L, 100L), ]
+    newer$entry_id <- newer$external_id <- paste0("newer-", 1:100)
+    newer$published_at <- utc_now()
+    store_upsert_entries(store, newer)
+    days_ago <- \(days) {
+      format(Sys.time() - days * 86400, "%F %T UTC", tz = "UTC")
+    }
+    for (age in c(29.5, 40, 50)) {
+      add_library_story(
+        store,
+        paste0("old-", age),
+        published_at = days_ago(age)
+      )
+    }
+    page <- function() {
+      list(
+        unread = store_count_unread(store, "reader"),
+        token = store_orientation_poll_token(store, "reader")
+      )
+    }
+    expect_noticed <- function(before, change) {
+      after <- page()
+      testthat::expect_equal(after$unread, before$unread + change)
+      testthat::expect_length(unique(c(before$token, after$token)), 2L)
+    }
+
+    start <- page()
+    testthat::expect_identical(page(), start)
+    # The same as waiting a day.
+    testthat::with_mocked_bindings(
+      expect_noticed(start, -1L),
+      unread_days = 29L
+    )
+
+    # Another session, or the browser extension, can keep an old story.
+    store_set_entry_flag(store, "reader", "newer-1", "saved", TRUE)
+    testthat::expect_identical(page(), start)
+    store_set_entry_flag(store, "reader", "old-40", "saved", TRUE)
+    expect_noticed(start, 1L)
+    store_set_entry_flag(store, "reader", "old-40", "saved", FALSE)
+    testthat::expect_identical(page(), start)
+    captured <- capture_document(
+      store,
+      capture_test_payload(
+        source_url = "https://example.org/old-50",
+        canonical_url = "https://example.org/old-50"
+      ),
+      "reader"
+    )
+    testthat::expect_identical(captured$entry_id, "old-50")
+    expect_noticed(start, 1L)
+  }
+})
+
+testthat::test_that("an Orientation whose picks all left Unread says so and is due", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader")
+    cards <- seed_orientation_backend(store, "reader")$cards
+    picked <- vapply(cards, `[[`, character(1), "entry_id")
+    entries <- sample_rill_data()$entries
+    entries$published_at[entries$entry_id %in% picked] <- format(
+      Sys.time() - 31 * 86400,
+      "%F %T UTC",
+      tz = "UTC"
+    )
+    store_upsert_entries(store, entries)
+
+    state <- orientation_status(store, "reader")
+    testthat::expect_length(state$orientation$picks, 0L)
+    testthat::expect_identical(
+      state$orientation$status,
+      "The last picks are no longer current."
+    )
+    testthat::expect_identical(state$due, TRUE)
+  }
+})
+
 testthat::test_that("a finished pick's new copy shows, and its rating keeps the old one", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "reader")

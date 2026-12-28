@@ -529,7 +529,13 @@ empty_story_list <- function(view, feed_title = NULL) {
     unread = list(
       title = "You're all caught up",
       body = if (scoped_feed) {
-        paste0("No unread stories from ", feed_title, ".")
+        paste0(
+          "Nothing unread from ",
+          feed_title,
+          " in the last ",
+          unread_days,
+          " days. Older stories are in All stories."
+        )
       } else {
         "New stories will land here after the next refresh."
       }

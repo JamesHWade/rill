@@ -40,6 +40,12 @@ A Reader's private collection of Subscriptions, Captures, reading-copy
 selections, and reading state.
 _Avoid_: Tenant, workspace, account
 
+**Unread**:
+The stories that still wait for a Reader: published in the last 30 days and not
+read, or opened, starred, saved, or captured by the Reader and not read since.
+An older story leaves Unread without being marked as read.
+_Avoid_: Backlog, inbox
+
 **Capture**:
 A Reader-owned inclusion of an Original Source in their Library, backed by a
 private immutable Document. It may refer to an accessible Feed Entry but never

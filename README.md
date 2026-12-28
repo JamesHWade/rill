@@ -22,7 +22,8 @@ and Orientation say when they go beyond its text.
 - Sorts feeds into Groups. A feed can belong to several Groups, and OPML import
   and export keep them.
 - Shows Unread, All, Starred, Saved, Today, This week, and This month views.
-  The calendar views follow your browser's time zone.
+  The calendar views follow your browser's time zone. Stories leave Unread after
+  30 days and stay under All.
 - Searches titles, authors, and the text of every article in your Library, read
   or not.
 - Opens a story straight from the feed's text, then fetches the full article

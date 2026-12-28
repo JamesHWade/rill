@@ -126,7 +126,11 @@ store_list_entries <- function(
   entries <- memory_entry_details(store, reader_id, entries)
   entries <- switch(
     view,
-    unread = entries[is.na(entries$read_at), , drop = FALSE],
+    unread = entries[
+      memory_unread(store, reader_id, entries),
+      ,
+      drop = FALSE
+    ],
     starred = entries[entries$starred, , drop = FALSE],
     saved = entries[entries$saved, , drop = FALSE],
     entries

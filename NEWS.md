@@ -4,6 +4,8 @@
 
 * Point at a link in a story, footnote, or newsletter issue to preview it in place, or click a link to read the page in a modal without leaving Rill. Command-click, Control-click, and middle-click still open it in a new tab.
 
+* Unread holds the last 30 days, so stories you never got to no longer pile up. Older ones aren't marked as read. They stay in **All stories**, in their feed, and in search. A story you opened, starred, saved, or captured waits in Unread until you read it.
+
 * Rill checks for updates in the background without flashing a bar across the top of the page.
 
 * Scrollbars are slim and take the page's colors, with no gray track. They darken while you point at the pane.

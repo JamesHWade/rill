@@ -9,15 +9,18 @@ store_list_feeds <- function(
     if (isTRUE(active_only)) {
       clauses <- c(clauses, "sub.status = 'active'")
     }
-    # Counting each side before joining lets both use an index alone.
+    # Counting before joining lets the totals use an index alone.
     feeds <- DBI::dbGetQuery(
       store$pool,
       paste(
         "WITH arrived AS (",
         "SELECT feed_id, count(*) AS entries FROM entries GROUP BY feed_id",
-        "), seen AS (",
-        "SELECT feed_id, count(*) AS entries FROM entry_state",
-        "WHERE reader_id = $1 AND read_at IS NOT NULL GROUP BY feed_id",
+        "), waiting AS (",
+        "SELECT e.feed_id, count(*) AS entries FROM entries e",
+        library_state_sql(),
+        "WHERE",
+        library_unread_sql(),
+        "GROUP BY e.feed_id",
         "), captured AS (",
         "SELECT e.feed_id, count(*) AS entries,",
         "count(*) FILTER (WHERE",
@@ -38,7 +41,7 @@ store_list_feeds <- function(
         "sub.subscribed_at, sub.updated_at, sub.deactivated_at,",
         "COALESCE(CASE WHEN",
         library_followed_sql(),
-        "THEN arrived.entries - COALESCE(seen.entries, 0)",
+        "THEN waiting.entries",
         "ELSE captured.unread END, 0)::integer AS unread_count,",
         "COALESCE(CASE WHEN",
         library_followed_sql(),
@@ -46,7 +49,7 @@ store_list_feeds <- function(
         "AS entry_count",
         "FROM subscriptions sub JOIN feeds f ON f.feed_id = sub.feed_id",
         "LEFT JOIN arrived ON arrived.feed_id = f.feed_id",
-        "LEFT JOIN seen ON seen.feed_id = f.feed_id",
+        "LEFT JOIN waiting ON waiting.feed_id = f.feed_id",
         "LEFT JOIN captured ON captured.feed_id = f.feed_id",
         "WHERE",
         paste(clauses, collapse = " AND "),
@@ -82,7 +85,7 @@ store_list_feeds <- function(
   feeds$folder_subscription <- NULL
   feeds <- resolve_feed_titles(feeds)
   entries <- memory_library_entries(store, reader_id)
-  unread <- !entries$entry_id %in% memory_read_entry_ids(store, reader_id)
+  unread <- memory_unread(store, reader_id, entries)
   feeds$unread_count <- vapply(
     feeds$feed_id,
     \(feed_id) sum(entries$feed_id == feed_id & unread),
