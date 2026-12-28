@@ -114,7 +114,9 @@ store_list_newsletter_readers <- function(store) {
   names(Filter(\(setting) isTRUE(setting$enabled), settings))
 }
 
-# Whether Rill has finished checking the feeds since then.
+# Whether Rill has finished checking the feeds since then. Some feeds always
+# fail, so a check needs only one that worked. One that was cut off says so in
+# `error_class`, and gets the time of the next check as its end.
 store_checked_feeds_since <- function(store, since) {
   if (identical(store$mode, "postgres")) {
     return(
@@ -122,15 +124,21 @@ store_checked_feeds_since <- function(store, since) {
         store$pool,
         paste(
           "SELECT EXISTS (SELECT 1 FROM feed_poll_runs",
-          "WHERE completed_at >= $1) AS checked"
+          "WHERE completed_at >= $1 AND error_class IS NULL",
+          "AND (succeeded_count > 0 OR due_count = 0)) AS checked"
         ),
         params = list(since)
       )$checked
     )
   }
-  completed_at <- store$memory$feed_poll_runs$completed_at
-  completed_at <- as.numeric(as.POSIXct(completed_at, tz = "UTC"))
-  any(completed_at >= as.numeric(since), na.rm = TRUE)
+  runs <- store$memory$feed_poll_runs
+  completed_at <- as.numeric(as.POSIXct(runs$completed_at, tz = "UTC"))
+  any(
+    completed_at >= as.numeric(since) &
+      is.na(runs$error_class) &
+      (runs$succeeded_count > 0L | runs$due_count == 0L),
+    na.rm = TRUE
+  )
 }
 
 # Start -----------------------------------------------------------------------

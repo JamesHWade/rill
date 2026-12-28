@@ -311,19 +311,28 @@ expect_newsletter_rating_contract <- function(store) {
   testthat::expect_null(rated())
 }
 
-# A check of the feeds that ended then.
-add_test_feed_check <- function(store, completed_at = Sys.time()) {
-  run_id <- rill_id("feed-check", completed_at)
+# A check of the feeds that ended then, or that was cut off when `ended` is
+# FALSE.
+add_test_feed_check <- function(
+  store,
+  completed_at = Sys.time(),
+  due = 1L,
+  succeeded = due,
+  ended = TRUE
+) {
+  run_id <- rill_id("feed-check", completed_at, due, succeeded)
   text <- \(time) format(time, tz = "UTC", usetz = TRUE)
-  store_start_feed_poll_run(store, run_id, text(completed_at - 60), 1L, 5L)
-  store_finish_feed_poll_run(
-    store,
-    run_id,
-    status = "succeeded",
-    succeeded_count = 1L,
-    failed_count = 0L,
-    completed_at = text(completed_at)
-  )
+  store_start_feed_poll_run(store, run_id, text(completed_at - 60), due, 5L)
+  if (ended) {
+    store_finish_feed_poll_run(
+      store,
+      run_id,
+      status = if (succeeded < due) "failed" else "succeeded",
+      succeeded_count = succeeded,
+      failed_count = due - succeeded,
+      completed_at = text(completed_at)
+    )
+  }
 }
 
 expect_newsletter_schedule_contract <- function(store) {
@@ -338,9 +347,18 @@ expect_newsletter_schedule_contract <- function(store) {
 
   checked <- \(since) store_checked_feeds_since(store, since)
   testthat::expect_identical(checked(now), FALSE)
-  add_test_feed_check(store, now + 60)
+  # The next check finds one that was cut off, and marks it as over.
+  add_test_feed_check(store, now, ended = FALSE)
+  store_recover_feed_poll_runs(store, "2026-12-27 12:01:00 UTC")
+  # Without a network, no feed answers.
+  add_test_feed_check(store, now + 60, due = 3L, succeeded = 0L)
+  testthat::expect_identical(checked(now), FALSE)
+
+  add_test_feed_check(store, now + 60, due = 3L, succeeded = 2L)
   testthat::expect_identical(checked(now), TRUE)
   testthat::expect_identical(checked(now + 61), FALSE)
+  add_test_feed_check(store, now + 120, due = 0L)
+  testthat::expect_identical(checked(now + 61), TRUE)
 
   failed <- function(since) {
     runs <- store_list_newsletter_failures(store, "reader-1", since)
