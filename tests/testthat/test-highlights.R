@@ -147,3 +147,37 @@ testthat::test_that("a new highlight can join one from an older copy", {
   testthat::expect_identical(highlight$passage, "minded, and the captain waved")
   testthat::expect_identical(highlight$note, "Kind.")
 })
+
+testthat::test_that("two devices can't change the same highlights at once", {
+  store <- highlight_test_store("postgres")
+  mark_test_passage(store, "captain waved", id = "first", note = "Kind.")
+  # The second device gives up instead of waiting.
+  connections <- lapply(1:2, \(index) pool::poolCheckout(store$pool))
+  for (connection in connections) {
+    DBI::dbExecute(connection, "SET lock_timeout = '200ms'")
+    pool::poolReturn(connection)
+  }
+  list_highlights <- store_list_highlights
+  second <- NULL
+  testthat::local_mocked_bindings(
+    store_list_highlights = function(...) {
+      found <- list_highlights(...)
+      if (is.null(second)) {
+        second <<- "asking"
+        second <<- tryCatch(
+          highlight_set_note(store, "reader-1", "first", "Kinder."),
+          error = conditionMessage
+        )
+      }
+      found
+    }
+  )
+
+  mark_test_passage(store, "minded, and the captain", id = "joined")
+
+  testthat::expect_match(second, "lock timeout")
+  testthat::expect_identical(
+    highlight_get(store, "reader-1", "joined")$note,
+    "Kind."
+  )
+})

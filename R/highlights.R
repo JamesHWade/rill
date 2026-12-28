@@ -160,72 +160,76 @@ highlight_save <- function(
   if (!store_scalar_string(highlight_id) || !store_scalar_string(passage)) {
     abort_highlight_not_found()
   }
-  document <- store_get_document_by_id(store, reader_id, document_id)
-  if (is.null(document)) {
-    abort_highlight_not_found()
-  }
-  existing <- store_list_highlights(
-    store,
-    reader_id,
-    entry_id = document$entry_id
-  )
-  # The browser asks again when it didn't hear back.
-  saved <- Find(\(one) identical(one$highlight_id, highlight_id), existing)
-  if (!is.null(saved)) {
-    return(list(highlight = saved, undo = NULL))
-  }
-
-  story <- highlight_story(document)
-  matches <- highlight_matches(passage, story)
-  if (!isTRUE(occurrence %in% seq_len(nrow(matches)))) {
-    abort_highlight_not_found()
-  }
-  start <- matches$start[[occurrence]]
-  end <- matches$end[[occurrence]]
-  locations <- lapply(
-    existing,
-    highlight_location,
-    document_id = document$document_id,
-    story = story
-  )
-  overlaps <- vapply(
-    locations,
-    \(at) !is.null(at) && at$start <= end && at$end >= start,
-    logical(1)
-  )
-  joined <- existing[overlaps]
-  starts <- vapply(locations[overlaps], `[[`, 1L, "start")
-  ends <- vapply(locations[overlaps], `[[`, 1L, "end")
-  joined <- joined[order(starts)]
-  if (length(joined) == 1L && is.null(note) && starts <= start && ends >= end) {
-    return(list(highlight = joined[[1L]], undo = NULL))
-  }
-  notes <- unlist(lapply(joined, `[[`, "note"))
-  highlight <- c(
-    list(
-      highlight_id = highlight_id,
-      document_id = document$document_id,
-      entry_id = document$entry_id
-    ),
-    highlight_passage(min(start, starts), max(end, ends), story)
-  )
-  highlight$note <- highlight_note(
-    if (length(c(notes, note))) paste(c(notes, note), collapse = "\n\n")
-  )
-  highlight$created_at <- now
-  highlight$updated_at <- now
-  store_change_highlights(
-    store,
-    reader_id,
-    remove = vapply(joined, `[[`, "", "highlight_id"),
-    save = list(highlight)
-  )
-  list(
-    highlight = highlight,
-    undo = if (length(joined)) {
-      list(remove = highlight_id, restore = joined)
+  highlight_change(store, reader_id, function(store) {
+    document <- store_get_document_by_id(store, reader_id, document_id)
+    if (is.null(document)) {
+      abort_highlight_not_found()
     }
-  )
+    existing <- store_list_highlights(
+      store,
+      reader_id,
+      entry_id = document$entry_id
+    )
+    # The browser asks again when it didn't hear back.
+    saved <- Find(\(one) identical(one$highlight_id, highlight_id), existing)
+    if (!is.null(saved)) {
+      return(list(highlight = saved, undo = NULL))
+    }
+
+    story <- highlight_story(document)
+    matches <- highlight_matches(passage, story)
+    if (!isTRUE(occurrence %in% seq_len(nrow(matches)))) {
+      abort_highlight_not_found()
+    }
+    start <- matches$start[[occurrence]]
+    end <- matches$end[[occurrence]]
+    locations <- lapply(
+      existing,
+      highlight_location,
+      document_id = document$document_id,
+      story = story
+    )
+    overlaps <- vapply(
+      locations,
+      \(at) !is.null(at) && at$start <= end && at$end >= start,
+      logical(1)
+    )
+    joined <- existing[overlaps]
+    starts <- vapply(locations[overlaps], `[[`, 1L, "start")
+    ends <- vapply(locations[overlaps], `[[`, 1L, "end")
+    joined <- joined[order(starts)]
+    if (
+      length(joined) == 1L && is.null(note) && starts <= start && ends >= end
+    ) {
+      return(list(highlight = joined[[1L]], undo = NULL))
+    }
+    notes <- unlist(lapply(joined, `[[`, "note"))
+    highlight <- c(
+      list(
+        highlight_id = highlight_id,
+        document_id = document$document_id,
+        entry_id = document$entry_id
+      ),
+      highlight_passage(min(start, starts), max(end, ends), story)
+    )
+    highlight$note <- highlight_note(
+      if (length(c(notes, note))) paste(c(notes, note), collapse = "\n\n")
+    )
+    highlight$created_at <- now
+    highlight$updated_at <- now
+    store_change_highlights(
+      store,
+      reader_id,
+      remove = vapply(joined, `[[`, "", "highlight_id"),
+      save = list(highlight)
+    )
+    list(
+      highlight = highlight,
+      undo = if (length(joined)) {
+        list(remove = highlight_id, restore = joined)
+      }
+    )
+  })
 }
 
 # Write, change, or delete the note on a highlight. NULL or blank deletes it.
@@ -236,33 +240,39 @@ highlight_set_note <- function(
   note,
   now = Sys.time()
 ) {
-  before <- highlight_get(store, reader_id, highlight_id)
-  highlight <- before
-  highlight$note <- highlight_note(note)
-  if (identical(highlight$note, before$note)) {
-    return(list(highlight = before, undo = NULL))
-  }
-  highlight$updated_at <- now
-  store_change_highlights(store, reader_id, save = list(highlight))
-  list(
-    highlight = highlight,
-    undo = if (is.null(highlight$note)) list(restore = list(before))
-  )
+  highlight_change(store, reader_id, function(store) {
+    before <- highlight_get(store, reader_id, highlight_id)
+    highlight <- before
+    highlight$note <- highlight_note(note)
+    if (identical(highlight$note, before$note)) {
+      return(list(highlight = before, undo = NULL))
+    }
+    highlight$updated_at <- now
+    store_change_highlights(store, reader_id, save = list(highlight))
+    list(
+      highlight = highlight,
+      undo = if (is.null(highlight$note)) list(restore = list(before))
+    )
+  })
 }
 
 highlight_remove <- function(store, reader_id, highlight_id) {
-  before <- highlight_get(store, reader_id, highlight_id)
-  store_change_highlights(store, reader_id, remove = highlight_id)
-  list(highlight = NULL, undo = list(restore = list(before)))
+  highlight_change(store, reader_id, function(store) {
+    before <- highlight_get(store, reader_id, highlight_id)
+    store_change_highlights(store, reader_id, remove = highlight_id)
+    list(highlight = NULL, undo = list(restore = list(before)))
+  })
 }
 
 highlight_undo <- function(store, reader_id, undo) {
-  store_change_highlights(
-    store,
-    reader_id,
-    remove = undo$remove %||% character(),
-    save = undo$restore
-  )
+  highlight_change(store, reader_id, function(store) {
+    store_change_highlights(
+      store,
+      reader_id,
+      remove = undo$remove %||% character(),
+      save = undo$restore
+    )
+  })
 }
 
 highlight_get <- function(store, reader_id, highlight_id) {
@@ -341,7 +351,23 @@ store_list_highlights <- function(
   )]
 }
 
-# Take some highlights away and save others, or do neither.
+# Does all of a change or none of it, once any other change to this Reader's
+# highlights is done. Without that, two devices could each join the highlights
+# that the other is changing, and lose a note.
+highlight_change <- function(store, reader_id, code) {
+  store_transaction(store, function(store) {
+    if (identical(store$mode, "postgres")) {
+      DBI::dbGetQuery(
+        store$pool,
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 20261228))",
+        params = list(reader_id)
+      )
+    }
+    code(store)
+  })
+}
+
+# Take some highlights away and save others, inside a `highlight_change()`.
 store_change_highlights <- function(
   store,
   reader_id,
@@ -349,43 +375,41 @@ store_change_highlights <- function(
   save = list()
 ) {
   if (identical(store$mode, "postgres")) {
-    pool::poolWithTransaction(store$pool, function(connection) {
-      for (highlight_id in remove) {
-        DBI::dbExecute(
-          connection,
-          "DELETE FROM highlights WHERE reader_id = $1 AND highlight_id = $2",
-          params = list(reader_id, highlight_id)
+    for (highlight_id in remove) {
+      DBI::dbExecute(
+        store$pool,
+        "DELETE FROM highlights WHERE reader_id = $1 AND highlight_id = $2",
+        params = list(reader_id, highlight_id)
+      )
+    }
+    for (highlight in save) {
+      DBI::dbExecute(
+        store$pool,
+        paste(
+          "INSERT INTO highlights (reader_id, highlight_id, document_id,",
+          "passage, occurrence, occurrences, position, note, created_at,",
+          "updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+          "ON CONFLICT (reader_id, highlight_id) DO UPDATE SET",
+          "document_id = EXCLUDED.document_id, passage = EXCLUDED.passage,",
+          "occurrence = EXCLUDED.occurrence,",
+          "occurrences = EXCLUDED.occurrences,",
+          "position = EXCLUDED.position, note = EXCLUDED.note,",
+          "updated_at = EXCLUDED.updated_at"
+        ),
+        params = list(
+          reader_id,
+          highlight$highlight_id,
+          highlight$document_id,
+          highlight$passage,
+          highlight$occurrence,
+          highlight$occurrences,
+          highlight$position,
+          highlight$note %||% NA_character_,
+          highlight$created_at,
+          highlight$updated_at
         )
-      }
-      for (highlight in save) {
-        DBI::dbExecute(
-          connection,
-          paste(
-            "INSERT INTO highlights (reader_id, highlight_id, document_id,",
-            "passage, occurrence, occurrences, position, note, created_at,",
-            "updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-            "ON CONFLICT (reader_id, highlight_id) DO UPDATE SET",
-            "document_id = EXCLUDED.document_id, passage = EXCLUDED.passage,",
-            "occurrence = EXCLUDED.occurrence,",
-            "occurrences = EXCLUDED.occurrences,",
-            "position = EXCLUDED.position, note = EXCLUDED.note,",
-            "updated_at = EXCLUDED.updated_at"
-          ),
-          params = list(
-            reader_id,
-            highlight$highlight_id,
-            highlight$document_id,
-            highlight$passage,
-            highlight$occurrence,
-            highlight$occurrences,
-            highlight$position,
-            highlight$note %||% NA_character_,
-            highlight$created_at,
-            highlight$updated_at
-          )
-        )
-      }
-    })
+      )
+    }
     return(invisible(NULL))
   }
   highlights <- store$memory$highlights[[reader_id]] %||% list()
