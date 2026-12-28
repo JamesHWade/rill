@@ -2080,7 +2080,7 @@ div.story-list.shiny-html-output {
   margin-bottom: 1.5rem;
 }
 
-.reader-document .pick-rating h2 {
+:is(.reader-document, .newsletter-issue) .pick-rating h2 {
   margin: 0 0 0.625rem;
   color: var(--ink);
   font-family: var(--ui-font);
@@ -2123,11 +2123,16 @@ div.story-list.shiny-html-output {
   line-height: 1.5;
 }
 
+/* Taller than its line of text, so it's easy to tap without moving the line. */
 .pick-rating-undo {
-  margin-left: 0.5ch;
+  margin: -0.25rem 0 -0.25rem 0.5ch;
+  padding-block: 0.25rem;
 }
 
-.pick-rating[data-rating=""] :is(.pick-rating-saved, .pick-rating-undo) {
+.pick-rating[data-rating=""] :is(.pick-rating-saved, .pick-rating-undo),
+.pick-rating[data-rating=""] [data-when]:not([data-when=""]),
+.pick-rating[data-rating="helpful"] [data-when]:not([data-when="helpful"]),
+.pick-rating[data-rating="not_helpful"] [data-when]:not([data-when="not_helpful"]) {
   display: none;
 }
 

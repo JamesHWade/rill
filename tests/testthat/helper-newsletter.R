@@ -284,6 +284,27 @@ expect_newsletter_pin_contract <- function(store) {
   )
 }
 
+expect_newsletter_rating_contract <- function(store) {
+  issue <- newsletter_test_issue()
+  records <- \() newsletter_ratings(store, "reader-1")
+  rated <- \() newsletter_issue_rating(records(), "issue-1")
+  testthat::expect_null(rated())
+
+  newsletter_rate(store, "reader-1", issue, "helpful")
+  first <- rated()
+  testthat::expect_identical(first$rating, "helpful")
+  testthat::expect_identical(first$snapshot$output$title, issue$title)
+
+  newsletter_rate(store, "reader-1", issue, "not_helpful")
+  testthat::expect_identical(rated()$rating, "not_helpful")
+  testthat::expect_identical(rated()$target_id, first$target_id)
+  testthat::expect_length(records(), 1L)
+
+  newsletter_rate(store, "reader-1", issue, NULL)
+  newsletter_rate(store, "reader-1", issue, NULL)
+  testthat::expect_null(rated())
+}
+
 expect_newsletter_run_contract <- function(store) {
   agents <- newsletter_test_agents()
   control <- write_test_newsletter(store, agents)

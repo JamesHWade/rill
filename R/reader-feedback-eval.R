@@ -302,7 +302,12 @@ feedback_eval_validate <- function(feedback) {
         !store_scalar_string(snapshot[["run_id"]]) ||
         !store_scalar_string(snapshot[["kind"]]) ||
         !snapshot[["kind"]] %in%
-          c("orientation", "question", orientation_rating_kinds()) ||
+          c(
+            "orientation",
+            "question",
+            "newsletter",
+            orientation_rating_kinds()
+          ) ||
         !is.list(snapshot[["output"]]) ||
         !is.list(snapshot[["provenance"]]) ||
         !store_scalar_string(record[["rating"]]) ||
@@ -415,6 +420,12 @@ feedback_eval_valid_output <- function(output, kind) {
         } else {
           store_scalar_string(output[["response"]])
         }
+    )
+  }
+  if (identical(kind, "newsletter")) {
+    return(
+      required_text(output, c("question", "title", "style", "body")) &&
+        records(output[["sources"]], source)
     )
   }
   card <- function(value) {

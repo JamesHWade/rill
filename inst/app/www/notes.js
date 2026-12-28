@@ -203,16 +203,16 @@
     sync();
   };
 
-  function sendRating(name, cardId, details) {
+  function sendRating(name, details) {
     window.Shiny?.setInputValue(
       name,
-      { card_id: cardId, ...details, nonce: Math.random() },
+      { ...details, nonce: Math.random() },
       { priority: "event" }
     );
   }
 
   // One tap saves. Pressing the same choice again, or Undo, takes it back.
-  window.rillRatePick = function (button) {
+  window.rillRate = function (button) {
     const section = button.closest(".pick-rating");
     const value = button.dataset.value;
     const rating = value && value !== section.dataset.rating ? value : "";
@@ -222,7 +222,9 @@
     });
     // Undo disappears with the choice, so focus goes back to the buttons.
     if (!value) section.querySelector(".pick-rating-choice").focus({ preventScroll: true });
-    sendRating("rate_pick", section.dataset.cardId, { rating: rating || null });
+    const { issueId, cardId } = section.dataset;
+    if (issueId) sendRating("rate_issue", { issue_id: issueId, rating: rating || null });
+    else sendRating("rate_pick", { card_id: cardId, rating: rating || null });
   };
 
   window.rillRateNote = function (button) {
@@ -231,7 +233,8 @@
     arrange();
     note.querySelector(dropped ? ".story-note-undo" : ".story-note-drop")
       .focus({ preventScroll: true });
-    sendRating("rate_note", document.getElementById("story-notes")?.dataset.cardId, {
+    sendRating("rate_note", {
+      card_id: document.getElementById("story-notes")?.dataset.cardId,
       passage: note.dataset.passage,
       rating: dropped ? "not_helpful" : null
     });

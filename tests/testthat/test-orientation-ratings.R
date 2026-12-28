@@ -136,35 +136,32 @@ testthat::test_that("recent ratings become a hint, and old ones stop counting", 
 })
 
 testthat::test_that("an update sends the hint and records which ratings it used", {
-  store <- local_orientation_backend_store("memory", "reader-1")
-  seed_orientation_backend(store, "reader-1")
-  rated <- orientation_test_rating(store, "reader-1", 1L)
-  saved <- orientation_rate(store, "reader-1", rated$pick, NULL, "helpful")
-  prompts <- character()
-  document <- orientation_candidates(store, "reader-1")[[1L]]$document
-  agent <- orientation_test_agent(
-    orientation_test_output(document),
-    run_async = function(prompt, ...) {
-      prompts <<- c(prompts, prompt)
-      promises::promise_resolve(orientation_test_agent_result())
-    }
-  )
+  for (backend in c("memory", "postgres")) {
+    store <- local_orientation_backend_store(backend, "reader-1")
+    seed_orientation_backend(store, "reader-1")
+    rated <- orientation_test_rating(store, "reader-1", 1L)
+    saved <- orientation_rate(store, "reader-1", rated$pick, NULL, "helpful")
+    prompts <- character()
+    document <- orientation_candidates(store, "reader-1")[[1L]]$document
+    agent <- orientation_test_agent(
+      orientation_test_output(document),
+      run_async = function(prompt, ...) {
+        prompts <<- c(prompts, prompt)
+        promises::promise_resolve(orientation_test_agent_result())
+      }
+    )
 
-  result <- await_orientation(
-    maintain_test_orientation(store, agent, requested = TRUE)
-  )
+    result <- await_orientation(
+      maintain_test_orientation(store, agent, requested = TRUE)
+    )
 
-  testthat::expect_match(prompts, "more_like", fixed = TRUE)
-  testthat::expect_match(prompts, rated$title, fixed = TRUE)
-  runs <- Filter(
-    \(run) length(run$pinned_inputs$reader_ratings) > 0L,
-    store$memory$agent_runs
-  )
-  testthat::expect_length(runs, 1L)
-  testthat::expect_identical(
-    as.character(runs[[1L]]$pinned_inputs$reader_ratings),
-    saved$target_id
-  )
+    testthat::expect_match(prompts, "more_like", fixed = TRUE)
+    testthat::expect_match(prompts, rated$title, fixed = TRUE)
+    testthat::expect_identical(
+      as.character(result$run$pinned_inputs$reader_ratings),
+      saved$target_id
+    )
+  }
 })
 
 testthat::test_that("the controls say what a rating does where it is made", {

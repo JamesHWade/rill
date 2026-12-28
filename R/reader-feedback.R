@@ -88,6 +88,12 @@ feedback_target <- function(store, reader_id, kind, source) {
     run <- store_get_agent_run(store, reader_id, source$agent_run_id)
     source_id <- source$card_id
     output <- source$output
+  } else if (identical(kind, "newsletter")) {
+    # An issue is named after the run that wrote it, and outlives it.
+    source$agent_run_id <- source$issue_id
+    run <- store_get_agent_run(store, reader_id, source$issue_id)
+    source_id <- source$issue_id
+    output <- source$output
   } else {
     run <- source
     if (
@@ -241,10 +247,10 @@ feedback_save <- function(
 #' List a Reader's ratings
 #'
 #' `list_reader_feedback()` returns one Reader's ratings of Orientation, its
-#' picks and notes, and Ask Rill answers, each with a copy of what was rated. It
-#' reads the database in `DATABASE_URL` directly and can't check who is asking,
-#' so get the Reader's permission before sharing what it returns. Treat the text
-#' as private and untrusted.
+#' picks and notes, newsletter issues, and Ask Rill answers, each with a copy of
+#' what was rated. It reads the database in `DATABASE_URL` directly and can't
+#' check who is asking, so get the Reader's permission before sharing what it
+#' returns. Treat the text as private and untrusted.
 #'
 #' @param reader_id The owning Reader's identifier.
 #' @return A named list of feedback records, keyed by output target identifier.
@@ -307,6 +313,46 @@ feedback_withdraw <- function(store, reader_id, target_id) {
     store$memory$reader_feedback[[reader_id]][[target_id]] <- NULL
   }
   invisible(NULL)
+}
+
+# A question with two answers that each do something. The browser marks the
+# choice and sends it, with the ID of what is rated from `...`.
+rating_ui <- function(title_id, question, rating, effect, ...) {
+  choice <- function(value, label, icon) {
+    shiny::tags$button(
+      type = "button",
+      class = "pick-rating-choice",
+      `data-value` = value,
+      `aria-pressed` = tolower(identical(rating, value)),
+      onclick = "rillRate(this)",
+      bsicons::bs_icon(icon),
+      label
+    )
+  }
+  shiny::tags$section(
+    class = "pick-rating",
+    `aria-labelledby` = title_id,
+    `data-rating` = rating %||% "",
+    ...,
+    shiny::tags$h2(id = title_id, question),
+    shiny::tags$div(
+      class = "pick-rating-choices",
+      choice("helpful", "More like this", "hand-thumbs-up"),
+      choice("not_helpful", "Less like this", "hand-thumbs-down")
+    ),
+    shiny::tags$p(
+      class = "pick-rating-effect",
+      role = "status",
+      shiny::tags$span(class = "pick-rating-saved", "Saved privately. "),
+      effect,
+      shiny::tags$button(
+        type = "button",
+        class = "pick-rating-undo",
+        onclick = "rillRate(this)",
+        "Undo"
+      )
+    )
+  )
 }
 
 feedback_action_button <- function(input_id, label, target) {
@@ -477,9 +523,14 @@ feedback_saved_records <- function(records) {
   records[order(dates, names(records), decreasing = TRUE)]
 }
 
-# The words for a rating. One of a pick asks for more or less like it.
+# A pick and an issue ask for more or less like them. The rest are rated for how
+# useful they were.
+feedback_steers <- function(kind) {
+  isTRUE(kind %in% c("pick", "newsletter"))
+}
+
 feedback_rating_labels <- function(kind) {
-  if (identical(kind, "pick")) {
+  if (feedback_steers(kind)) {
     c("More like this" = "helpful", "Less like this" = "not_helpful")
   } else {
     c("Helpful" = "helpful", "Not helpful" = "not_helpful")
@@ -492,14 +543,19 @@ feedback_kind_label <- function(kind) {
     orientation = "Orientation",
     pick = "Pick",
     note = "Note on a pick",
+    newsletter = "Newsletter",
     "Ask Rill"
   )
 }
 
-# What a saved rating is about: a question, or the story that was picked.
+# What a saved rating is about: a question, an issue, or the story that was
+# picked.
 feedback_subject <- function(snapshot) {
   if (snapshot$kind %in% orientation_rating_kinds()) {
     return(snapshot$output$cards[[1L]]$source$title)
+  }
+  if (identical(snapshot$kind, "newsletter")) {
+    return(snapshot$output$title)
   }
   snapshot$output$question
 }
@@ -549,6 +605,17 @@ feedback_output_ui <- function(output) {
       shiny::tags$p(
         shiny::tags$strong("Rill introduction: "),
         output$introduction
+      )
+    },
+    if (store_scalar_string(output$body)) {
+      shiny::tagList(
+        shiny::tags$p(shiny::tags$strong("Newsletter: "), output$title),
+        feedback_answer_ui(gsub(
+          "\\[([^]]*)\\]\\(S[0-9]+\\)",
+          "\\1",
+          output$body
+        )),
+        lapply(output$sources, feedback_source_ui)
       )
     },
     if (store_scalar_string(output$response)) {
@@ -627,13 +694,19 @@ feedback_dialog <- function(target, existing = NULL, return_focus = NULL) {
           "Your rating is private. For 60 days, Rill also passes it on as a",
           "hint when it picks stories. Your reasons and comment stay here."
         )
+      } else if (identical(kind, "newsletter")) {
+        paste(
+          "Your rating is private. It changes how soon this writer's turn comes",
+          "round. For 60 days, Rill also passes it on as a hint when it picks",
+          "stories for an issue. Your reasons and comment stay here."
+        )
       } else {
         "Your rating is private. Saving retains this output for review; it does not change Rill's behavior."
       }
     ),
     shiny::radioButtons(
       "feedback_rating",
-      if (identical(kind, "pick")) {
+      if (feedback_steers(kind)) {
         target$snapshot$output$question
       } else {
         "Was this helpful?"

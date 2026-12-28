@@ -20,6 +20,8 @@
 
 * The newsletter writes to you once a week about the stories that came in, each time in the manner of a different writer you might like: Matt Levine, Tyler Cowen, Hank Green, Patrick Collison, John Green or Ben Thompson. Rill checks every quotation and link against the stories first, and a week without good stories gets no issue. It is off until you turn it on from its page (#118).
 
+* The newsletter asks at the end of each issue whether you want **More like this** or **Less like this**. A writer you liked comes back sooner, one you didn't sits out the next round, and your recent choices give the next issue a hint about stories. **Undo** takes a choice back, and the page says which provider will see it (#118).
+
 * Archiving a feed replaces unsubscribing. New stories stop, but the ones you opened, starred, or saved now stay in your Library, and you can restore the feed at any time (#118).
 
 * Manage feeds points out feeds you've stopped opening, feeds that have gone quiet, and feeds that no longer exist, and says why. **Archive** and **Keep** each take one tap and can be undone in place (#118).

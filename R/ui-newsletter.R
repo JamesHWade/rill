@@ -6,7 +6,8 @@ newsletter_ui <- function(
   step = NULL,
   timezone = "UTC",
   next_at = NULL,
-  reconsidering = FALSE
+  reconsidering = FALSE,
+  rating = NULL
 ) {
   consent <- state$destination
   status <- consent$status
@@ -27,7 +28,12 @@ newsletter_ui <- function(
       } else {
         newsletter_problem_ui(state$problem)
       },
-      newsletter_issue_ui(issue, timezone, next_at),
+      newsletter_issue_ui(
+        issue,
+        timezone,
+        next_at,
+        if (!is.null(rating)) newsletter_rating_ui(issue, rating, consent)
+      ),
       newsletter_archive_ui(state$issues, issue$issue_id, timezone)
     )
   } else if (!is.null(step)) {
@@ -55,7 +61,12 @@ newsletter_day <- function(time, timezone, weekday = TRUE) {
 
 # An issue --------------------------------------------------------------------
 
-newsletter_issue_ui <- function(issue, timezone, next_at = NULL) {
+newsletter_issue_ui <- function(
+  issue,
+  timezone,
+  next_at = NULL,
+  rating = NULL
+) {
   writer <- newsletter_styles()[[issue$style]]
   shiny::tags$article(
     class = "newsletter-issue",
@@ -76,6 +87,7 @@ newsletter_issue_ui <- function(issue, timezone, next_at = NULL) {
       class = "reader-document newsletter-body",
       newsletter_body_html(issue)
     ),
+    rating,
     shiny::tags$footer(
       class = "newsletter-foot",
       newsletter_sources_ui(issue),
@@ -345,11 +357,12 @@ newsletter_disclosure <- function(destination) {
       newsletter_story_limit(),
       ". Then the text of up to 14 that ",
       destination$name,
-      " picks from those."
+      " picks from those. If you rate an issue, your choice and the titles in ",
+      "it, for 60 days."
     ),
     kept = paste(
-      "Which stories you've read, starred or saved, your questions, and Reader",
-      "Memory."
+      "Which stories you've read, starred or saved, your questions, Reader",
+      "Memory, and any reasons or comments you add to a rating."
     ),
     outside = if (identical(destination$kind, "external")) {
       paste0(

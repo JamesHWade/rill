@@ -1069,6 +1069,8 @@ rill_server <- function(
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")
       if (is.null(selected_id()) && newsletter_session$on_page()) {
+        # A rating may have changed under My saved ratings.
+        feedback_controller$edited()
         return(newsletter_session$ui())
       }
       if (is.null(selected_id())) {

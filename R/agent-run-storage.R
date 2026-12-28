@@ -9,6 +9,17 @@ agent_run_json <- function(value) {
   ))
 }
 
+# Question history stays a list, even for a single exchange. In other kinds, a
+# list of one identifier reads back as that identifier.
+agent_run_inputs <- function(json, kind) {
+  jsonlite::fromJSON(
+    json,
+    simplifyVector = !identical(kind, "question"),
+    simplifyDataFrame = FALSE,
+    simplifyMatrix = FALSE
+  )
+}
+
 agent_run_from_rows <- function(rows) {
   if (!nrow(rows)) {
     return(NULL)
@@ -38,13 +49,9 @@ agent_run_from_row <- function(row) {
     request_key = value("request_key"),
     retry_of_run_id = value("retry_of_run_id"),
     status = value("status"),
-    pinned_inputs = jsonlite::fromJSON(
+    pinned_inputs = agent_run_inputs(
       as.character(value("pinned_inputs")),
-      # Question history is a JSON array even for a single exchange.
-      # Simplifying it to a scalar changes the inputs checked on replay.
-      simplifyVector = !identical(value("kind"), "question"),
-      simplifyDataFrame = FALSE,
-      simplifyMatrix = FALSE
+      value("kind")
     ),
     requested_at = value("requested_at")
   )
