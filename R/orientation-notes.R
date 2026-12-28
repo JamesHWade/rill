@@ -158,11 +158,11 @@ validate_orientation_notes <- function(notes, story) {
 
 # What a first draft should fix. A second one is accepted as it stands, because
 # wording is no reason to lose an Orientation the Reader paid for.
-orientation_draft_problems <- function(output, cards, unread) {
+orientation_draft_problems <- function(question, cards, themes, unread) {
   lines <- c(
-    output$question,
+    question,
     unlist(lapply(cards, `[`, c("interpretation", "why_now"))),
-    unlist(lapply(output$themes, `[[`, "note"))
+    unlist(lapply(themes, `[[`, "note"))
   )
   phrases <- unique(orientation_stock_phrases_in(lines))
   ids <- vapply(cards, `[[`, character(1), "document_id")

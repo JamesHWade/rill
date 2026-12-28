@@ -359,11 +359,16 @@ rill_orientation_submit_tool <- function(state) {
           rill_orientation_inspected(state$source_payload, state$read),
           state$sources
         )
-        rill_orientation_output_themes(output, state$source_payload, cards)
+        themes <- rill_orientation_output_themes(
+          output,
+          state$source_payload,
+          cards
+        )
         problems <- if (state$submission_attempts == 1L) {
           orientation_draft_problems(
-            output,
+            question,
             cards,
+            themes,
             rill_orientation_unread(state$source_payload, state$read)
           )
         }
