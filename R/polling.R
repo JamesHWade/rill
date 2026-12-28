@@ -127,7 +127,8 @@ run_due_feed_polling <- function(
     select_feeds = \() store_list_due_feeds(store, now, interval_minutes),
     failure_threshold = failure_threshold,
     fetch = fetch,
-    now = now
+    now = now,
+    scheduled = TRUE
   )
 }
 
@@ -174,7 +175,8 @@ run_feed_polling <- function(
   failure_threshold,
   fetch,
   now = utc_now(),
-  progress = function(index, total, title) NULL
+  progress = function(index, total, title) NULL,
+  scheduled = FALSE
 ) {
   locked <- store_with_feed_poll_lock(store, function() {
     recovered_count <- store_recover_feed_poll_runs(store, now)
@@ -186,7 +188,7 @@ run_feed_polling <- function(
       )
     }
     feeds <- select_feeds()
-    run_id <- new_feed_poll_run_id(now)
+    run_id <- new_feed_poll_run_id(now, scheduled)
     store_start_feed_poll_run(
       store,
       run_id,
@@ -396,14 +398,19 @@ save_polled_feed <- function(store, run_id, feed, fetched, started_at) {
   outcome
 }
 
-new_feed_poll_run_id <- function(now) {
-  rill_id(
+# A Reader's refresh shares the scheduled poll's history. The prefix keeps it
+# from counting as a scheduled run in polling_health_check().
+reader_refresh_run_prefix <- "reader-refresh-"
+
+new_feed_poll_run_id <- function(now, scheduled) {
+  id <- rill_id(
     "feed-poll-run",
     now,
     Sys.getpid(),
     Sys.time(),
     stats::runif(1)
   )
+  if (scheduled) id else paste0(reader_refresh_run_prefix, id)
 }
 
 store_with_feed_poll_lock <- function(store, code) {

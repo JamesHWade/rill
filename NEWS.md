@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Run `scripts/check-polling.R` to see whether Rill is still checking feeds. It exits with an error when checks have stopped or too many feeds failed, so another tool can alert you (#119).
+
 * Point at a link in a story, footnote, or newsletter issue to preview it in place, or click a link to read the page in a modal without leaving Rill. Command-click, Control-click, and middle-click still open it in a new tab.
 
 * Rill checks for updates in the background without flashing a bar across the top of the page.
