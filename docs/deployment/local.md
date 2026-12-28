@@ -120,6 +120,36 @@ Machine does copy them, unless you exclude the folder.
 Rill deletes each file after that many days. To stop, remove the line and run
 `restart`. The next feed check deletes the files that are left.
 
+### Check citations without printing a conversation
+
+An answer can finish even if some statements have no support. With run records
+on, this command lists your answers on the Mac, newest first.
+
+```sh
+bash ~/.rill/library/rill/local/rill citations
+```
+
+Each line starts with the record name. The first count shows how many requested
+quotations Rill found. The second shows how many statements passed its checks.
+A sentence with two citations counts once. Uncited statements count separately
+from statements Rill replaced with **Passage unavailable**. The report skips
+uncited interpretations labeled **My reading** and explicit gaps such as
+“The story does not say.”
+
+Each rejection names the first check that failed. A marker can point to a
+missing passage, a negation can reverse the meaning, or a quantity or direct
+quotation can differ from the source. These checks can flag a good paraphrase
+or miss a bad one.
+
+**Recorded** counts come from the original answer before Rill replaced any
+statements. For older records, **Replayed** means the current checks ran on
+the saved text and reproduced the original passage lookups. If the lookups
+differ, the report says the counts are unavailable. It leaves incomplete
+answers unscored. The command reads local records without changing them,
+calling a model or connecting to the database.
+
+### Inspect a run in detail
+
 [scans](https://github.com/JamesHWade/scans) reads the files and points at what
 went wrong. In a clone of Rill, install it with `pak::pak("JamesHWade/scans")`,
 then list your records or look into one:

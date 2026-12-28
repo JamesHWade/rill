@@ -74,6 +74,8 @@
 
 * Find out why an answer or an Orientation went wrong. Set `RILL_RUN_RECORDS_DAYS` on your own computer, and Rill keeps each step of a run there for that many days. It's off by default, and hosted apps refuse it.
 
+* With local run records enabled, `bash ~/.rill/library/rill/local/rill citations` shows how many statements passed Rill’s citation checks, how many lacked a citation and why others were rejected. It keeps the questions and story text out of the report.
+
 * A site that keeps answering "try again now" no longer holds up a feed check. Rill asks once more after a short pause, records the failure, and goes on to your other feeds.
 
 * `chatgpt_login()` lets Ask Rill and Orientation use your ChatGPT plan instead of an API key, on your own computer. Sign in once, then set `RILL_AGENT_MODEL=chatgpt`. `chatgpt_models()` lists the models your plan includes, and `chatgpt_logout()` ends the sign-in. This no longer needs an unreleased version of ellmer (#118).

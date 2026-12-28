@@ -81,6 +81,24 @@ testthat::test_that("the Mac service signs in with its own copy of Rill", {
   testthat::expect_identical(service$run("chatgpt typo")$status, 1L)
 })
 
+testthat::test_that("the Mac citation report reads only the local records", {
+  testthat::skip_on_os("windows")
+  service <- local_service(list(Rscript = 'echo "$RILL_RUN_RECORDS_DIR $*"'))
+  dir.create(service$home)
+  result <- service$run("citations")
+  testthat::expect_identical(result$status, 0L)
+  testthat::expect_match(
+    result$output,
+    file.path(service$home, "run-records"),
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    result$output,
+    'run_citation_report(Sys.getenv("RILL_RUN_RECORDS_DIR"))',
+    fixed = TRUE
+  )
+})
+
 testthat::test_that("uninstalling the Mac service deletes only run records", {
   testthat::skip_if_not(nzchar(Sys.which("plutil")), "Needs macOS")
   service <- local_service(list(
