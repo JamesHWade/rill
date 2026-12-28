@@ -48,7 +48,7 @@ highlights_page_ui <- function(kind, reader, query = "") {
         "Select some text in a story, then choose ",
         shiny::tags$strong("Highlight"),
         " or ",
-        shiny::tags$strong("Add a note"),
+        shiny::tags$strong("Add a note", .noWS = "after"),
         ". The passages you keep are listed here."
       )
     ),

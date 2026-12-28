@@ -295,6 +295,7 @@ async function check(width) {
   await showHighlights(empty);
   await empty.locator('.unsaved-note .my-note-editor').waitFor();
   assert.equal(await box.locator('textarea').inputValue(), 'Not yet.');
+  assert.deepEqual(await passages(empty), ['On crossing 3 she']);
   await empty.shot('page-unsaved-only');
   await audit(empty);
   await empty.evaluate(() => window.rillQueueView('all'));

@@ -204,12 +204,12 @@
   function drawUnsaved() {
     const box = unsaved();
     const cards = drafts
-      .filter(draft => !here(draft) && draft.text.trim() !== draft.was)
+      .filter(draft => !here(draft) && written(draft))
       .filter(draft => !draft.saving || box.contains(elements.get(`draft ${draft.key}`)))
       .map(draft => {
         const found = element(`unsaved ${draft.key}`, () => {
           const made = template(".unsaved-note");
-          made.querySelector("span").textContent = draft.passage;
+          made.querySelector("span").textContent = draft.quote;
           return made;
         });
         const card = editor(draft);
