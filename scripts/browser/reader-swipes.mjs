@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 
 const url = process.env.RILL_BROWSER_URL || 'http://127.0.0.1:3894';
 assert.ok(['127.0.0.1', 'localhost'].includes(new URL(url).hostname));
-const output = new URL('../../artifacts/reader-swipes/', import.meta.url);
+const output = new URL(process.env.RILL_SWIPES_OUTPUT || '../../artifacts/reader-swipes/', import.meta.url);
 await fs.mkdir(output, {recursive: true});
 const browser = await chromium.launch({channel: 'chrome', headless: true});
 const page = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true});
@@ -17,7 +17,7 @@ await page.addInitScript(() => {
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
     document.addEventListener(type, event => window.swipeDebug.push({type, target: event.target.tagName,
       id: event.target.id, x: event.clientX, y: event.clientY, pointer: event.pointerId,
-      distance: document.querySelector('.reader-scroll')?.style.getPropertyValue('--reader-swipe-distance'),
+      distance: document.querySelector('.reader-surface')?.style.getPropertyValue('--reader-swipe-distance'),
       selected: document.querySelector('#reader-document')?.dataset.entryId,
       selection: window.getSelection()?.toString().length}), {capture: true});
   }
@@ -61,6 +61,7 @@ async function drag(selector, dx, release = true, dy = 0) {
     await frame();
   }
   if (release) await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  return {x, y};
 }
 try {
   await page.goto(`${url}?stress=1`);
@@ -103,23 +104,51 @@ try {
   const initialArticle = await page.locator('#reader-document').getAttribute('data-entry-id');
   await drag('#reader-document p', -30);
   assert.equal(await page.locator('#reader-document').getAttribute('data-entry-id'), initialArticle);
-  await drag('#reader-document p', -120, false);
+  const middle = '#reader-document p:nth-of-type(25)';
+  await drag(middle, -120, false);
+  const place = () => page.locator('.reader-scroll').evaluate(el => el.scrollTop);
+  const readingPlace = await place();
+  assert.ok(readingPlace > 500);
   await touch.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
+  await page.locator('.is-reader-swiping').waitFor({state: 'detached'});
+  assert.equal(await place(), readingPlace);
+  const {x, y} = await drag(middle, -125, false);
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x - 48, y}]});
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await page.locator('.is-reader-swiping').waitFor({state: 'detached'});
+  assert.equal(await place(), readingPlace);
   assert.equal(await page.locator('#reader-document').getAttribute('data-entry-id'), initialArticle);
-  await drag('#reader-document p', -130, false);
-  const readerTracking = await page.locator('#reader-document').evaluate(el => ({
-    transform: getComputedStyle(el).transform,
-    x: new DOMMatrixReadOnly(getComputedStyle(el).transform).m41,
-    distance: getComputedStyle(el).getPropertyValue('--reader-swipe-distance')
+  await drag(middle, -125, false);
+  const swapNext = () => page.locator('.story-row').nth(1).evaluate(row => row.nextElementSibling.after(row));
+  await swapNext();
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await page.locator('.is-reader-swiping').waitFor({state: 'detached'});
+  assert.equal(await page.locator('#reader-document').getAttribute('data-entry-id'), initialArticle);
+  await swapNext();
+  const position = () => page.evaluate(() => {
+    const x = selector => document.querySelector(selector).getBoundingClientRect().x;
+    return {header: x('.article-header'), copy: x('#reader-document'), toolbar: x('.reader-toolbar')};
+  });
+  const before = await position();
+  const upcoming = await page.locator('.story-card').nth(1).evaluate(card => ({
+    id: card.dataset.entryId, title: card.querySelector('h3').textContent
   }));
+  await drag('.article-header h1', -130, false);
+  const readerTracking = await position();
   console.log(JSON.stringify({readerTracking}));
-  if (readerTracking.x >= -40) console.log(await page.evaluate(() => window.swipeDebug));
-  assert.ok(readerTracking.x < -40, 'The reading copy moves with a horizontal drag');
+  assert.equal(readerTracking.copy - before.copy, -130);
+  assert.equal(readerTracking.header - before.header, -130);
+  assert.equal(readerTracking.toolbar, before.toolbar);
+  assert.equal(await page.locator('.reader-swipe-preview').getAttribute('data-title'), upcoming.title);
+  assert.equal(await page.locator('.story-card.is-selected').getAttribute('data-entry-id'), initialArticle);
+  assert.equal(await page.locator('.story-card').nth(1).evaluate(el => el.classList.contains('is-read')), false);
   await page.screenshot({path: new URL('reader-next-swipe.png', output).pathname});
   await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await page.waitForFunction(id => document.querySelector('#reader-document')?.dataset.entryId !== id, initialArticle);
   const nextArticle = await page.locator('#reader-document').getAttribute('data-entry-id');
+  assert.equal(nextArticle, upcoming.id);
   assert.equal(await page.locator('.reader-pane').isVisible(), true);
+  assert.equal(await place(), 0);
   await drag('#reader-document p', 3, true, -130);
   assert.equal(await page.locator('#reader-document').getAttribute('data-entry-id'), nextArticle);
   await drag('#reader-document pre', -150);
@@ -135,13 +164,49 @@ try {
     };
   });
   await drag('#reader-document p', -130);
-  await drag('#reader-document p', 130);
+  await page.waitForFunction(() => document.querySelector('.reader-scroll').getBoundingClientRect().right <= 0);
+  assert.equal(await page.locator('.reader-swipe-preview').isVisible(), true);
+  await drag('.reader-swipe-preview', 130);
   assert.equal(await page.locator('.story-pane').isVisible(), true);
   await page.evaluate(() => window.releaseSelection());
   await page.waitForFunction(id => document.querySelector('#reader-document')?.dataset.entryId !== id, nextArticle);
   assert.equal(await page.locator('.story-pane').isVisible(), true, 'Returning to the queue wins over a late article response');
   assert.equal(await page.locator('.reader-pane').isVisible(), false);
   console.log('Article swipes advance, return, cancel, and preserve vertical and code scrolling.');
+
+  // A deliberate flick needs less travel. A pause before release cancels it.
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.goto(url);
+  await page.locator('.is-next .orientation-read').first().click();
+  await page.locator('#reader-document').waitFor();
+  const headline = page.locator('.article-header h1');
+  const firstPick = await headline.innerText();
+  const nextPick = await page.locator('.path-stone[aria-current="true"] + .path-stone').getAttribute('data-title');
+  await drag('.article-header h1', -125, false);
+  assert.equal(await page.locator('.reader-swipe-preview').getAttribute('data-title'), nextPick);
+  assert.equal(await page.locator('.reader-scroll').evaluate(el => getComputedStyle(el).transform), 'none');
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
+  for (const hold of [0.25, 0.01]) {
+    const point = await headline.boundingBox();
+    const y = point.y + point.height / 2;
+    const timestamp = Date.now() / 1000;
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', timestamp, touchPoints: [{x: 225, y}]});
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', timestamp: timestamp + 0.045, touchPoints: [{x: 173, y}]});
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', timestamp: timestamp + 0.045 + hold, touchPoints: []});
+    if (hold > 0.1) {
+      await frame();
+      assert.equal(await page.locator('.is-reader-opening').count(), 0);
+      assert.equal(await headline.innerText(), firstPick);
+    }
+  }
+  await page.waitForFunction(title => document.querySelector('.article-header h1')?.innerText === title, nextPick);
+  assert.equal(await page.locator('.reader-scroll').evaluate(el => el.getAnimations().length), 0);
+  await drag('.article-header h1', 130, false);
+  assert.equal(await page.locator('.reader-swipe-preview').getAttribute('data-title'), 'Orientation');
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await page.locator('#rill-orientation').waitFor();
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  console.log('Flicks advance through the picks, with no page motion when reduced motion is on.');
 
   await page.goto(`${url}?feedback=fixture&resume=unsubscribed`);
   await page.locator('[data-rill-nav="library"]').click();
@@ -164,7 +229,7 @@ try {
     };
   });
   await drag('#reader-document p', -130, false);
-  assert.equal(await page.locator('.reader-scroll').getAttribute('data-swipe-label'), 'End of queue');
+  assert.equal(await page.locator('.reader-swipe-preview').getAttribute('data-label'), 'End of queue');
   assert.equal(await page.locator('.is-reader-swipe-armed').count(), 0);
   await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await frame();

@@ -32,7 +32,7 @@ try {
     const picture = document.createElement('img');
     picture.id = 'late-picture';
     picture.style.display = 'block';
-    document.querySelector('.reader-document').prepend(picture);
+    document.querySelector('#reader-document').prepend(picture);
   });
   await page.waitForTimeout(200);
   await page.locator('#late-picture').evaluate(picture => {

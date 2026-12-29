@@ -34,6 +34,11 @@ reader_pane_ui <- function(config) {
         class = "reader-toolbar-slot"
       ),
       shiny::tags$div(
+        class = "reader-swipe-preview",
+        `aria-hidden` = "true",
+        shiny::tags$span(class = "swipe-arrow")
+      ),
+      shiny::tags$div(
         id = "rill-primary-surface",
         class = "reader-scroll",
         tabindex = "-1",
