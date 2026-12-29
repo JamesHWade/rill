@@ -2,6 +2,8 @@
 
 * On a phone, drag a story left to peek at the next headline. Flick to open it, ease back to keep reading, or swipe right to return to where you came from.
 
+* Rill Passages checks open edits and closed notes before adding a citation. If a lookup fails, check the vault name and choose **Retry lookup**.
+
 * Run `scripts/check-polling.R` to see whether Rill is still checking feeds. It exits with an error when checks have stopped or too many feeds failed, so another tool can alert you (#119).
 
 * Rill’s reading otter now appears on a warm ivory background in browser tabs, on the Home Screen, in the Library and beside Rill’s notes.

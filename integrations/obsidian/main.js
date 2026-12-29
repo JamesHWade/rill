@@ -68,7 +68,9 @@ const setextUnderline = /^ {0,3}(?:=+|-+)[ \t]*\r?$/;
 
 function paragraphLine(line) {
   if (!line.trim() || setextUnderline.test(line)) return false;
-  if (/^(?: {4}|\t|\s*(?:#{1,6}(?:\s|$)|>|[-*+](?:\s|$)|\d+[.)]\s|~~~|\x60{3}|\||\$\$|\^))/.test(line))
+  if (
+    /^(?: {4}|\t|\s*(?:#{1,6}(?:\s|$)|>|[-*+](?:\s|$)|\d+[.)]\s|~~~|\x60{3}|\||\$\$|\^))/.test(line)
+  )
     return false;
   return !/^(?:\*{3,}|_{3,}|-{3,})$/.test(line.replace(/[ \t\r]/g, ""));
 }
@@ -98,7 +100,8 @@ function citationEdit(text, line, request) {
   }
   if (fence || !paragraphLine(lines[line])) throw Error("Place the cursor in a paragraph of text.");
   line = paragraphEnd(lines, line);
-  if (setextUnderline.test(lines[line + 1])) throw Error("Place the cursor in a paragraph of text.");
+  if (setextUnderline.test(lines[line + 1]))
+    throw Error("Place the cursor in a paragraph of text.");
   let next = line + 1;
   while (next < lines.length && !lines[next].trim()) next++;
   if (
@@ -449,6 +452,72 @@ class ReaderSettings extends PluginSettingTab {
   }
 }
 
+class LookupError extends Error {}
+
+class RetryLookup extends Modal {
+  constructor(plugin, error, retry) {
+    super(plugin.app);
+    this.error = error;
+    this.retry = retry;
+  }
+  onOpen() {
+    this.setTitle("Check the passage in Notes");
+    const el = this.contentEl;
+    el.addClass("rill-recovery");
+    el.createEl("p", { text: "Current vault: " + this.app.vault.getName() });
+    el.createEl("p", { text: this.error.message });
+    const actions = el.createDiv({ cls: "rill-controls" });
+    control(
+      actions,
+      "Retry lookup",
+      () => {
+        this.close();
+        return this.retry();
+      },
+      true,
+    ).focus();
+    control(actions, "Cancel", () => this.close());
+  }
+}
+
+// The block cache can say "ready" before a synced file is indexed. Take
+// editor text in preference to disk, including edits in background panes.
+function snapshot({ vault, workspace, metadataCache }) {
+  if (metadataCache.initialized === false)
+    throw new LookupError("Notes is still indexing. Try again in a moment.");
+  const files = new Map();
+  for (const file of vault.getMarkdownFiles()) {
+    files.set(file, { path: file.path, mtime: file.stat.mtime, size: file.stat.size });
+  }
+  const views = (workspace?.getLeavesOfType?.("markdown") || []).map((leaf) => leaf.view);
+  for (const view of [...views, workspace?.activeEditor]) {
+    if (!view?.file || !view.editor || view.getMode?.() === "preview") continue;
+    const item = files.get(view.file);
+    if (!item && view.file.extension && view.file.extension !== "md") continue;
+    const text = view.editor.getValue();
+    if (!item || typeof text !== "string" || (item.text !== undefined && item.text !== text))
+      throw new LookupError("Open notes changed or disagree. Check your edits and try again.");
+    item.text = text;
+  }
+  return files;
+}
+
+function matchesCitation(text, id, base) {
+  if (typeof text !== "string") throw new LookupError("Notes couldn’t read every note. Try again.");
+  const anchor = "^" + block(id);
+  const fragment = "#passage=" + id;
+  if (!text.includes(anchor) && !text.includes(fragment)) return false;
+  if (
+    text.split(anchor).length !== 2 ||
+    text.split(fragment).length !== 2 ||
+    !citations(text, base).some((item) => item.id === id)
+  )
+    throw new LookupError(
+      "Check the duplicate or edited Rill block and source link in your vault.",
+    );
+  return true;
+}
+
 class RillPassages extends Plugin {
   async onload() {
     const saved = await this.loadData();
@@ -460,7 +529,14 @@ class RillPassages extends Plugin {
         new Notice("Check your Rill address.");
       }
     this.writing = new Set();
-    this.recent = new Map();
+    this.revision = 0;
+    for (const event of ["create", "delete", "modify", "rename"]) {
+      this.registerEvent(
+        this.app.vault.on(event, (file) => {
+          if (file.extension === "md") this.revision++;
+        }),
+      );
+    }
     this.addSettingTab(new ReaderSettings(this.app, this));
     this.registerView(VIEW, (leaf) => new RillView(leaf, this));
     this.addCommand({
@@ -504,30 +580,47 @@ class RillPassages extends Plugin {
     });
   }
   async find(id) {
-    const files = new Set(
-      this.app.vault
-        .getMarkdownFiles()
-        .filter((file) => this.app.metadataCache.getFileCache(file)?.blocks?.[block(id)]),
-    );
-    // On a rename, the editor can know the new path before the block index.
-    const active = this.app.workspace?.activeEditor;
-    if (active?.file && active.editor?.getValue().includes("^" + block(id))) {
-      files.add(active.file);
+    try {
+      return await this.scan(id);
+    } catch (error) {
+      if (error instanceof LookupError) throw error;
+      throw new LookupError("Notes couldn’t read every note. Check your connection and try again.");
     }
-    const recent = this.recent.get(id);
-    if (recent && this.app.vault.getFileByPath(recent.path) === recent) files.add(recent);
+  }
+  async scan(id) {
+    const { vault } = this.app;
+    const revision = this.revision;
+    const before = snapshot(this.app);
+    const files = [...before.keys()];
     let found;
-    for (const file of files) {
-      const text =
-        active?.file === file && active.editor
-          ? active.editor.getValue()
-          : await this.app.vault.read(file);
-      if (!text.includes("^" + block(id))) continue;
-      const links = citations(text, this.base).filter((link) => link.id === id);
-      if (links.length !== 1 || found)
-        throw Error("Check the duplicate or edited Rill block in your vault.");
-      found = file;
+    // Bound simultaneous reads and discard each batch before reading the next.
+    for (let start = 0; start < files.length; start += 8) {
+      const batch = files.slice(start, start + 8);
+      const matches = await Promise.all(
+        batch.map(async (file) => {
+          const text = before.get(file).text ?? (await vault.read(file));
+          return matchesCitation(text, id, this.base);
+        }),
+      );
+      for (const [index, match] of matches.entries()) {
+        if (!match) continue;
+        if (found) throw new LookupError("Check the duplicate Rill blocks in this vault.");
+        found = batch[index];
+      }
     }
+    const after = snapshot(this.app);
+    if (
+      revision !== this.revision ||
+      after.size !== before.size ||
+      files.some((file) => {
+        const a = before.get(file),
+          b = after.get(file);
+        return (
+          !b || a.path !== b.path || a.mtime !== b.mtime || a.size !== b.size || a.text !== b.text
+        );
+      })
+    )
+      throw new LookupError("The vault changed during lookup. Try again.");
     return found;
   }
   async openBlock(file, id) {
@@ -539,7 +632,9 @@ class RillPassages extends Plugin {
     if (target?.file?.path !== file.path || !target.editor) return;
     const editor = target.editor;
     const lines = editor.getValue().split("\n");
-    let line = lines.findIndex((s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor);
+    let line = lines.findIndex(
+      (s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor,
+    );
     if (line < 0) return;
     if (lines[line].trim() === "^" + anchor) {
       while (line > 0 && !lines[--line].trim()) {
@@ -551,32 +646,27 @@ class RillPassages extends Plugin {
     editor.scrollIntoView({ from: position, to: position }, true);
   }
   async receive(params, notify) {
-    const request = parseRequest(params, this.base);
-    const cache = this.app.metadataCache;
-    // A fresh browser may still be building the vault index after sign-in.
-    // Don't treat a partial index as evidence that the passage is new.
-    if (cache.initialized === false) {
-      await new Promise((resolve, reject) => {
-        const ready = cache.on("resolved", () => {
-          cache.offref(ready);
-          window.clearTimeout(timeout);
-          resolve();
-        });
-        const timeout = window.setTimeout(() => {
-          cache.offref(ready);
-          reject(Error("Notes is still indexing. Reopen the passage in a moment."));
-        }, 30000);
-      });
+    const request = { ...parseRequest(params, this.base), notify };
+    return this.lookup(request);
+  }
+  async lookup(request, strip = null) {
+    try {
+      const file = await this.find(request.id);
+      if (file) {
+        await this.openBlock(file, request.id);
+        request.notify?.();
+      } else if (request.mode === "open") {
+        throw new LookupError("No matching paragraph. Check the vault and the block ID.");
+      } else if (!strip?.isConnected || this.strip !== strip) {
+        new ChooseFile(this, request).open();
+      }
+    } catch (error) {
+      this.recover(error, request, strip);
     }
-    const file = await this.find(request.id);
-    if (file) {
-      await this.openBlock(file, request.id);
-      notify?.();
-      return;
-    }
-    if (request.mode === "open")
-      throw Error("No matching paragraph in this vault. Check the vault or the block ID.");
-    new ChooseFile(this, { ...request, notify }).open();
+  }
+  recover(error, request, strip) {
+    if (!(error instanceof LookupError)) throw error;
+    new RetryLookup(this, error, () => this.lookup(request, strip)).open();
   }
   async writeInNote(request, { file, line }) {
     const ws = this.app.workspace;
@@ -585,7 +675,8 @@ class RillPassages extends Plugin {
       file =
         this.app.vault.getFileByPath("Writing Inbox.md") ||
         (await this.app.vault.create("Writing Inbox.md", "# Writing Inbox\n\n"));
-    const leaf = ws.getLeavesOfType("markdown").find((l) => l.view.file === file) || ws.getLeaf(false);
+    const leaf =
+      ws.getLeavesOfType("markdown").find((l) => l.view.file === file) || ws.getLeaf(false);
     const alreadyOpen = leaf.view.file === file;
     if (!alreadyOpen) await leaf.openFile(file);
     await ws.revealLeaf(leaf);
@@ -615,7 +706,12 @@ class RillPassages extends Plugin {
       actions,
       "Add citation",
       async () => {
-        await this.cite(request, view, file, strip);
+        try {
+          await this.cite(request, view, file, strip);
+        } catch (error) {
+          this.recover(error, request, strip);
+          return;
+        }
         actions.empty();
         actions.createEl("span", { text: "Citation added.", attr: { role: "status" } });
         const back = actions.createEl("a", {
@@ -651,7 +747,11 @@ class RillPassages extends Plugin {
       const editor = view.editor;
       const before = editor.getValue(),
         cursor = editor.getCursor();
-      if (await this.find(request.id)) throw Error("This passage already has a citation.");
+      const revision = this.revision;
+      if (await this.find(request.id))
+        throw new LookupError("This passage already has a citation. Retry to open it.");
+      if (revision !== this.revision)
+        throw new LookupError("The vault changed during lookup. Try again.");
       if (
         this.base + "#passage=" + request.id !== request.link ||
         !strip.isConnected ||
@@ -669,7 +769,6 @@ class RillPassages extends Plugin {
       editor.replaceRange(edit.text, edit.at);
       editor.setCursor(edit.at);
       editor.focus();
-      this.recent.set(request.id, file);
       // A reader may close the tab the moment the confirmation appears.
       await view.save();
     } finally {

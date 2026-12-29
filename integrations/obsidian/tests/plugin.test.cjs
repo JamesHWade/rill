@@ -30,7 +30,7 @@ const api = new Function(
   {},
 );
 const base = "https://reader.example.org/";
-const id = "a".repeat(64);
+const id = "ab".repeat(32);
 const input = {
   link: base + "#passage=" + id,
   source: "https://example.org/story",
@@ -65,7 +65,9 @@ test("cite the whole paragraph at the cursor and leave neighboring text alone", 
   const offset = api.insertion(body, 2, false);
   const text = body.slice(0, offset) + edit.text + body.slice(offset);
   assert.equal(text, body.replace("More.", "More." + edit.text));
-  assert.deepEqual(api.citations(text, base), [{ id, link: input.link, thought: "[[Source]] More." }]);
+  assert.deepEqual(api.citations(text, base), [
+    { id, link: input.link, thought: "[[Source]] More." },
+  ]);
   assert.deepEqual(api.citations(text, "https://unrelated/"), []);
   const inbox = "## One question\n\nA thought.\n\n## Next\n";
   assert.equal(api.insertion(inbox, null, true), inbox.indexOf(".") + 1);
@@ -104,6 +106,45 @@ test("reject a Setext heading from either its title or its underline", () => {
     assert.equal(api.citations(body + edit.text, base)[0].thought, "Prose.");
   }
 });
+
+test("Retry lookup stays in Lab and never changes open into write", async () => {
+  const { p, app, draft } = fixture();
+  const ui = {};
+  let opened,
+    notified = 0;
+  Plugin.prototype.open = function () {
+    this.app = app;
+    this.setTitle = () => {};
+    this.close = () => {};
+    this.contentEl = {
+      addClass() {},
+      createDiv() {
+        return this;
+      },
+      createEl(tag, { text }) {
+        return (ui[text] = { focus() {} });
+      },
+    };
+    this.onOpen();
+  };
+  try {
+    p.openBlock = async (file) => (opened = file);
+    app.metadataCache.initialized = false;
+    await p.receive({ ...input, mode: "open" }, () => notified++);
+    assert.ok(ui["Current vault: Lab"]);
+    app.metadataCache.initialized = true;
+    await ui["Retry lookup"].onclick();
+    assert.ok(ui["No matching paragraph. Check the vault and the block ID."]);
+    assert.equal(notified, 0);
+    draft.text = value;
+    await ui["Retry lookup"].onclick();
+    assert.equal(opened, draft);
+    assert.equal(notified, 1);
+    assert.equal(draft.text, value);
+  } finally {
+    delete Plugin.prototype.open;
+  }
+});
 test("leave frontmatter, special blocks and existing anchors intact", () => {
   for (const [text, line = 0] of [
     ["# Heading"],
@@ -136,23 +177,26 @@ test("positioning the cursor keeps the source and its detached block ID together
   }
 });
 function fixture() {
-  const source = { path: "Source.md", basename: "Saved copy", stat: { mtime: 0 } };
+  const source = { path: "Source.md", basename: "Saved copy", stat: { mtime: 0 }, text: "" };
   const draft = { path: "Draft.md", basename: "Draft", stat: { mtime: 1 }, text: "My draft." };
   const sourceCache = { frontmatter: { source: input.source + "?ref=one" } };
   const cache = { links: [{ link: "Source", position: { start: { line: 0 } } }] };
   const files = [source, draft];
   const app = {
     vault: {
+      getName: () => "Lab",
+      on() {},
       getMarkdownFiles: () => files,
       getFileByPath: (path) => files.find((f) => f.path === path),
       read: async (f) => f.text,
     },
     metadataCache: {
+      initialized: true,
       getFirstLinkpathDest: (name) => (name === "Source" ? source : null),
       getFileCache: (f) => (f === source ? sourceCache : cache),
     },
   };
-  const p = Object.assign(new api.RillPassages(), { app, base, writing: new Set(), recent: new Map() });
+  const p = Object.assign(new api.RillPassages(), { app, base, writing: new Set() });
   return { app, p, draft, cache, files };
 }
 test("a source property and a wikilink find a renamed draft without reading the vault bodies", () => {
@@ -205,11 +249,73 @@ test("edits in flight, double clicks and stale tabs cannot add a second citation
   text = thought; // Undo before the metadata index sees the citation.
   assert.equal(await p.find(id), undefined);
   text = value;
-  p.recent.clear();
   cache.blocks = { ["rill-" + id]: {} };
   assert.equal(await p.find(id), draft);
   files.push({ ...draft, path: "Second.md" });
   await assert.rejects(p.find(id), /duplicate/);
+});
+test("Add citation rechecks a ready index that missed a closed note", async () => {
+  const { p, files, draft, app } = fixture();
+  const editor = {
+    getValue: () => draft.text,
+    getCursor: () => ({ line: 0, ch: 0 }),
+    replaceRange: (s) => (draft.text += s),
+    focus() {},
+    setCursor() {},
+  };
+  const view = { editor, file: draft, getMode: () => "source", save: async () => {} };
+  app.workspace = { activeEditor: view, getActiveFile: () => draft };
+  const strip = (p.strip = { isConnected: true });
+  assert.equal(await p.find(id), undefined);
+  files[0].text = value;
+  await assert.rejects(p.cite(request, view, draft, strip), /already has/);
+  assert.equal(draft.text, "My draft.");
+  assert.equal(await p.find(id), files[0]);
+});
+test("verify other open buffers, conflicting views and unindexed duplicates", async () => {
+  const { p, app, files, draft, cache } = fixture();
+  const leaf = (text) => ({ view: { file: draft, editor: { getValue: () => text } } });
+  const leaves = [leaf(value)];
+  app.workspace = { getLeavesOfType: () => leaves };
+  assert.equal(await p.find(id), draft);
+  leaves.push(leaf("Unsaved."));
+  await assert.rejects(p.find(id), /changed/);
+  leaves.pop();
+  cache.blocks = { ["rill-" + id]: {} };
+  files[0].text = value;
+  await assert.rejects(p.find(id), /duplicate/);
+  leaves.pop();
+  for (const broken of [
+    value + " ^rill-" + id,
+    input.link,
+    "^rill-" + id,
+    value + "\n\n" + value,
+  ]) {
+    files[0].text = broken;
+    await assert.rejects(p.find(id), /edited/);
+  }
+});
+test("an incomplete or changing vault cannot establish absence", async () => {
+  const { p, app, files, draft } = fixture();
+  app.metadataCache.initialized = false;
+  await assert.rejects(p.find(id), /indexing/);
+  app.metadataCache.initialized = true;
+  app.vault.read = async () => {
+    throw Error("private path");
+  };
+  await assert.rejects(p.find(id), /read every note/);
+  for (const change of [
+    () => draft.stat.mtime++,
+    () => files.push({ ...draft, path: "Later.md" }),
+    () => (draft.path = "Moved.md"),
+    () => (app.workspace = { activeEditor: { file: draft, editor: { getValue: () => value } } }),
+  ]) {
+    app.vault.read = async (f) => {
+      if (f === files[0]) change();
+      return f.text;
+    };
+    await assert.rejects(p.find(id), /changed/);
+  }
 });
 test("a renamed open note is reachable before its block is indexed again", async () => {
   const { p, app, draft } = fixture();
@@ -307,6 +413,7 @@ test("opening the sidebar and composing a question never shares the paragraph", 
   let makeView;
   Object.assign(p, {
     loadData: async () => ({ base }),
+    registerEvent() {},
     addSettingTab() {},
     registerView: (_, make) => (makeView = make),
     registerObsidianProtocolHandler() {},
