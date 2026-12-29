@@ -141,7 +141,7 @@ testthat::test_that("installed runtime assets are available", {
     rill_package_file("app", "_brand.yml"),
     rill_package_file("app", "www", "app.js"),
     rill_package_file("app", "www", "rill-otter-reading.png"),
-    rill_package_file("app", "www", "rill-otter-mark.png"),
+    rill_package_file("app", "www", "app.json"),
     rill_package_file("app", "www", "favicon-32.png"),
     rill_package_file("app", "www", "apple-touch-icon.png"),
     rill_package_file("app", "www", "styles.css"),
@@ -162,6 +162,36 @@ testthat::test_that("installed runtime assets are available", {
 
   testthat::expect_length(assets, 20L)
   testthat::expect_identical(file.exists(assets), rep(TRUE, 20L))
+})
+
+testthat::test_that("Rill packages the advertised sizes for regular and masked icons", {
+  manifest <- jsonlite::read_json(
+    rill_package_file("app", "www", "app.json"),
+    simplifyVector = TRUE
+  )
+  testthat::expect_identical(manifest$name, "Rill")
+  testthat::expect_identical(manifest$display, "standalone")
+  testthat::expect_identical(
+    manifest$icons$src,
+    c("icon-192.png", "icon-512.png")
+  )
+  testthat::expect_identical(manifest$icons$sizes, c("192x192", "512x512"))
+  testthat::expect_identical(manifest$icons$type, rep("image/png", 2L))
+  testthat::expect_identical(manifest$icons$purpose, rep("any maskable", 2L))
+
+  sizes <- c(
+    "favicon-32.png" = 32L,
+    "apple-touch-icon.png" = 180L,
+    "icon-192.png" = 192L,
+    "icon-512.png" = 512L,
+    "icon-1024.png" = 1024L
+  )
+  for (name in names(sizes)) {
+    header <- readBin(rill_package_file("app", "www", name), "raw", 24L)
+    # The first two fields of the PNG's IHDR chunk are width and height.
+    dimensions <- readBin(header[17:24], "integer", 2L, endian = "big")
+    testthat::expect_identical(dimensions, rep(sizes[[name]], 2L), label = name)
+  }
 })
 
 testthat::test_that("chat submissions receive an idempotency token", {

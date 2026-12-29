@@ -165,12 +165,7 @@ story_note_ui <- function(
     shiny::tags$span(
       class = "story-note-label",
       title = written_by,
-      shiny::tags$img(
-        src = "rill-assets/rill-otter-mark.png",
-        alt = "",
-        width = 20,
-        height = 20
-      ),
+      rill_otter_icon(20),
       label
     ),
     shiny::tags$p(

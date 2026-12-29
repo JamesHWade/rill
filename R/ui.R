@@ -23,12 +23,12 @@ rill_ui <- function(config) {
         rel = "icon",
         type = "image/png",
         sizes = "32x32",
-        href = "rill-assets/favicon-32.png"
+        href = rill_asset("favicon-32.png")
       ),
       shiny::tags$link(
         rel = "apple-touch-icon",
         sizes = "180x180",
-        href = "rill-assets/apple-touch-icon.png"
+        href = rill_asset("apple-touch-icon.png")
       ),
       shiny::tags$link(
         rel = "manifest",

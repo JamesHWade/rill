@@ -223,6 +223,11 @@ testthat::test_that("the Connect Cloud manifest uses its supported R runtime", {
     names(manifest$files),
     file.path("R", runtime_files)
   )
+  web <- "inst/app/www"
+  testthat::expect_contains(
+    names(manifest$files),
+    file.path(web, list.files(file.path(dirname(manifest_path), web)))
+  )
   source_files <- names(manifest$files)
   source_paths <- file.path(dirname(manifest_path), source_files)
   source_files <- source_files[file.exists(source_paths)]
