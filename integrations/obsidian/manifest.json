@@ -1,7 +1,7 @@
 {
   "id": "rill-passages",
   "name": "Rill Passages",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minAppVersion": "1.6.0",
   "description": "Write beside a passage from Rill and link a paragraph to the exact reading copy.",
   "author": "James Wade",

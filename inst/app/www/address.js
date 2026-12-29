@@ -56,6 +56,12 @@
 
   function openAddressedStory() {
     cited = null;
+    if (location.hash.startsWith("#passage=") && !passageId()) {
+      opening = null;
+      window.history.replaceState(history.state, "", location.pathname + location.search);
+      document.dispatchEvent(new Event("rill:passage-invalid"));
+      return;
+    }
     if (passageId()) {
       opening = passageId();
       window.Shiny.setInputValue("passage_link", {
@@ -75,6 +81,11 @@
   }
 
   document.addEventListener("rill:ready", openAddressedStory);
+  document.addEventListener("rill:retry-passage", ({detail: id}) => {
+    if (!/^[a-f0-9]{64}$/.test(id)) return;
+    window.history.replaceState(history.state, "", "#passage=" + id);
+    openAddressedStory();
+  });
   document.addEventListener("rill:passage-missing", () => {
     opening = null;
     cited = null;

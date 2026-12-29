@@ -6,8 +6,43 @@
     return new URL("#passage=" + id, base || location.origin + location.pathname).href;
   }
 
-  function message(text) {
-    window.Shiny.notifications.show({html: text, type: "warning", duration: 6000});
+  // Keep a failed citation recoverable even when the reader pane is hidden.
+  function unavailable(text, id) {
+    document.getElementById("passage-unavailable")?.close();
+    const dialog = document.createElement("dialog");
+    dialog.id = "passage-unavailable";
+    dialog.className = "passage-link";
+    dialog.setAttribute("aria-labelledby", "passage-problem");
+    dialog.setAttribute("aria-describedby", "passage-reason");
+    dialog.innerHTML = `
+      <h2 id="passage-problem">Passage unavailable</h2>
+      <p id="passage-reason"></p>
+      <div class="passage-buttons">
+        <button class="passage-retry">Retry lookup</button>
+        <button class="passage-close">Dismiss</button>
+      </div>`;
+    dialog.querySelector("p").textContent = text;
+    const retry = dialog.querySelector(".passage-retry");
+    if (id) {
+      retry.onclick = () => {
+        dialog.close();
+        document.dispatchEvent(new CustomEvent("rill:retry-passage", {detail: id}));
+      };
+    } else retry.remove();
+    dialog.querySelector(".passage-close").onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  document.addEventListener("rill:passage-invalid", () => {
+    unavailable("This passage link is incomplete. Copy the link again from the original highlight.");
+  });
+
+  function missing(text, id) {
+    window.CSS?.highlights?.delete("rill-passage");
+    document.dispatchEvent(new Event("rill:passage-missing"));
+    unavailable(text, id);
   }
 
   function share(record) {
@@ -50,19 +85,28 @@
 
   function open(record) {
     const hash = location.hash;
+    window.CSS?.highlights?.delete("rill-passage");
     document.dispatchEvent(new CustomEvent("rill:passage", {detail: record}));
     const deadline = performance.now() + 15000;
     function show() {
       if (location.hash !== hash) return;
       const article = document.getElementById("reader-document");
-      if (article?.dataset.documentId === record.document_id && article.getClientRects().length &&
-          window.rillFindPassage(record.passage, record.occurrence)) {
-        window.rillShowPassage(record.passage, record.occurrence);
-      } else if (performance.now() < deadline) {
-        requestAnimationFrame(show);
-      } else {
-        message("Rill could not locate this passage in the saved copy.");
-        document.dispatchEvent(new Event("rill:passage-missing"));
+      if (article?.dataset.documentId !== record.document_id || !article.getClientRects().length) {
+        if (performance.now() < deadline) requestAnimationFrame(show);
+        else missing("Rill couldn’t open the saved copy. Check your connection and try again.", record.passage_id);
+        return;
+      }
+      if (!window.rillFindPassage(record.passage, record.occurrence)) {
+        missing("Rill couldn’t locate these words in the saved copy. The story is still open.", record.passage_id);
+        return;
+      }
+      // Insert any return controls before measuring the passage’s final position.
+      document.dispatchEvent(new CustomEvent("rill:passage-located", {detail: record}));
+      window.rillShowPassage(record.passage, record.occurrence);
+      const focus = document.activeElement;
+      if (article.contains(focus)) {
+        focus.classList.add("linked-passage");
+        focus.addEventListener("blur", () => focus.classList.remove("linked-passage"), {once: true});
       }
     }
     requestAnimationFrame(show);
@@ -76,8 +120,9 @@
     window.Shiny?.addCustomMessageHandler("rill-passage-link", result => {
       if (result.action === "open" && location.hash !== "#passage=" + result.passage_id) return;
       if (!result.record) {
-        if (result.action === "open") document.dispatchEvent(new Event("rill:passage-missing"));
-        message("This passage is unavailable in your Library.");
+        if (result.action === "open") {
+          missing("Check that you’re signed in to the right Library and try again.", result.passage_id);
+        } else unavailable("Reopen the highlight and choose Link to passage again.");
         return;
       }
       if (result.action === "open") open(result.record);

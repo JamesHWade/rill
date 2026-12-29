@@ -1,6 +1,6 @@
 # Rill Passages
 
-Write about a Rill highlight in an existing note. Follow its citation back to the words you read. Use the pencil in Rill to return to the paragraph even if you rename the note.
+Write about a Rill highlight in an existing note. Follow its citation back to the words you read. Use **Open in Notes** or **Open in Obsidian** in Rill to return to the paragraph even if you rename the note.
 
 ## Install from source
 
@@ -29,7 +29,7 @@ The plugin recognizes those old citations when it looks up a paragraph. **From R
 2. Write in the note with the passage above the editor. You can also place the cursor in a paragraph you wrote earlier.
 3. Choose **Add citation** to put a source link and a block ID at the end of that paragraph. Use a separate paragraph if it already has a block ID. Obsidian saves your edits as usual. **Dismiss** closes the passage and leaves your writing in place.
 
-Once you cite a passage, opening it again takes you to the paragraph, even after a rename. Use **Show in Rill** to go back to the original passage.
+**Citation added** means the editor saved your new citation. **Citation found** means the plugin located an existing paragraph and put the cursor there. Choose **Open in Rill** to read the original passage. If Rill can't find the exact occurrence, check that you signed in to the right reader and choose **Retry lookup**.
 
 **Show passages for this note** opens the **From Rill** sidebar. It reads the active note and lists its citations. Keep the Markdown links and block IDs with their paragraphs. If you copy an entire block to a second file, remove the duplicate ID before navigating.
 
@@ -65,6 +65,6 @@ note alone. It cannot recall an earlier request to a provider. If you enabled lo
 
 **Open in Notes** puts the optional vault name in the query and the action and passage ID in the fragment. The tabs exchange the same excerpt directly after the plugin loads. If the browser separates the tabs, you can still write and cite from the link. Choose **Read in Rill** to see the original. Opening a link alone never writes to the vault.
 
-The plugin can tell the original Rill tab that a citation exists. **Show in Rill** also opens the passage with a return flag. The browser remembers the passage ID, reading copy, reader and selected vault locally. No note path or prose goes back to Rill. Choose **Hide** to remove the pencil from this browser. Rill still requires its usual sign-in. Keep the reader address stable.
+The original Rill tab shows **Linked in Notes** when the plugin confirms a citation exists. **Open in Rill** also opens the passage with a return flag. The browser remembers the passage ID, reading copy, reader and selected vault locally. No note path or prose goes back to Rill. Choose **Hide** to remove the return link from this browser. Rill still requires its usual sign-in.
 
 Run `node --test integrations/obsidian/tests/*.test.cjs` from the repository root. The plugin shares Rill’s MIT license.

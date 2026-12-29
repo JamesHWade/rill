@@ -22,7 +22,7 @@ const api = new Function(
     "\nreturn {readerBase,previousAddresses,parseRequest,related,insertion,citationEdit,citations,browserRequest,copyQuestion,RillPassages}",
 )(
   { clipboard },
-  { open: (...args) => launches.push(args) },
+  { open: (...args) => launches.push(args), requestAnimationFrame: queueMicrotask },
   (name) => {
     assert.equal(name, "obsidian");
     return types;
@@ -136,13 +136,18 @@ test("a thematic break ends a paragraph in both directions", async () => {
   const buffer = "Before.\n***\nMy thought.\n" + value;
   let position;
   app.workspace = {
-    openLinkText: async () => {},
+    getActiveFile: () => draft,
     activeEditor: {
       file: draft,
-      editor: { getValue: () => buffer, setCursor: (pos) => (position = pos), scrollIntoView() {} },
+      editor: {
+        focus() {},
+        getValue: () => buffer,
+        setCursor: (pos) => (position = pos),
+        scrollIntoView() {},
+      },
     },
   };
-  await p.openBlock(draft, id);
+  await p.openBlock(draft, id, app.workspace.activeEditor);
   assert.deepEqual(position, { line: 2, ch: 0 });
 });
 test("reject a Setext heading from either its title or its underline", () => {
@@ -176,7 +181,11 @@ test("Retry lookup stays in Lab and never changes open into write", async () => 
     this.onOpen();
   };
   try {
-    p.openBlock = async (file) => (opened = file);
+    p.writeInNote = async (req, { file, found }) => {
+      assert.equal(found, true);
+      opened = file;
+      req.notify();
+    };
     app.metadataCache.initialized = false;
     await p.receive({ ...input, mode: "open" }, () => notified++);
     assert.ok(ui["Current vault: Lab"]);
@@ -319,6 +328,32 @@ test("Add citation rechecks a ready index that missed a closed note", async () =
   await assert.rejects(p.cite(request, view, draft, strip), /already has/);
   assert.equal(draft.text, "My draft.");
   assert.equal(await p.find(id), files[0]);
+});
+test("a failed save leaves one editable citation and no confirmation", async () => {
+  const { p, app, draft } = fixture();
+  let text = thought;
+  const editor = {
+    getValue: () => text,
+    getCursor: () => ({ line: 0, ch: 0 }),
+    replaceRange: (s) => (text += s),
+    focus() {},
+    setCursor() {},
+  };
+  const view = {
+    editor,
+    file: draft,
+    getMode: () => "source",
+    save: async () => {
+      throw Error("offline");
+    },
+  };
+  app.workspace = { activeEditor: view, getActiveFile: () => draft };
+  const strip = (p.strip = { isConnected: true });
+  const add = () => p.cite(request, view, draft, strip);
+  await assert.rejects(add(), /confirm the save/);
+  await assert.rejects(add(), /already has/);
+  assert.equal(draft.text, "My draft.");
+  assert.equal(text, value);
 });
 test("verify other open buffers, conflicting views and unindexed duplicates", async () => {
   const { p, app, files, draft, cache } = fixture();
@@ -529,6 +564,16 @@ test("a browser handoff accepts the exact tab, reader, link and ID, carrying no 
   listeners.timeout();
   assert.deepEqual(await timed, { link: request.link, mode: "write", title: "Read in Rill" });
   assert.deepEqual(listeners, {});
+  opener.postMessage = () => {
+    throw Error("Opener is disconnected");
+  };
+  assert.doesNotThrow(() => params.notify());
+  assert.deepEqual(await api.browserRequest(win, base), {
+    link: request.link,
+    mode: "write",
+    title: "Read in Rill",
+  });
+  assert.deepEqual(listeners, {});
   location.hash = "#rill-open=" + id;
   assert.equal(api.browserRequest(win, base).mode, "open");
   location.hash += "/other";
@@ -592,7 +637,11 @@ test("opening the sidebar and composing a question never shares the paragraph", 
     focus() {},
     createDiv: node,
     createEl(tag, options) {
-      return (ui[options.text || tag] = node());
+      return (ui[options.text || tag] = {
+        ...node(),
+        textContent: options.text,
+        setAttribute() {},
+      });
     },
   });
   // Stand in for the app's modal lifecycle, keeping the real view and controls.

@@ -258,6 +258,7 @@
   }
 
   window.rillOpensAtPassage = () =>
+    document.activeElement?.matches("#reader-document .linked-passage") ||
     Boolean(startAt) && (!article() || Boolean(startsIn(article())));
 
   // Rill turned the story down, so the next one opens at its top.

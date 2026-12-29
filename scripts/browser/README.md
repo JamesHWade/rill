@@ -80,6 +80,15 @@ that nothing is lost when a change can't be saved, the connection drops, or the
 story changes. `?highlights=<name>` keeps one story and its highlights between
 page loads. Screenshots go to `artifacts/highlights/`.
 
+Run `PASSAGES_ONLY=1 node highlights.mjs` against the same fixture to check
+passage links, focus after navigation, missing occurrences and the Notes
+handoff at 320 and 1440 pixels. The test intercepts external launches.
+
+Run `node passage-plugin.mjs` to exercise the shipped plugin and styles at
+both widths with larger type. This standalone test simulates a Lab vault,
+the Obsidian protocol, browser sign-in and a missing opener. It uses no
+installed plugin, personal notes or sign-in credentials.
+
 Run `node highlights-page.mjs` to check the Highlights page at 320, 390, and 1440
 pixels: its order, search, download, changes in place, and the way to a story and back.
 `&highlighted=yes` starts a store with highlights in three stories.
