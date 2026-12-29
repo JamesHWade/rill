@@ -3,14 +3,18 @@ meta:
 
 logo:
   images:
-    otter-mark:
-      path: www/rill-otter-mark.png
+    otter-small:
+      path: www/icon-192.png
       alt: Rill otter reading a book
-    otter-reading:
-      path: www/rill-otter-reading.png
+    otter-medium:
+      path: www/icon-512.png
       alt: Rill otter reading a book
-  small: otter-mark
-  medium: otter-reading
+    otter-large:
+      path: www/icon-1024.png
+      alt: Rill otter reading a book
+  small: otter-small
+  medium: otter-medium
+  large: otter-large
 
 color:
   palette:

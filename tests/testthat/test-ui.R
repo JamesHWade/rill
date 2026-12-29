@@ -758,6 +758,7 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
   testthat::expect_match(html, "Why now 1", fixed = TRUE)
   testthat::expect_match(html, "About this copy", fixed = TRUE)
   testthat::expect_match(html, "Rill's note", fixed = TRUE)
+  testthat::expect_match(html, rill_asset("icon-192.png"), fixed = TRUE)
   testthat::expect_match(
     html,
     "The notes and topics are Rill's interpretation.",
@@ -1137,7 +1138,7 @@ testthat::test_that("the application shell uses accessible Rill otter branding",
   testthat::expect_length(marks, 1L)
   testthat::expect_setequal(
     vapply(marks, function(mark) mark$attribs$src, character(1)),
-    "rill-assets/rill-otter-mark.png"
+    rill_asset("icon-192.png")
   )
   testthat::expect_identical(marks[[1L]]$attribs$alt, "")
   favicon <- Filter(
@@ -1147,7 +1148,7 @@ testthat::test_that("the application shell uses accessible Rill otter branding",
   testthat::expect_length(favicon, 1L)
   testthat::expect_identical(
     favicon[[1L]]$attribs$href,
-    "rill-assets/favicon-32.png"
+    rill_asset("favicon-32.png")
   )
   touch_icon <- Filter(
     \(tag) identical(tag$attribs$rel, "apple-touch-icon"),
@@ -1156,7 +1157,20 @@ testthat::test_that("the application shell uses accessible Rill otter branding",
   testthat::expect_length(touch_icon, 1L)
   testthat::expect_identical(
     touch_icon[[1L]]$attribs$href,
-    "rill-assets/apple-touch-icon.png"
+    rill_asset("apple-touch-icon.png")
+  )
+  manifest <- Filter(
+    \(tag) identical(tag$attribs$rel, "manifest"),
+    htmltools::tagQuery(ui)$find("link")$selectedTags()
+  )
+  testthat::expect_length(manifest, 1L)
+  testthat::expect_identical(
+    manifest[[1L]]$attribs$href,
+    rill_asset("app.json")
+  )
+  testthat::expect_identical(
+    manifest[[1L]]$attribs$crossorigin,
+    "use-credentials"
   )
 })
 

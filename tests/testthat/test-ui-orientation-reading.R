@@ -77,6 +77,7 @@ testthat::test_that("each note names its passage, its kind and its author", {
   html <- lapply(notes, as.character)
 
   testthat::expect_length(notes, 2L)
+  testthat::expect_match(html[[1L]], rill_asset("icon-192.png"), fixed = TRUE)
   testthat::expect_identical(
     unname(lapply(notes, \(note) note$attribs$`data-passage`)),
     list(provenance$evidence, provenance$notes[[1L]]$passage)

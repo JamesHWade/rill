@@ -2,6 +2,8 @@
 
 * Run `scripts/check-polling.R` to see whether Rill is still checking feeds. It exits with an error when checks have stopped or too many feeds failed, so another tool can alert you (#119).
 
+* Rill’s reading otter now appears on a warm ivory background in browser tabs, on the Home Screen, in the Library and beside Rill’s notes.
+
 * Point at a link in a story, footnote, or newsletter issue to preview it in place, or click a link to read the page in a modal without leaving Rill. Command-click, Control-click, and middle-click still open it in a new tab.
 
 * Unread holds the last 30 days, so stories you never got to no longer pile up. Older ones aren't marked as read. They stay in **All stories**, in their feed, and in search. A story you opened, starred, saved, or captured waits in Unread until you read it.

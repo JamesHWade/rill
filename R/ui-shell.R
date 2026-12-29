@@ -110,17 +110,23 @@ rill_system_status_ui <- function() {
   )
 }
 
+rill_otter_icon <- function(size, class = NULL) {
+  # Keep the installed app's artwork square so each platform can mask it.
+  shiny::tags$img(
+    class = class,
+    src = rill_asset("icon-192.png"),
+    alt = "",
+    width = size,
+    height = size,
+    style = "border-radius: 22%"
+  )
+}
+
 rill_otter_mark <- function(class) {
   shiny::tags$span(
     class = class,
     `aria-hidden` = "true",
-    shiny::tags$img(
-      class = "brand-logo",
-      src = "rill-assets/rill-otter-mark.png",
-      alt = "",
-      width = 48,
-      height = 48
-    )
+    rill_otter_icon(48, "brand-logo")
   )
 }
 
