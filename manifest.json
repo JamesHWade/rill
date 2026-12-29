@@ -2858,7 +2858,7 @@
       "checksum": "7e65077d8df8d551562cd1b335783604"
     },
     "inst/app/www/app.js": {
-      "checksum": "2d033de372db324532e9ad671573a76a"
+      "checksum": "040f7ff4b8ff5a3a89d6750f05152404"
     },
     "inst/local/rill": {
       "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
@@ -2888,7 +2888,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "70d39a37551304a6d7d4247c5f6d665a"
+      "checksum": "fa8eed70cf916f749516f6d2fa3023ab"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3089,7 +3089,7 @@
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "08a85119cd74fe832f1d98daf81edf2b"
+      "checksum": "094ff23274202ea9923514b92d8915e1"
     },
     "R/ui-shell.R": {
       "checksum": "f7fae9604cc5d8d2c3de5d490b309e3c"

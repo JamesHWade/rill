@@ -1813,6 +1813,10 @@ div.story-list.shiny-html-output {
   }
 }
 
+.reader-swipe-preview {
+  display: none;
+}
+
 .reader-scroll {
   position: relative;
   min-height: 0;
@@ -5565,53 +5569,134 @@ button.highlight-row-passage:hover span {
     white-space: normal;
   }
 
-  /* Swiping between stories */
-  #reader-document
-    :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption):not(
-      :has(pre, table, iframe, video, audio)
-    ) {
+  /* Turn the scrollport as one sheet. The toolbar stays put. Nested scroll
+     containers (wide tables and code) keep their own touch behavior. */
+  #reader-document,
+  .article-header,
+  .reader-swipe-preview {
     touch-action: pan-y pinch-zoom;
   }
 
-  #reader-document :is(pre, table) * {
-    touch-action: auto;
+  .reader-surface.is-reader-swiping {
+    position: relative;
+    overflow: clip;
+    --turn: 180ms cubic-bezier(0.2, 0.7, 0.25, 1);
   }
 
-  #reader-document {
-    transform: translateX(var(--reader-swipe-distance, 0px));
-    transition: transform 180ms ease;
-  }
-
-  .is-reader-swiping #reader-document {
-    transition: none;
-    will-change: transform;
-  }
-
-  .reader-scroll[data-swipe-label]::after {
-    position: fixed;
-    z-index: 20;
-    top: 46%;
-    left: 16px;
-    max-width: 45%;
-    padding: 9px 13px;
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    color: var(--ink);
+  .is-reader-swiping .reader-scroll {
+    transform: translateX(var(--reader-swipe-distance));
     background: var(--paper);
-    box-shadow: var(--shadow);
-    content: attr(data-swipe-label);
-    font: 600 0.8125rem var(--ui-font);
-    pointer-events: none;
+    box-shadow: 0 0 18px var(--line);
   }
 
-  .reader-scroll[data-swipe-direction="next"]::after {
-    right: 16px;
-    left: auto;
+  .is-reader-swiping .reader-swipe-preview {
+    position: absolute;
+    inset: 0;
+    grid-area: 2 / 1;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    /* Center the cue in the revealed strip without rewrapping the title
+       or laying out the page at every touch sample. */
+    transform: translateX(calc(var(--edge) + var(--reader-swipe-distance) / 2));
+    --edge: -50%;
+    padding-top: min(32dvh, 15rem);
+    overflow: hidden;
+    background: var(--bank);
+    color: var(--green-deep);
   }
 
-  .reader-scroll.is-reader-swipe-armed::after {
+  [data-swipe-direction="next"] .reader-swipe-preview {
+    --edge: 50%;
+  }
+
+  .swipe-arrow {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 1px solid var(--quote-border);
+    transition: background-color 100ms, color 100ms;
+  }
+
+  .swipe-arrow::before {
+    content: "";
+    width: 0.62rem;
+    height: 0.62rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateX(2px) rotate(135deg);
+  }
+
+  [data-swipe-direction="back"] .swipe-arrow::before {
+    transform: translateX(-2px) rotate(-45deg);
+  }
+
+  .is-reader-swipe-armed .swipe-arrow,
+  .is-reader-opening .swipe-arrow {
     color: var(--on-primary);
     background: var(--green-deep);
+    border-color: transparent;
+  }
+
+  .reader-swipe-preview::before {
+    order: 1;
+    content: attr(data-label);
+    width: 4rem;
+    margin: 0.55rem 0;
+    text-align: center;
+    font: 700 0.875rem/1.2 var(--ui-font);
+  }
+
+  .reader-swipe-preview::after {
+    order: 2;
+    content: attr(data-title);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    width: 108px;
+    overflow: hidden;
+    color: var(--ink);
+    text-align: center;
+    overflow-wrap: anywhere;
+    font: 500 1rem/1.35 var(--article-font);
+  }
+
+  .reader-surface:not(.is-reader-opening) .reader-swipe-preview[data-detail="arrow"]::before,
+  .reader-surface:not(.is-reader-opening) .reader-swipe-preview:not([data-detail="title"])::after {
+    visibility: hidden;
+  }
+
+  :is(.is-reader-settling, .is-reader-opening) :is(.reader-scroll, .reader-swipe-preview) {
+    transition: transform var(--turn);
+  }
+
+  .is-reader-opening .reader-swipe-preview::before {
+    content: "Opening\2026";
+    width: auto;
+  }
+
+  .is-reader-opening .reader-swipe-preview::after {
+    width: min(100% - 1.5rem, 18rem);
+  }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  .is-reader-swiping .reader-scroll {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .is-reader-swiping .reader-swipe-preview {
+    z-index: 1;
+    transform: none;
+    width: min(10rem, 45%);
+    box-shadow: var(--shadow);
+  }
+
+  [data-swipe-direction="next"] .reader-swipe-preview {
+    margin-left: auto;
   }
 }
 

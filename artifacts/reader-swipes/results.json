@@ -6,9 +6,9 @@
     "x": -180
   },
   "readerTracking": {
-    "transform": "matrix(1, 0, 0, 1, -52, 0)",
-    "x": -52,
-    "distance": "-52px"
+    "header": -110.5,
+    "copy": -110.5,
+    "toolbar": 0
   },
   "unavailableNextRetainsAnswer": true,
   "errors": []

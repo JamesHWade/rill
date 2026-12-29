@@ -229,6 +229,7 @@
   }
 
   function handleShinyDisconnected() {
+    resetReaderSwipe();
     connectionState = navigator.onLine ? "disconnected" : "offline";
     setAppBusy(true);
     if (connectionState === "offline") {
@@ -1194,6 +1195,7 @@
     const covered = compactReaderMode.matches && compactSurface !== "reader";
     const id = covered ? null : activeEntryId;
     if (id === shownStoryId) return;
+    revealStory(shownStoryId, id);
     shownStoryId = id;
     const title = document.getElementById("reader-document")?.dataset.title;
     document.dispatchEvent(new CustomEvent("rill:story", {
@@ -1798,10 +1800,13 @@
       .find(stone => !stone.classList.contains("is-read"));
   }
 
+  function nextPick(stones) {
+    return stones[currentStone(stones) + 1] || nextUnreadStone(stones);
+  }
+
   function movePick(stones, direction) {
-    const index = currentStone(stones) + direction;
-    if (index < 0) return false;
-    const next = stones[index] || nextUnreadStone(stones);
+    const next = direction > 0 ? nextPick(stones) : stones[currentStone(stones) - 1];
+    if (!next && direction < 0) return false;
     if (next) next.click();
     else window.rillShowOrientation();
     return true;
@@ -1816,6 +1821,12 @@
     else window.rillShowOrientation();
     return true;
   };
+
+  function queuePosition() {
+    const cards = Array.from(document.querySelectorAll(".story-card"));
+    const index = cards.findIndex(card => card.classList.contains("is-selected"));
+    return { cards, index, upcoming: index < 0 ? null : cards[index + 1] };
+  }
 
   function moveStory(direction) {
     const shell = document.querySelector(".app-shell");
@@ -1836,12 +1847,9 @@
       return true;
     }
 
-    const cards = Array.from(document.querySelectorAll(".story-card"));
+    const { cards, index: selectedIndex } = queuePosition();
     if (!cards.length) return false;
 
-    const selectedIndex = cards.findIndex(function (card) {
-      return card.classList.contains("is-selected");
-    });
     const nextIndex =
       selectedIndex < 0
         ? direction > 0
@@ -1862,102 +1870,200 @@
 
   window.rillMoveStory = moveStory;
 
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let readerSwipe = null;
+  let turningPage = null;
+  let arrival = null;
   let suppressReaderClickUntil = 0;
 
+  // Only use the titles already on this device. Peeking must not open a story.
+  function swipeDestination(next) {
+    if (!next) {
+      const title = {
+        orientation: "Orientation",
+        newsletter: "Newsletter",
+        highlights: "Highlights"
+      }[activeEntrySurface] || "Queue";
+      return { label: "Back", title };
+    }
+    if (document.querySelector(".reader-next")?.disabled !== false) {
+      return { label: "End of queue", unavailable: true };
+    }
+    const stones = pickStones();
+    if (stones.length) {
+      const pick = nextPick(stones);
+      return pick ? { label: "Next pick", title: pick.dataset.title, target: pick }
+        : { label: "Back", title: "Orientation" };
+    }
+    const { upcoming, index } = queuePosition();
+    if (index < 0) return { label: "End of queue", unavailable: true };
+    const title = upcoming?.querySelector("h3")?.textContent;
+    return { label: "Next", title: title || "More stories in this queue", target: upcoming?.dataset.entryId };
+  }
+
   function resetReaderSwipe() {
-    if (!readerSwipe) return;
-    const surface = readerSwipe.surface;
-    surface.classList.remove("is-reader-swiping", "is-reader-swipe-armed");
+    readerSwipe = null;
+    if (!turningPage) return;
+    const { surface, preview, timer } = turningPage;
+    clearTimeout(timer);
+    surface.classList.remove("is-reader-swiping", "is-reader-swipe-armed",
+      "is-reader-opening", "is-reader-settling");
     surface.style.removeProperty("--reader-swipe-distance");
     delete surface.dataset.swipeDirection;
-    delete surface.dataset.swipeLabel;
-    readerSwipe = null;
+    delete preview.dataset.label;
+    delete preview.dataset.title;
+    delete preview.dataset.detail;
+    turningPage = null;
   }
+
+  function cancelReaderSwipe() {
+    readerSwipe = null;
+    if (!turningPage || turningPage.opening) return;
+    if (reducedMotion.matches) return resetReaderSwipe();
+    const { surface } = turningPage;
+    surface.classList.add("is-reader-settling");
+    surface.style.setProperty("--reader-swipe-distance", "0px");
+    clearTimeout(turningPage.timer);
+    turningPage.timer = setTimeout(resetReaderSwipe, 200);
+  }
+
+  // Keep the old page out of the way until the new story is actually on screen.
+  // The toolbar and a swipe back remain available even on a slow connection.
+  function finishReaderSwipe(swipe) {
+    const { next, surface } = swipe;
+    if (next) {
+      // The queue can refresh while a finger is down.
+      const destination = swipeDestination(true);
+      if (destination.unavailable || destination.target !== swipe.destination.target) {
+        return cancelReaderSwipe();
+      }
+    }
+    swipe.opening = true;
+    surface.classList.add("is-reader-opening");
+    surface.style.setProperty("--reader-swipe-distance", next ? "-100%" : "100%");
+    swipe.timer = setTimeout(resetReaderSwipe, 15000);
+    if (next) {
+      if (!moveStory(1)) resetReaderSwipe();
+    } else leaveCompactStory();
+  }
+
+  function revealStory(previousId, id) {
+    const swiped = turningPage?.opening;
+    arrival?.cancel();
+    if (swiped && !id && compactSurface === "queue" && !reducedMotion.matches) {
+      // Finish the turn while the reader fades behind the queue.
+      clearTimeout(turningPage.timer);
+      turningPage.timer = setTimeout(resetReaderSwipe, 200);
+      return;
+    }
+    resetReaderSwipe();
+    if (!previousId || !id || reducedMotion.matches) return;
+    const pane = document.querySelector(".reader-scroll");
+    arrival = pane?.animate?.([
+      { transform: swiped ? "translateX(12%)" : "translateY(5px)", opacity: 0.6 },
+      { transform: "none", opacity: 1 }
+    ], { duration: swiped ? 190 : 140, easing: "cubic-bezier(.2,.7,.25,1)" });
+  }
+
+  listenForMediaQueryChange(compactReaderMode, resetReaderSwipe);
+  listenForMediaQueryChange(reducedMotion, () => {
+    arrival?.cancel();
+    resetReaderSwipe();
+  });
 
   document.addEventListener("pointerdown", function (event) {
     suppressReaderClickUntil = 0;
-    if (readerSwipe) { resetReaderSwipe(); return; }
-    if (!compactReaderMode.matches || event.pointerType === "mouse" || !event.isPrimary ||
-        document.querySelector(".modal.show") || window.getSelection()?.toString()) return;
-    const article = event.target.closest("#reader-document");
-    if (!article || !article.getClientRects().length ||
-        event.target.closest("a, button, input, textarea, select, [contenteditable], pre, table, video, audio, iframe") ||
-        event.clientX < 24 || event.clientX > window.innerWidth - 24) return;
+    if (readerSwipe) return cancelReaderSwipe();
+    if (!compactReaderMode.matches || compactSurface !== "reader" ||
+        event.pointerType === "mouse" || !event.isPrimary ||
+        event.clientX < 24 || event.clientX > window.innerWidth - 24 ||
+        !event.target.closest("#reader-document, .article-header, .reader-swipe-preview") ||
+        event.target.closest("a, button, input, textarea, select, [contenteditable], pre, table, video, audio, iframe, summary") ||
+        window.getSelection()?.toString() || visibleDialogOwnsEscape()) return;
+    const surface = event.target.closest(".reader-surface");
+    if (!surface || !activeEntryId) return;
+    if (!turningPage?.opening) resetReaderSwipe();
     readerSwipe = {
-      id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0,
-      horizontal: false, available: false, article, surface: article.closest(".reader-scroll"),
-      threshold: Math.min(80, Math.max(56, window.innerWidth * 0.18))
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      lastX: event.clientX, lastTime: event.timeStamp, speed: 0,
+      surface, preview: surface.querySelector(".reader-swipe-preview"),
+      threshold: Math.min(88, Math.max(60, window.innerWidth * 0.2))
     };
   });
 
   document.addEventListener("pointermove", function (event) {
-    if (!readerSwipe || event.pointerId !== readerSwipe.id) return;
-    const dx = event.clientX - readerSwipe.x;
-    const dy = event.clientY - readerSwipe.y;
-    if (!readerSwipe.article.isConnected || window.getSelection()?.toString()) {
-      resetReaderSwipe();
-      return;
-    }
-    if (!readerSwipe.horizontal) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-        resetReaderSwipe();
-        return;
-      }
+    const swipe = readerSwipe;
+    if (!swipe || event.pointerId !== swipe.id) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (window.getSelection()?.toString()) return cancelReaderSwipe();
+    if (!swipe.horizontal) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return cancelReaderSwipe();
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      readerSwipe.horizontal = true;
-      readerSwipe.article.setPointerCapture(event.pointerId);
-      readerSwipe.surface.classList.add("is-reader-swiping");
+      swipe.horizontal = true;
+      swipe.surface.setPointerCapture(event.pointerId);
+      arrival?.cancel();
     }
-    readerSwipe.dx = dx;
-    const next = dx < 0;
-    const available = !next || document.querySelector(".reader-next")?.disabled === false;
-    readerSwipe.available = available;
-    readerSwipe.surface.dataset.swipeDirection = next ? "next" : "queue";
-    const back = {
-      orientation: "Back to Orientation",
-      newsletter: "Back to the newsletter",
-      highlights: "Back to Highlights"
-    }[activeEntrySurface] || "Back to queue";
-    readerSwipe.surface.dataset.swipeLabel = available ? (next ? "Next article" : back) : "End of queue";
-    readerSwipe.surface.classList.toggle("is-reader-swipe-armed",
-      available && Math.abs(dx) >= readerSwipe.threshold);
-    const distance = Math.max(-90, Math.min(90, dx * (available ? 0.4 : 0.15)));
-    readerSwipe.surface.style.setProperty("--reader-swipe-distance", `${distance}px`);
+    const elapsed = event.timeStamp - swipe.lastTime;
+    if (elapsed > 0) swipe.speed = (event.clientX - swipe.lastX) / elapsed;
+    swipe.lastTime = event.timeStamp;
+    swipe.lastX = event.clientX;
     if (event.cancelable) event.preventDefault();
+    if (turningPage?.opening) return;
+
+    const { surface, preview } = swipe;
+    const next = dx < 0;
+    if (swipe.next !== next) {
+      swipe.next = next;
+      swipe.destination = swipeDestination(next);
+      preview.dataset.label = swipe.destination.label;
+      preview.dataset.title = swipe.destination.title || "";
+      surface.dataset.swipeDirection = next ? "next" : "back";
+    }
+    turningPage = swipe;
+    const unavailable = swipe.destination.unavailable;
+    const distance = unavailable ? dx / (1 + Math.abs(dx) / 170) : dx;
+    const width = Math.abs(distance);
+    preview.dataset.detail = width >= 120 ? "title" : width >= 60 ? "label" : "arrow";
+    surface.classList.add("is-reader-swiping");
+    surface.classList.toggle("is-reader-swipe-armed", !unavailable && Math.abs(dx) >= swipe.threshold);
+    surface.style.setProperty("--reader-swipe-distance", distance + "px");
   }, {passive: false});
 
   document.addEventListener("pointerup", function (event) {
-    if (!readerSwipe || event.pointerId !== readerSwipe.id) return;
-    const finished = readerSwipe;
-    const commit = finished.horizontal && finished.available &&
-      (finished.dx > 0 || document.querySelector(".reader-next")?.disabled === false) &&
-      Math.abs(finished.dx) >= finished.threshold &&
-      finished.article.isConnected && finished.article.getClientRects().length &&
-      !window.getSelection()?.toString();
-    resetReaderSwipe();
-    if (finished.horizontal) suppressReaderClickUntil = performance.now() + 350;
-    if (!commit) return;
-    if (finished.dx > 0) leaveCompactStory();
-    else moveStory(1);
+    const swipe = readerSwipe;
+    if (!swipe || event.pointerId !== swipe.id) return;
+    readerSwipe = null;
+    if (!swipe.horizontal) return;
+    suppressReaderClickUntil = performance.now() + 350;
     if (event.cancelable) event.preventDefault();
+    const dx = event.clientX - swipe.x;
+    const flick = Math.abs(dx) >= 40 && swipe.speed * Math.sign(dx) > 0.55 &&
+      event.timeStamp - swipe.lastTime < 80;
+    if ((!flick && Math.abs(dx) < swipe.threshold) || window.getSelection()?.toString() ||
+        visibleDialogOwnsEscape()) return cancelReaderSwipe();
+    if (turningPage?.opening) {
+      if (dx > 0 && turningPage.next) leaveCompactStory();
+      return;
+    }
+    if (swipe.next !== (dx < 0) || swipe.destination.unavailable) return cancelReaderSwipe();
+    finishReaderSwipe(swipe);
   });
 
-  document.addEventListener("pointercancel", resetReaderSwipe);
+  document.addEventListener("pointercancel", cancelReaderSwipe);
   document.addEventListener("lostpointercapture", event => {
-    if (readerSwipe?.id === event.pointerId && event.target === readerSwipe.article) resetReaderSwipe();
+    if (readerSwipe?.id === event.pointerId && event.target === readerSwipe.surface) cancelReaderSwipe();
   });
   document.addEventListener("touchstart", event => {
-    if (event.touches.length > 1) resetReaderSwipe();
+    if (event.touches.length > 1) cancelReaderSwipe();
   }, {passive: true});
   document.addEventListener("click", event => {
     if (event.detail !== 0 && performance.now() < suppressReaderClickUntil &&
-        event.target.closest("#reader-document")) {
+        event.target.closest(".reader-scroll")) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   }, true);
-
 
   function openOriginal() {
     const link = document.querySelector(".original-link");
@@ -2228,6 +2334,7 @@
     window.Shiny.addCustomMessageHandler(
       "rill-orientation-action-rejected",
       function (message) {
+        resetReaderSwipe();
         const cardId =
           message.action === "dismiss"
             ? pendingOrientationDismissal
@@ -2260,7 +2367,7 @@
             pendingReaderDestination.request_id !== message.request_id) return;
         pendingReaderDestination = null;
         pendingEntrySurface = null;
-        if (!message.ok) return;
+        if (!message.ok) return resetReaderSwipe();
         if (message.destination !== "last_answer") {
           const pane = document.querySelector(".reader-scroll");
           const goingBack = pagePlace && pagePlace.page === shownPage()?.id;
@@ -2724,8 +2831,7 @@
     document.querySelectorAll("#reader-document pre").forEach(function (block) {
       block.tabIndex = 0;
     });
-    const cards = Array.from(document.querySelectorAll(".story-card"));
-    const index = cards.findIndex(card => card.classList.contains("is-selected"));
+    const { cards, index, upcoming } = queuePosition();
     const previous = document.querySelector(".reader-previous");
     const next = document.querySelector(".reader-next");
     const stones = Array.from(document.querySelectorAll(".reader-path .path-stone"));
@@ -2745,7 +2851,6 @@
     if (previous) previous.disabled = index <= 0;
     if (next) next.disabled = index < 0 ||
       (index >= cards.length - 1 && !document.querySelector("#queue_more"));
-    const upcoming = index < 0 ? null : cards[index + 1];
     document.querySelectorAll(".next-story").forEach(function (button) {
       const more = !next || next.disabled ? null : upcoming
         ? upcoming.querySelector("h3")?.textContent

@@ -165,11 +165,13 @@ acknowledgement. The timeout check intentionally takes 15 seconds.
 widths, exact Source Evidence leads, unread totals, and theme-to-Group navigation.
 It also runs axe and records screenshots in `artifacts/orientation-review/`.
 
-`node reader-swipes.mjs` checks finger tracking, short and cancelled gestures,
-article next/back swipes, native code scrolling, a late article response after
-returning to the queue, a disabled Next swipe from a recovered answer outside
-the queue, notice expiry with keyboard focus, and failed or
-disconnected actions. The expiry checks deliberately wait eight seconds.
+`node reader-swipes.mjs` checks that the headline and text follow the finger,
+the toolbar stays put, and a cancelled swipe keeps the reading position. It
+also checks a changed queue, short flicks through Orientation, reduced motion,
+native code scrolling, returning to the queue before a story arrives, and a
+disabled Next swipe outside the queue. The notice and recovery checks include
+an eight-second wait for expiry. Set `RILL_SWIPES_OUTPUT` to a directory URL
+ending in `/` to save the screenshots and results elsewhere.
 
 `node orientation-entry.mjs` checks fresh visits with a completed answer,
 Orientation in the Library and in the phone tab bar, explicit answer recovery,
