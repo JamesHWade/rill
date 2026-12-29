@@ -2,6 +2,8 @@
 
 * On a phone, drag a story left to peek at the next headline. Flick to open it, ease back to keep reading, or swipe right to return to where you came from.
 
+* If your reader moves, list its old addresses in Rill Passages to reopen citations at the current address from **From Rill**. Your Markdown stays unchanged.
+
 * Rill Passages checks open edits and closed notes before adding a citation. If a lookup fails, check the vault name and choose **Retry lookup**.
 
 * Run `scripts/check-polling.R` to see whether Rill is still checking feeds. It exits with an error when checks have stopped or too many feeds failed, so another tool can alert you (#119).
