@@ -637,8 +637,8 @@ class RetryLookup extends Modal {
   }
 }
 
-// The block cache can say "ready" before a synced file is indexed. Take
-// editor text in preference to disk, including edits in background panes.
+// The block cache can say "ready" before a synced file is indexed. Include
+// edits in background panes so we can check them against saved Markdown.
 function snapshot({ vault, workspace, metadataCache }) {
   if (metadataCache.initialized === false)
     throw new LookupError("Notes is still indexing. Try again in a moment.");
@@ -675,6 +675,25 @@ function matchesCitation(text, id, base, previous) {
       "Check the duplicate or edited Rill block and source link in your vault.",
     );
   return true;
+}
+
+// Two tabs can both finish a clean scan before either save becomes visible.
+// Hold the same-origin lock through verification. Never queue a cursor edit.
+async function withCitationLock(id, write) {
+  let entered = false;
+  try {
+    const locks = navigator.locks;
+    if (!locks) return write();
+    return await locks.request("rill-passages:" + id, { ifAvailable: true }, (lock) => {
+      entered = true;
+      if (!lock)
+        throw new LookupError("Another tab is adding this citation. Retry after it saves.");
+      return write();
+    });
+  } catch (error) {
+    if (entered) throw error;
+    throw new LookupError("Notes couldn’t check for another tab adding this citation. Try again.");
+  }
 }
 
 class RillPassages extends Plugin {
@@ -759,8 +778,16 @@ class RillPassages extends Plugin {
       const batch = files.slice(start, start + 8);
       const matches = await Promise.all(
         batch.map(async (file) => {
-          const text = before.get(file).text ?? (await vault.read(file));
-          return matchesCitation(text, id, this.base, this.previous);
+          const buffer = before.get(file).text;
+          const saved = matchesCitation(await vault.read(file), id, this.base, this.previous);
+          if (
+            buffer !== undefined &&
+            matchesCitation(buffer, id, this.base, this.previous) !== saved
+          )
+            throw new LookupError(
+              "The editor and saved note disagree about this citation. Save or undo your changes, then retry.",
+            );
+          return saved;
         }),
       );
       for (const [index, match] of matches.entries()) {
@@ -934,40 +961,46 @@ class RillPassages extends Plugin {
       const before = editor.getValue(),
         cursor = editor.getCursor();
       const revision = this.revision;
-      if (await this.find(request.id))
-        throw new LookupError("This passage already has a citation. Retry to open it.");
-      if (revision !== this.revision)
-        throw new LookupError("The vault changed during lookup. Try again.");
-      if (
-        this.base + "#passage=" + request.id !== request.link ||
-        !strip.isConnected ||
-        this.strip !== strip ||
-        view.file !== file ||
-        this.app.workspace.getActiveFile() !== file ||
-        view.getMode() !== "source" ||
-        view.editor !== editor ||
-        editor.getValue() !== before ||
-        editor.getCursor().line !== cursor.line ||
-        editor.getCursor().ch !== cursor.ch
-      )
-        throw new LookupError("The note changed. Put the cursor in the paragraph and try again.");
-      const edit = citationEdit(before, cursor.line, request);
-      editor.replaceRange(edit.text, edit.at);
-      editor.setCursor(edit.at);
-      editor.focus();
-      // A reader may close the tab the moment the confirmation appears.
-      try {
-        await view.save();
-      } catch {
-        throw new LookupError(
-          "Notes couldn’t confirm the save. Check the paragraph before trying again.",
-        );
-      }
-      if (
-        view.file !== file ||
-        !matchesCitation(editor.getValue(), request.id, this.base, this.previous)
-      )
-        throw new LookupError("The paragraph changed while saving. Check the citation.");
+      await withCitationLock(request.id, async () => {
+        if (await this.find(request.id))
+          throw new LookupError("This passage already has a citation. Retry to open it.");
+        if (revision !== this.revision)
+          throw new LookupError("The vault changed during lookup. Try again.");
+        if (
+          this.base + "#passage=" + request.id !== request.link ||
+          !strip.isConnected ||
+          this.strip !== strip ||
+          view.file !== file ||
+          this.app.workspace.getActiveFile() !== file ||
+          view.getMode() !== "source" ||
+          view.editor !== editor ||
+          editor.getValue() !== before ||
+          editor.getCursor().line !== cursor.line ||
+          editor.getCursor().ch !== cursor.ch
+        )
+          throw new LookupError("The note changed. Put the cursor in the paragraph and try again.");
+        const edit = citationEdit(before, cursor.line, request);
+        editor.replaceRange(edit.text, edit.at);
+        editor.setCursor(edit.at);
+        editor.focus();
+        // A reader may close the tab the moment the confirmation appears.
+        try {
+          await view.save();
+        } catch {
+          throw new LookupError(
+            "Notes couldn’t confirm the save. Check the paragraph before trying again.",
+          );
+        }
+        if (
+          (await this.find(request.id)) !== file ||
+          view.file !== file ||
+          view.editor !== editor ||
+          !matchesCitation(editor.getValue(), request.id, this.base, this.previous)
+        )
+          throw new LookupError(
+            "Notes couldn’t verify the saved citation. Check the paragraph and retry.",
+          );
+      });
     } finally {
       this.writing.delete(request.id);
     }

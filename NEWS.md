@@ -6,7 +6,7 @@
 
 * If your reader moves, list its old addresses in Rill Passages to reopen citations at the current address from **From Rill**. Your Markdown stays unchanged.
 
-* Rill Passages checks open edits and closed notes before adding a citation. If a lookup fails, check the vault name and choose **Retry lookup**.
+* Rill Passages checks open edits and saved notes before adding or confirming a citation. In browsers with Web Locks, it also prevents two tabs from adding the same passage at once. If a lookup fails, check the vault name and choose **Retry lookup**.
 
 * Run `scripts/check-polling.R` to see whether Rill is still checking feeds. It exits with an error when checks have stopped or too many feeds failed, so another tool can alert you (#119).
 

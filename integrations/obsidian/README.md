@@ -37,7 +37,11 @@ The plugin recognizes those old citations when it looks up a paragraph. **From R
 
 Check the vault name in the dialog. If it’s the wrong vault, cancel and reopen the passage in the right one. Otherwise let Notes finish syncing, repair any duplicate or incomplete citation, and choose **Retry lookup**. A retry can open an existing paragraph. Only **Add citation** can insert a citation.
 
-The plugin checks open Markdown editors and reads the remaining Markdown files in batches of eight. It repeats the check when you choose **Add citation**. Large or remote vaults can take longer. The check covers notes visible to this vault at lookup time. It cannot see unsynced changes on another device. Run `node integrations/obsidian/tests/benchmark.cjs` for a local timing with 1,000 generated notes.
+If a save fails, your editor may still contain the citation. Save the note or undo the edit, then choose **Retry lookup**. The plugin confirms a citation only when the saved note and the editor agree that it exists. Retry never saves or inserts text.
+
+In browsers with Web Locks, only one tab in the same profile and site can add a given passage at a time. If another tab is adding it, wait for that save and retry. Separate profiles and devices can still create duplicates before sync catches up. Keep one citation and remove the duplicate link and block ID before retrying.
+
+The plugin compares open editors with saved Markdown and reads files in batches of eight. It scans on lookup, before insertion and after saving. Large or remote vaults can take longer. Run `node integrations/obsidian/tests/benchmark.cjs` for a local timing with 1,000 generated notes.
 
 ## Follow a question across stories
 

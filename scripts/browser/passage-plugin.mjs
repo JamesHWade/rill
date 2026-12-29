@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 const plugin = new URL('../../integrations/obsidian/', import.meta.url);
 const source = await fs.readFile(new URL('main.js', plugin), 'utf8');
 const css = await fs.readFile(new URL('styles.css', plugin), 'utf8');
+const handoff = await fs.readFile(new URL('../../inst/app/www/obsidian.js', import.meta.url), 'utf8');
 const base = 'https://reader.example.test/library/';
 const id = 'ab'.repeat(32);
 const link = base + '#passage=' + id;
@@ -58,7 +59,13 @@ async function lab({ base, source, css }) {
     },
   };
   const app = {
-    vault: { getName: () => 'Lab', on() {}, getMarkdownFiles: () => [file], getFileByPath: () => null },
+    vault: {
+      getName: () => 'Lab',
+      on() {},
+      getMarkdownFiles: () => [file],
+      getFileByPath: () => null,
+      read: async (note) => note.text,
+    },
     metadataCache: { initialized: true, getFileCache: () => ({}) },
     workspace: {
       on() {},
@@ -151,20 +158,38 @@ async function profile(width, desktop) {
     }, launch);
   } else {
     await reader.goto(base);
-    const popup = reader.waitForEvent('popup');
+    await reader.evaluate(() => {
+      document.head.insertAdjacentHTML(
+        'beforeend',
+        '<meta name="rill-notes-base" content="https://notes.example.test/" data-vault="Lab">',
+      );
+      document.body.innerHTML =
+        '<div id="story-highlights" data-reader="Lab" data-document-id="logbook"></div><div id="passage-returns"></div><dialog><span role="status"></span></dialog>';
+    });
+    await reader.addScriptTag({ content: handoff });
     await reader.evaluate(
-      ({ launch, notes, id }) => {
+      ({ launch, id }) => {
         window.messages = [];
-        window.onmessage = ({ data, source, origin }) => {
-          messages.push(data);
-          if (data.type === 'rill-ready')
-            source.postMessage({ type: 'rill-excerpt', id, details: launch }, origin);
+        window.onmessage = ({ data }) => messages.push(data);
+        const dialog = document.querySelector('dialog');
+        const record = {
+          passage_id: id,
+          title: launch.title,
+          passage: launch.quote,
+          reader: 'Lab',
+          document_id: 'logbook',
         };
-        window.open(notes + '#rill-write=' + id);
+        document.dispatchEvent(
+          new CustomEvent('rill:link-dialog', { detail: { dialog, record, link: launch.link } }),
+        );
+        dialog.showModal();
       },
-      { launch, notes, id },
+      { launch, id },
     );
+    const popup = reader.waitForEvent('popup');
+    await reader.locator('.notes-web').click();
     page = await popup;
+    await page.waitForURL(notes + '#rill-write=' + id);
     // The sign-in page has no plugin. Re-entry preserves the original fragment.
     await page.goto('https://signin.example.test/');
     assert.deepEqual(await reader.evaluate(() => messages), []);
@@ -200,15 +225,45 @@ async function profile(width, desktop) {
       );
     }),
   );
-  await add.press('Enter');
-  await strip.getByText('Citation added.').waitFor();
   const expected = 'A thought. [Source in Rill](' + link + ') ^rill-' + id;
+  if (!desktop && width === 320) {
+    await page.evaluate(() => {
+      const view = passages.app.workspace.activeEditor;
+      window.saveNormally = view.save;
+      view.save = async () => {
+        throw Error('offline');
+      };
+    });
+    await add.press('Enter');
+    const retry = page.getByRole('button', { name: 'Retry lookup' });
+    await retry.evaluate((button) => button.onclick());
+    assert.equal(await saved(), 'A thought.');
+    assert.equal(await page.locator('textarea').inputValue(), expected);
+    assert.equal(
+      await strip.locator('a[href*="written=1"]').count(),
+      0,
+      'No return flag for an unsaved citation',
+    );
+    assert.equal(await strip.getByText('Citation found.').count(), 0);
+    assert.deepEqual(await reader.evaluate(() => messages), [{ type: 'rill-ready', id }]);
+    assert.equal(await reader.locator('#passage-returns a').count(), 0);
+    assert.equal(await reader.getByRole('status').innerText(), 'Passage sent to Notes.');
+    await page.getByText('Current vault: Lab').waitFor();
+    await page.evaluate(() => saveNormally());
+    await retry.press('Enter');
+    await strip.getByText('Citation found.').waitFor();
+  } else {
+    await add.press('Enter');
+    await strip.getByText('Citation added.').waitFor();
+  }
   assert.equal(await saved(), expected);
   const back = strip.getByRole('link', { name: 'Open in Rill (opens in a new tab)' });
   assert.equal(await back.getAttribute('href'), link + '&written=1');
   assert.equal(await back.getAttribute('target'), '_blank');
   if (!desktop) {
     await reader.waitForFunction(() => messages.length === 2);
+    assert.equal(await reader.getByRole('status').innerText(), 'Linked in Notes.');
+    assert.equal(await reader.locator('#passage-returns a').getAttribute('href'), notes + '#rill-open=' + id);
     assert.deepEqual(await reader.evaluate(() => messages), [
       { type: 'rill-ready', id },
       { type: 'rill-written', id },
@@ -255,7 +310,63 @@ async function profile(width, desktop) {
   );
 }
 
+async function twoTabs() {
+  const context = await browser.newContext();
+  context.setDefaultTimeout(6000);
+  await context.route('**/*', (route) => route.fulfill({ contentType: 'text/html', body: '<body></body>' }));
+  const tabs = [];
+  for (const name of ['First.md', 'Second.md']) {
+    const page = await context.newPage();
+    await page.goto(notes + '#rill-write=' + id);
+    await page.evaluate(lab, { base, source, css });
+    await page.getByText('Choose note').click();
+    await page.getByText('Add citation').waitFor();
+    await page.evaluate((name) => {
+      const { workspace, vault } = passages.app;
+      const view = workspace.activeEditor;
+      const own = view.file;
+      own.path = name;
+      const other = { ...own, path: name === 'First.md' ? 'Second.md' : 'First.md' };
+      vault.getMarkdownFiles = () => [own, other];
+      vault.read = async (file) => localStorage.getItem(file.path) ?? file.text;
+      workspace.getActiveFile = () => view.file;
+      workspace.getLeaf = () => ({
+        view,
+        async openFile(file) {
+          view.file = file;
+          view.contentEl.value = await vault.read(file);
+        },
+      });
+      view.save = async () => {
+        if (name === 'First.md')
+          await new Promise((resolve) => {
+            window.finishSave = resolve;
+          });
+        localStorage.setItem(name, view.editor.getValue());
+      };
+    }, name);
+    tabs.push(page);
+  }
+  const [first, second] = tabs;
+  await first.getByText('Add citation').click();
+  await first.waitForFunction(() => Boolean(window.finishSave));
+  await second.getByText('Add citation').click();
+  await second.getByText(/Another tab is adding/).waitFor();
+  await first.evaluate(() => finishSave());
+  await first.getByText('Citation added.').waitFor();
+  assert.deepEqual(await first.evaluate(() => Object.keys(localStorage)), ['First.md']);
+  assert.equal(await second.locator('textarea').inputValue(), 'A thought.');
+  await second.getByText('Retry lookup').click();
+  await second.getByText('Citation found.').waitFor();
+  assert.equal(await second.evaluate(() => passages.app.workspace.getActiveFile().path), 'First.md');
+  assert.deepEqual(await second.evaluate(() => Object.keys(localStorage)), ['First.md']);
+  assert.equal(await second.getByText('Add citation').count(), 0);
+  await context.close();
+  console.log('Lab concurrent tabs: ok');
+}
+
 try {
+  await twoTabs();
   for (const width of [320, 1440]) {
     await profile(width, false);
     await profile(width, true);

@@ -86,8 +86,10 @@ handoff at 320 and 1440 pixels. The test intercepts external launches.
 
 Run `node passage-plugin.mjs` to exercise the shipped plugin and styles at
 both widths with larger type. This standalone test simulates a Lab vault,
-the Obsidian protocol, browser sign-in and a missing opener. It uses no
-installed plugin, personal notes or sign-in credentials.
+the Obsidian protocol, browser sign-in and a missing opener. It also tests
+a failed save followed by Retry and two same-origin tabs trying to cite
+one passage concurrently. It uses no installed plugin, personal notes or
+sign-in credentials.
 
 Run `node highlights-page.mjs` to check the Highlights page at 320, 390, and 1440
 pixels: its order, search, download, changes in place, and the way to a story and back.

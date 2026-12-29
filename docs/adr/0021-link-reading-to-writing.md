@@ -31,13 +31,15 @@ The Reader opens the installed app through a local URI or a configured
 browser vault through a link with the passage ID in the fragment. In the
 browser, the two tabs check the origin, window and ID before exchanging
 the excerpt. A lost opener leaves a usable link. The plugin treats incoming
-text as display text. It checks open editors and reads closed Markdown files
-because a ready index can still miss a citation.
+text as display text. It compares open editors with saved Markdown and
+reads closed files because a ready index can still miss a citation.
 
 The Reader writes directly in Obsidian and chooses **Add citation**. The
 plugin checks the active file, cursor and editor contents again before it
-inserts a Markdown link and stable block ID. Duplicate blocks need the
-Reader's attention.
+inserts a Markdown link and stable block ID. It verifies the saved citation
+before confirming it. Where available, a Web Lock guards the check, edit
+and verification for the same passage across tabs. Other profiles and
+devices can still create duplicate blocks that need the Reader's attention.
 
 The plugin can acknowledge a citation to the opening tab by ID. An optional
 return link sends only the Passage Link with `&written=1`.

@@ -304,7 +304,7 @@ test("edits in flight, double clicks and stale tabs cannot add a second citation
   await assert.rejects(save(), /already has/);
   assert.equal(await p.find(id), draft);
   text = thought; // Undo before the metadata index sees the citation.
-  assert.equal(await p.find(id), undefined);
+  await assert.rejects(p.find(id), /editor and saved note disagree/);
   text = value;
   cache.blocks = { ["rill-" + id]: {} };
   assert.equal(await p.find(id), draft);
@@ -351,15 +351,50 @@ test("a failed save leaves one editable citation and no confirmation", async () 
   const strip = (p.strip = { isConnected: true });
   const add = () => p.cite(request, view, draft, strip);
   await assert.rejects(add(), /confirm the save/);
-  await assert.rejects(add(), /already has/);
+  await assert.rejects(add(), /editor and saved note disagree/);
+  await assert.rejects(p.find(id), /editor and saved note disagree/);
+  view.save = async () => {};
+  text = thought;
+  await assert.rejects(add(), /editor and saved note disagree/);
   assert.equal(draft.text, "My draft.");
   assert.equal(text, value);
+  draft.text = value;
+  assert.equal(await p.find(id), draft);
+});
+test("a second copy visible during save blocks confirmation and any further insertion", async () => {
+  const { p, app, draft, files } = fixture();
+  let text = thought;
+  const editor = {
+    getValue: () => text,
+    getCursor: () => ({ line: 0, ch: 0 }),
+    replaceRange: (s) => (text += s),
+    focus() {},
+    setCursor() {},
+  };
+  const view = {
+    editor,
+    file: draft,
+    getMode: () => "source",
+    save: async () => {
+      draft.text = text;
+      files[0].text = value;
+    },
+  };
+  app.workspace = { activeEditor: view, getActiveFile: () => draft };
+  const strip = (p.strip = { isConnected: true });
+  const add = () => p.cite(request, view, draft, strip);
+  await assert.rejects(add(), /duplicate/);
+  await assert.rejects(add(), /duplicate/);
+  assert.equal(text, value);
+  assert.equal(files[0].text, value);
 });
 test("verify other open buffers, conflicting views and unindexed duplicates", async () => {
   const { p, app, files, draft, cache } = fixture();
   const leaf = (text) => ({ view: { file: draft, editor: { getValue: () => text } } });
   const leaves = [leaf(value)];
   app.workspace = { getLeavesOfType: () => leaves };
+  await assert.rejects(p.find(id), /editor and saved note disagree/);
+  draft.text = value;
   assert.equal(await p.find(id), draft);
   leaves.push(leaf("Unsaved."));
   await assert.rejects(p.find(id), /changed/);
@@ -368,6 +403,7 @@ test("verify other open buffers, conflicting views and unindexed duplicates", as
   files[0].text = value;
   await assert.rejects(p.find(id), /duplicate/);
   leaves.pop();
+  draft.text = "My draft.";
   for (const broken of [
     value + " ^rill-" + id,
     input.link,
