@@ -27,6 +27,12 @@ Once you cite a passage, opening it again takes you to the paragraph, even after
 
 **Show passages for this note** opens the **From Rill** sidebar. It reads the active note and lists its citations. Keep the Markdown links and block IDs with their paragraphs. If you copy an entire block to a second file, remove the duplicate ID before navigating.
 
+### If Notes can’t find a paragraph
+
+Check the vault name in the dialog. If it’s the wrong vault, cancel and reopen the passage in the right one. Otherwise let Notes finish syncing, repair any duplicate or incomplete citation, and choose **Retry lookup**. A retry can open an existing paragraph. Only **Add citation** can insert a citation.
+
+The plugin checks open Markdown editors and reads the remaining Markdown files in batches of eight. It repeats the check when you choose **Add citation**. Large or remote vaults can take longer. The check covers notes visible to this vault at lookup time. It cannot see unsynced changes on another device. Run `node integrations/obsidian/tests/benchmark.cjs` for a local timing with 1,000 generated notes.
+
 ## Follow a question across stories
 
 In **From Rill**, choose **Follow a question…** under a paragraph. Enter
