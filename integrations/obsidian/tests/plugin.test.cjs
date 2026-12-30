@@ -19,7 +19,7 @@ const api = new Function(
   "require",
   "module",
   source +
-    "\nreturn {readerBase,parseRequest,related,insertion,citationEdit,citations,browserRequest,copyQuestion,RillPassages}",
+    "\nreturn {readerBase,previousAddresses,parseRequest,related,insertion,citationEdit,citations,browserRequest,copyQuestion,RillPassages}",
 )(
   { clipboard },
   { open: (...args) => launches.push(args) },
@@ -58,6 +58,54 @@ test("only the configured installation can supply a citation", () => {
     assert.throws(() => api.parseRequest({ ...input, link }, base));
   assert.throws(() => api.parseRequest({ ...input, mode: "save" }, base));
 });
+test("old addresses identify a paragraph without changing its Markdown or receiving new links", async () => {
+  const { p, draft } = fixture();
+  const next = "https://new.example.org/private/reader/";
+  const previous = api.previousAddresses([base, base, next, next + "before/"], next);
+  assert.deepEqual(previous, [base, next + "before/"]);
+  draft.text = value;
+  draft.path = "Renamed.md";
+  p.base = next;
+  await assert.rejects(p.find(id), /edited/);
+  p.previous = previous;
+  const canonical = next + "#passage=" + id;
+  assert.equal(await p.find(id), draft);
+  assert.deepEqual(api.citations(value, next, previous), [{ id, link: canonical, thought }]);
+  const old = api.parseRequest(input, next, previous);
+  assert.equal(old.link, canonical);
+  const earlierPath = value.replace(base, next + "before/");
+  assert.deepEqual(api.citations(earlierPath, next, previous), [{ id, link: canonical, thought }]);
+  assert.ok(api.citationEdit(thought, 0, old).text.includes(canonical));
+  assert.equal(draft.text, value);
+  for (const other of [
+    "https://reader.example.org.other.org/",
+    base + "wrong/",
+    next + "before",
+    next + "before/child/",
+    next + "before/../",
+    next + "?alias=yes",
+    "https://user@reader.example.org/",
+  ]) {
+    const link = other + "#passage=" + id;
+    assert.throws(() => api.parseRequest({ ...input, link }, next, previous));
+    assert.deepEqual(api.citations(value.replace(input.link, link), next, previous), []);
+  }
+  for (const bad of [
+    "https://*.example.org/",
+    base + "?",
+    base + "#",
+    base + "../other",
+    base + "%2e%2E/",
+    base + "%2F",
+    "https:example.org",
+    "http://example.org/",
+    null,
+  ]) {
+    assert.throws(() => api.previousAddresses([base, bad], next));
+  }
+  assert.throws(() => api.previousAddresses(base, next));
+});
+
 test("cite the whole paragraph at the cursor and leave neighboring text alone", () => {
   const body = "# Heading\r\n\r\n[[Source]]\r\nMore.\r\n\r\n## Later\r\n";
   const edit = api.citationEdit(body, 2, request);

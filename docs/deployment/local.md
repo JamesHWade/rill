@@ -220,6 +220,9 @@ If you use multiple addresses, set `RILL_LINK_BASE_URL` to the full HTTPS
 address of the same Rill installation, including its path, and restart Rill.
 Check that a signed-out visit requires authentication and a signed-in visit
 opens the original passage. The setting changes new citations only.
+If the address changes, keep the old route for existing Markdown links.
+In each Rill Passages profile, [list the previous addresses](../../integrations/obsidian/README.md#when-the-reader-moves)
+so the sidebar can open those passages at the new address.
 
 If you already run a private browser vault with Ignis, you can add **Open
 in Notes** to the passage dialog. Set `RILL_NOTES_BASE_URL` to its HTTPS

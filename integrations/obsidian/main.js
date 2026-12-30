@@ -20,27 +20,36 @@ function readerBase(value) {
     url.password ||
     url.search ||
     url.hash ||
-    /[()\s<>]/.test(value)
+    typeof value !== "string" ||
+    !/^https?:\/\/[^/]/i.test(value) ||
+    /[()\s<>?#@*\\\u0000-\u001f\u007f]|%(?:2f|5c)|\/(?:\.|%2e){1,2}(?:\/|$)/i.test(value)
   ) {
     throw Error("Use your reader’s HTTPS address without credentials, a query or a fragment.");
   }
   return url.href;
 }
 
-function parseRequest(input, base) {
+// Former addresses only identify old links. They never receive a message,
+// an excerpt or a newly generated URL.
+function previousAddresses(values, base) {
+  if (!Array.isArray(values)) throw Error("Check your previous Rill addresses.");
+  return [...new Set(values.map(readerBase))].filter((value) => value !== base);
+}
+
+function parseRequest(input, base, previous = []) {
   if (!base) throw Error("Set your reader address in Rill Passages settings first.");
   const url = new URL(input.link);
   const id = url.hash.slice("#passage=".length);
   if (
     !ID.test(id) ||
-    input.link !== base + "#passage=" + id ||
+    ![base, ...previous].some((address) => input.link === address + "#passage=" + id) ||
     !["write", "open"].includes(input.mode)
   ) {
     throw Error("This passage doesn’t match the reader in Rill Passages settings.");
   }
   return {
     id,
-    link: input.link,
+    link: base + "#passage=" + id,
     source: sourceKey(input.source),
     title: String(input.title || "Rill").slice(0, 200),
     quote: String(input.quote || "").slice(0, 1000),
@@ -467,7 +476,7 @@ class RillView extends ItemView {
     }
     const text = await this.app.vault.cachedRead(file);
     if (this.generation !== generation) return;
-    const links = citations(text, this.plugin.base);
+    const links = citations(text, this.plugin.base, this.plugin.previous);
     if (!links.length)
       el.createEl("p", {
         text: "No Rill passages in this note. In Rill, choose Link to passage on a highlight.",
@@ -485,7 +494,7 @@ class RillView extends ItemView {
   }
 }
 
-function citations(text, base) {
+function citations(text, base, previous = []) {
   const links = [];
   const lines = visibleText(text).split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
@@ -503,9 +512,11 @@ function citations(text, base) {
       .slice(start, end + 1)
       .map((s) => s.trim())
       .join(" ");
-    const marker = "](" + link + ")";
+    const marker = [base, ...previous]
+      .map((address) => "](" + address + "#passage=" + id + ")")
+      .find((candidate) => paragraph.includes(candidate));
+    if (!marker) continue;
     const at = paragraph.indexOf(marker);
-    if (at < 0) continue;
     const label = paragraph.lastIndexOf("[", at);
     if (label < 0) continue;
     const thought = (paragraph.slice(0, label) + paragraph.slice(at + marker.length))
@@ -525,6 +536,7 @@ class ReaderSettings extends PluginSettingTab {
     this.containerEl.empty();
     const p = this.plugin;
     let value = p.base;
+    let former = p.previous.join("\n");
     new Setting(this.containerEl)
       .setName("Rill address")
       .setDesc("Use the same address Rill uses for passage links, including any path.")
@@ -535,19 +547,48 @@ class ReaderSettings extends PluginSettingTab {
           .onChange((s) => {
             value = s.trim();
           }),
+      );
+    new Setting(this.containerEl)
+      .setName("Previous Rill addresses")
+      .setDesc(
+        "Optional. Enter one old address per line, including the exact path. Only list addresses of this same reader.",
       )
-      .addButton((b) =>
-        b.setButtonText("Save").onClick(async () => {
-          try {
-            const base = readerBase(value);
-            await p.saveData({ base });
-            p.base = base;
-            new Notice("Rill address saved.");
-          } catch {
-            new Notice("Enter the HTTPS address of your Rill reader.");
-          }
+      .addTextArea((t) =>
+        t.setValue(former).onChange((s) => {
+          former = s;
         }),
       );
+    new Setting(this.containerEl).addButton((b) =>
+      b.setButtonText("Save").onClick(async () => {
+        let base, previous;
+        try {
+          base = readerBase(value);
+          previous = previousAddresses(
+            former
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+            base,
+          );
+        } catch {
+          new Notice(
+            "Check each Rill address. Include the HTTPS path and leave off queries and fragments.",
+          );
+          return;
+        }
+        try {
+          await p.saveData({ base, previous });
+        } catch {
+          new Notice("Couldn’t save the Rill addresses. Try again.");
+          return;
+        }
+        p.base = base;
+        p.previous = previous;
+        p.revision++;
+        for (const leaf of p.app.workspace.getLeavesOfType(VIEW)) leaf.view.render?.();
+        new Notice("Rill addresses saved.");
+      }),
+    );
   }
 }
 
@@ -601,7 +642,7 @@ function snapshot({ vault, workspace, metadataCache }) {
   return files;
 }
 
-function matchesCitation(text, id, base) {
+function matchesCitation(text, id, base, previous) {
   if (typeof text !== "string") throw new LookupError("Notes couldn’t read every note. Try again.");
   const anchor = "^" + block(id);
   const fragment = "#passage=" + id;
@@ -611,7 +652,7 @@ function matchesCitation(text, id, base) {
   if (
     text.split(anchor).length !== 2 ||
     text.split(fragment).length !== 2 ||
-    !citations(text, base).some((item) => item.id === id)
+    !citations(text, base, previous).some((item) => item.id === id)
   )
     throw new LookupError(
       "Check the duplicate or edited Rill block and source link in your vault.",
@@ -623,11 +664,13 @@ class RillPassages extends Plugin {
   async onload() {
     const saved = await this.loadData();
     this.base = "";
+    this.previous = [];
     if (saved?.base)
       try {
         this.base = readerBase(saved.base);
+        this.previous = previousAddresses(saved.previous ?? [], this.base);
       } catch {
-        new Notice("Check your Rill address.");
+        new Notice("Check your Rill addresses. Previous addresses are disabled.");
       }
     this.writing = new Set();
     this.revision = 0;
@@ -700,7 +743,7 @@ class RillPassages extends Plugin {
       const matches = await Promise.all(
         batch.map(async (file) => {
           const text = before.get(file).text ?? (await vault.read(file));
-          return matchesCitation(text, id, this.base);
+          return matchesCitation(text, id, this.base, this.previous);
         }),
       );
       for (const [index, match] of matches.entries()) {
@@ -747,7 +790,7 @@ class RillPassages extends Plugin {
     editor.scrollIntoView({ from: position, to: position }, true);
   }
   async receive(params, notify) {
-    const request = { ...parseRequest(params, this.base), notify };
+    const request = { ...parseRequest(params, this.base, this.previous), notify };
     return this.lookup(request);
   }
   async lookup(request, strip = null) {

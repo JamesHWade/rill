@@ -17,6 +17,12 @@ Each browser puts your last choice first. Each return link remembers where you c
 
 Sign in to Notes when prompted. On a new browser, Ignis may ask whether you trust the vault. The plugin can run only after you allow it. If signing in takes you to the vault home, reopen the link from Rill.
 
+## When the reader moves
+
+Set **Rill address** to the current reader. In **Previous Rill addresses**, enter the old HTTPS addresses of that same installation, one per line. Include the exact path and trailing slash used in each citation. Save these settings in each profile you use. Leave out queries, fragments and credentials.
+
+The plugin recognizes those old citations when it looks up a paragraph. **From Rill** opens them at the current address. The plugin never edits old Markdown or trusts an old host to exchange excerpts. Following the original Markdown link directly still requires the old route. Use the sidebar if that route has gone away.
+
 ## Write
 
 1. Pick a note. Notes that link to a matching clipping appear first. You can search by path or choose **Create Writing Inbox** to start a new file.
