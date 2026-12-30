@@ -295,8 +295,8 @@ test("verify other open buffers, conflicting views and unindexed duplicates", as
     await assert.rejects(p.find(id), /edited/);
   }
 });
-test("a citation in a fenced example never stands in for the real one", async () => {
-  const fences = [
+test("a citation in a code example never stands in for the real one", async () => {
+  const examples = [
     ["```md", value, "```"],
     ["~~~", value, "~~~"],
     ["````", "```", value, "```", "````"],
@@ -307,9 +307,14 @@ test("a citation in a fenced example never stands in for the real one", async ()
     ["- Example", "  ```", "  " + value],
     ["> ```", "> " + value, "> ```"],
     ["> ```", "> " + value],
+    ["    " + value],
+    ["\t" + value],
+    ["Example:", "", "    " + value, "", "    " + value],
+    ["- Example", "", "\t\t" + value],
+    [">     " + value],
   ];
   for (const eol of ["\n", "\r\n"]) {
-    for (const lines of fences) {
+    for (const lines of examples) {
       const example = lines.join(eol) + eol + (lines.at(-1).startsWith(">") ? eol : "");
       const { p, files, draft, app } = fixture();
       files[0].text = example;
@@ -345,10 +350,16 @@ test("a citation in a fenced example never stands in for the real one", async ()
     "- Item\n\n      ```",
     ">     ```",
     "- ```\n> Quote",
+    "- Item\nwrapped\n    ```",
   ]) {
     const { p, files } = fixture();
     files[0].text = sample + "\n\n" + value;
     assert.equal(await p.find(id), files[0], sample);
+  }
+  for (const real of ["Wrapped\n    " + value, "- Item\n\n  " + value, "1. Item\n\n\t" + value]) {
+    const { p, files } = fixture();
+    files[0].text = real;
+    assert.equal(await p.find(id), files[0], real);
   }
 });
 test("an incomplete or changing vault cannot establish absence", async () => {

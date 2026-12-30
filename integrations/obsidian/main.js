@@ -85,14 +85,18 @@ function paragraphEnd(lines, line) {
   return line;
 }
 
-// A citation shown in a fenced code block is an example. Replace fenced lines
-// with an empty heading: it ends a paragraph and keeps every line number.
-// Follow quotes and list items as Markdown does, so an indented sample can't
-// open a fence and a fence ends with the quote or item around it.
-function withoutFences(text) {
+// A citation shown in a code block is an example. Replace fenced and indented
+// code with an empty heading: it ends a paragraph and keeps every line number.
+// Follow quotes, list items and wrapped paragraphs as Markdown does, because
+// they decide which indented lines are code and where a fence ends.
+function withoutCode(text) {
+  const opener = /^ {0,3}(?:> ?|(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S))/;
+  const fenced = /^ {0,3}(\x60{3,}(?!.*\x60)|~{3,})/;
+  const single = /^ {0,3}(?:#{1,6}(?: |$)|([-*_])(?: *\1){2,}$)/;
   // Each open quote is 0. Each open list item is the width of its marker.
   let open = [];
   let fence = null;
+  let paragraph = false;
   return text
     .split("\n")
     .map((raw) => {
@@ -106,20 +110,32 @@ function withoutFences(text) {
         if (inside) line = line.slice(width);
         return !inside;
       });
+      const starts = () => [opener, fenced, single].some((pattern) => pattern.test(line));
       if (left >= 0) {
+        // A wrapped line stays in its paragraph without repeating the markers.
+        if (paragraph && line.trim() && !starts()) return raw;
         open = open.slice(0, left);
         fence = null;
+        paragraph = false;
       }
       if (fence) {
         const mark = line.match(/^ {0,3}(\x60{3,}|~{3,})$/)?.[1];
         if (mark?.[0] === fence[0] && mark.length >= fence.length) fence = null;
         return "#";
       }
-      const opener = /^ {0,3}(?:> ?|(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S))/;
-      for (let found; (found = line.match(opener)?.[0]); line = line.slice(found.length))
+      for (let found; !single.test(line) && (found = line.match(opener)?.[0]); ) {
         open.push(found.trim()[0] === ">" ? 0 : found.length);
-      fence = line.match(/^ {0,3}(\x60{3,}(?!.*\x60)|~{3,})/)?.[1] || null;
-      return fence ? "#" : raw;
+        line = line.slice(found.length);
+        paragraph = false;
+      }
+      fence = line.match(fenced)?.[1] || null;
+      if (fence || (!paragraph && /^ {4,}\S/.test(line))) {
+        paragraph = false;
+        return "#";
+      }
+      paragraph =
+        !!line.trim() && !single.test(line) && !(paragraph && setextUnderline.test(line));
+      return raw;
     })
     .join("\n");
 }
@@ -127,7 +143,7 @@ function withoutFences(text) {
 // Work against the editor buffer, including any words that haven't hit disk.
 // Attach to the end of the paragraph, even when the cursor is in the middle.
 function citationEdit(text, line, request) {
-  const prose = withoutFences(text);
+  const prose = withoutCode(text);
   if (prose.includes(request.link) || prose.includes("^" + block(request.id)))
     throw Error("This note already cites that passage.");
   const lines = prose.split("\n");
@@ -428,7 +444,7 @@ class RillView extends ItemView {
 
 function citations(text, base) {
   const links = [];
-  const lines = withoutFences(text).split(/\r?\n/);
+  const lines = withoutCode(text).split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const id = lines[i].match(/(?:^|\s)\^rill-([a-f0-9]{64})\s*$/)?.[1];
     if (!id) continue;
@@ -547,7 +563,7 @@ function matchesCitation(text, id, base) {
   const anchor = "^" + block(id);
   const fragment = "#passage=" + id;
   if (!text.includes(anchor) && !text.includes(fragment)) return false;
-  text = withoutFences(text);
+  text = withoutCode(text);
   if (!text.includes(anchor) && !text.includes(fragment)) return false;
   if (
     text.split(anchor).length !== 2 ||
@@ -673,7 +689,7 @@ class RillPassages extends Plugin {
     const target = ws.activeEditor;
     if (target?.file?.path !== file.path || !target.editor) return;
     const editor = target.editor;
-    const lines = withoutFences(editor.getValue()).split("\n");
+    const lines = withoutCode(editor.getValue()).split("\n");
     let line = lines.findIndex(
       (s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor,
     );
