@@ -2858,7 +2858,7 @@
       "checksum": "7e65077d8df8d551562cd1b335783604"
     },
     "inst/app/www/app.js": {
-      "checksum": "040f7ff4b8ff5a3a89d6750f05152404"
+      "checksum": "16ac16b365acb8bc0d2fa96e64d63a66"
     },
     "inst/local/rill": {
       "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
@@ -2888,7 +2888,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "6d1c3751d6c2107dfd68f6a78cea0af3"
+      "checksum": "88c39badfc446fa751503db29a907f66"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2946,6 +2946,9 @@
     },
     "R/article-preparation.R": {
       "checksum": "08cbca8fabcf8724cb464111a6f242e3"
+    },
+    "R/capture-deletion.R": {
+      "checksum": "fb27d1f936e15fff557833a983d2faba"
     },
     "R/capture.R": {
       "checksum": "0469ca9950280ce3e384556c6f6771da"
@@ -3008,7 +3011,7 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "57c6ec0bf106a83a18fd055f11b2a7f4"
+      "checksum": "6d05c6a7015604c2042d58fc81a2324c"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3077,7 +3080,7 @@
       "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
     },
     "R/ui-library.R": {
-      "checksum": "397d00667de81680e28db919506151af"
+      "checksum": "dfbaaab3ef283cf17b1845982e36636d"
     },
     "R/ui-orientation-verdicts.R": {
       "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
@@ -3089,7 +3092,7 @@
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "85b6b4437fea38fde0e00a05c1922c7d"
+      "checksum": "cacc0e619a64a0ecf9b49e5bec2f8095"
     },
     "R/ui-shell.R": {
       "checksum": "f7fae9604cc5d8d2c3de5d490b309e3c"
@@ -3191,7 +3194,7 @@
       "checksum": "bb73dad36d00982107171ee48df4b39e"
     },
     "R/conversation-deletion.R": {
-      "checksum": "fd2a9a5b62019700472b71000affc552"
+      "checksum": "6a862989bf4476cdc403e20506cb899f"
     },
     "R/agent-run-retention.R": {
       "checksum": "32e6d45b71670dedac8c0baaaf9619b0"

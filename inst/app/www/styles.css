@@ -4909,13 +4909,21 @@ button.highlight-row-passage:hover span {
   background-color: var(--green-deep);
 }
 
-.modal-content :is(.btn-delete-group, #confirm_delete_questions) {
+.modal-content :is(
+    .btn-delete-group,
+    #confirm_delete_questions,
+    #confirm_delete_capture
+  ) {
   border-color: var(--danger);
   color: var(--danger);
 }
 
 .modal-content
-  :is(.btn-delete-group, #confirm_delete_questions):is(
+  :is(
+    .btn-delete-group,
+    #confirm_delete_questions,
+    #confirm_delete_capture
+  ):is(
     :hover,
     :focus-visible,
     :active

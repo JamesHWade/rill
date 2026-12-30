@@ -49,7 +49,8 @@ _Avoid_: Backlog, inbox
 **Capture**:
 A Reader-owned inclusion of an Original Source in their Library, backed by a
 private immutable Document. It may refer to an accessible Feed Entry but never
-creates a Subscription implicitly.
+creates a Subscription implicitly. Deleting it takes the Highlights and questions
+made in it.
 _Avoid_: Feed, Subscription, bookmark
 
 **Orientation**:

@@ -129,6 +129,20 @@ story's reading copy. Otherwise Rill adds an unread story under
 else sees them, and they never replace another Reader's copy. Rill stores
 only a hash of the token.
 
+## Deleting a captured page
+
+Open the page and choose **Delete…** beside **Captured copy**. Rill shows what
+goes with it before you confirm: the highlights and notes you made there, your
+questions to Ask Rill, and any passage links in your own notes. You can't undo
+it, though you can save the page again.
+
+If the story came from one of your feeds, it stays in your Library and shows
+Rill's copy instead of yours. A story you captured more than once loses all your
+copies.
+
+A newsletter that mentions the page keeps its text. Backups made before you
+deleted the page still have it, and so do run records, if you keep them.
+
 ## Preparing copies from R
 
 `prepare_today()` prepares full copies for articles published today that don't

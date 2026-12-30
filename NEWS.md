@@ -2,6 +2,8 @@
 
 * Choose **Add to Library** in a link preview to keep the page you're reading. Rill saves the text on screen as a captured copy that only you can see. Open it in Rill to highlight it, write notes, or ask about it.
 
+* Delete a page you captured or added from a link preview. Open it, choose **Delete…** and check what goes with it, such as highlights and questions. A story from one of your feeds stays, with Rill's copy instead of yours.
+
 * On a phone, drag a story left to peek at the next headline. Flick to open it, ease back to keep reading, or swipe right to return to where you came from.
 
 * **Open in Notes** returns to the cited paragraph. **Open in Rill** focuses the exact words in the original reading copy. If Rill can't find them, it offers a retry and leaves other occurrences alone.

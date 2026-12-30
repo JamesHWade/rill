@@ -59,7 +59,12 @@ feed_navigation_ui <- function(
       )
     )
   })
-  captures <- feed_rows[feed_rows$source_kind == "capture", , drop = FALSE]
+  # Nothing is left of them once the Reader deletes the last page.
+  captures <- feed_rows[
+    feed_rows$source_kind == "capture" & feed_rows$entry_count > 0L,
+    ,
+    drop = FALSE
+  ]
 
   shiny::tagList(
     library_link_ui(
@@ -635,7 +640,10 @@ feed_organization_control_ui <- function(
           "stay in your Library, and you can restore the feed later."
         )
       } else {
-        "Pages you captured stay in your Library and can't be archived."
+        paste(
+          "Pages you captured can't be archived.",
+          "To delete one, open it and choose Delete."
+        )
       }
     )
   )

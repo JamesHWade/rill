@@ -40,5 +40,6 @@ still work.
 
 - Adding a page that's already in the Library changes nothing, even when the
   preview has newer text.
-- An added page can't be removed, like any other Capture.
+- The Reader can delete an added page like any other Capture
+  ([ADR 0025](0025-let-the-reader-delete-a-capture.md)).
 - A release from before migration 031 won't start on a migrated database.
