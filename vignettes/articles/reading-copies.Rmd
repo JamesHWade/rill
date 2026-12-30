@@ -72,9 +72,12 @@ public, and gives Defuddle only the page.
 ## Capturing pages from your browser
 
 When `RILL_CAPTURE_TOKEN` is set, the app accepts captured pages at
-`POST /api/v1/captures`. A browser extension or bookmarklet extracts the page
-in your signed-in browser and sends Rill the Markdown. Rill never sees your
-browser's cookies or passwords.
+`POST /api/v1/captures`. The
+[Save to Rill](https://github.com/JamesHWade/rill/tree/main/integrations/browser)
+extension for Chrome extracts the page in your signed-in browser and sends Rill
+the Markdown. Rill never sees your browser's cookies or passwords.
+
+You can also send pages from a tool of your own:
 
 ```json
 {

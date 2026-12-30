@@ -91,6 +91,14 @@ a failed save followed by Retry and two same-origin tabs trying to cite
 one passage concurrently. It uses no installed plugin, personal notes or
 sign-in credentials.
 
+Run `node save-extension.mjs` to save pages with the extension in
+`integrations/browser`, from Chrome's toolbar button to the story in Rill. It
+checks connecting, a failed save and its retry, closing the popup while it's
+saving, short and unreadable pages, and that the page itself isn't changed. It
+starts its own demo Rill and a temporary Chrome profile. One step isn't covered:
+Chrome's question about reaching Rill, which has to be answered by hand.
+Screenshots go to `artifacts/save-extension/`.
+
 Run `node highlights-page.mjs` to check the Highlights page at 320, 390, and 1440
 pixels: its order, search, download, changes in place, and the way to a story and back.
 `&highlighted=yes` starts a store with highlights in three stories.
