@@ -85,95 +85,101 @@ function paragraphEnd(lines, line) {
   return line;
 }
 
-// A citation in a code block is an example, and one in a comment is hidden.
-// Replace fenced and indented code with an empty heading: it ends a paragraph
-// and keeps every line number. In a comment, change only the citation markers.
+// Change the markers that make a citation, and keep the length of the text.
+function hideCitation(text) {
+  return text.replace(/\^(?=rill-)|#(?=passage=)/g, "-");
+}
+
+// A citation shown as code is an example, and one in a comment is hidden.
+// Keep every line number. Replace a line of block code with an empty heading,
+// which ends a paragraph, and hide only the markers elsewhere.
 // Follow quotes, list items and wrapped paragraphs as Markdown does, because
-// they decide which indented lines are code and where a fence ends.
+// they decide which lines are code and where a fence or comment ends.
 function visibleText(text) {
   const opener = /^ {0,3}(?:> ?|(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S))/;
   const fenced = /^ {0,3}(\x60{3,}(?!.*\x60)|~{3,})/;
   const single = /^ {0,3}(?:#{1,6}(?: |$)|([-*_])(?: *\1){2,}$)/;
   const remark = /^ {0,3}<!--/;
+  const inline =
+    /\\[^]|<!--[^]*?-->|%%[^]*?%%|(\x60+)(?!\x60)[^]*?[^\x60]\1(?!\x60)|\x60+|%%/g;
   // Each open quote is 0. Each open list item is the width of its marker.
   let open = [];
   let fence = null;
-  let paragraph = false;
   let comment = null;
+  let paragraph = false;
   let offset = 0;
+  const blocks = [];
   // An unclosed comment hides nothing, so it can't hide a real citation.
-  const uncomment = (raw, start) => {
-    const token = /(\x60+)(?!\x60).*?[^\x60]\1(?!\x60)|<!--|%%/g;
-    let shown = "";
-    let at = 0;
-    while (at < raw.length) {
-      let end = raw.length;
-      if (!comment) {
-        token.lastIndex = at;
-        const found = token.exec(raw);
-        const close = { "<!--": "-->", "%%": "%%" }[found?.[0]];
-        if (found) end = token.lastIndex;
-        shown += raw.slice(at, end);
-        if (close && text.indexOf(close, start + end) >= 0) comment = close;
-      } else {
-        const stop = raw.indexOf(comment, at);
-        if (stop >= 0) end = stop + comment.length;
-        shown += raw.slice(at, end).replace(/\^(?=rill-)|#(?=passage=)/g, "-");
-        if (stop >= 0) comment = null;
-      }
-      at = end;
+  const closes = (mark) => text.indexOf(mark, offset) >= 0;
+  const add = (raw) => {
+    let start = 0;
+    if (comment) {
+      const stop = raw.indexOf(comment);
+      start = stop < 0 ? raw.length : stop + comment.length;
+      if (stop >= 0) comment = null;
     }
-    return shown;
+    for (const found of comment ? [] : raw.slice(start).matchAll(inline)) {
+      if (found[0] !== "%%" || !closes("%%")) continue;
+      comment = "%%";
+      raw = raw.slice(0, start + found.index) + hideCitation(raw.slice(start + found.index));
+    }
+    blocks.push(hideCitation(raw.slice(0, start)) + raw.slice(start));
   };
-  return text
-    .split("\n")
-    .map((raw) => {
-      const begin = offset;
-      offset += raw.length + 1;
-      let line = raw.trimEnd();
-      for (let at; (at = line.indexOf("\t")) >= 0; )
-        line = line.slice(0, at) + " ".repeat(4 - (at % 4)) + line.slice(at + 1);
-      const left = open.findIndex((width) => {
-        const inside = width
-          ? !line.trim() || line.search(/\S/) >= width
-          : (width = line.match(/^ {0,3}> ?/)?.[0].length);
-        if (inside) line = line.slice(width);
-        return !inside;
-      });
-      const starts = () => [opener, fenced, single, remark].some((pattern) => pattern.test(line));
-      if (left >= 0) {
-        // A wrapped line stays in its paragraph without repeating the markers.
-        if (paragraph && line.trim() && !starts()) return uncomment(raw, begin);
-        open = open.slice(0, left);
-        fence = null;
-        comment = null;
-        paragraph = false;
-      }
-      // An HTML comment that starts partway through a paragraph ends with it.
-      if (comment === "-->" && paragraph && (!line.trim() || starts())) comment = null;
-      if (comment) return uncomment(raw, begin);
-      if (fence) {
-        const mark = line.match(/^ {0,3}(\x60{3,}|~{3,})$/)?.[1];
-        if (mark?.[0] === fence[0] && mark.length >= fence.length) fence = null;
-        return "#";
-      }
-      for (let found; !single.test(line) && (found = line.match(opener)?.[0]); ) {
-        open.push(found.trim()[0] === ">" ? 0 : found.length);
-        line = line.slice(found.length);
-        paragraph = false;
-      }
-      fence = line.match(fenced)?.[1] || null;
-      if (fence || (!paragraph && /^ {4,}\S/.test(line))) {
-        paragraph = false;
-        return "#";
-      }
-      paragraph =
-        !!line.trim() &&
-        !single.test(line) &&
-        !remark.test(line) &&
-        !(paragraph && setextUnderline.test(line));
-      return uncomment(raw, begin);
-    })
+  for (const raw of text.split("\n")) {
+    offset += raw.length + 1;
+    let line = raw.trimEnd();
+    for (let at; (at = line.indexOf("\t")) >= 0; )
+      line = line.slice(0, at) + " ".repeat(4 - (at % 4)) + line.slice(at + 1);
+    const left = open.findIndex((width) => {
+      const inside = width
+        ? !line.trim() || line.search(/\S/) >= width
+        : (width = line.match(/^ {0,3}> ?/)?.[0].length);
+      if (inside) line = line.slice(width);
+      return !inside;
+    });
+    const starts = [opener, fenced, single, remark].some((pattern) => pattern.test(line));
+    // A wrapped line stays in its paragraph without repeating the markers.
+    const wrapped = paragraph && line.trim() && !starts;
+    if (left >= 0 && !wrapped) {
+      open = open.slice(0, left);
+      fence = null;
+      comment = null;
+      paragraph = false;
+    }
+    if (comment) {
+      add(raw);
+      continue;
+    }
+    if (fence) {
+      const mark = line.match(/^ {0,3}(\x60{3,}|~{3,})$/)?.[1];
+      if (mark?.[0] === fence[0] && mark.length >= fence.length) fence = null;
+      blocks.push("#");
+      continue;
+    }
+    if (wrapped) {
+      // Read a paragraph as a whole, because inline code and comments can wrap.
+      const last = blocks.pop();
+      add(raw);
+      blocks.push(last + "\n" + blocks.pop());
+      paragraph = !setextUnderline.test(line) || left >= 0;
+      continue;
+    }
+    for (let found; !single.test(line) && (found = line.match(opener)?.[0]); ) {
+      open.push(found.trim()[0] === ">" ? 0 : found.length);
+      line = line.slice(found.length);
+    }
+    fence = line.match(fenced)?.[1] || null;
+    paragraph = false;
+    if (fence || /^ {4,}\S/.test(line)) {
+      blocks.push("#");
+      continue;
+    }
+    add(raw);
+    if (!remark.test(line)) paragraph = !!line.trim() && !single.test(line);
+    else if (!line.includes("-->") && closes("-->")) comment = "-->";
+  }
+  return blocks
+    .map((block) => block.replace(inline, (part) => (part[0] === "\\" ? part : hideCitation(part))))
     .join("\n");
 }
 

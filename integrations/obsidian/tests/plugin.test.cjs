@@ -362,7 +362,7 @@ test("a citation in a code example never stands in for the real one", async () =
     assert.equal(await p.find(id), files[0], real);
   }
 });
-test("a commented-out citation stays hidden and an unclosed comment hides nothing", async () => {
+test("inline code and comments hide a citation, and unclosed ones hide nothing", async () => {
   for (const eol of ["\n", "\r\n"]) {
     for (const lines of [
       ["<!--", value, "-->"],
@@ -371,6 +371,10 @@ test("a commented-out citation stays hidden and an unclosed comment hides nothin
       ["Before %% " + value + " %% after"],
       ["<!--", "\x60\x60\x60", "", value, "-->"],
       ["- Item", "", "  %%", "  " + value, "  %%"],
+      ["Write \x60" + value + "\x60."],
+      ["Write \x60\x60a \x60 " + value + "\x60\x60."],
+      ["Wrapped \x60code", value + "\x60 ends."],
+      ["Wrapped <!-- comment", value + " --> ends."],
     ]) {
       const hidden = lines.join(eol) + eol + eol;
       const { p, files, draft } = fixture();
@@ -392,6 +396,8 @@ test("a commented-out citation stays hidden and an unclosed comment hides nothin
     "50%%",
     "Write \x60<!--\x60 or \x60%%\x60.",
     "<!-- Done. -->",
+    "An unclosed \x60 backtick",
+    "An escaped \\\x60 backtick",
     "\x60\x60\x60\n<!--\n%%\n\x60\x60\x60",
   ].map((start) => start + "\n\n" + value);
   const contained = ["> <!--", "- <!--", "Text <!-- that ends here"].map(
