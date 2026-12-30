@@ -2883,13 +2883,13 @@
       "checksum": "3f80dc51d967299855400561a88ebbd6"
     },
     "inst/defuddle/defuddle.cjs": {
-      "checksum": "32465295dbdf39adacbfbe70ec84b15f"
+      "checksum": "e5bfc64b129c73d4ad1bb796f1e73894"
     },
     "inst/defuddle/LICENSES.txt": {
-      "checksum": "dfecd9218e6536e827f73b7cf05d8879"
+      "checksum": "58ae0a5a186504371f64254827ebebb5"
     },
     "inst/defuddle/version.txt": {
-      "checksum": "b38630ea116d02ff1c8e90bd7437eb56"
+      "checksum": "51bb337fba8954b9cbcf01961982c47d"
     },
     ".Rbuildignore": {
       "checksum": "bc58f814fa973215be3b01688f06568a"
