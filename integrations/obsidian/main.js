@@ -87,22 +87,39 @@ function paragraphEnd(lines, line) {
 
 // A citation shown in a fenced code block is an example. Replace fenced lines
 // with an empty heading: it ends a paragraph and keeps every line number.
+// Follow quotes and list items as Markdown does, so an indented sample can't
+// open a fence and a fence ends with the quote or item around it.
 function withoutFences(text) {
+  // Each open quote is 0. Each open list item is the width of its marker.
+  let open = [];
   let fence = null;
   return text
     .split("\n")
-    .map((line) => {
-      if (fence?.quoted && !/^\s*>/.test(line)) fence = null;
-      const [, quote, mark, info] =
-        line.trimEnd().match(/^([\s>]*)(\x60{3,}|~{3,})(.*)$/) || [];
-      if (fence) {
-        if (mark?.[0] === fence.mark[0] && mark.length >= fence.mark.length && !info) fence = null;
-      } else if (mark && !(mark[0] === "\x60" && info.includes("\x60"))) {
-        fence = { mark, quoted: quote.includes(">") };
-      } else {
-        return line;
+    .map((raw) => {
+      let line = raw.trimEnd();
+      for (let at; (at = line.indexOf("\t")) >= 0; )
+        line = line.slice(0, at) + " ".repeat(4 - (at % 4)) + line.slice(at + 1);
+      const left = open.findIndex((width) => {
+        const inside = width
+          ? !line.trim() || line.search(/\S/) >= width
+          : (width = line.match(/^ {0,3}> ?/)?.[0].length);
+        if (inside) line = line.slice(width);
+        return !inside;
+      });
+      if (left >= 0) {
+        open = open.slice(0, left);
+        fence = null;
       }
-      return "#";
+      if (fence) {
+        const mark = line.match(/^ {0,3}(\x60{3,}|~{3,})$/)?.[1];
+        if (mark?.[0] === fence[0] && mark.length >= fence.length) fence = null;
+        return "#";
+      }
+      const opener = /^ {0,3}(?:> ?|(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S))/;
+      for (let found; (found = line.match(opener)?.[0]); line = line.slice(found.length))
+        open.push(found.trim()[0] === ">" ? 0 : found.length);
+      fence = line.match(/^ {0,3}(\x60{3,}(?!.*\x60)|~{3,})/)?.[1] || null;
+      return fence ? "#" : raw;
     })
     .join("\n");
 }

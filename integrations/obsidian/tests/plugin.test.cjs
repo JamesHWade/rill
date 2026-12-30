@@ -302,6 +302,9 @@ test("a citation in a fenced example never stands in for the real one", async ()
     ["````", "```", value, "```", "````"],
     ["```", value, "```js", value, "```"],
     ["- Example", "  ```", "  " + value, "  ```"],
+    ["- ```", "  " + value, "  ```"],
+    ["-\tExample", "\t- Nested", "\t\t```", "\t\t" + value, "\t\t```"],
+    ["- Example", "  ```", "  " + value],
     ["> ```", "> " + value, "> ```"],
     ["> ```", "> " + value],
   ];
@@ -335,9 +338,18 @@ test("a citation in a fenced example never stands in for the real one", async ()
       assert.deepEqual(position, { line: row, ch: 0 });
     }
   }
-  const { p, files } = fixture();
-  files[0].text = "```inline``` code" + "\n\n" + value;
-  assert.equal(await p.find(id), files[0]);
+  for (const sample of [
+    "```inline``` code",
+    "    ```",
+    "\t~~~",
+    "- Item\n\n      ```",
+    ">     ```",
+    "- ```\n> Quote",
+  ]) {
+    const { p, files } = fixture();
+    files[0].text = sample + "\n\n" + value;
+    assert.equal(await p.find(id), files[0], sample);
+  }
 });
 test("an incomplete or changing vault cannot establish absence", async () => {
   const { p, app, files, draft } = fixture();
