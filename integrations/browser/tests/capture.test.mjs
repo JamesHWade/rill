@@ -25,9 +25,17 @@ test("a canonical address drops tracking and never names another page", () => {
   assert.equal(canonicalAddress(page, "https://journal.example/tides/?id=4"), "https://journal.example/tides/?id=4");
   for (const other of [
     "https://journal.example/", "https://journal.example/harbor", "https://other.example/tides",
-    "https://journal.example/tides?id=5", "https://journal.example:8443/tides?id=4",
+    "https://journal.example/tides?id=5", "https://journal.example/tides", "https://journal.example:8443/tides?id=4",
     "javascript:alert(1)", "https://"
   ]) assert.equal(canonicalAddress(page, other), clean, other);
+});
+
+test("articles told apart by their query are never filed as one", () => {
+  const shared = "https://journal.example/article";
+  for (const own of [`${shared}?id=1`, `${shared}?id=2`, `${shared}?p=7&page=2`]) {
+    assert.equal(canonicalAddress(own, shared), own);
+  }
+  assert.equal(canonicalAddress(`${shared}?fbclid=a&UTM_Medium=b`, shared), shared);
 });
 
 const page = {

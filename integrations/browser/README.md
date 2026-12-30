@@ -15,7 +15,7 @@ The extension checks both before it keeps them. Chrome holds the token on this c
 Choose **Save to Rill** in the toolbar, or press Alt+Shift+S (Option+Shift+S on a Mac). Check that the popup shows the article you meant, then press Return or choose **Save to Library**. **Open in Rill** takes you to the story. You can click away while it's saving. The toolbar button shows ✓ when Rill has the page, or ! if it doesn't.
 
 - If the page is already a story in your Library, your copy becomes that story's reading copy. Otherwise it's a new unread story under **Local captures**.
-- Rill has no way to delete a capture yet, which is why the extension waits for you to choose **Save to Library**.
+- Opening the popup saves nothing. It shows what it found, so you can close it if that isn't the article.
 - "This is short" often means that the site showed only the start of the article. Sign in, reload the page and try again.
 - Chrome doesn't let extensions read its own pages or the Chrome Web Store. PDFs and pages at private addresses can't be saved either.
 

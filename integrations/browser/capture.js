@@ -26,6 +26,10 @@ const withoutHash = url => {
 const host = url => url.hostname.replace(/^www\./, "");
 const path = url => url.pathname.replace(/\/+$/, "");
 
+// What an address can lose and still name the same page. Anything else might be
+// the part that says which article it is.
+const tracking = /^(utm_\w+|mc_[ce]id|fbclid|gclid|gbraid|wbraid|dclid|msclkid|igshid)$/i;
+
 // The address without its tracking, when the page gives one. Rill files the page
 // by it, so an address for another page would put this text in the wrong story.
 // Sites that change pages without loading a new one often leave an old one behind.
@@ -42,7 +46,9 @@ export function canonicalAddress(pageUrl, canonical) {
     named.port === page.port &&
     path(named) === path(page) &&
     Array.from(named.searchParams).every(([key, value]) =>
-      page.searchParams.getAll(key).includes(value));
+      page.searchParams.getAll(key).includes(value)) &&
+    Array.from(page.searchParams.keys()).every(key =>
+      named.searchParams.has(key) || tracking.test(key));
   return samePage ? named.href : page.href;
 }
 

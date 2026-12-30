@@ -1,0 +1,62 @@
+# Saves a page with the extension in Chrome and opens it in a demo Rill.
+on:
+  push:
+    branches: [main, master]
+    paths: &paths
+      - .github/workflows/browser-extension.yaml
+      - integrations/browser/**
+      - scripts/browser/package*.json
+      - scripts/browser/save-extension.mjs
+      - DESCRIPTION
+      - R/**
+      - inst/app/**
+  pull_request:
+    paths: *paths
+
+name: Browser extension
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  browser-extension:
+    # Only skip confirmed middle layers. The lowest open PR targets the stack base.
+    if: >-
+      github.event_name != 'pull_request' ||
+      !github.event.pull_request.stack.base.ref ||
+      !github.event.pull_request.base.ref ||
+      github.event.pull_request.base.ref == github.event.pull_request.stack.base.ref ||
+      !(github.event.pull_request.stack.position > 1 &&
+        github.event.pull_request.stack.position < github.event.pull_request.stack.size)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Test what the extension sends
+        run: node --test integrations/browser/tests/*.test.mjs
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::pkgload
+      - run: npm ci --prefix scripts/browser --ignore-scripts
+      - name: Save a page from Chrome to Rill
+        run: |
+          google-chrome --version
+          node scripts/browser/save-extension.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: save-extension
+          path: artifacts/save-extension
+          if-no-files-found: ignore
