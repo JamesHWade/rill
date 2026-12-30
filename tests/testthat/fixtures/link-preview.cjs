@@ -206,6 +206,7 @@ scrollPane.append(article);
 const extLink = new NodeStub("a", { href: "https://example.com/guide#sec2", title: "Native tooltip", text: "the guide" }, article);
 const extSpan = new NodeStub("span", { text: " inside" }, extLink);
 extLink.append(extSpan);
+const otherLink = new NodeStub("a", { href: "https://example.com/other", text: "another page" }, article);
 const mailtoLink = new NodeStub("a", { href: "mailto:hi@example.com", text: "email" }, article);
 const fnRef = new NodeStub("a", { href: "#user-content-fn1", "data-footnote-ref": "", text: "1" }, article);
 const footnotes = new NodeStub("section", { class: "footnotes" }, article);
@@ -220,7 +221,7 @@ const footer = new NodeStub("footer", { class: "article-footer" }, article);
 const footerLink = new NodeStub("a", { href: "https://example.com/original", text: "Original" }, footer);
 footer.append(footerLink);
 
-article.append(extLink, mailtoLink, fnRef, footnotes, footer);
+article.append(extLink, otherLink, mailtoLink, fnRef, footnotes, footer);
 
 const newsletter = new NodeStub("div", { id: "rill-newsletter" }, scrollPane);
 const newsLink = new NodeStub(
@@ -264,10 +265,16 @@ dlgHeader.append(
   new NodeStub("span", { class: "source-mark" }),
   new NodeStub("span", { class: "link-preview-dialog-site" }),
   new NodeStub("span", { class: "link-preview-badge", hidden: true }),
+  new NodeStub("button", { class: "link-preview-add", "data-link-preview-action": "add-to-library", hidden: true }),
   new NodeStub("button", { class: "link-preview-open-rill", "data-link-preview-action": "open-in-rill", hidden: true }),
   new NodeStub("button", { class: "link-preview-copy", "data-link-preview-action": "copy-link" }),
   new NodeStub("a", { class: "link-preview-external" }),
   new NodeStub("button", { class: "link-preview-close", "data-link-preview-action": "close-modal" })
+);
+const addButton = dlgHeader.querySelector(".link-preview-add");
+addButton.append(
+  new NodeStub("span", { class: "link-preview-add-label", text: "Add" }),
+  new NodeStub("span", { class: "link-preview-add-where", text: " to Library" })
 );
 const dlgScroll = new NodeStub("div", { class: "link-preview-dialog-scroll" }, dialog);
 dlgScroll.append(
@@ -486,6 +493,7 @@ shinyHandlers["rill-link-preview"]({
     title: "Field Guide",
     reading_minutes: 3,
     kind: "article",
+    can_add: true,
     html: "<p>Rendered clean reading view.</p>"
   });
   await Promise.resolve();
@@ -519,8 +527,65 @@ shinyHandlers["rill-link-preview"]({
   assert.equal(dialog.open, true);
   assert.equal(fragmentScrollWasOpen, true, "Cached modal opens before scrolling to fragment");
   assert.deepEqual(telemetryPauses, [true, false, true]);
+
+  // 9. A page can be added once at a time, and a failure can be tried again
+  const status = dialog.querySelector(".link-preview-copy-status");
+  const label = addButton.querySelector(".link-preview-add-label");
+  const openInRill = dialog.querySelector(".link-preview-open-rill");
+  const add = () => documentStub.dispatch("click", { target: addButton, preventDefault: () => {} });
+  const adds = () => shinyInputs.filter(({ name }) => name === "link_preview_add");
+  const answer = async result => {
+    shinyHandlers["rill-link-preview"]({ request_id: adds().at(-1).value.request_id, ...result });
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  assert.equal(addButton.hidden, false, "A page with a reading view can be added");
+  assert.equal(openInRill.hidden, true);
+  add();
+  add();
+  assert.equal(adds().length, 1, "A second click doesn't send the page twice");
+  assert.equal(adds()[0].value.url, "https://example.com/guide#sec2");
+  assert.equal(label.textContent, "Adding…");
+  await answer({ ok: false });
+  assert.equal(addButton.textContent, "Add to Library");
+  assert.match(status.textContent, /couldn't add this page/);
+
+  // 10. An added page stays open, offers itself in Rill, and is known from then on
+  documentStub.activeElement = addButton;
+  add();
+  await answer({ ok: true, in_library: true, entry_id: "entry-new", document_id: "doc-new" });
+  assert.equal(dialog.open, true);
+  assert.equal(body.innerHTML, "<p>Rendered clean reading view.</p>", "The Reader keeps their place");
+  assert.equal(status.textContent, "Added to your Library.");
+  assert.equal(addButton.hidden, true);
+  assert.equal(openInRill.hidden, false);
+  assert.equal(openInRill.focused, true, "Focus moves on from the button that went away");
   assert.equal(api.closeModal(), true);
   assert.deepEqual(telemetryPauses, [true, false, true, false]);
+
+  api.openModal(api.previewTarget(extLink));
+  assert.equal(addButton.hidden, true, "An added page isn't offered again");
+  documentStub.dispatch("click", { target: openInRill, preventDefault: () => {} });
+  assert.equal(selectedEntries.at(-1)[0], "entry-new");
+
+  // 11. A page the server let go of is fetched again next time
+  documentStub.dispatch("click", { target: otherLink, button: 0, preventDefault: () => {} });
+  const requests = () => shinyInputs.filter(({ name }) => name === "link_preview_request");
+  shinyHandlers["rill-link-preview"]({
+    request_id: requests().at(-1).value.request_id,
+    ok: true,
+    url: "https://example.com/other",
+    can_add: true,
+    html: "<p>Other page.</p>"
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  add();
+  await answer({ ok: false, expired: true, message: "Close it and open the link again." });
+  assert.equal(status.textContent, "Close it and open the link again.");
+  assert.equal(api.closeModal(), true);
+  const before = requests().length;
+  documentStub.dispatch("click", { target: otherLink, button: 0, preventDefault: () => {} });
+  assert.equal(requests().length, before + 1);
+  assert.equal(addButton.hidden, true, "Nothing to add until the page is back");
 })().catch(err => {
   console.error(err);
   process.exit(1);

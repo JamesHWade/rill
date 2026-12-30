@@ -94,6 +94,17 @@ link_preview_ui <- function() {
           class = "link-preview-dialog-controls",
           shiny::tags$button(
             type = "button",
+            class = "reader-action link-preview-add",
+            `data-link-preview-action` = "add-to-library",
+            hidden = NA,
+            bsicons::bs_icon("plus-lg"),
+            shiny::tags$span(
+              shiny::tags$span(class = "link-preview-add-label", "Add"),
+              shiny::tags$span(class = "link-preview-add-where", " to Library")
+            )
+          ),
+          shiny::tags$button(
+            type = "button",
             class = "reader-action link-preview-open-rill",
             `data-link-preview-action` = "open-in-rill",
             hidden = NA,
@@ -276,10 +287,11 @@ link_preview_from_library <- function(
   if (is.na(url %||% NA_character_)) {
     url <- entry$url %||% ""
   }
+  is_capture <- identical(entry$feed_id, capture_feed()$feed_id)
   site <- Find(
     store_scalar_string,
     list(
-      entry$feed_title,
+      if (!is_capture) entry$feed_title,
       if (!is.null(doc)) doc$site else NULL,
       link_preview_host(url)
     )
@@ -559,7 +571,10 @@ link_preview_fetch_raw <- function(url, mode = "card") {
       current <- next_url
       next
     }
-    return(c(response, list(url = destination$url)))
+    return(c(
+      response,
+      list(url = destination$url, fetched_at = link_preview_now())
+    ))
   }
   cli::cli_abort(
     "The link redirected too many times.",
@@ -754,7 +769,8 @@ link_preview_extract_meta <- function(doc, final_url) {
     title = title,
     description = description,
     author = author,
-    published = published
+    published = published,
+    published_at = published_iso
   )
 }
 
@@ -801,10 +817,8 @@ link_preview_extract_fallback_html <- function(html, final_url) {
     collapse = " | "
   )
   xml2::xml_remove(xml2::xml_find_all(root, noise))
-  rendered <- preview_render_html(
-    paste(as.character(xml2::xml_contents(root)), collapse = ""),
-    final_url
-  )
+  content <- paste(as.character(xml2::xml_contents(root)), collapse = "")
+  rendered <- preview_render_html(content, final_url)
   text <- readable_text(rendered)
   if (is.na(text) || link_preview_looks_blocked(text)) {
     return(NULL)
@@ -813,7 +827,12 @@ link_preview_extract_fallback_html <- function(html, final_url) {
   if (words < 25L) {
     return(NULL)
   }
-  list(html = rendered, word_count = as.integer(words))
+  list(
+    html = rendered,
+    word_count = as.integer(words),
+    markdown = link_preview_html_markdown(content, final_url),
+    producer = "rill-link-preview"
+  )
 }
 
 link_preview_defuddle_html <- function(html, final_url, config) {
@@ -850,10 +869,104 @@ link_preview_defuddle_html <- function(html, final_url, config) {
   if (words < 25L) {
     return(NULL)
   }
+  local <- identical(backend, "local")
   list(
     html = rendered,
     word_count = as.integer(words),
-    metadata = parsed$metadata
+    metadata = parsed$metadata,
+    markdown = markdown,
+    producer = paste0("defuddle-", backend),
+    producer_version = if (local) {
+      bundled_defuddle_version()
+    } else {
+      first_metadata_value(
+        parsed$metadata$defuddle_version,
+        parsed$metadata$version
+      )
+    },
+    # The hosted service reads the page itself, now and in full.
+    captured_at = if (!local) link_preview_now()
+  )
+}
+
+# What the Reader can add to their Library --------------------------------------
+
+link_preview_now <- function() {
+  format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+}
+
+link_preview_html_markdown <- function(html, url) {
+  feed_content_markdown(paste0("<div>", html, "</div>"), url)
+}
+
+# Adding a page keeps the text on screen. Fetching it again could bring back
+# something the Reader hasn't seen. It stays on the server until they add it.
+link_preview_copy <- function(
+  payload,
+  markdown,
+  captured_at = NULL,
+  published_at = NULL,
+  producer = "rill-link-preview",
+  producer_version = NULL,
+  metadata = list()
+) {
+  list(
+    url = payload$url,
+    title = payload$title,
+    author = payload$author,
+    site = payload$site,
+    published_at = published_at,
+    markdown = markdown,
+    captured_at = captured_at %||% link_preview_now(),
+    producer = producer,
+    producer_version = producer_version,
+    metadata = metadata
+  )
+}
+
+# `document_id` is the story that has the link. A page that's in the Library by
+# now stays as it is. NULL means Rill no longer has the text.
+link_preview_add <- function(store, reader_id, url, copy, document_id) {
+  url <- sub("#.*$", "", url)
+  final_url <- sub("#.*$", "", copy$url %||% url)
+  for (address in unique(c(url, final_url))) {
+    entry <- link_preview_find_library_entry(store, reader_id, address)
+    if (!is.null(entry)) {
+      return(list(entry_id = entry$entry_id, created = FALSE))
+    }
+  }
+  if (is.null(copy)) {
+    return(NULL)
+  }
+  short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
+  capture <- normalize_capture_payload(list(
+    capture_id = rill_id(
+      "link-preview",
+      final_url,
+      copy$captured_at,
+      copy$markdown
+    ),
+    source_url = final_url,
+    title = short(copy$title) %||% link_preview_host(final_url),
+    author = short(copy$author),
+    site = short(copy$site),
+    published_at = copy$published_at,
+    markdown = copy$markdown,
+    captured_at = copy$captured_at,
+    producer = copy$producer,
+    producer_version = short(copy$producer_version),
+    metadata = list(
+      linked_from_document_id = document_id,
+      extractor_metadata = copy$metadata
+    )
+  ))
+  capture$link_url <- url
+  save_capture(
+    store,
+    capture,
+    reader_id,
+    acquisition_method = "link_capture",
+    surface = "link_preview"
   )
 }
 
@@ -1024,15 +1137,24 @@ link_preview_build_from_response <- function(
         error = \(error) NULL
       )
     }
+    payload <- link_preview_video_payload(
+      final_url,
+      original_url,
+      mode,
+      embed,
+      meta
+    )
     return(list(
-      payload = link_preview_video_payload(
-        final_url,
-        original_url,
-        mode,
-        embed,
-        meta
-      ),
-      cached_page = NULL
+      payload = payload,
+      cached_page = NULL,
+      copy = if (store_scalar_string(payload$html)) {
+        link_preview_copy(
+          payload,
+          link_preview_html_markdown(payload$html, final_url),
+          captured_at = raw$fetched_at,
+          published_at = meta$published_at
+        )
+      }
     ))
   }
 
@@ -1133,18 +1255,26 @@ link_preview_build_from_response <- function(
         paste0("<pre><code>", htmltools::htmlEscape(text), "</code></pre>")
       }
     }
+    payload <- link_preview_base_payload(
+      url = final_url,
+      original_url = original_url,
+      mode = mode,
+      title = title,
+      description = shorten(trimws(gsub("[[:space:]]+", " ", text)), 280L),
+      kind = "article",
+      can_peek = TRUE,
+      html = html
+    )
     return(list(
-      payload = link_preview_base_payload(
-        url = final_url,
-        original_url = original_url,
-        mode = mode,
-        title = title,
-        description = shorten(trimws(gsub("[[:space:]]+", " ", text)), 280L),
-        kind = "article",
-        can_peek = TRUE,
-        html = html
-      ),
-      cached_page = NULL
+      payload = payload,
+      cached_page = NULL,
+      copy = if (!is.null(html) && !isTRUE(raw$truncated)) {
+        link_preview_copy(
+          payload,
+          if (is_md) text else link_preview_html_markdown(html, final_url),
+          captured_at = raw$fetched_at
+        )
+      }
     ))
   }
 
@@ -1182,6 +1312,7 @@ link_preview_build_from_response <- function(
       url = final_url,
       content_type = raw$content_type,
       status_code = raw$status_code,
+      fetched_at = raw$fetched_at,
       truncated = FALSE
     )
   }
@@ -1224,6 +1355,7 @@ link_preview_build_from_response <- function(
       author <- NULL
     }
     published <- meta$published
+    published_at <- meta$published_at
     if (is.null(published)) {
       pub_iso <- first_publication_value(list(
         ext_meta$published,
@@ -1231,26 +1363,43 @@ link_preview_build_from_response <- function(
       ))
       if (!is.na(pub_iso)) {
         label <- format_story_time(pub_iso)
-        if (nzchar(label)) published <- label
+        if (nzchar(label)) {
+          published <- label
+          published_at <- pub_iso
+        }
       }
     }
     reading_minutes <- max(1L, ceiling(extracted$word_count / 225))
+    payload <- link_preview_base_payload(
+      url = final_url,
+      original_url = original_url,
+      mode = "modal",
+      site = site,
+      title = link_preview_strip_site_suffix(title, site),
+      description = meta$description,
+      author = author,
+      published = published,
+      reading_minutes = reading_minutes,
+      kind = "article",
+      can_peek = TRUE,
+      html = extracted$html
+    )
+    # Only the hosted service has the rest of a page that Rill cut short.
+    whole <- !isTRUE(raw$truncated) || !is.null(extracted$captured_at)
     return(list(
-      payload = link_preview_base_payload(
-        url = final_url,
-        original_url = original_url,
-        mode = "modal",
-        site = site,
-        title = link_preview_strip_site_suffix(title, site),
-        description = meta$description,
-        author = author,
-        published = published,
-        reading_minutes = reading_minutes,
-        kind = "article",
-        can_peek = TRUE,
-        html = extracted$html
-      ),
-      cached_page = cached_page
+      payload = payload,
+      cached_page = cached_page,
+      copy = if (whole) {
+        link_preview_copy(
+          payload,
+          extracted$markdown,
+          captured_at = extracted$captured_at %||% raw$fetched_at,
+          published_at = published_at,
+          producer = extracted$producer,
+          producer_version = extracted$producer_version,
+          metadata = ext_meta
+        )
+      }
     ))
   }
 
@@ -1298,7 +1447,8 @@ link_preview_fetch_external <- function(
           content = charToRaw(enc2utf8(cached_page$html)),
           truncated = FALSE,
           too_large = FALSE,
-          url = cached_page$url %||% url
+          url = cached_page$url %||% url,
+          fetched_at = cached_page$fetched_at
         )
       } else {
         link_preview_fetch_raw(url, mode = mode)
@@ -1537,13 +1687,15 @@ link_preview_server <- function(
   config,
   store,
   reader_id,
-  fetch = link_preview_fetch_async
+  fetch = link_preview_fetch_async,
+  on_added = function(entry_id) NULL
 ) {
   state <- new.env(parent = emptyenv())
   state$allowed_links <- new.env(parent = emptyenv())
   state$card_cache <- list()
   state$modal_cache <- list()
   state$page_cache <- list()
+  state$copies <- list()
   state$active <- list(card = NULL, modal = NULL)
   state$closed <- FALSE
 
@@ -1570,6 +1722,7 @@ link_preview_server <- function(
     state$card_cache <- list()
     state$modal_cache <- list()
     state$page_cache <- list()
+    state$copies <- list()
     invisible(NULL)
   }
 
@@ -1611,6 +1764,12 @@ link_preview_server <- function(
         note = "Rill couldn't preview this page.",
         ok = FALSE
       )
+    if (identical(slot, "modal")) {
+      payload$can_add <- !is.null(result$copy)
+      if (payload$can_add) {
+        state$copies <- cache_put(state$copies, current$key, result$copy, 12L)
+      }
+    }
     if (isTRUE(payload$ok)) {
       if (identical(slot, "card")) {
         state$card_cache <- cache_put(
@@ -1650,25 +1809,86 @@ link_preview_server <- function(
     ignoreInit = TRUE
   )
 
+  # The request, when it's for a link in a story that the Reader can open.
+  authorize <- function(request) {
+    if (state$closed) {
+      return(NULL)
+    }
+    authorized <- link_preview_authorize_request(
+      store,
+      reader_id,
+      request,
+      state$allowed_links
+    )
+    request_id <- if (is.list(request)) request$request_id
+    if (is.null(authorized) && store_scalar_string(request_id)) {
+      send_result(request_id, list(ok = FALSE, unauthorized = TRUE))
+    }
+    authorized
+  }
+
+  cache_key <- function(url) {
+    digest::digest(sub("#.*$", "", url))
+  }
+
+  shiny::observeEvent(
+    input$link_preview_add,
+    {
+      authorized <- authorize(input$link_preview_add)
+      # A newsletter only links to stories that are in the Library already.
+      if (!identical(authorized$source, "article")) {
+        return()
+      }
+      added <- NULL
+      result <- tryCatch(
+        {
+          added <- link_preview_add(
+            store,
+            reader_id,
+            authorized$url,
+            state$copies[[cache_key(authorized$url)]],
+            authorized$document_id
+          )
+          if (is.null(added)) {
+            list(
+              ok = FALSE,
+              expired = TRUE,
+              message = paste(
+                "Rill no longer has this page.",
+                "Close it and open the link again."
+              )
+            )
+          } else {
+            link_preview_from_library(
+              store,
+              reader_id,
+              store_get_entry(store, reader_id, added$entry_id),
+              original_url = authorized$url
+            )
+          }
+        },
+        error = function(error) {
+          telemetry_log(
+            "warn",
+            "link_preview.add_failed",
+            list("error.type" = class(error)[[1L]])
+          )
+          list(ok = FALSE)
+        }
+      )
+      send_result(authorized$request_id, result)
+      if (isTRUE(added$created)) {
+        on_added(added$entry_id)
+      }
+    },
+    ignoreInit = TRUE
+  )
+
   shiny::observeEvent(
     input$link_preview_request,
     {
-      if (state$closed) {
-        return()
-      }
-      authorized <- link_preview_authorize_request(
-        store,
-        reader_id,
-        input$link_preview_request,
-        state$allowed_links
-      )
+      authorized <- authorize(input$link_preview_request)
       if (is.null(authorized)) {
-        req_id <- if (is.list(input$link_preview_request)) {
-          input$link_preview_request$request_id
-        }
-        if (store_scalar_string(req_id)) {
-          send_result(req_id, list(ok = FALSE, unauthorized = TRUE))
-        }
         return()
       }
 
@@ -1702,7 +1922,7 @@ link_preview_server <- function(
         return()
       }
 
-      key <- digest::digest(sub("#.*$", "", authorized$url))
+      key <- cache_key(authorized$url)
       cached <- if (identical(authorized$mode, "card")) {
         state$card_cache[[key]]
       } else {

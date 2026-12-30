@@ -17,8 +17,9 @@ A story can have three kinds of copy, and the reader labels each one:
 - An extracted copy is the full article, taken from the public page with
   [Defuddle](https://github.com/kepano/defuddle). Extraction can leave out or
   reorder parts of a page.
-- A captured copy is sent from your own browser. Use it for pages Rill can't
-  fetch itself, such as articles behind a login.
+- A captured copy is a page you chose to keep, and only you can see it. Add one
+  from a link preview, or send it from your own browser when Rill can't fetch the
+  page itself, such as an article behind a login.
 
 ## Preparing full articles
 
@@ -37,8 +38,8 @@ videos, keep their feed copy, because an extracted page would lose the player.
 So do stories that only link to the site's front page.
 
 When a full copy is ready for the story you're reading, Rill offers
-**Load full article** rather than swapping the text under you. Copies you
-captured in your browser are never replaced.
+**Load full article** rather than swapping the text under you. Captured copies
+are never replaced.
 
 Failed attempts are retried after 5, 10, 20, 40, and then 80 minutes. After
 five failures Rill stops retrying on its own, but you can still retry from the
@@ -68,6 +69,18 @@ DEFUDDLE_BACKEND=local
 
 Rill fetches the page itself, checks that every address it connects to is
 public, and gives Defuddle only the page.
+
+## Adding pages from a link preview
+
+Click a link in a story to read the page in a preview. **Add to Library** keeps
+it as an unread story under **Local captures**. Rill saves the text you're
+looking at and doesn't fetch the page again. The preview stays open, and **Open
+in Rill** takes you to the story, where you can highlight it.
+
+The button only appears when the preview has something to keep. Images, PDFs, and
+pages Rill couldn't read don't have it, and neither do pages too long to preview
+in full. If the link redirects to a story already in your Library, Rill shows you
+that story and leaves its copy alone.
 
 ## Capturing pages from your browser
 

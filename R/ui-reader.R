@@ -537,6 +537,10 @@ reading_copy_label <- function(document, player = feed_copy_player(document)) {
       label = "Captured copy",
       detail = paste("Sent by", producer)
     ),
+    link_capture = list(
+      label = "Captured copy",
+      detail = "Added from a link preview"
+    ),
     sample = list(label = "Demo copy", detail = "Bundled with Rill"),
     list(label = "Saved copy", detail = paste("Made by", producer))
   )

@@ -29,6 +29,8 @@ and Orientation say when they go beyond its text.
 - Opens a story straight from the feed's text, then fetches the full article
   in the background with [Defuddle](https://github.com/kepano/defuddle). Pages
   that need a login can be captured in your own browser and sent to Rill.
+- Previews links in a story without leaving it, and adds the ones worth keeping
+  to your Library.
 - Highlights passages in a story, keeps your notes on them, and lists them all on
   one page.
 - [Link to a passage](docs/deployment/local.md#cite-a-passage) in an exact

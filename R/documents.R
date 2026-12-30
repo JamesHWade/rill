@@ -113,6 +113,10 @@ feed_copy_player <- function(document, html = render_document(document)) {
   }
 }
 
+# Copies that only their Reader can open. `documents_scope_check` has the same
+# list.
+private_acquisition_methods <- c("browser_capture", "link_capture")
+
 rill_document_limitations <- function(
   document,
   player = feed_copy_player(document)
@@ -135,6 +139,10 @@ rill_document_limitations <- function(
     browser_capture = paste(
       "This is the page as your browser captured it. The original may have",
       "changed since, and interactive content isn't included."
+    ),
+    link_capture = paste(
+      "This is the page as Rill previewed it when you added it. The original",
+      "may have changed since, and extraction can leave out parts of a page."
     ),
     "This copy may not include everything on the original page."
   )
@@ -202,16 +210,16 @@ new_rill_document <- function(
     )
   }
   reader_id <- document_optional_string(reader_id)
-  is_private <- identical(acquisition_method, "browser_capture")
+  is_private <- acquisition_method %in% private_acquisition_methods
   if (is_private && is.na(reader_id)) {
     cli::cli_abort(
-      "A browser-captured Document requires a Reader owner.",
+      "A captured Document requires a Reader owner.",
       class = "rill_document_invalid"
     )
   }
   if (!is_private && !is.na(reader_id)) {
     cli::cli_abort(
-      "Only browser-captured Documents may have a Reader owner.",
+      "Only captured Documents may have a Reader owner.",
       class = "rill_document_invalid"
     )
   }

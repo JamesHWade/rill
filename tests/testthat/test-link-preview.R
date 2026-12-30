@@ -473,6 +473,206 @@ testthat::test_that("reused cached HTML preserves non-UTF-8 characters as UTF-8"
   testthat::expect_no_match(modal$payload$html, "Caf\u00c3", fixed = TRUE)
 })
 
+testthat::test_that("a preview keeps the text on screen for the Library", {
+  page <- function(content, type = "text/html", truncated = FALSE) {
+    link_preview_build_from_response(
+      list(
+        status_code = 200L,
+        headers = list(),
+        content_type = type,
+        content = charToRaw(content),
+        truncated = truncated,
+        too_large = FALSE,
+        url = "https://journal.example/posts/rivers",
+        fetched_at = "2026-12-30T09:00:00Z"
+      ),
+      "https://short.example/r",
+      mode = "modal",
+      config = list(defuddle_backend = "local")
+    )
+  }
+  html <- paste0(
+    "<html><head><title>Rivers | Journal</title>",
+    "<meta property='og:site_name' content='Journal'>",
+    "<meta property='article:published_time' content='2026-12-01T08:00:00Z'>",
+    "</head><body><nav>Home</nav><article><h2 id='intro'>Introduction</h2><p>",
+    paste(rep("Readable prose about rivers and streams.", 10L), collapse = " "),
+    " <a href='/more'>More</a>.</p></article></body></html>"
+  )
+  testthat::local_mocked_bindings(
+    link_preview_defuddle_html = function(...) NULL
+  )
+
+  result <- page(html)
+  copy <- result$copy
+  rendered <- preview_render_document(list(
+    markdown = copy$markdown,
+    source_url = copy$url
+  ))
+
+  testthat::expect_identical(copy$url, "https://journal.example/posts/rivers")
+  testthat::expect_identical(copy$title, "Rivers")
+  testthat::expect_identical(copy$published_at, "2026-12-01T08:00:00Z")
+  testthat::expect_identical(copy$captured_at, "2026-12-30T09:00:00Z")
+  testthat::expect_identical(
+    readable_text(rendered),
+    readable_text(result$payload$html)
+  )
+  testthat::expect_match(
+    rendered,
+    'href="https://journal.example/more"',
+    fixed = TRUE
+  )
+
+  testthat::expect_identical(
+    page("# Notes\n\nPlain words.", "text/markdown")$copy$markdown,
+    "# Notes\n\nPlain words."
+  )
+  testthat::expect_match(
+    as.character(render_document(page("a < b", "text/plain")$copy)),
+    "<code>a &lt; b</code>",
+    fixed = TRUE
+  )
+  video <- link_preview_build_from_response(
+    list(
+      status_code = 200L,
+      content_type = "text/html",
+      content = charToRaw("<html><head><title>Otters</title></head></html>"),
+      url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    ),
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    mode = "modal",
+    config = list()
+  )
+  testthat::expect_identical(video$copy$title, "Otters")
+  testthat::expect_match(
+    as.character(render_document(video$copy)),
+    "youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    fixed = TRUE
+  )
+  testthat::expect_null(page(html, truncated = TRUE)$copy)
+  testthat::expect_null(page("Plain words.", "text/plain", TRUE)$copy)
+
+  testthat::local_mocked_bindings(
+    link_preview_defuddle_html = function(...) {
+      list(
+        html = "<p>Extracted.</p>",
+        word_count = 1L,
+        metadata = list(author = "Ada Lovelace"),
+        markdown = "Extracted.",
+        producer = "defuddle-local",
+        producer_version = "1.0.0"
+      )
+    }
+  )
+  copy <- page(html)$copy
+  testthat::expect_identical(copy$markdown, "Extracted.")
+  testthat::expect_identical(copy$author, "Ada Lovelace")
+  testthat::expect_identical(copy$producer, "defuddle-local")
+})
+
+testthat::test_that("adding a previewed page makes a private Capture to highlight", {
+  store <- rill_store(list(demo_mode = TRUE))
+  link <- "https://short.example/r#top"
+  copy <- link_preview_copy(
+    list(
+      url = "https://journal.example/posts/rivers",
+      title = "Rivers",
+      author = NULL,
+      site = "Journal"
+    ),
+    "The river *turns* twice.\n\n[More](../more)",
+    captured_at = "2026-12-30T09:00:00Z",
+    published_at = "2026-12-01T08:00:00Z",
+    producer = "defuddle-local"
+  )
+
+  testthat::expect_null(link_preview_add(store, "reader", link, NULL, "from"))
+  added <- link_preview_add(store, "reader", link, copy, "from")
+  document <- store_get_document(store, "reader", added$entry_id)
+
+  testthat::expect_identical(added$created, TRUE)
+  testthat::expect_identical(document$document_id, added$document_id)
+  testthat::expect_identical(document$acquisition_method, "link_capture")
+  testthat::expect_identical(document$reader_id, "reader")
+  testthat::expect_identical(document$captured_at, "2026-12-30 09:00:00 UTC")
+  testthat::expect_identical(
+    document$provenance$producer_metadata$linked_from_document_id,
+    "from"
+  )
+  testthat::expect_match(
+    as.character(render_document(document)),
+    'href="https://journal.example/more"',
+    fixed = TRUE
+  )
+  testthat::expect_in(
+    added$entry_id,
+    store_list_entries(store, "reader", "unread")$entry_id
+  )
+
+  # Both addresses lead to it, and a second try changes nothing.
+  for (address in c(link, "https://journal.example/posts/rivers/")) {
+    testthat::expect_identical(
+      link_preview_find_library_entry(store, "reader", address)$entry_id,
+      added$entry_id
+    )
+  }
+  testthat::expect_identical(
+    link_preview_add(store, "reader", link, NULL, "from"),
+    list(entry_id = added$entry_id, created = FALSE)
+  )
+  testthat::expect_identical(
+    link_preview_from_library(
+      store,
+      "reader",
+      store_get_entry(store, "reader", added$entry_id)
+    )$site,
+    "Journal"
+  )
+
+  highlight_save(
+    store,
+    "reader",
+    "highlight-1",
+    added$document_id,
+    "The river turns twice."
+  )
+  testthat::expect_identical(
+    highlight_get(store, "reader", "highlight-1")$passage,
+    "The river turns twice."
+  )
+
+  store_ensure_reader(store, "other-reader")
+  testthat::expect_null(
+    store_get_document_by_id(store, "other-reader", added$document_id)
+  )
+})
+
+testthat::test_that("adding a page leaves a story that's in the Library alone", {
+  store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
+  entry <- store_get_entry(store, "reader", "sample-entry-1")
+  before <- store_get_document(store, "reader", entry$entry_id)
+  copy <- link_preview_copy(
+    list(url = entry$url, title = "Another copy", site = "Rill"),
+    "Other words."
+  )
+
+  added <- link_preview_add(
+    store,
+    "reader",
+    "https://short.example/welcome",
+    copy,
+    "from"
+  )
+
+  testthat::expect_identical(added$entry_id, entry$entry_id)
+  testthat::expect_identical(added$created, FALSE)
+  testthat::expect_identical(
+    store_get_document(store, "reader", entry$entry_id)$document_id,
+    before$document_id
+  )
+})
+
 testthat::test_that("exited preview workers that throw return a terminal failure result", {
   testthat::local_mocked_bindings(
     link_preview_launch_worker = function(...) {
@@ -736,6 +936,95 @@ testthat::test_that("link preview server enforces authorization, caches results,
     ),
     other_allowed
   ))
+})
+
+testthat::test_that("a page is added from its preview without fetching it again", {
+  store <- rill_store(list(demo_mode = TRUE, actor_id = "reader"))
+  story <- new_rill_document(
+    entry_id = "sample-entry-2",
+    source_url = "https://github.com/JamesHWade/rill",
+    markdown = "See [this](https://docs.example/post).",
+    acquisition_method = "sample",
+    producer = "rill"
+  )
+  store_save_document(store, story)
+  messages <- list()
+  added <- character()
+  fetched <- 0L
+  fetch <- function(url, mode, config, cached_page = NULL) {
+    fetched <<- fetched + 1L
+    payload <- link_preview_base_payload(
+      url = url,
+      original_url = url,
+      mode = mode,
+      title = "Post",
+      html = "<p>Full preview.</p>"
+    )
+    list(
+      poll = \() {
+        list(
+          payload = payload,
+          copy = link_preview_copy(payload, "Full preview.")
+        )
+      },
+      cancel = \() NULL
+    )
+  }
+  server <- function(input, output, session) {
+    session$sendCustomMessage <- function(type, message) {
+      messages[[message$request_id]] <<- message
+    }
+    link_preview_server(
+      input,
+      session,
+      list(),
+      store,
+      "reader",
+      fetch = fetch,
+      on_added = \(entry_id) added <<- c(added, entry_id)
+    )
+  }
+
+  shiny::testServer(server, {
+    session$flushReact()
+    ask <- function(id, input = "link_preview_add", url = "post") {
+      request <- list(
+        request_id = id,
+        mode = "modal",
+        source = "article",
+        document_id = story$document_id,
+        url = paste0("https://docs.example/", url)
+      )
+      do.call(session$setInputs, stats::setNames(list(request), input))
+      messages[[id]]
+    }
+
+    testthat::expect_identical(ask("too-soon")$expired, TRUE)
+    shown <- ask("preview", "link_preview_request")
+    testthat::expect_identical(shown$can_add, TRUE)
+    testthat::expect_disjoint(c("copy", "markdown"), names(shown))
+    testthat::expect_identical(
+      ask("not-in-story", url = "secret")$unauthorized,
+      TRUE
+    )
+    testthat::expect_length(added, 0L)
+
+    result <- ask("add")
+    testthat::expect_identical(result$in_library, TRUE)
+    testthat::expect_identical(result$entry_id, added)
+    testthat::expect_identical(
+      store_get_document(store, "reader", added)$markdown,
+      "Full preview."
+    )
+
+    testthat::expect_identical(ask("add-again")$entry_id, added)
+    testthat::expect_length(added, 1L)
+    testthat::expect_identical(
+      ask("preview-again", "link_preview_request")$in_library,
+      TRUE
+    )
+    testthat::expect_identical(fetched, 1L)
+  })
 })
 
 testthat::test_that("link preview browser behavior handles hover, footnotes, modals, and modifiers", {
