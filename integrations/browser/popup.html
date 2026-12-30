@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Save to Rill</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body class="popup">
+    <main>
+      <p id="status" role="status">Reading this page…</p>
+      <section id="page" hidden>
+        <h1 id="title"></h1>
+        <p id="details"></p>
+        <p id="excerpt"></p>
+        <p id="short" class="note" hidden></p>
+      </section>
+      <div class="actions">
+        <button id="save" class="primary" hidden>Save to Library</button>
+        <button id="open" class="primary" hidden>Open in Rill</button>
+        <button id="settings" hidden>Settings</button>
+      </div>
+    </main>
+  </body>
+</html>

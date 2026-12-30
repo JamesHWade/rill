@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Save to Rill settings</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="options.js"></script>
+  </head>
+  <body class="options">
+    <main>
+      <h1>Connect to Rill</h1>
+      <form id="form" novalidate>
+        <label for="address">Rill address</label>
+        <input id="address" type="url" required spellcheck="false" autocomplete="off"
+          placeholder="https://your-mac.example.ts.net:8443" aria-describedby="address-help">
+        <p id="address-help" class="help">The address you open Rill at in this browser.</p>
+        <label for="token">Capture token</label>
+        <input id="token" type="password" required spellcheck="false" autocomplete="off"
+          aria-describedby="token-help">
+        <p id="token-help" class="help">
+          The value of <code>RILL_CAPTURE_TOKEN</code> where Rill runs. Anyone with it can add
+          pages to your Library, but can’t read it. Chrome keeps it in this profile on this
+          computer.
+        </p>
+        <div class="actions"><button class="primary">Connect</button></div>
+        <p id="status" role="status"></p>
+      </form>
+    </main>
+  </body>
+</html>

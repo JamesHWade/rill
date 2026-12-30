@@ -6,6 +6,8 @@
 
 * On a phone, drag a story left to peek at the next headline. Flick to open it, ease back to keep reading, or swipe right to return to where you came from.
 
+* Save the page you're reading to your Library from Chrome with the new Save to Rill extension in `integrations/browser`. It reads the page in your own browser, so it works on articles you had to sign in for.
+
 * **Open in Notes** returns to the cited paragraph. **Open in Rill** focuses the exact words in the original reading copy. If Rill can't find them, it offers a retry and leaves other occurrences alone.
 
 * If your reader moves, list its old addresses in Rill Passages to reopen citations at the current address from **From Rill**. Your Markdown stays unchanged.
