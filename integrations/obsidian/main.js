@@ -85,15 +85,38 @@ function paragraphEnd(lines, line) {
   return line;
 }
 
+// A citation shown in a fenced code block is an example. Replace fenced lines
+// with an empty heading: it ends a paragraph and keeps every line number.
+function withoutFences(text) {
+  let fence = null;
+  return text
+    .split("\n")
+    .map((line) => {
+      if (fence?.quoted && !/^\s*>/.test(line)) fence = null;
+      const [, quote, mark, info] =
+        line.trimEnd().match(/^([\s>]*)(\x60{3,}|~{3,})(.*)$/) || [];
+      if (fence) {
+        if (mark?.[0] === fence.mark[0] && mark.length >= fence.mark.length && !info) fence = null;
+      } else if (mark && !(mark[0] === "\x60" && info.includes("\x60"))) {
+        fence = { mark, quoted: quote.includes(">") };
+      } else {
+        return line;
+      }
+      return "#";
+    })
+    .join("\n");
+}
+
 // Work against the editor buffer, including any words that haven't hit disk.
 // Attach to the end of the paragraph, even when the cursor is in the middle.
 function citationEdit(text, line, request) {
-  if (text.includes(request.link) || text.includes("^" + block(request.id)))
+  const prose = withoutFences(text);
+  if (prose.includes(request.link) || prose.includes("^" + block(request.id)))
     throw Error("This note already cites that passage.");
-  const lines = text.split("\n");
+  const lines = prose.split("\n");
   let fence = null;
   for (let i = 0; i <= line; i++) {
-    const mark = lines[i].match(/^\s*(\x60{3,}|~{3,}|\$\$|---\s*$)/)?.[1]?.trim();
+    const mark = lines[i].match(/^\s*(\$\$|---\s*$)/)?.[1]?.trim();
     if (fence) {
       if (mark === fence) fence = null;
     } else if (mark && (mark !== "---" || i === 0)) fence = mark;
@@ -388,7 +411,7 @@ class RillView extends ItemView {
 
 function citations(text, base) {
   const links = [];
-  const lines = text.split(/\r?\n/);
+  const lines = withoutFences(text).split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const id = lines[i].match(/(?:^|\s)\^rill-([a-f0-9]{64})\s*$/)?.[1];
     if (!id) continue;
@@ -506,6 +529,8 @@ function matchesCitation(text, id, base) {
   if (typeof text !== "string") throw new LookupError("Notes couldn’t read every note. Try again.");
   const anchor = "^" + block(id);
   const fragment = "#passage=" + id;
+  if (!text.includes(anchor) && !text.includes(fragment)) return false;
+  text = withoutFences(text);
   if (!text.includes(anchor) && !text.includes(fragment)) return false;
   if (
     text.split(anchor).length !== 2 ||
@@ -631,7 +656,7 @@ class RillPassages extends Plugin {
     const target = ws.activeEditor;
     if (target?.file?.path !== file.path || !target.editor) return;
     const editor = target.editor;
-    const lines = editor.getValue().split("\n");
+    const lines = withoutFences(editor.getValue()).split("\n");
     let line = lines.findIndex(
       (s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor,
     );

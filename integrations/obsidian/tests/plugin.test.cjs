@@ -295,6 +295,50 @@ test("verify other open buffers, conflicting views and unindexed duplicates", as
     await assert.rejects(p.find(id), /edited/);
   }
 });
+test("a citation in a fenced example never stands in for the real one", async () => {
+  const fences = [
+    ["```md", value, "```"],
+    ["~~~", value, "~~~"],
+    ["````", "```", value, "```", "````"],
+    ["```", value, "```js", value, "```"],
+    ["- Example", "  ```", "  " + value, "  ```"],
+    ["> ```", "> " + value, "> ```"],
+    ["> ```", "> " + value],
+  ];
+  for (const eol of ["\n", "\r\n"]) {
+    for (const lines of fences) {
+      const example = lines.join(eol) + eol + (lines.at(-1).startsWith(">") ? eol : "");
+      const { p, files, draft, app } = fixture();
+      files[0].text = example;
+      assert.equal(await p.find(id), undefined, example);
+      assert.deepEqual(api.citations(example, base), []);
+
+      draft.text = value;
+      assert.equal(await p.find(id), draft);
+
+      files.shift();
+      const body = example + eol + thought;
+      const row = body.split("\n").length - 1;
+      const { at, text } = api.citationEdit(body, row, request);
+      assert.equal(at.line, row);
+      draft.text = body + text;
+      assert.equal(await p.find(id), draft);
+      assert.equal(api.citations(draft.text, base)[0].thought, thought);
+      let position;
+      const editor = {
+        getValue: () => draft.text,
+        setCursor: (pos) => (position = pos),
+        scrollIntoView() {},
+      };
+      app.workspace = { openLinkText: async () => {}, activeEditor: { file: draft, editor } };
+      await p.openBlock(draft, id);
+      assert.deepEqual(position, { line: row, ch: 0 });
+    }
+  }
+  const { p, files } = fixture();
+  files[0].text = "```inline``` code" + "\n\n" + value;
+  assert.equal(await p.find(id), files[0]);
+});
 test("an incomplete or changing vault cannot establish absence", async () => {
   const { p, app, files, draft } = fixture();
   app.metadataCache.initialized = false;
