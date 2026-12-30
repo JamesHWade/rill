@@ -168,12 +168,25 @@ testthat::test_that("the Connect Cloud manifest uses its supported R runtime", {
     paste0("JamesHWade/deputy@", manifest$packages$deputy$description$RemoteSha)
   )
 
-  # Only Deputy and Graft come from GitHub, at the commits DESCRIPTION pins.
+  # Deputy and Graft come from GitHub, at the commits DESCRIPTION pins. Deputy
+  # needs newer versions of coro and httr2 than CRAN has.
   sources <- vapply(manifest$packages, \(package) package$Source, "")
   testthat::expect_setequal(
     names(sources)[sources != "CRAN"],
-    c("deputy", "graft")
+    c("coro", "deputy", "graft", "httr2")
   )
+  for (package in c("coro", "httr2")) {
+    needed <- manifest$packages$deputy$description$Imports
+    testthat::expect_gte(
+      package_version(manifest$packages[[package]]$description$Version),
+      package_version(sub(
+        paste0("(?s)^.*\\b", package, " \\(>=\\s*([0-9.]+)\\).*$"),
+        "\\1",
+        needed,
+        perl = TRUE
+      ))
+    )
+  }
   for (package in c("adaR", "ellmer", "shinychat")) {
     minimum <- sub(
       paste0("(?s)^.*\\b", package, " \\(>= ([0-9.]+)\\).*$"),

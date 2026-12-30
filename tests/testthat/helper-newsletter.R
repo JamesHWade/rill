@@ -103,9 +103,9 @@ newsletter_test_issue <- function(
 }
 
 newsletter_test_result <- function(reply, stop_reason = "complete") {
-  list(
+  agent_test_result(
+    stop_reason,
     response = reply,
-    stop_reason = stop_reason,
     usage = deputy::AgentUsage(requests = 1L, input_tokens = 100)
   )
 }

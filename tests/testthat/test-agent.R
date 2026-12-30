@@ -163,14 +163,7 @@ testthat::test_that("the prompt removes credentials from source addresses", {
 
 testthat::test_that("the reader Agent is tightly bounded", {
   limits <- rill_agent_usage_limits()
-  permissions <- rill_agent_permissions()
 
-  for (tool in c("web_search", "run_r_code", "reader_memory")) {
-    testthat::expect_identical(
-      check_agent_tool(permissions, tool, list(), context = list())$decision,
-      "deny"
-    )
-  }
   testthat::expect_identical(limits$max_requests, 8L)
   testthat::expect_identical(limits$max_tool_calls, 16L)
   testthat::expect_identical(limits$max_total_tokens, 200000L)
@@ -183,6 +176,101 @@ testthat::test_that("the reader Agent is tightly bounded", {
   )
 })
 
+testthat::test_that("every limit stops a run without another request", {
+  limits <- list(
+    rill_agent_usage_limits(),
+    rill_orientation_usage_limits(),
+    newsletter_usage_limits()
+  )
+  testthat::expect_all_equal(vapply(limits, \(x) x$on_exceed, ""), "stop")
+  testthat::expect_all_equal(vapply(limits, \(x) x$on_unknown_cost, ""), "stop")
+})
+
+testthat::test_that("each agent has its own tools and no others", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  chat <- \() {
+    ellmer::chat_openai(credentials = \() "test-key", model = "gpt-5.4")
+  }
+  agents <- list(
+    question = rill_reader_agent(
+      document = sample_rill_data()$documents[[1]],
+      reader_id = "reader-1",
+      session_id = "session-1",
+      chat = chat()
+    ),
+    orientation = rill_orientation_agent(
+      orientation_candidates(store, "reader-1", limit = 3L),
+      reader_id = "reader-1",
+      session_id = "session-1",
+      boundary_hash = "boundary",
+      chat = chat()
+    ),
+    newsletter = newsletter_agent(
+      "pick",
+      "Pick stories.",
+      reader_id = "reader-1",
+      session_id = "session-1",
+      chat = chat()
+    )
+  )
+  allowed <- list(
+    question = "cite_passages",
+    orientation = c(
+      "read_orientation_candidates",
+      "read_stories",
+      "submit_orientation"
+    ),
+    newsletter = character()
+  )
+  read_only <- ellmer::tool_annotations(
+    read_only_hint = TRUE,
+    open_world_hint = FALSE,
+    destructive_hint = FALSE
+  )
+  others <- c(
+    "read_file",
+    "write_file",
+    "run_bash",
+    "run_r_code",
+    "web_fetch",
+    "web_search",
+    "install_packages",
+    "ask_user",
+    "reader_memory",
+    "an_unknown_tool"
+  )
+  for (name in names(agents)) {
+    agent <- agents[[name]]
+    # This includes any tool that Deputy adds itself.
+    tools <- rill_agent_chat_call(agent, "get_tools")
+    testthat::expect_identical(as.character(names(tools)), allowed[[name]])
+    testthat::expect_identical(
+      as.character(agent$permissions$tool_allowlist),
+      allowed[[name]]
+    )
+    for (tool in tools) {
+      testthat::expect_identical(
+        check_agent_tool(
+          agent$permissions,
+          tool@name,
+          context = list(tool_annotations = tool@annotations)
+        ),
+        "allow"
+      )
+    }
+    for (tool in others) {
+      testthat::expect_identical(
+        check_agent_tool(
+          agent$permissions,
+          tool,
+          context = list(tool_annotations = read_only)
+        ),
+        "deny"
+      )
+    }
+  }
+})
+
 testthat::test_that("read-only annotations never grant access outside the allowlist", {
   cite <- cite_passages_tool(NULL)
   memory <- reader_memory_tool(NULL, NULL)
@@ -191,9 +279,8 @@ testthat::test_that("read-only annotations never grant access outside the allowl
     check_agent_tool(
       permissions,
       name,
-      list(),
       context = list(tool_annotations = tool@annotations)
-    )$decision
+    )
   }
   testthat::expect_identical(permissions$tool_allowlist, "cite_passages")
   testthat::expect_identical(decision("cite_passages", cite), "allow")
@@ -203,31 +290,52 @@ testthat::test_that("read-only annotations never grant access outside the allowl
   testthat::expect_identical(decision("reader_memory", memory), "allow")
 })
 
-testthat::test_that("ledger usage keeps prices distinct and omits private fields", {
+testthat::test_that("ledger usage is plain and keeps an unknown price apart from zero", {
   for (cost in c(0, NA_real_, 0.05)) {
-    usage <- deputy::AgentUsage(
-      requests = 1L,
-      tool_calls = 2L,
-      input_tokens = 20,
-      output_tokens = 3,
-      cost_usd = cost
+    saved <- agent_result_usage(agent_test_result(
+      usage = deputy::AgentUsage(
+        requests = 1L,
+        tool_calls = 2L,
+        input_tokens = 20,
+        output_tokens = 3,
+        cached_tokens = 5,
+        cost_usd = cost,
+        known_cost_usd = 0.01
+      )
+    ))
+    testthat::expect_identical(
+      saved,
+      list(
+        requests = 1L,
+        tool_calls = 2L,
+        input_tokens = 20,
+        output_tokens = 3,
+        cached_tokens = 5,
+        total_tokens = 23,
+        cost_usd = cost,
+        known_cost_usd = if (is.na(cost)) 0.01 else cost,
+        deputy_stop_reason = "complete"
+      )
     )
-    saved <- agent_result_usage(list(usage = usage, stop_reason = "complete"))
-    testthat::expect_identical(class(saved), "list")
-    testthat::expect_identical(saved$cost_usd, cost)
-    testthat::expect_equal(saved$total_tokens, 23)
-    testthat::expect_identical(saved$deputy_stop_reason, "complete")
-    testthat::expect_identical(usage$cost_usd, cost)
+    stored <- jsonlite::fromJSON(agent_run_json(saved))
+    testthat::expect_identical(is.null(stored$cost_usd), is.na(cost))
   }
-  saved <- agent_result_usage(list(
-    usage = list(
-      requests = 2L,
-      model = "hidden",
-      output_tokens = 1:2,
-      cost_usd = "hidden"
-    )
-  ))
-  testthat::expect_identical(saved, list(requests = 2L))
+  testthat::expect_identical(agent_result_usage(NULL), list())
+})
+
+testthat::test_that("a provider's own finish reason is only kept as a word", {
+  reason <- function(finish_reason) {
+    agent_result_reason(agent_test_result(finish_reason = finish_reason))
+  }
+  testthat::expect_identical(reason("success"), "complete")
+  testthat::expect_identical(reason("max_tokens"), "max_tokens")
+  testthat::expect_identical(
+    reason("MALFORMED_FUNCTION_CALL"),
+    "MALFORMED_FUNCTION_CALL"
+  )
+  testthat::expect_identical(reason("Stopped: see https://x.test"), "cut_off")
+  testthat::expect_identical(reason(strrep("a", 65L)), "cut_off")
+  testthat::expect_null(agent_result_reason(NULL))
 })
 
 testthat::test_that("only models with a known price get a cost limit", {

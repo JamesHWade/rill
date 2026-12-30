@@ -7,7 +7,7 @@ newsletter_wall_time_seconds <- function() {
 }
 
 newsletter_usage_limits <- function(priced = TRUE) {
-  deputy::UsageLimits(
+  rill_usage_limits(
     max_requests = 2L,
     max_total_tokens = 150000L,
     max_output_tokens = 16000L,

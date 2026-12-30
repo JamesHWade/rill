@@ -681,12 +681,12 @@
       }
     },
     "coro": {
-      "Source": "CRAN",
-      "Repository": "https://cloud.r-project.org",
+      "Source": "github",
+      "Repository": null,
       "description": {
         "Package": "coro",
         "Title": "'Coroutines' for R",
-        "Version": "1.1.0",
+        "Version": "1.1.0.9000",
         "Authors@R": "c(\n    person(\"Lionel\", \"Henry\", , \"lionel@posit.co\", role = c(\"aut\", \"cre\")),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\"))\n  )",
         "Description": "Provides 'coroutines' for R, a family of functions that can\n    be suspended and resumed later on. This includes 'async' functions\n    (which await) and generators (which yield). 'Async' functions are\n    based on the concurrency framework of the 'promises' package.\n    Generators are based on a dependency free iteration protocol defined\n    in 'coro' and are compatible with iterators from the 'reticulate'\n    package.",
         "License": "MIT + file LICENSE",
@@ -694,25 +694,29 @@
         "BugReports": "https://github.com/r-lib/coro/issues",
         "Depends": "R (>= 3.5.0)",
         "Imports": "rlang (>= 0.4.12)",
-        "Suggests": "knitr, later (>= 1.1.0), magrittr (>= 2.0.0), promises,\nreticulate, rmarkdown, testthat (>= 3.0.0)",
+        "Suggests": "codetools, knitr, later (>= 1.1.0), magrittr (>= 2.0.0),\npromises, R6, reticulate, rmarkdown, testthat (>= 3.0.0)",
         "VignetteBuilder": "knitr",
         "Config/Needs/website": "tidyverse/tidytemplate",
         "Config/testthat/edition": "3",
         "Encoding": "UTF-8",
+        "Roxygen": "list(markdown = TRUE)",
         "RoxygenNote": "7.3.2",
+        "RemoteType": "github",
+        "RemoteHost": "api.github.com",
+        "RemoteRepo": "coro",
+        "RemoteUsername": "r-lib",
+        "RemotePkgRef": "r-lib/coro",
+        "RemoteRef": "HEAD",
+        "RemoteSha": "a8efdec66ec547e4697c78286135255429c326ae",
+        "GithubRepo": "coro",
+        "GithubUsername": "r-lib",
+        "GithubRef": "HEAD",
+        "GithubSHA1": "a8efdec66ec547e4697c78286135255429c326ae",
         "NeedsCompilation": "no",
-        "Packaged": "2024-11-05 09:54:43 UTC; lionel",
+        "Packaged": "2026-12-23 19:26:11 UTC; james",
         "Author": "Lionel Henry [aut, cre],\n  Posit Software, PBC [cph, fnd]",
         "Maintainer": "Lionel Henry <lionel@posit.co>",
-        "Repository": "CRAN",
-        "Date/Publication": "2024-11-05 10:30:09 UTC",
-        "Built": "R 4.6.0; ; 2026-04-25 17:06:36 UTC; unix",
-        "RemoteType": "standard",
-        "RemotePkgRef": "coro",
-        "RemoteRef": "coro",
-        "RemoteRepos": "https://cloud.r-project.org",
-        "RemotePkgPlatform": "aarch64-apple-darwin23",
-        "RemoteSha": "1.1.0"
+        "Built": "R 4.6.2; ; 2026-12-23 19:26:11 UTC; unix"
       }
     },
     "cpp11": {
@@ -757,7 +761,7 @@
         "Package": "curl",
         "Type": "Package",
         "Title": "A Modern and Flexible Web Client for R",
-        "Version": "8.0.0",
+        "Version": "8.3.0",
         "Authors@R": "c(\n    person(\"Jeroen\", \"Ooms\", role = c(\"aut\", \"cre\"), email = \"jeroenooms@gmail.com\",\n      comment = c(ORCID = \"0000-0002-4035-0289\")),\n    person(\"Hadley\", \"Wickham\", role = \"ctb\"),\n    person(\"Posit Software, PBC\", role = \"cph\"))",
         "Description": "Bindings to 'libcurl' <https://curl.se/libcurl/> for performing fully\n    configurable HTTP/FTP requests where responses can be processed in memory, on\n    disk, or streaming via the callback or connection interfaces. Some knowledge\n    of 'libcurl' is recommended; for a more-user-friendly web client see the \n    'httr2' package which builds on this package with http specific tools and logic.",
         "License": "MIT + file LICENSE",
@@ -771,19 +775,19 @@
         "Language": "en-US",
         "Config/roxygen2/version": "8.0.0",
         "NeedsCompilation": "yes",
-        "Packaged": "2026-08-25 12:49:41 UTC; jeroen",
+        "Packaged": "2026-12-10 18:09:42 UTC; jeroen",
         "Author": "Jeroen Ooms [aut, cre] (ORCID: <https://orcid.org/0000-0002-4035-0289>),\n  Hadley Wickham [ctb],\n  Posit Software, PBC [cph]",
         "Maintainer": "Jeroen Ooms <jeroenooms@gmail.com>",
         "Repository": "CRAN",
-        "Date/Publication": "2026-08-25 16:40:02 UTC",
-        "Built": "R 4.6.1; aarch64-apple-darwin23; 2026-08-25 18:01:50 UTC; unix",
+        "Date/Publication": "2026-12-11 17:42:06 UTC",
+        "Built": "R 4.6.2; aarch64-apple-darwin23; 2026-12-11 20:05:57 UTC; unix",
         "Archs": "curl.so.dSYM",
-        "RemoteType": "standard",
-        "RemotePkgRef": "curl",
-        "RemoteRef": "curl",
-        "RemoteRepos": "https://cran.rstudio.com",
+        "RemoteType": "any",
+        "RemotePkgRef": "any::curl",
+        "RemoteRef": "any::curl",
+        "RemoteRepos": "https://cloud.r-project.org",
         "RemotePkgPlatform": "aarch64-apple-darwin23",
-        "RemoteSha": "8.0.0"
+        "RemoteSha": "8.3.0"
       }
     },
     "deputy": {
@@ -791,37 +795,41 @@
       "Repository": null,
       "description": {
         "Package": "deputy",
-        "Title": "Governed Agentic Artificial Intelligence Workflows",
-        "Version": "0.0.0.9000",
+        "Title": "Run Tasks with Language Models and R Tools",
+        "Version": "0.0.0.9009",
         "Authors@R": "\n    person(\"James\", \"Wade\", , \"github@jameshwade.com\", role = c(\"aut\", \"cre\", \"cph\"),\n           comment = c(ORCID = \"0000-0002-9740-1905\"))",
-        "Description": "Run provider-agnostic, agentic artificial intelligence (AI)\n    workflows with explicit boundaries for tools, permissions, budgets, and\n    filesystem access. Builds on 'ellmer' to provide multi-step reasoning,\n    lifecycle hooks, structured events, human input, session persistence, and\n    delegation. Returns inspectable results and supports synchronous,\n    asynchronous, terminal, and 'Shiny' hosts. Designed for applications that\n    need governance and observability around tool-using language models in\n    'R'.",
+        "Description": "Run tasks with language models and R tools using 'ellmer'.\n    Control tool access with permissions, set limits on requests and usage,\n    and inspect responses, tool calls, and the reason each run stopped.\n    Supports streaming output, 'Shiny' applications, saved conversations,\n    file checkpoints, and delegation to other agents.",
         "URL": "https://github.com/JamesHWade/deputy,\nhttps://jameshwade.github.io/deputy/",
         "BugReports": "https://github.com/JamesHWade/deputy/issues",
         "License": "MIT + file LICENSE",
         "Depends": "R (>= 4.1.0)",
         "Encoding": "UTF-8",
         "Roxygen": "list(markdown = TRUE)",
-        "Suggests": "httr2, jsonlite, jsonvalidate, knitr, mcptools, pdftools,\nreadr, reticulate, rmarkdown, rvest, shiny, shinychat, testthat\n(>= 3.0.0), withr, xml2, yaml",
+        "Suggests": "bslib, chromote (>= 0.5.0), commonmark, commons (>= 0.2.0),\nDT, flextable, ggplot2, gt, htmlwidgets, httpuv, knitr,\nleaflet, mcptools (>= 1.0.2), otel (>= 0.2.0), otelsdk (>=\n0.2.0), patchwork, pdftools, pkgload, plotly, readr,\nreticulate, rmarkdown, rvest, shiny, shinychat (>= 0.5.0),\ntestthat (>= 3.2.2), webshot2, withr, xml2, yaml",
         "VignetteBuilder": "knitr",
         "Config/testthat/edition": "3",
-        "Imports": "callr, cli, coro, digest, ellmer (>= 0.4.2), later, promises,\nR6, Rapp (>= 0.4.0), rlang",
-        "Config/roxygen2/version": "8.1.0",
+        "Config/testthat/parallel": "true",
+        "Config/testthat/start-first": "history-recovery-example,\ncompaction-evidence, trusted-mini-agent, recursive-delegation,\ncompaction-run",
+        "Imports": "callr, cli, coro (>= 1.1.0.9000), digest, ellmer (>= 0.5.2),\nevaluate, filelock (>= 1.0.3), grDevices, htmltools, httr2 (>=\n1.3.0.9000), jsonlite, later, processx, promises (>= 1.5.0),\nps, R6, Rapp (>= 0.4.0), rlang, S7 (>= 0.2.2), stats, tools,\nutils",
+        "Config/roxygen2/version": "8.1.2",
+        "Remotes": "r-lib/coro, r-lib/httr2",
+        "Collate": "'agent-approval.R' 'compaction-evidence.R' 'agent-context.R'\n'agent-definition-files.R' 'value-properties.R'\n'agent-definition.R' 'run-ending.R' 'run-usage.R'\n'agent-result.R' 'callback-result.R' 'approval-record.R'\n'approval-store.R' 'agent-job-record.R' 'agent-job-runtime.R'\n'agent-job-store.R' 'agent-job-worker.R' 'agent-job.R'\n'agent-requests.R' 'agent-run-state.R' 'agent-session.R'\n'agent-stream.R' 'agent-tool-callbacks.R'\n'agent-tool-execution.R' 'agent-tool-records.R'\n'agent-tracing.R' 'conversation-state.R'\n'delegation-content-records.R' 'delegation-input.R'\n'delegation-inspection.R' 'delegation-observation.R'\n'delegation-binding.R' 'agent.R' 'agents-multi-helpers.R'\n'delegation-manifest.R' 'agents-multi.R' 'approval-review.R'\n'attached-files.R' 'background-tasks.R' 'chat-composition.R'\n'cli.R' 'compaction-context.R' 'compaction-request.R'\n'compaction-run.R' 'context-estimation.R' 'context-fork.R'\n'context-policy.R' 'delegation-activity-stream.R'\n'delegation-activity.R' 'delegation-graph.R'\n'delegation-lifecycle.R' 'delegation-tree-budget.R'\n'delegation-tree-runtime.R' 'deputy-package.R' 'errors.R'\n'file-checkpoint-paths.R' 'file-checkpoint-validation.R'\n'file-checkpoints.R' 'hook-context.R' 'hook-presets.R'\n'hook-validation.R' 'hooks.R' 'ids.R' 'limit-wrap-up.R'\n'mcp-connection.R' 'mcp-console-checkpoint.R'\n'mcp-console-tools.R' 'mcp-console.R' 'mcp-metadata.R'\n'mcp-worker.R' 'model-prices.R' 'owned-conversations.R'\n'parallel-delegate.R' 'paths.R' 'permission-evaluation.R'\n'permission-policy.R' 'permissions.R' 'provider-tools.R'\n'provider-usage.R' 'r-session-artifacts.R'\n'r-session-checkpoint.R' 'r-session-result.R'\n'r-session-rich-renderer.R' 'r-session-tools.R'\n'r-session-worker.R' 'r-session.R' 'request-settings.R'\n'run-context.R' 'run-instruction.R' 'skill.R' 'skills.R'\n'skills-on-request.R' 'stall-detection.R' 'structured-run.R'\n'subagent-chat-content.R' 'subagent-chat.R'\n'subagent-display.R' 'subagent-history-codec.R'\n'subagent-history.R' 'subprocess-env.R'\n'tool-argument-schema.R' 'tool-display-evidence.R'\n'tool-input-review.R' 'tool-invocation.R' 'tool-metadata.R'\n'tool-registration.R' 'tool-request-validation.R'\n'tool-result-reader.R' 'tool-result-store.R'\n'tool-rich-results.R' 'tool-runtime.R' 'tools-bundles.R'\n'tools-commons.R' 'tools-documents.R' 'tools-execution.R'\n'tools-files.R' 'tools-interactive.R' 'tools-mcp.R'\n'tools-on-request.R' 'tools-web.R' 'trusted-results.R'\n'trusted-results-routes.R' 'turn-notes.R' 'utils.R'\n'wrap-up-bound.R' 'wrap-up-results.R' 'wrap-up-handback.R'",
         "RemoteType": "github",
         "RemoteHost": "api.github.com",
         "RemoteRepo": "deputy",
         "RemoteUsername": "JamesHWade",
-        "RemotePkgRef": "JamesHWade/deputy@4a8ee63",
-        "RemoteRef": "4a8ee63",
-        "RemoteSha": "4a8ee639df8c5e5e32567cb706b722f14732c923",
+        "RemotePkgRef": "JamesHWade/deputy@1f3f92ab31b1b351c9020e6128538ae67d9188f1",
+        "RemoteRef": "1f3f92ab31b1b351c9020e6128538ae67d9188f1",
+        "RemoteSha": "1f3f92ab31b1b351c9020e6128538ae67d9188f1",
         "GithubRepo": "deputy",
         "GithubUsername": "JamesHWade",
-        "GithubRef": "4a8ee63",
-        "GithubSHA1": "4a8ee639df8c5e5e32567cb706b722f14732c923",
+        "GithubRef": "1f3f92ab31b1b351c9020e6128538ae67d9188f1",
+        "GithubSHA1": "1f3f92ab31b1b351c9020e6128538ae67d9188f1",
         "NeedsCompilation": "no",
-        "Packaged": "2026-09-02 02:11:49 UTC; james",
+        "Packaged": "2026-12-30 20:22:31 UTC; james",
         "Author": "James Wade [aut, cre, cph] (ORCID:\n    <https://orcid.org/0000-0002-9740-1905>)",
         "Maintainer": "James Wade <github@jameshwade.com>",
-        "Built": "R 4.6.1; ; 2026-09-02 02:11:51 UTC; unix"
+        "Built": "R 4.6.2; ; 2026-12-30 20:22:32 UTC; unix"
       }
     },
     "desc": {
@@ -931,6 +939,40 @@
         "RemoteRepos": "https://cloud.r-project.org",
         "RemotePkgPlatform": "aarch64-apple-darwin23",
         "RemoteSha": "0.5.2"
+      }
+    },
+    "evaluate": {
+      "Source": "CRAN",
+      "Repository": "https://cloud.r-project.org",
+      "description": {
+        "Type": "Package",
+        "Package": "evaluate",
+        "Title": "Parsing and Evaluation Tools that Provide More Details than the\nDefault",
+        "Version": "1.0.5",
+        "Authors@R": "c(\n    person(\"Hadley\", \"Wickham\", , \"hadley@posit.co\", role = c(\"aut\", \"cre\")),\n    person(\"Yihui\", \"Xie\", role = \"aut\",\n           comment = c(ORCID = \"0000-0003-0645-5666\")),\n    person(\"Michael\", \"Lawrence\", role = \"ctb\"),\n    person(\"Thomas\", \"Kluyver\", role = \"ctb\"),\n    person(\"Jeroen\", \"Ooms\", role = \"ctb\"),\n    person(\"Barret\", \"Schloerke\", role = \"ctb\"),\n    person(\"Adam\", \"Ryczkowski\", role = \"ctb\"),\n    person(\"Hiroaki\", \"Yutani\", role = \"ctb\"),\n    person(\"Michel\", \"Lang\", role = \"ctb\"),\n    person(\"Karolis\", \"Koncevičius\", role = \"ctb\"),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\"))\n  )",
+        "Description": "Parsing and evaluation tools that make it easy to recreate\n    the command line behaviour of R.",
+        "License": "MIT + file LICENSE",
+        "URL": "https://evaluate.r-lib.org/, https://github.com/r-lib/evaluate",
+        "BugReports": "https://github.com/r-lib/evaluate/issues",
+        "Depends": "R (>= 3.6.0)",
+        "Suggests": "callr, covr, ggplot2 (>= 3.3.6), lattice, methods, pkgload,\nragg (>= 1.4.0), rlang (>= 1.1.5), knitr, testthat (>= 3.0.0),\nwithr",
+        "Config/Needs/website": "tidyverse/tidytemplate",
+        "Config/testthat/edition": "3",
+        "Encoding": "UTF-8",
+        "RoxygenNote": "7.3.2",
+        "NeedsCompilation": "no",
+        "Packaged": "2025-08-27 16:20:56 UTC; hadleywickham",
+        "Author": "Hadley Wickham [aut, cre],\n  Yihui Xie [aut] (ORCID: <https://orcid.org/0000-0003-0645-5666>),\n  Michael Lawrence [ctb],\n  Thomas Kluyver [ctb],\n  Jeroen Ooms [ctb],\n  Barret Schloerke [ctb],\n  Adam Ryczkowski [ctb],\n  Hiroaki Yutani [ctb],\n  Michel Lang [ctb],\n  Karolis Koncevičius [ctb],\n  Posit Software, PBC [cph, fnd]",
+        "Maintainer": "Hadley Wickham <hadley@posit.co>",
+        "Repository": "CRAN",
+        "Date/Publication": "2025-08-27 16:40:02 UTC",
+        "Built": "R 4.6.0; ; 2026-04-25 15:39:47 UTC; unix",
+        "RemoteType": "standard",
+        "RemotePkgRef": "evaluate",
+        "RemoteRef": "evaluate",
+        "RemoteRepos": "https://cloud.r-project.org",
+        "RemotePkgPlatform": "aarch64-apple-darwin23",
+        "RemoteSha": "1.0.5"
       }
     },
     "fastmap": {
@@ -1294,40 +1336,44 @@
       }
     },
     "httr2": {
-      "Source": "CRAN",
-      "Repository": "https://cloud.r-project.org",
+      "Source": "github",
+      "Repository": null,
       "description": {
         "Package": "httr2",
         "Title": "Perform HTTP Requests and Process the Responses",
-        "Version": "1.3.0",
+        "Version": "1.3.0.9000",
         "Authors@R": "c(\n    person(\"Hadley\", \"Wickham\", , \"hadley@posit.co\", role = c(\"aut\", \"cre\")),\n    person(\"Posit Software, PBC\", role = c(\"cph\", \"fnd\")),\n    person(\"Maximilian\", \"Girlich\", role = \"ctb\")\n  )",
         "Description": "Tools for creating and modifying HTTP requests, then\n    performing them and processing the results. 'httr2' is a modern\n    re-imagining of 'httr' that uses a pipe-based interface and solves\n    more of the problems that API wrapping packages face.",
         "License": "MIT + file LICENSE",
         "URL": "https://httr2.r-lib.org, https://github.com/r-lib/httr2",
         "BugReports": "https://github.com/r-lib/httr2/issues",
         "Depends": "R (>= 4.1)",
-        "Imports": "cli (>= 3.0.0), curl (>= 6.4.0), glue, lifecycle, magrittr,\nopenssl, R6, rlang (>= 1.3.0), vctrs (>= 0.6.3), withr",
-        "Suggests": "askpass, bench, clipr, covr, digest, docopt, httpuv, jose,\njsonlite, knitr, later (>= 1.4.0), nanonext, otel (>= 0.2.0),\notelsdk (>= 0.2.0), paws.common (>= 0.8.0), promises, rappdirs,\nrmarkdown, testthat (>= 3.1.8), tibble, webfakes (>= 1.4.0),\nxml2",
+        "Imports": "cli (>= 3.0.0), curl (>= 8.2.0), digest, glue, lifecycle,\nmagrittr, openssl, R6, rlang (>= 1.3.0), vctrs (>= 0.6.3),\nwithr",
+        "Suggests": "askpass, bench, clipr, covr, docopt, httpuv, jose, jsonlite,\nknitr, later (>= 1.4.0), nanonext, otel (>= 0.2.0), otelsdk (>=\n0.2.0), paws.common (>= 0.8.0), promises, rappdirs, rmarkdown,\ntestthat (>= 3.1.8), tibble, webfakes (>= 1.4.0), xml2",
         "VignetteBuilder": "knitr",
         "Config/Needs/website": "tidyverse/tidytemplate",
-        "Config/roxygen2/version": "8.0.0",
+        "Config/roxygen2/version": "8.1.1",
         "Config/testthat/edition": "3",
         "Config/testthat/parallel": "true",
-        "Config/testthat/start-first": "resp-stream, req-perform",
+        "Config/testthat/start-first": "req-perform-parallel, resp-stream-sse,\ncurl",
         "Encoding": "UTF-8",
+        "Roxygen": "list(markdown = TRUE)",
+        "RemoteType": "github",
+        "RemoteHost": "api.github.com",
+        "RemoteRepo": "httr2",
+        "RemoteUsername": "r-lib",
+        "RemotePkgRef": "r-lib/httr2",
+        "RemoteRef": "HEAD",
+        "RemoteSha": "d9695aec870bc96aeafb016fa44c4c7c407e7c64",
+        "GithubRepo": "httr2",
+        "GithubUsername": "r-lib",
+        "GithubRef": "HEAD",
+        "GithubSHA1": "d9695aec870bc96aeafb016fa44c4c7c407e7c64",
         "NeedsCompilation": "no",
-        "Packaged": "2026-07-13 19:55:02 UTC; hadleywickham",
+        "Packaged": "2026-12-30 20:22:25 UTC; james",
         "Author": "Hadley Wickham [aut, cre],\n  Posit Software, PBC [cph, fnd],\n  Maximilian Girlich [ctb]",
         "Maintainer": "Hadley Wickham <hadley@posit.co>",
-        "Repository": "CRAN",
-        "Date/Publication": "2026-07-13 21:50:06 UTC",
-        "Built": "R 4.6.1; ; 2026-07-13 23:43:55 UTC; unix",
-        "RemoteType": "standard",
-        "RemotePkgRef": "httr2",
-        "RemoteRef": "httr2",
-        "RemoteRepos": "https://cloud.r-project.org",
-        "RemotePkgPlatform": "aarch64-apple-darwin23",
-        "RemoteSha": "1.3.0"
+        "Built": "R 4.6.2; ; 2026-12-30 20:22:26 UTC; unix"
       }
     },
     "jose": {
@@ -2801,7 +2847,7 @@
       "checksum": "f2d8d1f8ef49b85d113fcbf5a06a4c5a"
     },
     "inst/evals/reading-cases.json": {
-      "checksum": "b37bdedb88db473d4747c9fbb8e5967d"
+      "checksum": "c3b8a5fa1392abe7579e8ff0f12cc364"
     },
     "R/reading-eval.R": {
       "checksum": "17c316bd79920dc34b09303fa0a691e2"
@@ -2852,7 +2898,7 @@
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
-      "checksum": "bb1954a45b35ecf316081569564714dd"
+      "checksum": "4ff7866c5bd593766c0134288e270fe9"
     },
     "inst/app/_brand.yml": {
       "checksum": "7e65077d8df8d551562cd1b335783604"
@@ -2939,7 +2985,7 @@
       "checksum": "ebfa346ad0a9677049e9b42292920528"
     },
     "R/agent.R": {
-      "checksum": "3707ce84cfb3f5dc28754c23e490eab1"
+      "checksum": "8e4c1534f22b60b0fcd8b7022b661263"
     },
     "R/app.R": {
       "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
@@ -2981,7 +3027,7 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "22adffeea38f059a7a91591bedd21fab"
+      "checksum": "318680d49202ee93dcbf184dac13a3ed"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
@@ -3044,7 +3090,7 @@
       "checksum": "9580f921e03d0dffd46d0863fa803fee"
     },
     "R/agent-run-storage.R": {
-      "checksum": "8fe3efdd5d818b9a2c2e52fd66b2446c"
+      "checksum": "13456494e37c60caf4a9e5b4208f9700"
     },
     "R/agent-run-terminalization.R": {
       "checksum": "47acc1fe8ec19e11815621de2642282d"
@@ -3152,7 +3198,7 @@
       "checksum": "8e3952670064a093af9b011fc660fe85"
     },
     "R/ask-rill.R": {
-      "checksum": "51f8ca9ff7fac3bc0c31e763e2d59cd4"
+      "checksum": "2a71e8183fe36c18226c5baa3ce3ff17"
     },
     "R/server-ask-rill.R": {
       "checksum": "94e654e73281707b3fade29bd03f54eb"
@@ -3230,7 +3276,7 @@
       "checksum": "0583b576f6d5465744cc2ff953fe94d3"
     },
     "R/newsletter-writer.R": {
-      "checksum": "0db56731404fe273e14230a24d00913f"
+      "checksum": "a4cf0ee89a537ec9558b2291bb0ac36d"
     },
     "R/newsletter.R": {
       "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"

@@ -5,6 +5,8 @@ agent_run_json <- function(value) {
     value,
     auto_unbox = TRUE,
     null = "null",
+    # Otherwise an unknown number, such as a price, is saved as the text "NA".
+    na = "null",
     digits = NA
   ))
 }

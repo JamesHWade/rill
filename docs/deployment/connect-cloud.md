@@ -89,7 +89,8 @@ no private Captures, and browser capture is outside the trial boundary.
 The committed `manifest.json` describes the R runtime and package dependencies.
 Regenerate it whenever application files or dependencies change. The helper
 also pins the manifest to R 4.6.0, the newest R version currently supported by
-Connect Cloud:
+Connect Cloud. Deputy, Graft, coro and httr2 come from GitHub, and everything
+else from CRAN:
 
 ```sh
 Rscript --vanilla scripts/write-connect-manifest.R

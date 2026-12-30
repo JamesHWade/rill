@@ -33,7 +33,7 @@ testthat::test_that("a vitals log keeps each result with the run behind it", {
   calls <- unlist(lapply(stuck$messages, `[[`, "tool_calls"), recursive = FALSE)
   testthat::expect_identical(
     vapply(calls, `[[`, "", "function"),
-    c("read_orientation_candidates", rep("submit_orientation", 3L))
+    c("read_orientation_candidates", rep("submit_orientation", 5L))
   )
   scored <- jsonlite::fromJSON(
     task$get_samples()$scorer_metadata[[match("bad-answer", names(outcomes))]],

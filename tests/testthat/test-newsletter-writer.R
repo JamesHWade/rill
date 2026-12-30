@@ -295,6 +295,24 @@ testthat::test_that("a run that fails says why", {
   )
 })
 
+testthat::test_that("a draft that the provider cut off isn't published", {
+  store <- newsletter_test_store()
+  agents <- newsletter_test_agents(list(
+    "1",
+    function() {
+      promises::promise_resolve(agent_test_result(
+        finish_reason = "max_tokens",
+        response = newsletter_test_draft
+      ))
+    }
+  ))
+  ended <- await_orientation(write_test_newsletter(store, agents))
+
+  testthat::expect_identical(ended$run$status, "failed")
+  testthat::expect_identical(ended$run$terminal_reason, "max_tokens")
+  testthat::expect_length(store_list_newsletter_issues(store, "reader-1"), 0L)
+})
+
 testthat::test_that("a run record holds every step", {
   directory <- withr::local_tempdir()
   control <- write_test_newsletter(

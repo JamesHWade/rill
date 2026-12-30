@@ -370,7 +370,12 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     run_id = first$run_id,
     worker_id = "worker-1",
     status = "completed",
-    usage = list(requests = 1L, output_tokens = 42L),
+    usage = list(
+      requests = 1L,
+      output_tokens = 42L,
+      cost_usd = NA_real_,
+      known_cost_usd = 0
+    ),
     terminal_reason = "complete",
     deputy_run_id = "deputy-run-17",
     response_text = "The complete response",
@@ -383,6 +388,9 @@ testthat::test_that("PostgreSQL migrates and persists Agent Runs", {
     completed$usage[c("requests", "output_tokens")],
     list(requests = 1, output_tokens = 42)
   )
+  # An unknown price isn't free, and isn't text.
+  testthat::expect_null(completed$usage$cost_usd)
+  testthat::expect_equal(completed$usage$known_cost_usd, 0)
   testthat::expect_identical(completed$terminal_reason, "complete")
   testthat::expect_identical(completed$deputy_run_id, "deputy-run-17")
   testthat::expect_identical(

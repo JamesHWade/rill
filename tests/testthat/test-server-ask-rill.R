@@ -612,6 +612,81 @@ testthat::test_that("turning questions off stops the answer in progress", {
   })
 })
 
+testthat::test_that("a real run stops once while another session reads on", {
+  withr::local_envvar(DATABASE_URL = "")
+  local_agent_runs()
+  config <- ask_rill_test_config()
+  build <- rill_reader_agent
+  # Stop always reaches the run before its answer does.
+  waits <- list(
+    headers = list(header_delay = 1, body_delay = 1),
+    body = list(body_delay = 1.5)
+  )
+  for (wait in names(waits)) {
+    store <- rill_store(config)
+    chat <- local_reader_chat()
+    provider <- local_test_provider(list(c(
+      list(text = "The story doesn't say."),
+      waits[[wait]]
+    )))
+    testthat::local_mocked_bindings(
+      rill_reader_agent = test_provider_agent(provider, build = build)
+    )
+    run_id <- NULL
+    endings <- 0L
+    opened <- NULL
+    opened_after <- NULL
+
+    # Another Reader's session, which only opens a story.
+    second <- shiny::MockShinySession$new()
+    shiny::withReactiveDomain(second, {
+      shiny::observeEvent(second$input$open, {
+        opened <<- store$memory$documents[[second$input$open]]$document_id
+      })
+    })
+
+    shiny::testServer(ask_rill_test_app(store, config), {
+      open(store$memory$documents[[1L]])
+      ask("What changed?")
+      run_id <<- panel$run()$run_id
+      store$live_runs[[run_id]]$watch(on_change = \(run) {
+        if (agent_run_ended(run)) endings <<- endings + 1L
+      })
+      started <- Sys.time()
+      wait_until(\() provider$requests() > 0L, session)
+      second$setInputs(open = 2L)
+      opened_after <<- as.numeric(Sys.time() - started, units = "secs")
+      session$setInputs(reader_chat_cancel = 1L)
+      wait_until(\() agent_run_ended(panel$run()), session)
+    })
+    # The reply is still on its way, and must change nothing.
+    until <- Sys.time() + 1.6
+    while (Sys.time() < until) {
+      later::run_now(0.05)
+    }
+
+    run <- store_get_agent_run(store, config$actor_id, run_id)
+    testthat::expect_identical(run$status, "cancelled")
+    testthat::expect_identical(run$terminal_reason, "reader_cancelled")
+    testthat::expect_no_match(
+      paste(chat$messages, collapse = " "),
+      "The story doesn't say",
+      fixed = TRUE
+    )
+    testthat::expect_null(run$lease_expires_at)
+    testthat::expect_identical(endings, 1L)
+    testthat::expect_length(as.list(store$live_runs), 0L)
+    testthat::expect_identical(
+      opened,
+      store$memory$documents[[2L]]$document_id
+    )
+    # ellmer holds up R until the headers arrive (#143), but not after that.
+    if (identical(wait, "body")) {
+      testthat::expect_lt(opened_after, 1.2)
+    }
+  }
+})
+
 testthat::test_that("a choice made in another session counts at once", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
