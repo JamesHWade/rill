@@ -3,10 +3,15 @@
 ## App icon
 
 The reading otter comes from the Field guide set. `otter-mark-source.png`
-is the original illustration. Copy the five finished Rill PNGs directly
-into `inst/app/www`. Keep the ivory background and square corners. The
-operating system masks the 192 and 512 px icons. Rill rounds the smaller
-marks in CSS. The 1024 px export is the large logo in `_brand.yml`.
+is the original illustration. Copy the finished 180, 192, 512 and 1024 px
+Rill PNGs directly into `inst/app/www`. Keep their ivory background and
+square corners. iPhones fill transparent areas with black, and the operating
+system masks the 192 and 512 px icons. Rill rounds the smaller marks in CSS.
+The 1024 px export is the large logo in `_brand.yml`.
+
+Browser tabs get the otter alone, so it fills the tab and leaves no ivory box
+on dark ones. Regenerate `favicon-32.png` with
+`uv run --with 'pillow>=12.1' tools/app-brand/export-tab-icon.py`.
 
 ## Reading and choosing illustrations
 
