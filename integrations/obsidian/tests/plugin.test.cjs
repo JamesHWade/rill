@@ -453,12 +453,13 @@ test("a citation in a code example never stands in for the real one", async () =
       assert.equal(api.citations(draft.text, base)[0].thought, thought);
       let position;
       const editor = {
+        focus() {},
         getValue: () => draft.text,
         setCursor: (pos) => (position = pos),
         scrollIntoView() {},
       };
-      app.workspace = { openLinkText: async () => {}, activeEditor: { file: draft, editor } };
-      await p.openBlock(draft, id);
+      app.workspace = { getActiveFile: () => draft, activeEditor: { file: draft, editor } };
+      await p.openBlock(draft, id, app.workspace.activeEditor);
       assert.deepEqual(position, { line: row, ch: 0 });
     }
   }
