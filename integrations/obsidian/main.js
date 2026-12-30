@@ -269,14 +269,20 @@ function related(app, request) {
   return found.sort((a, b) => b.file.stat.mtime - a.file.stat.mtime);
 }
 
+function newTab(link) {
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("aria-label", link.textContent.replace(/ ↗$/, "") + " (opens in a new tab)");
+  return link;
+}
+
 function excerpt(el, request) {
   const source = el.createEl("a", {
     cls: "rill-reading-title",
     text: request.title || "Read in Rill",
     href: request.link,
   });
-  source.target = "_blank";
-  source.rel = "noopener noreferrer";
+  newTab(source);
   if (request.quote) el.createEl("blockquote", { text: request.quote });
 }
 
@@ -349,6 +355,15 @@ function browserRequest(win, base) {
   const sender = win.opener;
   if (mode === "open" || !sender) return request;
   const origin = new URL(base).origin;
+  function send(type) {
+    try {
+      sender.postMessage({ type, id }, origin);
+      return true;
+    } catch {
+      // Sign-in or tab isolation can sever the opener at any point.
+      return false;
+    }
+  }
   return new Promise((resolve) => {
     function finish(result) {
       win.removeEventListener("message", reply);
@@ -371,12 +386,12 @@ function browserRequest(win, base) {
         title,
         quote,
         source,
-        notify: () => sender.postMessage({ type: "rill-written", id }, origin),
+        notify: () => send("rill-written"),
       });
     }
     const timeout = win.setTimeout(() => finish(request), 1800);
     win.addEventListener("message", reply);
-    sender.postMessage({ type: "rill-ready", id }, origin);
+    if (!send("rill-ready")) finish(request);
   });
 }
 
@@ -484,11 +499,13 @@ class RillView extends ItemView {
     for (const item of links) {
       const card = el.createDiv({ cls: "rill-source" });
       card.createEl("p", { text: item.thought });
-      card.createEl("a", {
-        text: "Read the original passage",
-        href: item.link,
-        cls: "external-link",
-      });
+      newTab(
+        card.createEl("a", {
+          text: "Open in Rill ↗",
+          href: item.link,
+          cls: "external-link",
+        }),
+      );
       control(card, "Follow a question…", () => new AskAboutIdea(this.plugin, item.thought).open());
     }
   }
@@ -620,8 +637,8 @@ class RetryLookup extends Modal {
   }
 }
 
-// The block cache can say "ready" before a synced file is indexed. Take
-// editor text in preference to disk, including edits in background panes.
+// The block cache can say "ready" before a synced file is indexed. Include
+// edits in background panes so we can check them against saved Markdown.
 function snapshot({ vault, workspace, metadataCache }) {
   if (metadataCache.initialized === false)
     throw new LookupError("Notes is still indexing. Try again in a moment.");
@@ -658,6 +675,25 @@ function matchesCitation(text, id, base, previous) {
       "Check the duplicate or edited Rill block and source link in your vault.",
     );
   return true;
+}
+
+// Two tabs can both finish a clean scan before either save becomes visible.
+// Hold the same-origin lock through verification. Never queue a cursor edit.
+async function withCitationLock(id, write) {
+  let entered = false;
+  try {
+    const locks = navigator.locks;
+    if (!locks) return write();
+    return await locks.request("rill-passages:" + id, { ifAvailable: true }, (lock) => {
+      entered = true;
+      if (!lock)
+        throw new LookupError("Another tab is adding this citation. Retry after it saves.");
+      return write();
+    });
+  } catch (error) {
+    if (entered) throw error;
+    throw new LookupError("Notes couldn’t check for another tab adding this citation. Try again.");
+  }
 }
 
 class RillPassages extends Plugin {
@@ -742,8 +778,16 @@ class RillPassages extends Plugin {
       const batch = files.slice(start, start + 8);
       const matches = await Promise.all(
         batch.map(async (file) => {
-          const text = before.get(file).text ?? (await vault.read(file));
-          return matchesCitation(text, id, this.base, this.previous);
+          const buffer = before.get(file).text;
+          const saved = matchesCitation(await vault.read(file), id, this.base, this.previous);
+          if (
+            buffer !== undefined &&
+            matchesCitation(buffer, id, this.base, this.previous) !== saved
+          )
+            throw new LookupError(
+              "The editor and saved note disagree about this citation. Save or undo your changes, then retry.",
+            );
+          return saved;
         }),
       );
       for (const [index, match] of matches.entries()) {
@@ -767,25 +811,34 @@ class RillPassages extends Plugin {
       throw new LookupError("The vault changed during lookup. Try again.");
     return found;
   }
-  async openBlock(file, id) {
+  async openBlock(file, id, view) {
+    // Let the editor finish restoring its saved cursor and laying out the strip.
+    await new Promise((resolve) =>
+      window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
+    );
     const ws = this.app.workspace,
-      anchor = block(id);
-    await ws.openLinkText(file.path + "#^" + anchor, "", false);
-    // A new block can be visible to the editor before the metadata cache.
-    const target = ws.activeEditor;
-    if (target?.file?.path !== file.path || !target.editor) return;
-    const editor = target.editor;
+      editor = view.editor;
+    const anchor = block(id);
+    const changed = new LookupError("The paragraph changed. Check the note and try again.");
+    if (
+      view.file !== file ||
+      ws.getActiveFile() !== file ||
+      !editor ||
+      !matchesCitation(editor.getValue(), id, this.base, this.previous)
+    )
+      throw changed;
     const lines = visibleText(editor.getValue()).split("\n");
     let line = lines.findIndex(
       (s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor,
     );
-    if (line < 0) return;
+    if (line < 0) throw changed;
     if (lines[line].trim() === "^" + anchor) {
       while (line > 0 && !lines[--line].trim()) {
         /* Find the preceding paragraph. */
       }
     }
     const position = { line: paragraphStart(lines, line), ch: 0 };
+    editor.focus();
     editor.setCursor(position);
     editor.scrollIntoView({ from: position, to: position }, true);
   }
@@ -797,8 +850,14 @@ class RillPassages extends Plugin {
     try {
       const file = await this.find(request.id);
       if (file) {
-        await this.openBlock(file, request.id);
-        request.notify?.();
+        if (this.writing.has(request.id))
+          throw new LookupError("This citation is still being saved. Try again in a moment.");
+        try {
+          await this.writeInNote(request, { file, found: true });
+        } catch (error) {
+          if (error instanceof LookupError) throw error;
+          throw new LookupError("Notes couldn’t open the matching paragraph. Try again.");
+        }
       } else if (request.mode === "open") {
         throw new LookupError("No matching paragraph. Check the vault and the block ID.");
       } else if (!strip?.isConnected || this.strip !== strip) {
@@ -812,7 +871,7 @@ class RillPassages extends Plugin {
     if (!(error instanceof LookupError)) throw error;
     new RetryLookup(this, error, () => this.lookup(request, strip)).open();
   }
-  async writeInNote(request, { file, line }) {
+  async writeInNote(request, { file, line, found = false }) {
     const ws = this.app.workspace;
     const inbox = !file || file.path === "Writing Inbox.md";
     if (!file)
@@ -831,7 +890,8 @@ class RillPassages extends Plugin {
     }
     const view = leaf.view,
       editor = view.editor;
-    if (!editor || view.file !== file) throw Error("Open this note in editing mode.");
+    if (!editor || view.file !== file || ws.getActiveFile() !== file)
+      throw new LookupError("Open this note in editing mode and try again.");
     this.strip?.remove();
     const strip = view.containerEl.createDiv({ cls: "rill-writing" });
     this.strip = strip;
@@ -846,6 +906,29 @@ class RillPassages extends Plugin {
     view.contentEl.before(strip);
     excerpt(strip, request);
     const actions = strip.createDiv({ cls: "rill-controls" });
+    const close = () => {
+      this.unregisterViewChange?.();
+      strip.remove();
+      editor.focus();
+    };
+    const linked = (message) => {
+      actions.empty();
+      const status = actions.createEl("span", { attr: { role: "status" } });
+      newTab(actions.createEl("a", { text: "Open in Rill ↗", href: request.link + "&written=1" }));
+      control(actions, "Done", close);
+      status.textContent = message;
+      request.notify?.();
+    };
+    if (found) {
+      try {
+        await this.openBlock(file, request.id, view);
+        if (this.strip === strip && strip.isConnected) linked("Citation found.");
+      } catch (error) {
+        strip.remove();
+        throw error;
+      }
+      return;
+    }
     const add = control(
       actions,
       "Add citation",
@@ -856,26 +939,12 @@ class RillPassages extends Plugin {
           this.recover(error, request, strip);
           return;
         }
-        actions.empty();
-        actions.createEl("span", { text: "Citation added.", attr: { role: "status" } });
-        const back = actions.createEl("a", {
-          text: "Show in Rill ↗",
-          href: request.link + "&written=1",
-        });
-        back.target = "_blank";
-        back.rel = "noopener noreferrer";
-        control(actions, "Done", close);
-        request.notify?.();
+        linked("Citation added.");
       },
       true,
     );
     add.title = "Add the source at the end of the current paragraph";
     control(actions, "Change note…", () => new ChooseFile(this, request).open());
-    const close = () => {
-      this.unregisterViewChange?.();
-      strip.remove();
-      editor.focus();
-    };
     control(actions, "Dismiss", close);
     if (!alreadyOpen || line != null || inbox) {
       const pos = editor.offsetToPos(insertion(editor.getValue(), line, inbox));
@@ -892,29 +961,46 @@ class RillPassages extends Plugin {
       const before = editor.getValue(),
         cursor = editor.getCursor();
       const revision = this.revision;
-      if (await this.find(request.id))
-        throw new LookupError("This passage already has a citation. Retry to open it.");
-      if (revision !== this.revision)
-        throw new LookupError("The vault changed during lookup. Try again.");
-      if (
-        this.base + "#passage=" + request.id !== request.link ||
-        !strip.isConnected ||
-        this.strip !== strip ||
-        view.file !== file ||
-        this.app.workspace.getActiveFile() !== file ||
-        view.getMode() !== "source" ||
-        view.editor !== editor ||
-        editor.getValue() !== before ||
-        editor.getCursor().line !== cursor.line ||
-        editor.getCursor().ch !== cursor.ch
-      )
-        throw Error("The note changed. Put the cursor in the paragraph and try again.");
-      const edit = citationEdit(before, cursor.line, request);
-      editor.replaceRange(edit.text, edit.at);
-      editor.setCursor(edit.at);
-      editor.focus();
-      // A reader may close the tab the moment the confirmation appears.
-      await view.save();
+      await withCitationLock(request.id, async () => {
+        if (await this.find(request.id))
+          throw new LookupError("This passage already has a citation. Retry to open it.");
+        if (revision !== this.revision)
+          throw new LookupError("The vault changed during lookup. Try again.");
+        if (
+          this.base + "#passage=" + request.id !== request.link ||
+          !strip.isConnected ||
+          this.strip !== strip ||
+          view.file !== file ||
+          this.app.workspace.getActiveFile() !== file ||
+          view.getMode() !== "source" ||
+          view.editor !== editor ||
+          editor.getValue() !== before ||
+          editor.getCursor().line !== cursor.line ||
+          editor.getCursor().ch !== cursor.ch
+        )
+          throw new LookupError("The note changed. Put the cursor in the paragraph and try again.");
+        const edit = citationEdit(before, cursor.line, request);
+        editor.replaceRange(edit.text, edit.at);
+        editor.setCursor(edit.at);
+        editor.focus();
+        // A reader may close the tab the moment the confirmation appears.
+        try {
+          await view.save();
+        } catch {
+          throw new LookupError(
+            "Notes couldn’t confirm the save. Check the paragraph before trying again.",
+          );
+        }
+        if (
+          (await this.find(request.id)) !== file ||
+          view.file !== file ||
+          view.editor !== editor ||
+          !matchesCitation(editor.getValue(), request.id, this.base, this.previous)
+        )
+          throw new LookupError(
+            "Notes couldn’t verify the saved citation. Check the paragraph and retry.",
+          );
+      });
     } finally {
       this.writing.delete(request.id);
     }

@@ -2888,7 +2888,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "fa8eed70cf916f749516f6d2fa3023ab"
+      "checksum": "30f52f6310c2253b793e7fe46127aae7"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3119,7 +3119,7 @@
       "checksum": "83c23790f2cfa5396647a5db90a4d10b"
     },
     "inst/app/www/address.js": {
-      "checksum": "1724f846fe6549cbe6bec8622b28c10f"
+      "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3248,7 +3248,7 @@
       "checksum": "a80c8c0c857dc9e9b54bea28c01f7dce"
     },
     "inst/app/www/notes.js": {
-      "checksum": "84cc97c0acf3cf1c0de3fd66c842b3f0"
+      "checksum": "d1e972f807d3cece9526c6fc28e16ae3"
     },
     "inst/app/www/rill-otter-choosing.png": {
       "checksum": "94755e4596d9657cb81a5ab2aee12863"
@@ -3323,13 +3323,13 @@
       "checksum": "918872e8a781df9077a393bd3bec991b"
     },
     "inst/app/www/passage-links.js": {
-      "checksum": "fa61df34d0c4e415357b4aa77b6c2b41"
+      "checksum": "249618065d202cf5d24be765a8c18e4c"
     },
     "inst/sql/029_passage_links.sql": {
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
     },
     "inst/app/www/obsidian.js": {
-      "checksum": "91b2f7a4b0611ec41505738c35ac213b"
+      "checksum": "2a054d721e21f10130f0548a91cacae4"
     },
     "R/reading-questions.R": {
       "checksum": "3a08c626fb5fffd95afe18edae8ba611"

@@ -53,7 +53,7 @@
   const key = (id) => "rill-return:" + id;
   const pending = (id) => "rill-handoff:" + id;
   const token = /^[a-f0-9]{64}$/;
-  const landing = /^#passage=([a-f0-9]{64})&written=1$/.exec(location.hash);
+  let landing = /^#passage=([a-f0-9]{64})&written=1$/.exec(location.hash);
   if (landing) history.replaceState(history.state, "", "#passage=" + landing[1]);
 
   function read(name) {
@@ -113,12 +113,14 @@
     event.preventDefault();
     const id = record.passage_id;
     const url = notesUrl(id, "write");
+    const dialog = event.currentTarget.closest("dialog");
+    const status = dialog.querySelector('[role="status"]');
     const tab = window.open(url.href, "_blank");
     if (!tab) {
-      event.currentTarget.closest("dialog").querySelector('[role="status"]').textContent =
-        "Allow pop-ups for Notes, or copy the passage link.";
+      status.textContent = "Allow pop-ups for Notes, or copy the passage link.";
       return;
     }
+    status.textContent = "If sign-in opens the vault home, open the passage again.";
     const vault = notes.dataset.vault || "";
     rememberLaunch(record, "notes", vault);
     const details = Object.fromEntries(protocol(link, "", record).searchParams);
@@ -133,10 +135,19 @@
       if (!sent && data.type === "rill-ready") {
         tab.postMessage({type:"rill-excerpt", id, details}, url.origin);
         sent = true;
+        status.textContent = "Passage sent to Notes.";
       } else if (sent && data.type === "rill-written") {
         cleanup();
         store(pending(id), null);
-        rememberReturn(id, scope, "notes", vault);
+        const remembered = rememberReturn(id, scope, "notes", vault);
+        // Both existing and newly added citations use this ID-only acknowledgment.
+        const message = remembered ? "Linked in Notes." :
+          "Linked in Notes. This browser couldn’t save the return link.";
+        if (dialog.open) status.textContent = message;
+        else {
+          const live = document.getElementById("passage-status");
+          if (live) live.textContent = message;
+        }
         render();
       }
     }
@@ -149,7 +160,7 @@
     panel.className = "obsidian-handoff";
     panel.innerHTML = notes ? `
       <div class="notes-destinations">
-        <a class="notes-web" target="_blank">Open in Notes ↗</a>
+        <a class="notes-web" target="_blank" aria-label="Open in Notes (opens in a new tab)">Open in Notes ↗</a>
         <a class="notes-app">Open in Obsidian ↗</a>
       </div>
       <details><summary>Obsidian vault</summary>
@@ -162,6 +173,7 @@
       <a>Open in Obsidian ↗</a>`;
     const vault = panel.querySelector("input");
     const launch = panel.querySelector(".notes-app") || panel.querySelector("a");
+    launch.setAttribute("aria-label", "Open in Obsidian (opens the app)");
     const name = "rill-vault:" + record.reader;
     const saved = getReturn(record.passage_id);
     const appVault = saved?.destination === "notes" ? null : saved?.vault;
@@ -187,10 +199,11 @@
   }
 
   // Accept a callback only after Rill has resolved the passage for this
-  // reader. On a different device or host, ask before showing a pencil.
+  // reader. On a different device or host, ask before showing a return link.
   let offered;
-  document.addEventListener("rill:passage", ({detail: record}) => {
+  document.addEventListener("rill:passage-located", ({detail: record}) => {
     if (!landing || landing[1] !== record.passage_id) return;
+    landing = null;
     const id = record.passage_id;
     let handoff;
     try { handoff = JSON.parse(read(pending(id))); } catch { /* Offer confirmation. */ }
@@ -206,6 +219,19 @@
   });
 
   function render() {
+    // The links sit above the article. A reply can arrive mid-paragraph,
+    // even after the reader has closed the dialog or switched tabs.
+    const article = document.getElementById("reader-document");
+    const pane = article?.closest(".reader-scroll");
+    const top = pane?.scrollTop > 0 ? article.getBoundingClientRect().top : null;
+    renderLinks();
+    if (top !== null) {
+      const shift = article.getBoundingClientRect().top - top;
+      if (shift) pane.scrollTop += shift;
+    }
+  }
+
+  function renderLinks() {
     const item = document.querySelector("#story-highlights");
     const box = document.getElementById("passage-returns");
     if (!box) return;
@@ -245,11 +271,13 @@
         open.href = notesUrl(id, "open", saved.vault).href;
         open.target = "_blank";
         open.rel = "noopener noreferrer";
-        open.textContent = "✎ Open in Notes";
+        open.textContent = "Open in Notes ↗";
+        open.setAttribute("aria-label", "Open in Notes (opens in a new tab)");
       } else {
         open.href = protocol(link.href, saved?.vault || "").href;
         if (saved?.vault) open.title = "Open in " + saved.vault;
-        open.textContent = "✎ Written about in Obsidian";
+        open.textContent = "Open in Obsidian ↗";
+        open.setAttribute("aria-label", "Open in Obsidian (opens the app)");
       }
       const hide = document.createElement("button");
       hide.textContent = "Hide";
@@ -262,6 +290,11 @@
   document.addEventListener("DOMContentLoaded", () => {
     const container = document.getElementById("story_highlights");
     if (container) new MutationObserver(render).observe(container,{childList:true});
+    const status = document.createElement("span");
+    status.id = "passage-status";
+    status.className = "visually-hidden";
+    status.setAttribute("role", "status");
+    document.getElementById("passage-returns")?.before(status);
     window.addEventListener("storage", event => {
       if (!event.key || event.key.startsWith("rill-return:")) render();
     });

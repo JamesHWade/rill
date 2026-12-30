@@ -17,7 +17,9 @@ therefore leaves the cited passage and original Document in the Library.
 The link uses the reader's address and `#passage=<id>`. Rill checks the
 signed-in Reader on every lookup. Knowing an ID grants no access. Installations
 with several addresses can set one stable [citation address](../deployment/local.md#cite-a-passage).
-Changing the address later requires keeping the old route or updating citations.
+The plugin can recognize explicitly configured former addresses and open
+their passages at the current address. Following an old Markdown link
+directly still requires the old route.
 
 ## From reading into writing
 
@@ -29,17 +31,20 @@ The Reader opens the installed app through a local URI or a configured
 browser vault through a link with the passage ID in the fragment. In the
 browser, the two tabs check the origin, window and ID before exchanging
 the excerpt. A lost opener leaves a usable link. The plugin treats incoming
-text as display text and chooses destinations from the local vault index.
+text as display text. It compares open editors with saved Markdown and
+reads closed files because a ready index can still miss a citation.
 
 The Reader writes directly in Obsidian and chooses **Add citation**. The
 plugin checks the active file, cursor and editor contents again before it
-inserts a Markdown link and stable block ID. Duplicate blocks need the
-Reader's attention.
+inserts a Markdown link and stable block ID. It verifies the saved citation
+before confirming it. Where available, a Web Lock guards the check, edit
+and verification for the same passage across tabs. Other profiles and
+devices can still create duplicate blocks that need the Reader's attention.
 
 The plugin can acknowledge a citation to the opening tab by ID. An optional
 return link sends only the Passage Link with `&written=1`.
-The browser remembers a pencil for that Reader and Document. Clearing site
-data can remove the pencil. The Markdown survives. A new browser can recover
+The browser remembers a return link for that Reader and Document. Clearing site
+data can remove the link. The Markdown survives. A new browser can recover
 a paragraph by opening the passage in the same vault again. Rill needs
 no access to the vault files.
 

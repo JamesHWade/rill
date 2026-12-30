@@ -10,7 +10,7 @@ const reveal = `window.reveal = element => {
   pane.scrollTop += element.getBoundingClientRect().top - pane.getBoundingClientRect().top -
     pane.clientHeight / 2;
 }`;
-const output = new URL('../../artifacts/highlights/', import.meta.url);
+const output = new URL(process.env.RILL_HIGHLIGHTS_OUTPUT || '../../artifacts/highlights/', import.meta.url);
 await fs.mkdir(output, {recursive: true});
 const browser = await chromium.launch({channel: 'chrome', headless: true});
 const errors = [];
@@ -494,7 +494,7 @@ async function passageLinks(width) {
   assert.equal(handoff.searchParams.get('quote'),late);
   assert.equal(handoff.searchParams.has('note'),false);
   // Suppress the OS app launch. The companion returns this same link with
-  // written=1 when the writer chooses Show in Rill after adding a citation.
+  // written=1 when the writer chooses Open in Rill after adding a citation.
   await send.evaluate(a=>a.addEventListener('click', e=>e.preventDefault(),{once:true}));
   await send.click();
   // A second handoff to another vault must not redirect the first pencil.
@@ -511,16 +511,33 @@ async function passageLinks(width) {
   await say(page, 'changed');
   const address = new URL(link);
   address.searchParams.set('highlights',page.store);
+  // A saved record can resolve to the right copy without the cited occurrence.
+  const stale = await page.context().newPage();
+  await stale.addInitScript(() => {
+    document.addEventListener('rill:passage', event => {
+      event.detail.occurrence = 3;
+    }, {once: true});
+  });
+  await stale.goto(address.href + '&written=1');
+  const problem = stale.getByRole('dialog', {name:'Passage unavailable'});
+  await problem.waitFor();
+  assert.match(await problem.innerText(), /saved copy/);
+  assert.equal(await stale.evaluate(() => CSS.highlights.has('rill-passage')), false);
+  assert.equal(await stale.locator('#passage-returns a').count(), 0);
+  await problem.getByRole('button', {name:'Retry lookup'}).press('Enter');
+  await expectPassageFocus(stale);
+  assert.equal(stale.url(), address.href);
+  await stale.close();
   await page.goto('about:blank');
   await page.goto(address.href + '&written=1');
-  await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
+  await expectPassageFocus(page);
   assert.equal(await page.evaluate(() => {
     const range = [...CSS.highlights.get('rill-passage')][0];
     const target = window.rillFindPassage(range.toString(), 2);
     return target && range.compareBoundaryPoints(Range.START_TO_START, target);
   }), 0);
   assert.equal(page.url(), address.href);
-  const pencil = page.getByText('Written about in Obsidian',{exact:false});
+  const pencil = page.getByRole('link', {name: /Open in Obsidian/});
   await pencil.waitFor();
   const back = new URL(await pencil.getAttribute('href'));
   assert.equal(back.searchParams.get('mode'),'open');
@@ -529,8 +546,33 @@ async function passageLinks(width) {
   assert.equal(back.searchParams.has('quote'),false);
   await page.locator('#passage-returns button').click();
   await pencil.waitFor({state:'hidden'});
+  await page.goto('about:blank');
+  await page.goto(url + '/#passage=' + 'ab'.repeat(32));
+  const recovery = page.getByRole('dialog', {name:'Passage unavailable'});
+  await recovery.getByRole('button', {name:'Retry lookup'}).waitFor();
+  assert.match(await recovery.innerText(), /Library/);
+  await page.keyboard.press('Escape');
+  await recovery.waitFor({state:'hidden'});
+  await page.goto('about:blank');
+  await page.goto(url + '/#passage=broken');
+  await recovery.getByText(/incomplete/).waitFor();
+  assert.equal(await recovery.getByText('Retry lookup').count(), 0);
   await page.close();
   console.log('passage links at ' + width + ': ok');
+}
+async function expectPassageFocus(page) {
+  await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
+  await quiet(page);
+  // Include the deferred toolbar and story focus recovery, not just first paint.
+  await page.waitForTimeout(500);
+  assert.ok(await page.evaluate(() => {
+    const mark = [...CSS.highlights.get('rill-passage')][0];
+    const pane = document.querySelector('.reader-scroll').getBoundingClientRect();
+    const line = mark.getBoundingClientRect();
+    return document.activeElement.closest('#reader-document') &&
+      document.activeElement.contains(mark.startContainer) &&
+      line.top >= pane.top && line.bottom <= pane.bottom;
+  }), 'The exact passage stays in view and owns keyboard focus');
 }
 async function browserNotes(width) {
   const page = await visit(width, 'light', 'notes-' + width + '-' + process.pid);
@@ -547,9 +589,25 @@ async function browserNotes(width) {
   const link = await dialog.locator('input[readonly]').inputValue();
   const id = new URL(link).hash.slice('#passage='.length);
   const open = dialog.locator('.notes-web');
+  assert.equal(await open.getAttribute('aria-label'), 'Open in Notes (opens in a new tab)');
+  await dialog.evaluate(el => { el.style.fontSize = '1.25rem'; });
+  assert.ok(await dialog.evaluate(el => {
+    const [a, b] = [...el.querySelectorAll('.notes-destinations a')].map(x => x.getBoundingClientRect());
+    return el.scrollWidth <= el.clientWidth && a.height >= 44 && b.height >= 44 &&
+      (b.top - a.bottom >= 8 || b.left - a.right >= 8);
+  }));
   const dest = new URL(await open.getAttribute('href'));
   assert.equal(dest.href, 'https://notes.example.test/?vault=Example+notes#rill-write=' + id);
   assert.ok(await dialog.locator('.notes-app').isVisible());
+  const readingLine = () => page.evaluate(quote =>
+    window.rillFindPassage(quote, 2).getBoundingClientRect().top, late);
+  const before = await readingLine();
+  await page.evaluate(() => {
+    const open = window.open;
+    window.open = () => { window.open = open; return null; };
+  });
+  await open.press('Enter');
+  await dialog.getByText('Allow pop-ups for Notes, or copy the passage link.').waitFor();
   const loading = page.waitForEvent('popup');
   await open.click();
   const tab = await loading;
@@ -566,11 +624,16 @@ async function browserNotes(width) {
   assert.equal(details.details.link, link);
   assert.equal(details.details.quote, late);
   assert.equal(details.details.vault, undefined);
-  await dialog.getByText('Done').click();
+  await dialog.getByText('Passage sent to Notes.').waitFor();
   const pencil = page.locator('#passage-returns a');
   assert.equal(await pencil.count(), 0);
   await tab.evaluate(({origin, id}) =>
     opener.postMessage({type:'rill-written', id}, origin), {origin: new URL(url).origin, id});
+  await dialog.getByText('Linked in Notes.').waitFor();
+  await dialog.getByText('Done').click();
+  await quiet(page);
+  assert.ok(Math.abs(await readingLine() - before) < 2, 'The original reading position survives the handoff');
+  assert.ok((await pencil.boundingBox()).height >= 44);
   const notesReturn = dest.href.replace('rill-write=', 'rill-open=');
   assert.equal(await pencil.getAttribute('href'), notesReturn);
   await tab.close();

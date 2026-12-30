@@ -14,8 +14,14 @@
 .rill-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: max(8px, 0.5rem);
   margin: 1rem 0;
+}
+.rill-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: max(8px, 0.5rem);
 }
 .rill-sidebar .rill-source p {
   margin: 0.25rem 0;
@@ -29,8 +35,6 @@
 .rill-source button {
   border: 1px solid var(--background-modifier-border-hover);
   background: var(--background-secondary);
-  display: block;
-  margin-top: 0.6rem;
   max-width: 100%;
   height: auto;
   padding: 0.4rem 0.6rem;
@@ -55,16 +59,21 @@
 .rill-recovery p {
   overflow-wrap: anywhere;
 }
-.rill-recovery .rill-controls {
-  gap: max(8px, 0.5rem);
-}
-.rill-recovery button {
+.rill-controls :is(button, a),
+.rill-source :is(button, a),
+.rill-reading-title {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   min-height: 44px;
   min-width: 44px;
   height: auto;
   white-space: normal;
 }
-.rill-recovery button:focus-visible {
+.rill-controls :is(button, a):focus-visible,
+.rill-source :is(button, a):focus-visible,
+.rill-reading-title:focus-visible {
   outline: 2px solid var(--text-accent);
   outline-offset: 2px;
 }
@@ -88,6 +97,8 @@
   background: var(--background-secondary);
   border-bottom: 1px solid var(--background-modifier-border);
   overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow: auto;
 }
 .rill-pick {
   order: -1;
@@ -109,7 +120,7 @@
   user-select: text;
 }
 .rill-writing .rill-controls {
-  margin: 0.75em 0 0;
+  margin: max(8px, 0.75em) 0 0;
   align-items: center;
 }
 .rill-writing .rill-controls button {
@@ -128,12 +139,8 @@ body.is-phone.is-floating-nav .rill-writing {
 }
 .rill-reading-title {
   display: block;
+  line-height: max(44px, 1.5em);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.rill-writing:focus-within a:focus-visible,
-.rill-writing button:focus-visible {
-  outline: 2px solid var(--text-accent);
-  outline-offset: 2px;
 }
