@@ -379,12 +379,7 @@ rill_agent_system_prompt <- function(
 }
 
 rill_agent_permissions <- function(tools = character()) {
-  # The pinned Deputy uses an R6 generator. Its successor exports a constructor.
-  permissions <- deputy::Permissions
-  if (!is.function(permissions)) {
-    permissions <- permissions$new
-  }
-  permissions(
+  deputy::Permissions(
     mode = "readonly",
     file_read = FALSE,
     file_write = FALSE,
@@ -398,13 +393,26 @@ rill_agent_permissions <- function(tools = character()) {
 
 # Rill bounds what it sends. By default Deputy would summarize a long
 # conversation without telling the Reader, in a request that blocks the whole
-# app, and would replace a long tool result with a description of it.
+# app. It would also save a long tool result to disk and give the agent a tool to
+# read it back, which no allowlist can deny. All three limits have to be off for
+# that tool to go.
 rill_agent_context_policy <- function() {
-  deputy::ContextPolicy(max_tokens = NULL, max_tool_result_bytes = NULL)
+  deputy::ContextPolicy(
+    max_tokens = NULL,
+    max_tool_result_bytes = NULL,
+    max_tool_result_image_bytes = NULL,
+    max_tool_result_images = NULL
+  )
+}
+
+# By default Deputy sends more requests after a limit, to ask for an answer.
+# Rill's limits are the most a run can use, so they stop it.
+rill_usage_limits <- function(...) {
+  deputy::UsageLimits(..., on_exceed = "stop")
 }
 
 rill_agent_usage_limits <- function(priced = TRUE) {
-  deputy::UsageLimits(
+  rill_usage_limits(
     max_requests = 8L,
     max_tool_calls = 16L,
     max_total_tokens = 200000L,
@@ -478,37 +486,47 @@ rill_agent_runtime_identity <- function(
   )
 }
 
+# Why a run ended, in one word. NULL when there is no result. A response the
+# provider cut off has the stop reason "complete", so read the ending instead.
 agent_result_reason <- function(result) {
   ending <- result$ending
-  if (inherits(ending, "deputy::RunEndingCutOff")) {
-    return(ending$finish_reason)
+  if (is.null(ending)) {
+    NULL
+  } else if (S7::S7_inherits(ending, deputy::RunEndingAnswered)) {
+    "complete"
+  } else if (S7::S7_inherits(ending, deputy::RunEndingCutOff)) {
+    agent_finish_reason(ending$finish_reason)
+  } else {
+    ending$reason %||% "interrupted"
   }
-  if (inherits(ending, "deputy::RunEndingAnswered")) {
-    return("complete")
-  }
-  if (inherits(ending, "deputy::RunEndingStopped")) {
-    return(ending$reason %||% "interrupted")
-  }
-  ending$reason %||% result$stop_reason
 }
 
-# Save only the public counts and prices. In particular, a missing price is
-# distinct from a known zero, and the Deputy value itself may be immutable.
+# A provider can send any text as its finish reason. Only a word goes in the
+# ledger.
+agent_finish_reason <- function(reason) {
+  if (grepl("^[A-Za-z0-9_.-]{1,64}$", reason)) reason else "cut_off"
+}
+
+# The public counts and prices of a run, as plain values for the ledger. An
+# unknown price stays NA, which is not the same as free.
 agent_result_usage <- function(result) {
-  usage <- result$usage
-  fields <- list(
-    requests = usage$requests,
-    tool_calls = usage$tool_calls,
-    input_tokens = usage$input_tokens,
-    output_tokens = usage$output_tokens,
-    cached_tokens = usage$cached_tokens,
-    total_tokens = usage$total_tokens,
-    cost_usd = usage$cost_usd,
-    known_cost_usd = usage$known_cost_usd
+  if (is.null(result$usage)) {
+    return(list())
+  }
+  fields <- c(
+    "requests",
+    "tool_calls",
+    "input_tokens",
+    "output_tokens",
+    "cached_tokens",
+    "total_tokens",
+    "cost_usd",
+    "known_cost_usd"
   )
-  fields <- Filter(\(x) is.numeric(x) && length(x) == 1L, fields)
-  fields$deputy_stop_reason <- result$stop_reason
-  fields
+  c(
+    S7::props(result$usage, fields),
+    list(deputy_stop_reason = result$stop_reason)
+  )
 }
 
 rill_reader_agent <- function(

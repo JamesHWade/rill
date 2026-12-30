@@ -318,9 +318,8 @@ rill_orientation_unread <- function(supplied, read) {
   setdiff(vapply(partial, `[[`, character(1), "document_id"), names(read))
 }
 
-# Deputy stops a model that gets the same result three times in a row, and it
-# compares an error with its backtrace. Backtraces can differ between identical
-# calls, so pass on only what the error says.
+# The backtrace of a tool's error can hold on to the whole conversation. Pass on
+# only what the error says.
 without_backtrace <- function(code) {
   tryCatch(code, error = function(error) {
     stop(structure(
@@ -463,7 +462,7 @@ rill_orientation_permissions <- function() {
 # normal update takes four requests; the headroom lets the agent correct its
 # submission twice.
 rill_orientation_usage_limits <- function(priced = TRUE) {
-  deputy::UsageLimits(
+  rill_usage_limits(
     max_requests = 8L,
     max_tool_calls = 10L,
     max_total_tokens = 240000L,
@@ -582,6 +581,7 @@ rill_orientation_agent <- function(
     usage_limits = rill_orientation_usage_limits(
       priced = rill_agent_model_priced(chat)
     ),
+    context_policy = rill_agent_context_policy(),
     working_dir = getwd(),
     session_id = session_id,
     agent_id = paste0(

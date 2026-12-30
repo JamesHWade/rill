@@ -13,74 +13,77 @@ testthat::test_that("an answer is what the model says after its last tool call",
   )
 })
 
-testthat::test_that("an answer that finished before a limit tripped counts", {
-  result <- function(stop_reason, finish_reason) {
-    list(
-      stop_reason = stop_reason,
-      turns = list(ellmer::AssistantTurn("Yes.", finish_reason = finish_reason))
-    )
-  }
+testthat::test_that("an answer counts only when the run finished it", {
   cases <- list(
     list("complete", "success", "Yes.", "complete", TRUE),
+    # A gateway may not say why its response ended.
+    list("complete", NULL, "Yes.", "complete", TRUE),
     list("complete", "max_tokens", "Yes.", "max_tokens", TRUE),
     list("complete", "content_filter", "Half", "content_filter", FALSE),
     list("complete", "context_window", "Half", "context_window", FALSE),
+    list("complete", "pause_turn", "Half", "pause_turn", FALSE),
     list("complete", "success", " ", "empty_answer", FALSE),
     list("total_token_limit", "success", "Yes.", "total_token_limit", TRUE),
-    list("total_token_limit", "tool_use", "Yes.", "total_token_limit", FALSE),
+    list("cost_limit", NULL, "Yes.", "cost_limit", TRUE),
+    list("total_token_limit", "max_tokens", "Ye", "total_token_limit", FALSE),
+    list("cost_unavailable", "success", " ", "cost_unavailable", FALSE),
+    list("provider_error", "success", "Half", "provider_error", FALSE),
     list("reader_cancelled", "success", "Yes.", "reader_cancelled", FALSE)
   )
   for (case in cases) {
+    result <- agent_test_result(case[[1L]], case[[2L]], case[[3L]])
     testthat::expect_identical(
-      answer_ending(result(case[[1L]], case[[2L]]), NULL, case[[3L]]),
+      answer_ending(result, NULL, case[[3L]]),
       list(reason = case[[4L]], finished = case[[5L]])
     )
   }
 })
 
-testthat::test_that("a settled ending takes precedence over the stop string", {
-  ending <- function(kind, ...) {
-    name <- paste0("RunEnding", kind)
-    if (name %in% getNamespaceExports("deputy")) {
-      return(getExportedValue("deputy", name)(...))
-    }
-    structure(list(...), class = paste0("deputy::", c(name, "RunEnding")))
-  }
-  check <- function(value, reason, finished) {
-    result <- list(stop_reason = "complete", ending = value)
-    testthat::expect_identical(
-      answer_ending(result, NULL, "Visible text."),
-      list(reason = reason, finished = finished)
-    )
-  }
-  check(ending("Answered"), "complete", TRUE)
-  check(ending("CutOff", finish_reason = "max_tokens"), "max_tokens", TRUE)
-  for (reason in c("context_window", "content_filter")) {
-    check(ending("CutOff", finish_reason = reason), reason, FALSE)
-  }
-  check(
-    ending("Stopped", by = "caller", reason = "complete"),
-    "complete",
-    FALSE
+testthat::test_that("text beside an unanswered tool call isn't an answer", {
+  request <- ellmer::ContentToolRequest("1", "cite_passages")
+  turns <- list(
+    ellmer::AssistantTurn(list(ellmer::ContentText("Let me look."), request)),
+    ellmer::UserTurn(list(ellmer::ContentToolResult("done", request = request)))
   )
-  check(ending("Failed", reason = "provider_error"), "provider_error", FALSE)
-  for (wrapped in c(TRUE, FALSE)) {
-    check(
-      ending("Limit", reason = "request_limit", wrapped_up = wrapped),
-      "request_limit",
-      wrapped
+  for (count in 1:2) {
+    result <- deputy::AgentResult(
+      stop_reason = "request_limit",
+      turns = turns[seq_len(count)]
+    )
+    testthat::expect_identical(
+      answer_ending(result, NULL, "Let me look."),
+      list(reason = "request_limit", finished = FALSE)
     )
   }
+})
+
+testthat::test_that("a stop can't pass for an answer by its reason", {
+  result <- deputy::AgentResult(
+    stop_reason = "complete",
+    ending = deputy::RunEndingStopped("caller", reason = "complete")
+  )
+  testthat::expect_identical(
+    answer_ending(result, NULL, "Visible text."),
+    list(reason = "complete", finished = FALSE)
+  )
 })
 
 testthat::test_that("a failed answer keeps the class of the error behind it", {
   error <- rlang::error_cnd("httr2_http_401", message = "HTTP 401.")
   testthat::expect_identical(
-    answer_ending(list(stop_reason = "error"), error, "Half")$reason,
+    answer_ending(agent_test_result("error"), error, "Half")$reason,
     "provider_error:httr2_http_401"
   )
   testthat::expect_identical(
-    answer_ending(list(stop_reason = "complete"), error, "Half"),
+    answer_ending(agent_test_result(), error, "Half"),
+    list(reason = "provider_error:httr2_http_401", finished = FALSE)
+  )
+  failed <- deputy::AgentResult(
+    stop_reason = "provider_error",
+    ending = deputy::RunEndingFailed("provider_error", error = error)
+  )
+  testthat::expect_identical(
+    answer_ending(failed, NULL, "Half"),
     list(reason = "provider_error:httr2_http_401", finished = FALSE)
   )
   testthat::expect_identical(
@@ -89,7 +92,7 @@ testthat::test_that("a failed answer keeps the class of the error behind it", {
   )
   # A limit is a better explanation than the error it causes.
   testthat::expect_identical(
-    answer_ending(list(stop_reason = "request_limit"), error, "Half")$reason,
+    answer_ending(agent_test_result("request_limit"), error, "Half")$reason,
     "request_limit"
   )
 })
@@ -121,6 +124,100 @@ testthat::test_that("each way a run can end has its own explanation", {
   testthat::expect_snapshot(
     cat(paste0(reasons, "\n  ", vapply(reasons, explain, "")), sep = "\n")
   )
+})
+
+testthat::test_that("each way a real run ends is settled once, with its usage", {
+  withr::local_envvar(DATABASE_URL = "")
+  local_agent_runs()
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  document <- store$memory$documents[[1L]]
+  ask <- function(name, replies, priced = FALSE) {
+    provider <- local_test_provider(replies)
+    asked <- ask_rill(
+      store,
+      config,
+      reader_id = config$actor_id,
+      session_id = "session",
+      document = document,
+      question = "What is the main point?",
+      request_key = name,
+      previous = NULL,
+      agent_factory = test_provider_agent(provider, priced)
+    )
+    endings <- 0L
+    asked$live$watch(on_change = \(run) endings <<- endings + 1L)
+    wait_until(asked$live$ended)
+    # Anything that arrives late has its chance to end the run again.
+    later::run_now(0.05)
+    run <- store_get_agent_run(store, config$actor_id, asked$run$run_id)
+    testthat::expect_identical(endings, 1L)
+    testthat::expect_null(run$lease_expires_at)
+    testthat::expect_length(as.list(store$live_runs), 0L)
+    c(run, list(sent = provider$requests()))
+  }
+  ending <- \(run) paste0(run$status, ": ", run$terminal_reason)
+  gap <- list(text = "The story doesn't say.")
+
+  free <- ask("unpriced", list(gap))
+  testthat::expect_identical(ending(free), "completed: complete")
+  testthat::expect_identical(
+    trimws(free$response_text),
+    "The story doesn't say."
+  )
+  testthat::expect_identical(free$usage$cost_usd, NA_real_)
+  testthat::expect_equal(free$usage$total_tokens, 15)
+
+  priced <- ask("priced", list(gap), priced = TRUE)
+  testthat::expect_identical(ending(priced), "completed: complete")
+  testthat::expect_gt(priced$usage$cost_usd, 0)
+  testthat::expect_identical(
+    priced$usage$known_cost_usd,
+    priced$usage$cost_usd
+  )
+
+  testthat::expect_warning(
+    cut <- ask("cut", list(c(gap, finish = "length"))),
+    "truncated"
+  )
+  testthat::expect_identical(ending(cut), "completed: max_tokens")
+  testthat::expect_identical(cut$usage$deputy_stop_reason, "complete")
+
+  testthat::expect_warning(
+    filtered <- ask("filtered", list(c(gap, finish = "content_filter"))),
+    "filtered"
+  )
+  testthat::expect_identical(ending(filtered), "failed: content_filter")
+  testthat::expect_identical(filtered$usage$deputy_stop_reason, "complete")
+
+  failed <- ask("failed", list(list(status = "401 Unauthorized")))
+  testthat::expect_identical(
+    ending(failed),
+    "failed: provider_error:httr2_http_401"
+  )
+
+  # The limit trips on the response that finished the answer.
+  costly <- c(gap, list(tokens = c(1000000L, 5L)))
+  finished <- ask("finished", list(costly))
+  testthat::expect_identical(
+    ending(finished),
+    "completed: total_token_limit"
+  )
+  testthat::expect_identical(
+    trimws(finished$response_text),
+    "The story doesn't say."
+  )
+
+  # A model that never answers stops at Rill's limit, without another request.
+  cite <- \(index) list(calls = list(paste("Not in the story", index)))
+  suppressWarnings(
+    endless <- ask("endless", lapply(1:12, cite)),
+    classes = "ellmer_tool_failure"
+  )
+  testthat::expect_identical(ending(endless), "failed: request_limit")
+  testthat::expect_identical(endless$sent, 8L)
+  testthat::expect_identical(endless$usage$requests, 8L)
 })
 
 testthat::test_that("a question pins its inputs, streams, and keeps its answer", {

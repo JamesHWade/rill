@@ -450,74 +450,56 @@ answer_text_with <- function(text, chunk) {
   }
 }
 
-# Why the agent stopped, and whether it had finished its answer by then. A
-# limit can trip on the very request that completed the answer.
+# Why the agent stopped, and whether it had finished its answer by then.
 answer_ending <- function(result, error, text) {
-  reason <- agent_result_reason(result)
   ending <- result$ending
-  if (inherits(ending, "deputy::RunEndingFailed") && is.null(error)) {
-    error <- ending$error
+  answered <- S7::S7_inherits(ending, deputy::RunEndingAnswered)
+  failed <- S7::S7_inherits(ending, deputy::RunEndingFailed)
+  if (failed) {
+    error <- error %||% ending$error
   }
-  if (
-    !is.null(error) &&
-      (is.null(reason) || reason %in% c("error", "provider_error", "complete"))
-  ) {
+  # A limit is a better explanation than the error it causes.
+  if (!is.null(error) && (is.null(ending) || answered || failed)) {
     return(list(
       reason = paste0("provider_error:", class(error)[[1L]]),
       finished = FALSE
     ))
   }
-  reason <- reason %||% "no_result"
-  answered <- nzchar(trimws(text))
-  if (inherits(ending, "deputy::RunEnding")) {
-    # As on the pinned version, keep a token-truncated answer with its
-    # visible cut-short notice. A filtered response must never be saved.
-    if (inherits(ending, "deputy::RunEndingCutOff")) {
-      return(list(
-        reason = reason,
-        finished = identical(reason, "max_tokens") && answered && is.null(error)
-      ))
-    }
-    if (inherits(ending, "deputy::RunEndingAnswered") && is.null(error)) {
-      return(list(
-        reason = if (answered) "complete" else "empty_answer",
-        finished = answered
-      ))
-    }
-    return(list(
-      reason = reason,
-      finished = inherits(ending, "deputy::RunEndingLimit") &&
-        isTRUE(ending$wrapped_up) &&
-        answered &&
-        is.null(error)
-    ))
+  reason <- agent_result_reason(result) %||% "no_result"
+  if (!is.null(error)) {
+    return(list(reason = reason, finished = FALSE))
   }
-  last_turn <- utils::tail(result$turns, 1L)
-  model_reason <- if (length(last_turn)) {
-    tryCatch(as.character(last_turn[[1L]]@finish_reason), error = \(error) NULL)
-  }
-  if (identical(reason, "complete")) {
-    if (isTRUE(model_reason %in% c("context_window", "content_filter"))) {
-      return(list(reason = model_reason, finished = FALSE))
-    }
-    cut_short <- identical(model_reason, "max_tokens")
+  if (!nzchar(trimws(text))) {
     return(list(
-      reason = if (!answered) {
-        "empty_answer"
-      } else if (cut_short) {
-        "max_tokens"
-      } else {
-        reason
-      },
-      finished = answered
+      reason = if (answered) "empty_answer" else reason,
+      finished = FALSE
     ))
   }
   list(
     reason = reason,
-    finished = answered &&
-      grepl("_limit$", reason) &&
-      identical(model_reason, "success")
+    finished = answered ||
+      # A long answer is kept, with a notice that it is cut short. Nothing else
+      # that a provider cut off is safe to keep.
+      (S7::S7_inherits(ending, deputy::RunEndingCutOff) &&
+        identical(reason, "max_tokens")) ||
+      (S7::S7_inherits(ending, deputy::RunEndingLimit) &&
+        answer_was_final(result))
   )
+}
+
+# A token or cost limit can trip on the very response that completed the answer.
+# That response is the last turn, whole, and asks for no more tools.
+answer_was_final <- function(result) {
+  last <- utils::tail(result$turns, 1L)
+  length(last) == 1L &&
+    inherits(last[[1L]], "ellmer::AssistantTurn") &&
+    !result$cut_off &&
+    !any(vapply(
+      last[[1L]]@contents,
+      inherits,
+      logical(1),
+      what = "ellmer::ContentToolRequest"
+    ))
 }
 
 # Why a run ended, in one or two sentences for the Reader.

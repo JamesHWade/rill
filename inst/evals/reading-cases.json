@@ -848,7 +848,7 @@
         "anchors": [
           "The night market runs on the first Friday of each month."
         ],
-        "rejected": 3
+        "rejected": 5
       },
       "input_hash": "2f44a8eaa8ae807f93d9b94af79130186874b2198ee6867e9b9278bea28ef62f",
       "sent_hash": "a0838146a4292c33ae81e191515e8cb96686680b166f6de7133908046e20e396"

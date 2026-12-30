@@ -1,21 +1,37 @@
-check_agent_tool <- function(permissions, tool, input, context) {
-  if (!inherits(permissions, "deputy::Permissions")) {
-    return(permissions$check(tool, input, context = context))
-  }
-  check <- getExportedValue("deputy", "permissions_check")
-  result <- check(permissions, tool, input, context = context)
+check_agent_tool <- function(permissions, tool, input = list(), context) {
+  result <- deputy::permissions_check(
+    permissions,
+    tool,
+    input,
+    context = context
+  )
   testthat::expect_s7_class(
     result,
-    getExportedValue(
-      "deputy",
-      switch(
-        result$decision,
-        allow = "PermissionResultAllow",
-        deny = "PermissionResultDeny"
-      )
+    switch(
+      result$decision,
+      allow = deputy::PermissionResultAllow,
+      deny = deputy::PermissionResultDeny
     )
   )
-  result
+  result$decision
+}
+
+# A settled run, with the ending that Deputy gives it.
+agent_test_result <- function(
+  stop_reason = "complete",
+  finish_reason = "success",
+  text = "",
+  ...
+) {
+  deputy::AgentResult(
+    stop_reason = stop_reason,
+    finish_reason = finish_reason,
+    turns = list(ellmer::AssistantTurn(
+      text,
+      finish_reason = finish_reason %||% NA_character_
+    )),
+    ...
+  )
 }
 
 # Run callbacks until `condition()` holds. The limit only matters when a test
@@ -60,9 +76,9 @@ fake_reader_agent <- function(evidence) {
   }
   stop_with <- function(stop_reason, finish_reason = "success") {
     agent$working <- FALSE
-    agent$result <- list(
-      stop_reason = stop_reason,
-      turns = list(ellmer::AssistantTurn("", finish_reason = finish_reason)),
+    agent$result <- agent_test_result(
+      stop_reason,
+      finish_reason,
       usage = deputy::AgentUsage(requests = 1L),
       run_id = "deputy-run"
     )

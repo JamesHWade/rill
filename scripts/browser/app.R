@@ -22,8 +22,9 @@ assignInNamespace(
       TRUE
     }
     agent$last_run <- function() {
-      list(
+      deputy::AgentResult(
         stop_reason = stopped %||% "complete",
+        finish_reason = agent$finish_reason %||% "success",
         turns = list(ellmer::AssistantTurn(
           "",
           finish_reason = agent$finish_reason %||% "success"

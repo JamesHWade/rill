@@ -162,8 +162,8 @@ orientation_test_agent_result <- function(
   tool_calls = 2L,
   run_id = "deputy-orientation-test"
 ) {
-  list(
-    stop_reason = stop_reason,
+  agent_test_result(
+    stop_reason,
     usage = deputy::AgentUsage(
       requests = requests,
       tool_calls = tool_calls
