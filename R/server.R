@@ -1925,6 +1925,48 @@ rill_server <- function(
       ignoreInit = TRUE
     )
 
+    leave_deleted_story <- function() {
+      session$sendCustomMessage("rill-story-deleted", list())
+      clear_selection(clear_retained = FALSE)
+    }
+    capture_deletion_server(
+      input,
+      store,
+      actor_id,
+      story = selected_entry,
+      attempt = attempt_reader_action,
+      on_deleted = function(entry_id) {
+        entry <- store_get_entry(store, actor_id, entry_id)
+        if (is.null(entry)) {
+          leave_deleted_story()
+        } else {
+          # Rill's words about a pick quote the copy that's gone.
+          selected_document_id(NULL)
+          selected_orientation_provenance(NULL)
+          copy <- reading_document(store, actor_id, entry)
+          reading_copy(copy)
+          if (!full_reading_document(copy)) {
+            article_preparer$request(entry$entry_id)
+          }
+        }
+        bump_refresh(feeds_changed = TRUE)
+      }
+    )
+
+    # Another tab may have deleted the open page.
+    shiny::observe(
+      {
+        if (!is.null(selected_id()) && is.null(selected_entry())) {
+          leave_deleted_story()
+          shiny::showNotification(
+            "That story is no longer in your Library.",
+            type = "message"
+          )
+        }
+      },
+      priority = 100
+    )
+
     shiny::observeEvent(
       input$close_reader,
       {

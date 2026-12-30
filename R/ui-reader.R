@@ -423,6 +423,16 @@ reader_article_header_ui <- function(
             "Fetch the full article in the background"
           }
         )
+      } else if (
+        document$acquisition_method %in%
+          private_acquisition_methods &&
+          isTRUE(entry$library_access)
+      ) {
+        shiny::actionButton(
+          "delete_capture",
+          "Delete\u2026",
+          class = "btn-prepare-today"
+        )
       }
     )
   )

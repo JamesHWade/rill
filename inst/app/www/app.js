@@ -1752,6 +1752,23 @@
     else window.rillOpenQueue();
   }
 
+  // The dialog that deleted it would return focus to a button that's gone too.
+  function leaveDeletedStory(_message) {
+    const entryId = activeEntryId;
+    const compact = compactReaderMode.matches;
+    if (compact) leaveCompactStory();
+    const settle = function () {
+      if (!focusWasLost()) return;
+      if (compact) focusCompactSurface(compactSurface, false);
+      else deferOrientationReturnFocus(entryId);
+    };
+    if (document.getElementById("shiny-modal")) {
+      window.jQuery(document).one("hidden.bs.modal", () => window.setTimeout(settle));
+    } else {
+      settle();
+    }
+  }
+
   window.rillLeaveStory = function () {
     if (compactReaderMode.matches) leaveCompactStory();
     else window.rillCloseReader();
@@ -2401,6 +2418,7 @@
         reportArticleTextReady();
       }
     );
+    window.Shiny.addCustomMessageHandler("rill-story-deleted", leaveDeletedStory);
     window.Shiny.addCustomMessageHandler(
       "rill-focus-data-destination",
       function (message) {

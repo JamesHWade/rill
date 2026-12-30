@@ -104,6 +104,12 @@ Run `node undo.mjs` to check that marking every story as read says how many it
 changes and can be undone from the keyboard, on a phone and a desktop.
 Screenshots go to `artifacts/undo/`.
 
+Run `RILL_CAPTURE_TOKEN=<token> node delete-capture.mjs` to delete captured pages at
+320, 390 and 1280 pixels: the dialog, Cancel, where focus goes afterward, and a
+second tab with the same page open. It needs one Rill for the whole run, so start a
+demo with `rill_app()` and the same token on port 3876 instead of the fixture.
+Screenshots go to `artifacts/delete-capture/`.
+
 Run `node add-feed.mjs` to check that looking for a Feed can be stopped, survives
 closing the dialog, offers a choice, and never holds up another session.
 Screenshots go to `artifacts/add-feed/`.

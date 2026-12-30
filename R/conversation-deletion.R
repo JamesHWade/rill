@@ -102,69 +102,74 @@ store_delete_questions <- function(
     ) {
       abort_question_history_changed()
     }
-    if (identical(tx$mode, "postgres")) {
-      params <- list(reader_id, agent_run_json(as.list(ids)))
-      DBI::dbExecute(
-        tx$pool,
-        paste(
-          "INSERT INTO deleted_question_keys (reader_id, fingerprint)",
-          "SELECT $1, sha256(convert_to('deleted-question:' || id, 'UTF8'))",
-          "FROM jsonb_array_elements_text($2::jsonb) AS keys(id)"
-        ),
-        params = params
-      )
-      DBI::dbExecute(
-        tx$pool,
-        paste(
-          "DELETE FROM conversation_exchanges WHERE reader_id = $1",
-          "AND run_id IN (SELECT jsonb_array_elements_text($2::jsonb))"
-        ),
-        params = params
-      )
-      DBI::dbExecute(
-        tx$pool,
-        paste(
-          "UPDATE agent_runs SET status = 'cancelled', terminal_reason = 'conversation_deleted',",
-          "pinned_inputs = '{}'::jsonb, response_text = NULL, evidence = NULL,",
-          "usage = NULL, worker_id = NULL, deputy_run_id = NULL, retry_of_run_id = NULL",
-          "WHERE reader_id = $1 AND kind = 'question'",
-          "AND run_id IN (SELECT jsonb_array_elements_text($2::jsonb))"
-        ),
-        params = params
-      )
-    } else {
-      tx$memory$deleted_question_keys[[reader_id]] <- c(
-        tx$memory$deleted_question_keys[[reader_id]],
-        unname(vapply(
-          ids,
-          \(id) rill_id("deleted-question", reader_id, id),
-          ""
-        ))
-      )
-      for (id in ids) {
-        tx$memory$exchanges[[id]] <- NULL
-        run <- tx$memory$agent_runs[[id]]
-        if (is.null(run)) {
-          next
-        }
-        run <- run[c(
-          "reader_id",
-          "run_id",
-          "kind",
-          "request_key",
-          "requested_at",
-          "terminal_at",
-          "updated_at"
-        )]
-        run$status <- "cancelled"
-        run$terminal_reason <- "conversation_deleted"
-        run$pinned_inputs <- list()
-        tx$memory$agent_runs[[id]] <- run
-      }
-    }
+    delete_question_records(tx, reader_id, ids)
   })
   notify_history_change(store, reader_id)
   invisible(length(ids))
+}
+
+# Inside a transaction that holds the Reader lock.
+delete_question_records <- function(tx, reader_id, ids) {
+  if (identical(tx$mode, "postgres")) {
+    params <- list(reader_id, agent_run_json(as.list(ids)))
+    DBI::dbExecute(
+      tx$pool,
+      paste(
+        "INSERT INTO deleted_question_keys (reader_id, fingerprint)",
+        "SELECT $1, sha256(convert_to('deleted-question:' || id, 'UTF8'))",
+        "FROM jsonb_array_elements_text($2::jsonb) AS keys(id)"
+      ),
+      params = params
+    )
+    DBI::dbExecute(
+      tx$pool,
+      paste(
+        "DELETE FROM conversation_exchanges WHERE reader_id = $1",
+        "AND run_id IN (SELECT jsonb_array_elements_text($2::jsonb))"
+      ),
+      params = params
+    )
+    DBI::dbExecute(
+      tx$pool,
+      paste(
+        "UPDATE agent_runs SET status = 'cancelled', terminal_reason = 'conversation_deleted',",
+        "pinned_inputs = '{}'::jsonb, response_text = NULL, evidence = NULL,",
+        "usage = NULL, worker_id = NULL, deputy_run_id = NULL, retry_of_run_id = NULL",
+        "WHERE reader_id = $1 AND kind = 'question'",
+        "AND run_id IN (SELECT jsonb_array_elements_text($2::jsonb))"
+      ),
+      params = params
+    )
+  } else {
+    tx$memory$deleted_question_keys[[reader_id]] <- c(
+      tx$memory$deleted_question_keys[[reader_id]],
+      unname(vapply(
+        ids,
+        \(id) rill_id("deleted-question", reader_id, id),
+        ""
+      ))
+    )
+    for (id in ids) {
+      tx$memory$exchanges[[id]] <- NULL
+      run <- tx$memory$agent_runs[[id]]
+      if (is.null(run)) {
+        next
+      }
+      run <- run[c(
+        "reader_id",
+        "run_id",
+        "kind",
+        "request_key",
+        "requested_at",
+        "terminal_at",
+        "updated_at"
+      )]
+      run$status <- "cancelled"
+      run$terminal_reason <- "conversation_deleted"
+      run$pinned_inputs <- list()
+      tx$memory$agent_runs[[id]] <- run
+    }
+  }
 }
 
 notify_history_change <- function(store, reader_id) {
