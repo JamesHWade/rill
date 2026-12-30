@@ -187,10 +187,16 @@ testthat::test_that("Rill packages the advertised sizes for regular and masked i
     "icon-1024.png" = 1024L
   )
   for (name in names(sizes)) {
-    header <- readBin(rill_package_file("app", "www", name), "raw", 24L)
+    header <- readBin(rill_package_file("app", "www", name), "raw", 26L)
     # The first two fields of the PNG's IHDR chunk are width and height.
     dimensions <- readBin(header[17:24], "integer", 2L, endian = "big")
     testthat::expect_identical(dimensions, rep(sizes[[name]], 2L), label = name)
+    # Only the tab icon has an alpha channel, which is color type 6.
+    testthat::expect_identical(
+      header[[26L]] == as.raw(6L),
+      name == "favicon-32.png",
+      label = name
+    )
   }
 })
 
