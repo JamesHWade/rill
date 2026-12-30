@@ -199,6 +199,11 @@ disabled Next swipe outside the queue. The notice and recovery checks include
 an eight-second wait for expiry. Set `RILL_SWIPES_OUTPUT` to a directory URL
 ending in `/` to save the screenshots and results elsewhere.
 
+`node queue-end.mjs` checks the page after the last story on a phone, at 320 and
+390 pixels: how to reach and leave it, the next unread story, a queue with
+nothing left, the shortcuts it holds back, axe, and that a wider window drops
+it. Screenshots go to `artifacts/queue-end/`.
+
 `node orientation-entry.mjs` checks fresh visits with a completed answer,
 Orientation in the Library and in the phone tab bar, explicit answer recovery,
 reloading, and late replies after a Reader has moved on, at phone and desktop
