@@ -362,6 +362,47 @@ test("a citation in a code example never stands in for the real one", async () =
     assert.equal(await p.find(id), files[0], real);
   }
 });
+test("a commented-out citation stays hidden and an unclosed comment hides nothing", async () => {
+  for (const eol of ["\n", "\r\n"]) {
+    for (const lines of [
+      ["<!--", value, "-->"],
+      ["%%", value, "%%"],
+      ["<!-- " + value + " -->"],
+      ["Before %% " + value + " %% after"],
+      ["<!--", "\x60\x60\x60", "", value, "-->"],
+      ["- Item", "", "  %%", "  " + value, "  %%"],
+    ]) {
+      const hidden = lines.join(eol) + eol + eol;
+      const { p, files, draft } = fixture();
+      files[0].text = hidden;
+      assert.equal(await p.find(id), undefined, hidden);
+      draft.text = value;
+      assert.equal(await p.find(id), draft);
+      const { at, text } = api.citationEdit(hidden + thought, lines.length + 1, request);
+      assert.deepEqual(at, { line: lines.length + 1, ch: thought.length });
+      assert.equal(api.citations(hidden + thought + text, base)[0].thought, thought);
+    }
+  }
+  const comment = "A note. <!-- Check this. -->";
+  const edit = api.citationEdit(comment, 0, request);
+  assert.deepEqual(edit.at, { line: 0, ch: comment.length });
+  const unclosed = [
+    "<!--",
+    "%%",
+    "50%%",
+    "Write \x60<!--\x60 or \x60%%\x60.",
+    "<!-- Done. -->",
+    "\x60\x60\x60\n<!--\n%%\n\x60\x60\x60",
+  ].map((start) => start + "\n\n" + value);
+  const contained = ["> <!--", "- <!--", "Text <!-- that ends here"].map(
+    (start) => start + "\n\n" + value + "\n\n-->",
+  );
+  for (const note of [...unclosed, ...contained]) {
+    const { p, files } = fixture();
+    files[0].text = note;
+    assert.equal(await p.find(id), files[0], note);
+  }
+});
 test("an incomplete or changing vault cannot establish absence", async () => {
   const { p, app, files, draft } = fixture();
   app.metadataCache.initialized = false;

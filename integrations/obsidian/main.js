@@ -85,21 +85,51 @@ function paragraphEnd(lines, line) {
   return line;
 }
 
-// A citation shown in a code block is an example. Replace fenced and indented
-// code with an empty heading: it ends a paragraph and keeps every line number.
+// A citation in a code block is an example, and one in a comment is hidden.
+// Replace fenced and indented code with an empty heading: it ends a paragraph
+// and keeps every line number. In a comment, change only the citation markers.
 // Follow quotes, list items and wrapped paragraphs as Markdown does, because
 // they decide which indented lines are code and where a fence ends.
-function withoutCode(text) {
+function visibleText(text) {
   const opener = /^ {0,3}(?:> ?|(?:[-*+]|\d{1,9}[.)]) {1,4}(?=\S))/;
   const fenced = /^ {0,3}(\x60{3,}(?!.*\x60)|~{3,})/;
   const single = /^ {0,3}(?:#{1,6}(?: |$)|([-*_])(?: *\1){2,}$)/;
+  const remark = /^ {0,3}<!--/;
   // Each open quote is 0. Each open list item is the width of its marker.
   let open = [];
   let fence = null;
   let paragraph = false;
+  let comment = null;
+  let offset = 0;
+  // An unclosed comment hides nothing, so it can't hide a real citation.
+  const uncomment = (raw, start) => {
+    const token = /(\x60+)(?!\x60).*?[^\x60]\1(?!\x60)|<!--|%%/g;
+    let shown = "";
+    let at = 0;
+    while (at < raw.length) {
+      let end = raw.length;
+      if (!comment) {
+        token.lastIndex = at;
+        const found = token.exec(raw);
+        const close = { "<!--": "-->", "%%": "%%" }[found?.[0]];
+        if (found) end = token.lastIndex;
+        shown += raw.slice(at, end);
+        if (close && text.indexOf(close, start + end) >= 0) comment = close;
+      } else {
+        const stop = raw.indexOf(comment, at);
+        if (stop >= 0) end = stop + comment.length;
+        shown += raw.slice(at, end).replace(/\^(?=rill-)|#(?=passage=)/g, "-");
+        if (stop >= 0) comment = null;
+      }
+      at = end;
+    }
+    return shown;
+  };
   return text
     .split("\n")
     .map((raw) => {
+      const begin = offset;
+      offset += raw.length + 1;
       let line = raw.trimEnd();
       for (let at; (at = line.indexOf("\t")) >= 0; )
         line = line.slice(0, at) + " ".repeat(4 - (at % 4)) + line.slice(at + 1);
@@ -110,14 +140,18 @@ function withoutCode(text) {
         if (inside) line = line.slice(width);
         return !inside;
       });
-      const starts = () => [opener, fenced, single].some((pattern) => pattern.test(line));
+      const starts = () => [opener, fenced, single, remark].some((pattern) => pattern.test(line));
       if (left >= 0) {
         // A wrapped line stays in its paragraph without repeating the markers.
-        if (paragraph && line.trim() && !starts()) return raw;
+        if (paragraph && line.trim() && !starts()) return uncomment(raw, begin);
         open = open.slice(0, left);
         fence = null;
+        comment = null;
         paragraph = false;
       }
+      // An HTML comment that starts partway through a paragraph ends with it.
+      if (comment === "-->" && paragraph && (!line.trim() || starts())) comment = null;
+      if (comment) return uncomment(raw, begin);
       if (fence) {
         const mark = line.match(/^ {0,3}(\x60{3,}|~{3,})$/)?.[1];
         if (mark?.[0] === fence[0] && mark.length >= fence.length) fence = null;
@@ -134,8 +168,11 @@ function withoutCode(text) {
         return "#";
       }
       paragraph =
-        !!line.trim() && !single.test(line) && !(paragraph && setextUnderline.test(line));
-      return raw;
+        !!line.trim() &&
+        !single.test(line) &&
+        !remark.test(line) &&
+        !(paragraph && setextUnderline.test(line));
+      return uncomment(raw, begin);
     })
     .join("\n");
 }
@@ -143,7 +180,7 @@ function withoutCode(text) {
 // Work against the editor buffer, including any words that haven't hit disk.
 // Attach to the end of the paragraph, even when the cursor is in the middle.
 function citationEdit(text, line, request) {
-  const prose = withoutCode(text);
+  const prose = visibleText(text);
   if (prose.includes(request.link) || prose.includes("^" + block(request.id)))
     throw Error("This note already cites that passage.");
   const lines = prose.split("\n");
@@ -444,7 +481,7 @@ class RillView extends ItemView {
 
 function citations(text, base) {
   const links = [];
-  const lines = withoutCode(text).split(/\r?\n/);
+  const lines = visibleText(text).split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const id = lines[i].match(/(?:^|\s)\^rill-([a-f0-9]{64})\s*$/)?.[1];
     if (!id) continue;
@@ -563,7 +600,7 @@ function matchesCitation(text, id, base) {
   const anchor = "^" + block(id);
   const fragment = "#passage=" + id;
   if (!text.includes(anchor) && !text.includes(fragment)) return false;
-  text = withoutCode(text);
+  text = visibleText(text);
   if (!text.includes(anchor) && !text.includes(fragment)) return false;
   if (
     text.split(anchor).length !== 2 ||
@@ -689,7 +726,7 @@ class RillPassages extends Plugin {
     const target = ws.activeEditor;
     if (target?.file?.path !== file.path || !target.editor) return;
     const editor = target.editor;
-    const lines = withoutCode(editor.getValue()).split("\n");
+    const lines = visibleText(editor.getValue()).split("\n");
     let line = lines.findIndex(
       (s) => s.trimEnd().endsWith(" ^" + anchor) || s.trim() === "^" + anchor,
     );
