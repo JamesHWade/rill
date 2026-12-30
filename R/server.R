@@ -43,7 +43,8 @@ rill_server <- function(
       config,
       store,
       actor_id,
-      fetch = link_preview_fetch
+      fetch = link_preview_fetch,
+      on_added = \(entry_id) bump_entry_refresh(entry_id)
     )
     session_id <- rill_id(
       "session",

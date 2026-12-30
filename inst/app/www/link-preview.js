@@ -156,7 +156,9 @@
     );
   }
 
-  function requestPreview(target, mode) {
+  // Sends one request about a link. `failure` gives the answer when the server
+  // doesn't.
+  function ask(input, target, mode, timeoutMs, failure) {
     return new Promise(resolve => {
       if (
         !window.Shiny ||
@@ -164,50 +166,21 @@
         window.rillUiAudit?.().connectionState === "disconnected" ||
         window.rillUiAudit?.().connectionState === "offline"
       ) {
-        resolve({
-          ok: false,
-          mode,
-          url: target.href,
-          original_url: target.href,
-          host: hostOf(target.href),
-          site: hostOf(target.href),
-          initials: fallbackInitials(hostOf(target.href)),
-          hue: fallbackHue(hostOf(target.href)),
-          title: target.link?.textContent?.trim() || hostOf(target.href),
-          kind: "page",
-          can_peek: false,
-          note: "Preview isn't available while disconnected."
-        });
+        resolve(failure("disconnected"));
         return;
       }
 
       const requestId = nextRequestId();
-      const timeoutMs = mode === "card" ? 8000 : 20000;
       const settle = payload => {
         window.clearTimeout(timer);
         waiting.delete(requestId);
         resolve(payload);
       };
-      const timer = window.setTimeout(() => {
-        settle({
-          ok: false,
-          mode,
-          url: target.href,
-          original_url: target.href,
-          host: hostOf(target.href),
-          site: hostOf(target.href),
-          initials: fallbackInitials(hostOf(target.href)),
-          hue: fallbackHue(hostOf(target.href)),
-          title: target.link?.textContent?.trim() || hostOf(target.href),
-          kind: "page",
-          can_peek: false,
-          note: "This page took too long to answer."
-        });
-      }, timeoutMs);
+      const timer = window.setTimeout(() => settle(failure("timeout")), timeoutMs);
 
       waiting.set(requestId, settle);
       window.Shiny.setInputValue(
-        "link_preview_request",
+        input,
         {
           request_id: requestId,
           mode,
@@ -220,6 +193,32 @@
         { priority: "event" }
       );
     });
+  }
+
+  function requestPreview(target, mode) {
+    const host = hostOf(target.href);
+    return ask(
+      "link_preview_request",
+      target,
+      mode,
+      mode === "card" ? 8000 : 20000,
+      reason => ({
+        ok: false,
+        mode,
+        url: target.href,
+        original_url: target.href,
+        host,
+        site: host,
+        initials: fallbackInitials(host),
+        hue: fallbackHue(host),
+        title: target.link?.textContent?.trim() || host,
+        kind: "page",
+        can_peek: false,
+        note: reason === "disconnected"
+          ? "Preview isn't available while disconnected."
+          : "This page took too long to answer."
+      })
+    );
   }
 
   function handleServerResult(payload) {
@@ -602,6 +601,7 @@
       payload?.entry_id &&
       !isSameOpenStory
     );
+    drawAddButton(dialog, payload);
 
     const destinationUrl = payload?.url || target.href;
     const ext = dialog.querySelector(".link-preview-external");
@@ -634,6 +634,15 @@
     dialog.querySelector(".link-preview-provenance").textContent =
       payload?.provenance || `Preview from ${host} \u00b7 Not saved to your Library`;
     dialog.querySelector(".link-preview-copy-status").textContent = "";
+  }
+
+  function drawAddButton(dialog, payload, adding = false) {
+    const add = dialog.querySelector(".link-preview-add");
+    add.hidden = !payload?.can_add || Boolean(payload.in_library);
+    // Not `disabled`, which would drop the keyboard's place.
+    add.setAttribute("aria-disabled", String(adding));
+    add.querySelector(".link-preview-add-label").textContent = adding ? "Adding…" : "Add";
+    add.querySelector(".link-preview-add-where").hidden = adding;
   }
 
   function scrollModalToFragment(dialog, fragment) {
@@ -792,7 +801,7 @@
       cacheSet(modalCache, key, payload, 12);
     }
     if (payload.ok && !cardCache.has(key)) {
-      cacheSet(cardCache, key, { ...payload, mode: "card", html: null }, 40);
+      cacheSet(cardCache, key, { ...payload, mode: "card", html: null, can_add: false }, 40);
     }
     renderModalResult(target, payload);
   }
@@ -841,6 +850,49 @@
     copyTimer = window.setTimeout(() => {
       if (status) status.textContent = "";
     }, 2400);
+  }
+
+  // Every link to this page says that it's in the Library now.
+  function markInLibrary(payload, { entry_id, document_id, provenance }) {
+    const { url } = payload;
+    [payload, ...cardCache.values(), ...modalCache.values()]
+      .filter(one => one.url === url)
+      .forEach(one => {
+        Object.assign(one, { in_library: true, entry_id, document_id, provenance });
+      });
+  }
+
+  // The page stays open where the Reader is in it.
+  async function addToLibrary() {
+    const session = activeModal;
+    const dialog = dialogEl();
+    if (!dialog || !session?.payload?.can_add || session.adding) return;
+    const { target, payload } = session;
+    const status = dialog.querySelector(".link-preview-copy-status");
+    window.clearTimeout(copyTimer);
+    session.adding = true;
+    status.textContent = "";
+    drawAddButton(dialog, payload, true);
+
+    const result = await ask("link_preview_add", target, "modal", 15000, () => ({ ok: false }));
+    session.adding = false;
+    const added = Boolean(result.ok && result.in_library);
+    if (added) markInLibrary(payload, result);
+    else if (result.expired) modalCache.delete(cacheKey(target));
+    if (activeModal !== session || !dialog.open) return;
+
+    window.clearTimeout(copyTimer);
+    if (!added) {
+      drawAddButton(dialog, payload);
+      status.textContent = result.message || "Rill couldn't add this page. Try again.";
+      return;
+    }
+    const focused = document.activeElement === dialog.querySelector(".link-preview-add");
+    populateModalChrome(target, payload);
+    status.textContent = "Added to your Library.";
+    if (focused) {
+      dialog.querySelector(".link-preview-open-rill").focus({ preventScroll: true });
+    }
   }
 
   // Event wiring --------------------------------------------------------------
@@ -911,6 +963,11 @@
         if (activeHover?.payload?.destination) {
           jumpToAnchor(activeHover.payload.destination);
         }
+        return;
+      }
+      if (action === "add-to-library") {
+        event.preventDefault();
+        addToLibrary();
         return;
       }
       if (action === "copy-link") {

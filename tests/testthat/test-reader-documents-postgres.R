@@ -170,6 +170,41 @@ testthat::test_that("PostgreSQL isolates private Documents and reading-copy sele
     class = "rill_entry_forbidden"
   )
 
+  # A page added from a link preview is as private.
+  previewed <- link_preview_add(
+    store,
+    "reader-one",
+    "https://short.example/r",
+    link_preview_copy(
+      list(url = "https://journal.example/rivers", title = "Rivers"),
+      "The river turns twice."
+    ),
+    public_document$document_id
+  )
+  testthat::expect_identical(
+    store_get_document(
+      store,
+      "reader-one",
+      previewed$entry_id
+    )$acquisition_method,
+    "link_capture"
+  )
+  testthat::expect_identical(
+    link_preview_add(store, "reader-one", "https://short.example/r", NULL, ""),
+    list(entry_id = previewed$entry_id, created = FALSE)
+  )
+  testthat::expect_null(
+    store_get_document_by_id(store, "reader-two", previewed$document_id)
+  )
+  testthat::expect_error(
+    DBI::dbExecute(
+      store$pool,
+      "UPDATE documents SET reader_id = NULL WHERE document_id = $1",
+      params = list(previewed$document_id)
+    ),
+    "documents_scope_check"
+  )
+
   store_set_capture_credential(store, "reader-one", "reader-one-token")
   store_set_capture_credential(store, "reader-two", "reader-two-token")
   testthat::expect_identical(

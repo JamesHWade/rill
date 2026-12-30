@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Choose **Add to Library** in a link preview to keep the page you're reading. Rill saves the text on screen as a captured copy that only you can see. Open it in Rill to highlight it, write notes, or ask about it.
+
 * On a phone, drag a story left to peek at the next headline. Flick to open it, ease back to keep reading, or swipe right to return to where you came from.
 
 * **Open in Notes** returns to the cited paragraph. **Open in Rill** focuses the exact words in the original reading copy. If Rill can't find them, it offers a retry and leaves other occurrences alone.

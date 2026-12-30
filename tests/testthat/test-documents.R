@@ -28,6 +28,10 @@ testthat::test_that("Document limitations describe each acquisition method", {
       "This is the page as your browser captured it. The original may have",
       "changed since, and interactive content isn't included."
     ),
+    link_capture = paste(
+      "This is the page as Rill previewed it when you added it. The original",
+      "may have changed since, and extraction can leave out parts of a page."
+    ),
     unknown = "This copy may not include everything on the original page."
   )
 

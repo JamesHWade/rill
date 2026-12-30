@@ -160,7 +160,7 @@ capture_entry <- function(capture, feed, reader_id, received_at) {
       reader_id,
       capture$canonical_url
     ),
-    url = capture$source_url,
+    url = capture$link_url %||% capture$source_url,
     canonical_url = capture$canonical_url,
     title = capture$title,
     author = capture$author,
@@ -183,14 +183,15 @@ document_from_capture <- function(
   entry_id,
   actor_id,
   received_at,
-  document_id
+  document_id,
+  acquisition_method = "browser_capture"
 ) {
   new_rill_document(
     document_id = document_id,
     entry_id = entry_id,
     source_url = capture$source_url,
     canonical_url = capture$canonical_url,
-    acquisition_method = "browser_capture",
+    acquisition_method = acquisition_method,
     producer = capture$producer,
     reader_id = actor_id,
     producer_version = capture$producer_version,
@@ -215,10 +216,27 @@ capture_document <- function(
   actor_id,
   received_at = utc_now()
 ) {
-  capture <- normalize_capture_payload(payload)
+  save_capture(
+    store,
+    normalize_capture_payload(payload),
+    actor_id,
+    received_at = received_at
+  )
+}
+
+# `capture$link_url` is the address a Reader followed, when it led somewhere
+# else. The story is found by either one.
+save_capture <- function(
+  store,
+  capture,
+  actor_id,
+  received_at = utc_now(),
+  acquisition_method = "browser_capture",
+  surface = "capture_endpoint"
+) {
   document_id <- rill_id(
     "document",
-    "browser-capture",
+    gsub("_", "-", acquisition_method, fixed = TRUE),
     actor_id,
     capture$capture_id
   )
@@ -230,7 +248,8 @@ capture_document <- function(
       existing$entry_id,
       actor_id,
       existing$received_at,
-      document_id
+      document_id,
+      acquisition_method
     )
     saved <- store_save_document(store, document)
     entry_id <- existing$entry_id
@@ -262,7 +281,8 @@ capture_document <- function(
       entry_id,
       actor_id,
       received_at,
-      document_id
+      document_id,
+      acquisition_method
     )
     saved <- store_save_document(store, document)
   }
@@ -274,11 +294,11 @@ capture_document <- function(
     session_id = rill_id("capture-session", actor_id, capture$capture_id),
     event_type = "document_captured",
     happened_at = received_at,
-    surface = "capture_endpoint",
+    surface = surface,
     position = NA_integer_,
     payload = list(
       document_id = document_id,
-      acquisition_method = "browser_capture",
+      acquisition_method = acquisition_method,
       created = saved$created
     )
   )
