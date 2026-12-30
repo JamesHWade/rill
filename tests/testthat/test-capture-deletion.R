@@ -22,6 +22,56 @@ testthat::test_that("PostgreSQL deletes only what the Reader agreed to", {
   expect_capture_agreement_contract("postgres")
 })
 
+testthat::test_that("another device can't add to a page while it's being deleted", {
+  test <- capture_deletion_test_store("postgres")
+  store <- test$store
+  page <- capture_document(store, capture_test_payload(), test$reader)
+  mark <- function(id, passage) {
+    highlight_save(store, test$reader, id, page$document_id, passage)
+  }
+  mark("first", "local document")
+  # The second device gives up instead of waiting.
+  connections <- lapply(1:2, \(index) pool::poolCheckout(store$pool))
+  for (connection in connections) {
+    DBI::dbExecute(connection, "SET lock_timeout = '200ms'")
+    pool::poolReturn(connection)
+  }
+  delete_capture <- postgres_delete_capture
+  attempts <- list(
+    note = \() highlight_set_note(store, test$reader, "first", "New."),
+    highlight = \() mark("second", "grounded text"),
+    link = \() passage_link_create(store, test$reader, "first")
+  )
+  said <- NULL
+  testthat::local_mocked_bindings(
+    postgres_delete_capture = function(...) {
+      said <<- vapply(
+        attempts,
+        \(attempt) {
+          tryCatch(
+            {
+              attempt()
+              "saved"
+            },
+            error = conditionMessage
+          )
+        },
+        ""
+      )
+      delete_capture(...)
+    }
+  )
+
+  store_delete_capture(
+    store,
+    test$reader,
+    capture_deletion(store, test$reader, page$entry_id)
+  )
+
+  testthat::expect_match(said, "lock timeout", all = TRUE)
+  testthat::expect_null(store_get_entry(store, test$reader, page$entry_id))
+})
+
 testthat::test_that("the dialog names what goes with a page", {
   plan <- list(
     entry_id = "entry",

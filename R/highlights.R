@@ -463,15 +463,21 @@ store_list_highlights <- function(
 # that the other is changing, and lose a note.
 highlight_change <- function(store, reader_id, code) {
   store_transaction(store, function(store) {
-    if (identical(store$mode, "postgres")) {
-      DBI::dbGetQuery(
-        store$pool,
-        "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 20261228))",
-        params = list(reader_id)
-      )
-    }
+    lock_highlights(store, reader_id)
     code(store)
   })
+}
+
+# Until the transaction ends, no other device can change this Reader's highlights.
+lock_highlights <- function(store, reader_id) {
+  if (identical(store$mode, "postgres")) {
+    DBI::dbGetQuery(
+      store$pool,
+      "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 20261228))",
+      params = list(reader_id)
+    )
+  }
+  invisible(NULL)
 }
 
 # Take some highlights away and save others, inside a `highlight_change()`.

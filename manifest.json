@@ -2948,7 +2948,7 @@
       "checksum": "08cbca8fabcf8724cb464111a6f242e3"
     },
     "R/capture-deletion.R": {
-      "checksum": "fb27d1f936e15fff557833a983d2faba"
+      "checksum": "7dd531ae9e6f86763f41fee8bddc20d7"
     },
     "R/capture.R": {
       "checksum": "0469ca9950280ce3e384556c6f6771da"
@@ -3296,7 +3296,7 @@
       "checksum": "d2ef44ad6e49e14501175edefa53426a"
     },
     "R/highlights.R": {
-      "checksum": "c67737fbe65c8d0c4714c864f1df7e46"
+      "checksum": "acf4fe7b82dad937e3d0e0b811c3280f"
     },
     "inst/sql/028_highlights.sql": {
       "checksum": "5b4eca8bfb536f04db13006577f7989f"

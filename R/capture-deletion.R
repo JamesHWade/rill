@@ -113,8 +113,9 @@ memory_captured_only <- function(memory, entry_id) {
 store_delete_capture <- function(store, reader_id, expected) {
   entry_id <- expected$entry_id
   store_with_agent_run_reader_lock(store, reader_id, function(tx) {
+    lock_highlights(tx, reader_id)
     if (identical(tx$mode, "postgres")) {
-      # Saving a copy locks the story, and marking a passage locks its copy.
+      # Saving a copy locks the story, and linking to a passage locks its copy.
       DBI::dbGetQuery(
         tx$pool,
         "SELECT entry_id FROM entries WHERE entry_id = $1 FOR UPDATE",
