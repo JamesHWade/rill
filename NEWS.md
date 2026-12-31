@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.
+
 * Hacker News threads show who posted and who wrote each comment again. Since early November, new reading copies had called everyone “[deleted]”. Copies saved before this fix keep the old label.
 
 * Moving to the next or previous story in a queue is now almost instant. Rill gets the text of the nearby stories ready while you read. A story still counts as read only once you open it.

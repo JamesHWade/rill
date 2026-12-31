@@ -3,11 +3,25 @@
 ## App icon
 
 The reading otter comes from the Field guide set. `otter-mark-source.png`
-is the original illustration. Copy the finished 180, 192, 512 and 1024 px
-Rill PNGs directly into `inst/app/www`. Keep their ivory background and
-square corners. iPhones fill transparent areas with black, and the operating
-system masks the 192 and 512 px icons. Rill rounds the smaller marks in CSS.
-The 1024 px export is the large logo in `_brand.yml`.
+is the original illustration. The finished 180, 192, 512 and 1024 px PNGs are
+in `inst/app/www`. Keep their ivory background and square corners. iPhones
+fill transparent areas with black, and the operating system masks the 192 and
+512 px icons. Rill rounds the smaller marks in CSS. The 1024 px export is the
+large logo in `_brand.yml`.
+
+A web app can't give iOS a separate dark icon. In the Dark look, iOS separates
+the art from its background and puts it on black. If any large area is too
+close to the ivory, iOS can't separate them and the icon stays light. The
+finished PNGs differ from the illustration for that reason:
+
+- The background is exactly `#FDF5E7`, with no paper texture.
+- The face and book are a deeper cream.
+- The 512 and 1024 px files have the painted grain smoothed out.
+
+Before changing these files, run `check-dark-icon.m` on a Mac. It uses the
+converter built into macOS and prints whether each icon turns dark. Its first
+lines show how to build it. Check the result on an iPhone too, because the
+converter is private and Apple can change it.
 
 Browser tabs get the otter alone, so it fills the tab and leaves no ivory box
 on dark ones. Regenerate `favicon-32.png` with
