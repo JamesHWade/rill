@@ -27,8 +27,8 @@ notes_dir_config <- function(identity_mode) {
   sub("/+$", "", folder)
 }
 
-# What the Reader starts from. A note the agent was asked to write begins with
-# its title.
+# What the Reader starts from, with the labels the chat shows. A note the agent
+# was asked to write begins with its title.
 answer_note_draft <- function(run, document) {
   text <- trimws(without_footnotes(run$response_text))
   heading <- "(?s)^#{1,6}[ \\t]+([^\\n]+)\\n*(.*)$"
@@ -37,6 +37,7 @@ answer_note_draft <- function(run, document) {
     title <- answer_plain_text(sub(heading, "\\1", text, perl = TRUE))
     text <- sub(heading, "\\2", text, perl = TRUE)
   }
+  text <- answer_with_gap_notes(text, cited_evidence(text, run$evidence))
   list(
     title = note_title(title),
     body = note_safe_markdown(answer_labeled_text(run, text))
@@ -46,9 +47,13 @@ answer_note_draft <- function(run, document) {
 # A story can talk a model into Markdown that does something once it is a note:
 # load an image, or run in a plugin such as Dataview or Templater.
 note_safe_markdown <- function(text) {
+  # What can come before a fence on its line: quote and list marks, or the label
+  # of a footnote.
+  before <- "(?m)^((?:\\[\\^[^\\]\\n]+\\]:|[0-9]+[.)]|[^\\p{L}\\p{N}\\n`~])*+"
   text <- gsub("<(?=[A-Za-z/!?%])", "<\u2060", text, perl = TRUE)
   text <- gsub("!(?=\\[)", "", text, perl = TRUE)
-  text <- gsub("(?m)^(\\s*(?:`{3,}|~{3,})).*$", "\\1", text, perl = TRUE)
+  text <- gsub(paste0(before, "`{3,})[^`\\n]*$"), "\\1", text, perl = TRUE)
+  text <- gsub(paste0(before, "~{3,}).*$"), "\\1", text, perl = TRUE)
   gsub("`(?=\\$?=)", "` ", text, perl = TRUE)
 }
 

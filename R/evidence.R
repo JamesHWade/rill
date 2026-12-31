@@ -1101,24 +1101,38 @@ answer_uncited <- function(statements, found = NULL) {
   as.integer(unlist(ends))
 }
 
+# An answer with its labels, and its markers left as they are.
+answer_with_gap_notes <- function(text, passages) {
+  if (!length(passages)) {
+    return(paste0(
+      text,
+      if (!answer_has_link(text)) "\n\n*No passage cited.*"
+    ))
+  }
+  parts <- answer_statements(text)
+  uncited <- answer_uncited(parts)
+  parts$text[uncited] <- answer_note(parts$text[uncited], "No passage cited")
+  regmatches(text, parts$boundaries, invert = TRUE) <- list(parts$text)
+  text
+}
+
 # In a mixed answer the footer for a wholly uncited reply isn't enough.
 # This identifies missing markers, not whether the prose follows from a quote.
 answer_with_gaps <- function(text, passages, document, plain_text = FALSE) {
+  if (plain_text) {
+    notes <- c(answer_doubts(), "No passage cited")
+    return(answer_plain_text(gsub(
+      paste0("\\*(\\[(?:", paste(notes, collapse = "|"), ")\\])\\*"),
+      "\\1",
+      answer_with_gap_notes(text, passages)
+    )))
+  }
   parts <- answer_statements(text)
   boundaries <- parts$boundaries
   statements <- parts$text
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
   uncited <- answer_uncited(parts)
   statements[uncited] <- answer_note(statements[uncited], "No passage cited")
-  if (plain_text) {
-    regmatches(text, boundaries, invert = TRUE) <- list(statements)
-    notes <- c(answer_doubts(), "No passage cited")
-    return(answer_plain_text(gsub(
-      paste0("\\*(\\[(?:", paste(notes, collapse = "|"), ")\\])\\*"),
-      "\\1",
-      text
-    )))
-  }
   statements[marked] <- vapply(
     statements[marked],
     answer_markers,

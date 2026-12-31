@@ -47,7 +47,13 @@ testthat::test_that("any title makes a file name", {
 
 testthat::test_that("a note starts from the answer, without anything that runs", {
   document <- list(title = "The ferry")
-  draft <- \(text) answer_note_draft(list(response_text = text), document)
+  draft <- function(text) {
+    run <- list(
+      response_text = text,
+      evidence = list(list(id = 1L, quote = "It takes 24 minutes."))
+    )
+    answer_note_draft(run, document)
+  }
 
   testthat::expect_identical(
     draft("It takes 24 minutes. [^1]"),
@@ -55,22 +61,62 @@ testthat::test_that("a note starts from the answer, without anything that runs",
   )
   testthat::expect_identical(
     draft(
-      "## Tides **and** ferries\n\nThe ferry waits. [^1]\n\n## Later\n\nYes."
+      "## Tides **and** ferries\n\nThe ferry waits. [^1]\n\n## Later\n\nYes. Sure."
     ),
     list(
       title = "Tides and ferries",
-      body = "The ferry waits. [^1]\n\n## Later\n\nYes."
+      body = paste0(
+        "The ferry waits. [^1]\n\n## Later\n\n",
+        "Yes. Sure. *[No passage cited]*"
+      )
     )
   )
   testthat::expect_identical(
-    draft(paste0(
+    draft("It takes a while.")$body,
+    "It takes a while.\n\n*No passage cited.*"
+  )
+  testthat::expect_identical(
+    note_safe_markdown(paste0(
       "![x](https://a.example/x.png) ![[Private]] <img src=x> <%* tp %> 1 < 2\n",
       "```dataviewjs\nrun()\n```\n`= this.x` `$= run()`"
-    ))$body,
+    )),
     paste0(
       "[x](https://a.example/x.png) [[Private]] <\u2060img src=x> ",
       "<\u2060%* tp %> 1 < 2\n```\nrun()\n```\n` = this.x` ` $= run()`"
     )
+  )
+})
+
+testthat::test_that("code for a plugin can't hide in a quote or a list", {
+  opening <- c(
+    "```",
+    "  ```",
+    "> ```",
+    "> > ~~~~",
+    "- ```",
+    "1. > ```",
+    "2) * ~~~",
+    "[^a]: ```",
+    "\t+ ```"
+  )
+  for (fence in opening) {
+    testthat::expect_identical(
+      note_safe_markdown(paste0("One\n", fence, "dataviewjs `~x\nrun()")),
+      if (grepl("~", fence)) {
+        paste0("One\n", fence, "\nrun()")
+      } else {
+        # A backtick after the fence makes it ordinary text.
+        paste0("One\n", fence, "dataviewjs `~x\nrun()")
+      }
+    )
+    testthat::expect_identical(
+      note_safe_markdown(paste0("One\n", fence, " dataviewjs\nrun()")),
+      paste0("One\n", fence, "\nrun()")
+    )
+  }
+  testthat::expect_identical(
+    note_safe_markdown("Wait ~~~ then ```code``` and more."),
+    "Wait ~~~ then ```code``` and more."
   )
 })
 
