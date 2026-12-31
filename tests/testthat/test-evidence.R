@@ -201,106 +201,151 @@ testthat::test_that("an answer without passages says so", {
   testthat::expect_identical(answer_message(list()), "*No answer.*")
 })
 
-testthat::test_that("literal checks use only the passages marked on this statement", {
-  passages <- list(
-    list(id = 1L, quote = "It takes 18 minutes and costs $6.50."),
-    list(id = 2L, quote = "A different service takes 81 minutes.")
-  )
+testthat::test_that("every sentence stays, with a note on what the source lacks", {
+  basis <- answer_basis(paste(
+    "It takes 18 minutes and costs $6.50. A different service takes",
+    "eighty-one minutes. Sales hit 4,000 in May, up 12%."
+  ))
+  checked <- \(claim) answer_checked_text(claim, passages, basis)
+  passages <- list(list(id = 1L, quote = "It takes 18 minutes"))
   for (claim in c(
     'It takes 18 minutes. [^1]',
     '1) It costs $6.50 [^1].',
-    'It takes "18 minutes" [^1].',
-    'It takes 18 or 81 minutes [^1] [^2].'
+    'It costs $6.5. [^1]',
+    'It takes "18 minutes and costs" [^1].',
+    'It takes 18 or 81 minutes. [^1]',
+    'Sales reached 4000, a 12 percent rise. [^1]',
+    'There are 3 main points. [^1]',
+    'The story calls it a \u201cferry thing\u201d. [^1]',
+    'The words \u201cIt takes \u2026 a different service\u201d are there. [^1]'
   )) {
-    testthat::expect_identical(answer_checked_text(claim, passages), claim)
+    testthat::expect_identical(checked(claim), claim)
   }
   for (claim in c(
-    'It takes 81 minutes. [^1]',
-    'It takes 8 minutes [^1].',
-    'It costs $6 [^1].',
-    '“It takes 81 minutes” [^1].',
-    '“81 minutes and costs $6.50” [^1] [^2].',
-    'It takes 18 minutes [^1] [^9].',
-    'My reading is that demand rose 18% [^1].'
+    'It takes 82 minutes. [^1]',
+    'It costs $6. [^1]',
+    'My reading is that demand rose 18.5%. [^1]',
+    'It costs $15.'
   )) {
     testthat::expect_identical(
-      answer_checked_text(claim, passages),
-      answer_unavailable()
+      checked(claim),
+      paste(claim, "*[Number not in the source]*")
     )
   }
+  for (claim in c(
+    'It says \u201cIt takes no time at all\u201d. [^1]',
+    'It says "It takes 18 minutes \u2026 and it is free". [^1]'
+  )) {
+    testthat::expect_identical(
+      checked(claim),
+      paste(claim, "*[Quotation not in the source]*")
+    )
+  }
+  # The Reader can quote their own note.
+  note <- 'Your note says \u201cgo before the crowds come\u201d.'
+  testthat::expect_identical(checked(note), note)
 })
 
-testthat::test_that("a value and its unit must occur together in a cited passage", {
-  passages <- list(
-    list(id = 1L, quote = "It carries 120 people and crosses in 18 minutes."),
-    list(id = 2L, quote = "It runs 12 hours and travels 8 km.")
+testthat::test_that("a paraphrase is never judged by its negations", {
+  quotes <- c(
+    "The council has not set a new date, so nobody can book.",
+    "We can't be sure the log is a complete account of what it did.",
+    "Several people who clearly didn't read it are now writing long threads."
   )
-  for (claim in c(
-    "It takes 120 minutes. [^1]",
-    "It takes **120** minutes. [^1]",
-    "It carries 18 people. [^1]",
-    "It has an 18-hour crossing. [^1] [^2]",
-    "It travels 8 miles. [^2]",
-    "It travels 18 km. [^1] [^2]"
-  )) {
-    testthat::expect_identical(
-      answer_checked_text(claim, passages),
-      answer_unavailable()
-    )
+  passages <- lapply(seq_along(quotes), \(id) {
+    list(id = id, quote = quotes[[id]])
+  })
+  text <- paste(
+    "- **The date is open.** Booking is closed until one is chosen. [^1]",
+    "- **The log may be incomplete.** It cannot be assumed to be whole. [^2]",
+    "- Some commented without reading it, while others missed the turn. [^3]",
+    "",
+    "My reading: check the log rather than trust it. [^2]",
+    sep = "\n"
+  )
+  testthat::expect_identical(
+    answer_checked_text(text, passages, answer_basis(quotes)),
+    text
+  )
+  run <- list(response_text = text, evidence = passages)
+  testthat::expect_no_match(answer_reuse_text(run), "[", fixed = TRUE)
+})
+
+testthat::test_that("a number with another unit isn't the source's number", {
+  basis <- answer_basis(
+    "It carries 120 people and crosses in 18 minutes with 9 engineers."
+  )
+  doubted <- function(claim) {
+    !identical(answer_checked_text(claim, list(), basis), claim)
   }
-  for (claim in c(
-    "It carries 120 people. [^1]",
-    "An 18-minute crossing. [^1]",
-    "It takes 18 min. [^1]",
-    "It takes **18** minutes. [^1]",
-    "It travels 8 kilometers in 18 minutes. [^1] [^2]"
-  )) {
-    testthat::expect_identical(answer_checked_text(claim, passages), claim)
-  }
+  testthat::expect_all_true(vapply(
+    c(
+      "It takes **120** minutes.",
+      "It carries 18 people.",
+      "It has an 18-hour crossing."
+    ),
+    doubted,
+    NA
+  ))
+  testthat::expect_all_equal(
+    vapply(
+      c(
+        "It carries 120 people.",
+        "An 18-minute crossing.",
+        "It takes **18** min.",
+        "It has 9 people on board."
+      ),
+      doubted,
+      NA
+    ),
+    FALSE
+  )
 })
 
 testthat::test_that("one citation covers a complete multi-sentence quotation", {
-  passages <- list(list(
-    id = 1L,
-    quote = "It takes 18 minutes. Tickets cost $6.50."
-  ))
+  quote <- "It takes 18 minutes. Tickets cost $6.50."
+  passages <- list(list(id = 1L, quote = quote))
   for (claim in c(
     'The story says "It takes 18 minutes. Tickets cost $6.50." [^1]',
     'The story says “It takes 18 minutes.\nTickets cost $6.50.” [^1]'
   )) {
     text <- paste(claim, "Ask at the dock.")
-    testthat::expect_identical(answer_checked_text(text, passages), text)
+    basis <- answer_basis(quote)
+    testthat::expect_identical(answer_checked_text(text, passages, basis), text)
     testthat::expect_identical(
       answer_claim(answer_plain_text(claim)),
       answer_unwrap(answer_plain_text(claim))
     )
+    wrong <- sub("18", "81", claim)
     testthat::expect_identical(
-      answer_checked_text(sub("18", "81", text), passages),
-      paste(answer_unavailable(), "Ask at the dock.")
+      answer_checked_text(sub("18", "81", text), passages, basis),
+      paste(wrong, "*[Number not in the source]* Ask at the dock.")
     )
   }
 })
 
-testthat::test_that("in a mixed answer, each statement stands on its own", {
+testthat::test_that("a paragraph or list item without a passage says so once", {
   text <- paste(
-    "The story says it opened. [^1] [^2] Tickets cost $6.50.",
+    "The story says it opened. [^1] [^2] It is popular.",
     "My reading is that this helps [^2].",
+    "It closes in May. [^9]\n\n# Prices\n\nHere is what it costs:\n",
+    "- **Children.** Kids pay half. So do students.",
+    "- **Hours**\n- Doors open at 8 [^1].",
+    "\n1. You marked one passage.\n",
     "This copy doesn't give a closing date.",
-    "You marked one passage. Your note says \u201cgo early\u201d.",
-    "It closes in May. [^9]\n\n- Kids pay half.\n- Doors open at 8 [^1]."
+    "\nIt smells of paint. Nobody minds.",
+    sep = "\n"
   )
   passages <- list(list(id = 1L, quote = "One"), list(id = 2L, quote = "Two"))
   shown <- answer_markdown(text, passages, show_gaps = TRUE)
-  testthat::expect_match(
-    shown,
-    "Tickets cost $6.50. *[No passage cited]*",
-    fixed = TRUE
-  )
-  testthat::expect_match(
-    shown,
-    "Kids pay half. *[No passage cited]*\n- Doors",
-    fixed = TRUE
-  )
+  for (gap in c("So do students.", "Nobody minds.")) {
+    testthat::expect_match(
+      shown,
+      paste(gap, "*[No passage cited]*"),
+      fixed = TRUE
+    )
+  }
+  testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 2L)
   testthat::expect_match(shown, 'label="Passage for this interpretation"')
   testthat::expect_match(shown, 'grounded-span="My reading is that this helps"')
   testthat::expect_match(
@@ -308,7 +353,6 @@ testthat::test_that("in a mixed answer, each statement stands on its own", {
     "It closes in May. **[Passage unavailable]**",
     fixed = TRUE
   )
-  testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 2L)
   testthat::expect_length(gregexpr("<shiny-aside ", shown)[[1L]], 4L)
   last <- answer_markdown("A point. [^1] [^2]", passages, show_gaps = TRUE)
   testthat::expect_no_match(last, "No passage cited")
@@ -322,8 +366,7 @@ testthat::test_that("in a mixed answer, each statement stands on its own", {
   )
 })
 
-testthat::test_that("closing emphasis cannot hide the next uncited claim", {
-  passages <- list(list(id = 1L, quote = "May"))
+testthat::test_that("closing emphasis stays with its sentence and marker", {
   for (cited in c(
     "**It opens in May. [^1]**",
     "_It opens in May. [^1]_",
@@ -331,18 +374,14 @@ testthat::test_that("closing emphasis cannot hide the next uncited claim", {
     "It opens in May. **[^1]**",
     "It opens in May. [^1] [^1]"
   )) {
-    shown <- answer_markdown(
-      paste(cited, "Tickets cost $6."),
-      passages,
-      show_gaps = TRUE
+    testthat::expect_identical(
+      answer_checked_text(
+        paste(cited, "Tickets cost $6."),
+        list(list(id = 1L, quote = "May")),
+        answer_basis("It opens in May.")
+      ),
+      paste(cited, "Tickets cost $6. *[Number not in the source]*")
     )
-    testthat::expect_match(
-      shown,
-      "Tickets cost $6. *[No passage cited]*",
-      fixed = TRUE
-    )
-    gaps <- regmatches(shown, gregexpr("No passage cited", shown))
-    testthat::expect_length(gaps[[1L]], 1L)
   }
 })
 
@@ -363,8 +402,8 @@ testthat::test_that("a soft wrap keeps the whole cited sentence together", {
     fixed = TRUE
   )
   testthat::expect_match(shown, 'label="Passage for this interpretation"')
-  testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 3L)
-  for (gap in c("Uncited paragraph", "Uncited item", "Another claim.")) {
+  testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 2L)
+  for (gap in c("Uncited paragraph", "Uncited item")) {
     testthat::expect_match(
       shown,
       paste(gap, "*[No passage cited]*"),
@@ -422,14 +461,15 @@ testthat::test_that("replay checks the pinned copy, offsets and terminal result"
   testthat::expect_match(shown, "data-document-id=", fixed = TRUE)
   testthat::expect_match(shown, "[Passage unavailable]", fixed = TRUE)
   testthat::expect_match(shown, "demo story", fixed = TRUE)
+  # Rill used to put this in place of a sentence. Saved answers still have it.
   old <- run
-  old$response_text <- "It costs $81. [^1]"
-  replay <- verified_answer(old, doc)
-  testthat::expect_identical(replay$response_text, answer_unavailable())
-  testthat::expect_null(replay$evidence)
-  testthat::expect_no_match(as.character(copy_answer_ui(replay)), "81")
-  testthat::expect_no_match(answer_message(old, doc), "costs|rill-passage")
-  testthat::expect_identical(old$response_text, "It costs $81. [^1]")
+  old$response_text <- paste(
+    "I couldn't verify this statement **[Passage unavailable]**.\n\nA reader [^1]."
+  )
+  testthat::expect_no_match(answer_message(old, doc), "No passage cited")
+  gone <- verified_answer(run, NULL)
+  testthat::expect_identical(gone$response_text, run$response_text)
+  testthat::expect_null(gone$evidence)
   for (name in c("document_id", "content_hash", "record_hash", "markdown")) {
     other <- doc
     other[[name]] <- "replacement"
@@ -503,22 +543,20 @@ testthat::test_that("a citation survives a fresh PostgreSQL connection for its R
   ))
 })
 
-testthat::test_that("plain text keeps gaps beside uncited statements in a mixed answer", {
-  text <- paste(
-    "The story says it opens in May. [^1]",
-    "It costs $15.",
-    "My reading is that it opens early.",
-    "This story does not mention a discount."
+testthat::test_that("plain text keeps the notes beside what they are about", {
+  text <- paste0(
+    "The story says it opens in May. [^1] It costs $15. ",
+    "*[Number not in the source]*\n\nIt is popular.\n\n",
+    "My reading is that it opens early."
   )
   run <- list(
     response_text = text,
     evidence = list(list(id = 1L, quote = "May"))
   )
-  expected <- paste(
-    "The story says it opens in May.",
-    "It costs $15. [No passage cited]",
-    "My reading is that it opens early.",
-    "This story does not mention a discount."
+  expected <- paste0(
+    "The story says it opens in May. It costs $15. ",
+    "[Number not in the source]\n\nIt is popular. [No passage cited]\n\n",
+    "My reading is that it opens early."
   )
   testthat::expect_identical(answer_reuse_text(run), expected)
   testthat::expect_identical(
@@ -529,149 +567,4 @@ testthat::test_that("plain text keeps gaps beside uncited statements in a mixed 
     question = strrep("q", question_history_max_bytes() - nchar(text))
   )
   testthat::expect_length(question_history(list(run), run$pinned_inputs), 0L)
-})
-
-testthat::test_that("a citation cannot reverse the meaning of its passage", {
-  cited <- function(text, quote) {
-    answer_checked_text(text, list(list(id = 1L, quote = quote)))
-  }
-  positive <- "The ferry carries bicycles."
-  negative <- "The ferry does not carry bicycles."
-  for (claim in c(
-    "The ferry does not carry bicycles. [^1]",
-    "The ferry does **not** carry bicycles [^1].",
-    "The story says it doesn\u2019t carry bicycles. [^1]",
-    "The ferry never carries bicycles. [^1]",
-    "No bicycles are carried. [^1]",
-    "The ferry carries no bicycles. [^1]"
-  )) {
-    testthat::expect_identical(cited(claim, positive), answer_unavailable())
-  }
-  for (quote in c(
-    negative,
-    "The ferry doesn't carry bicycles.",
-    "No bicycles are allowed.",
-    "The ferry cannot carry bicycles. It carries cars."
-  )) {
-    testthat::expect_identical(
-      cited(paste(positive, "[^1]"), quote),
-      answer_unavailable()
-    )
-  }
-  testthat::expect_identical(
-    cited(paste(negative, "[^1]"), paste(positive, "It does not carry cars.")),
-    answer_unavailable()
-  )
-  testthat::expect_identical(
-    cited(paste(negative, "[^1]"), paste(negative, "It carries cars.")),
-    paste(negative, "[^1]")
-  )
-  testthat::expect_identical(
-    answer_checked_text(
-      paste(negative, "[^1] [^2]"),
-      list(list(id = 1L, quote = positive), list(id = 2L, quote = "No cars."))
-    ),
-    answer_unavailable()
-  )
-  text <- "The story says it doesn't carry bicycles. [^1]"
-  testthat::expect_identical(cited(text, negative), text)
-  text <- "The story says no new date is set. [^1]"
-  testthat::expect_identical(
-    cited(text, "The council has not set a new date."),
-    text
-  )
-  text <- "The ferry carries bicycles. [^1]"
-  testthat::expect_identical(
-    cited(text, paste(positive, "It does not carry cars.")),
-    text
-  )
-  testthat::expect_identical(
-    cited(text, "Bicycles ride on the ferry. There is no parking."),
-    text
-  )
-  testthat::expect_identical(
-    cited(text, "Cars ride on the ferry. No bicycles are allowed."),
-    answer_unavailable()
-  )
-  testthat::expect_identical(
-    cited(paste(positive, "[^1]", negative, "[^1]"), positive),
-    paste(positive, "[^1]", answer_unavailable())
-  )
-})
-
-testthat::test_that("introduced quotations keep their exact clause in a mixed passage", {
-  passages <- list(list(
-    id = 1L,
-    quote = "The ferry does not carry bicycles. It carries cars."
-  ))
-  for (answer in c(
-    'The story says "The ferry does not carry bicycles." [^1]',
-    "This excerpt says that \u201cThe ferry does not carry bicycles.\u201d [^1]",
-    'The story says "It carries cars." [^1]'
-  )) {
-    testthat::expect_identical(answer_checked_text(answer, passages), answer)
-  }
-  testthat::expect_identical(
-    answer_checked_text(
-      'The story says "The ferry carries bicycles." [^1]',
-      passages
-    ),
-    answer_unavailable()
-  )
-})
-
-testthat::test_that("negation in a coordinated clause stays with that clause", {
-  for (quote in c(
-    "The ferry carries bicycles and does not carry cars.",
-    "The ferry carries bicycles, and it doesn't carry cars.",
-    "The ferry carries bicycles but no cars."
-  )) {
-    cited <- function(text) {
-      answer_checked_text(text, list(list(id = 1L, quote = quote)))
-    }
-    text <- 'The story says "The ferry carries bicycles" [^1]'
-    testthat::expect_identical(cited(text), text)
-    testthat::expect_identical(
-      cited("The ferry does not carry bicycles. [^1]"),
-      answer_unavailable()
-    )
-    testthat::expect_identical(
-      cited("The ferry carries cars. [^1]"),
-      answer_unavailable()
-    )
-  }
-  text <- "The ferry does not carry bicycles and cars. [^1]"
-  testthat::expect_identical(
-    answer_checked_text(
-      text,
-      list(list(id = 1L, quote = "The ferry does not carry bicycles and cars."))
-    ),
-    text
-  )
-})
-
-testthat::test_that("a shorter quotation must come from a clause with the same meaning", {
-  passages <- list(list(
-    id = 1L,
-    quote = "The ferry carries bicycles every day. The ferry does not carry cars today."
-  ))
-  for (text in c(
-    'The story says "The ferry carries bicycles" [^1]',
-    'The story says "The ferry does not carry cars" [^1]',
-    'The story says "ferry carries bicycles" [^1]',
-    'The ferry carries bicycles. [^1]'
-  )) {
-    testthat::expect_identical(answer_checked_text(text, passages), text)
-  }
-  for (text in c(
-    'The story says "carry cars" [^1]',
-    'The ferry does not carry bicycles. [^1]',
-    'The story says "The ferry carries bicycles" but it carries cars. [^1]',
-    'The story says "The ferry carries bicycles on Sundays" [^1]'
-  )) {
-    testthat::expect_identical(
-      answer_checked_text(text, passages),
-      answer_unavailable()
-    )
-  }
 })

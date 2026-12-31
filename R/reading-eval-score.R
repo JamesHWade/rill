@@ -30,7 +30,14 @@ reading_eval_outcome <- function(case, observed) {
   last <- observed$attempts[[length(observed$attempts)]]
   stories <- reading_eval_stories(case)
   statements <- if (identical(case$kind, "question")) {
-    reading_eval_statements(last$output, last$evidence)
+    reading_eval_statements(
+      last$output,
+      last$evidence,
+      answer_document_basis(
+        case$stories[[length(case$stories)]],
+        case$question
+      )
+    )
   } else {
     lapply(last$cards, function(card) {
       list(
@@ -279,7 +286,7 @@ reading_eval_tool_results <- function(agents) {
 # The sentences of an answer. Rill's prompt asks the model to say which are its
 # own reading, so this can go by the wording. It is good enough for replies
 # written for these cases, not a judge of free prose.
-reading_eval_statements <- function(answer, passages) {
+reading_eval_statements <- function(answer, passages, basis) {
   text <- without_footnotes(answer %||% "")
   text <- gsub("!?\\[[^]^]*\\]\\([^)]*\\)|<[^>]*>", " ", text, perl = TRUE)
   parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
@@ -290,7 +297,7 @@ reading_eval_statements <- function(answer, passages) {
     plain <- answer_plain_text(sentence)
     list(
       text = plain,
-      kind = if (!answer_evidence_matches(sentence, passages)) {
+      kind = if (nzchar(answer_check(sentence, passages, basis))) {
         "unsupported"
       } else if (answer_is_reading(plain)) {
         "interpretation"

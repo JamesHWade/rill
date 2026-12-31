@@ -135,7 +135,7 @@ question_run_reopens <- function(run, now = Sys.time(), window = 10 * 60) {
 }
 
 question_policy_version <- function() {
-  "ask-rill-v5"
+  "ask-rill-v6"
 }
 
 # Retry repeats the same question under the same conditions. When those have
@@ -390,10 +390,13 @@ stream_answer <- function(live, agent, question, evidence) {
       live$say(fallback$draft)
     }
     ending <- answer_ending(result, error, live$text)
-    response <- if (ending$finished && identical(ending$reason, "complete")) {
-      answer_checked_text(live$text, live$evidence)
-    } else {
-      live$text
+    response <- answer_known_markers(live$text, live$evidence)
+    if (ending$finished && identical(ending$reason, "complete")) {
+      response <- answer_checked_text(
+        response,
+        live$evidence,
+        evidence$basis(question)
+      )
     }
     live$finish(
       ending$reason,

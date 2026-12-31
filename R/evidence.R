@@ -105,6 +105,16 @@ answer_locator <- function(document) {
   }
 }
 
+# What an answer about one copy can draw on: the text the model was sent, what
+# Rill says about the copy, and the Reader's own question.
+answer_document_basis <- function(document, question = NULL) {
+  answer_basis(list(
+    document[c("title", "author", "site", "published_at", "captured_at")],
+    evidence_text(rill_agent_document_text(document$markdown)$text),
+    question
+  ))
+}
+
 answer_evidence <- function(document) {
   locate <- answer_locator(document)
   saved <- new.env(parent = emptyenv())
@@ -119,8 +129,8 @@ answer_evidence <- function(document) {
     passage <- locate(quote)
     if (is.null(passage)) {
       return(paste(
-        "Not in the story. Copy the words exactly, without skipping any, or",
-        "leave the point out."
+        "Not in the story, or in it more than once. Copy one unbroken passage",
+        "exactly, with enough words around it to be the only match."
       ))
     }
     saved$matched <- saved$matched + 1L
@@ -137,7 +147,8 @@ answer_evidence <- function(document) {
       paste0("Quotation ", seq_along(results), ": ", results, collapse = "\n")
     },
     passages = \() saved$passages,
-    lookups = \() c(requested = saved$requested, matched = saved$matched)
+    lookups = \() c(requested = saved$requested, matched = saved$matched),
+    basis = \(question = NULL) answer_document_basis(document, question)
   )
 }
 
@@ -171,6 +182,18 @@ cited_evidence <- function(text, passages) {
   )
 }
 
+# A marker that Rill never gave out has nothing behind it. Without it, the
+# sentence is one that cites no passage.
+answer_known_markers <- function(text, passages) {
+  given <- vapply(passages, \(passage) as.character(passage$id), "")
+  markers <- gregexpr(" *\\[\\^[0-9]+\\](?!:)", text, perl = TRUE)
+  regmatches(text, markers) <- lapply(
+    regmatches(text, markers),
+    \(found) ifelse(gsub("[^0-9]", "", found) %in% given, found, "")
+  )
+  text
+}
+
 # Some models also list their footnotes at the end.
 without_footnotes <- function(text) {
   gsub("(?m)^\\[\\^[0-9]+\\]:.*\\n?", "", text, perl = TRUE)
@@ -199,6 +222,12 @@ answer_boundaries <- function(text) {
   ))
   closing <- "[\"'\u2019\u201d)*_~]*+"
   marker <- "[ \t]*(?:\\r?\\n[ \t]*)?[*_~]*\\[\\^[0-9]+\\]"
+  # What Rill noted about a sentence stays with it too.
+  note <- paste0(
+    " \\*\\[(?:",
+    paste(answer_doubts(), collapse = "|"),
+    ")\\]\\*"
+  )
   gregexpr(
     paste0(
       "[.!?]",
@@ -206,6 +235,8 @@ answer_boundaries <- function(text) {
       "(?:",
       marker,
       closing,
+      ")*+(?:",
+      note,
       ")*+\\K\\s+",
       # A soft wrap inside a paragraph is still the same sentence.
       "|\\r?\\n[ \t]*\\r?\\n+",
@@ -234,56 +265,98 @@ answer_is_note <- function(text) {
   )
 }
 
+# The second pattern is what Rill used to put in place of a sentence it
+# rejected. Answers saved then still have it.
 answer_is_gap <- function(text) {
-  text == answer_unavailable() |
-    grepl(
-      paste0(
-        "^(the|this) (story|copy|excerpt)\\b.*\\b(doesn['\u2019]t|does not|",
-        "didn['\u2019]t|never) (say|tell|mention|give|include|specify|provide|",
-        "answer|explain|state|report|show)\\b"
-      ),
-      text,
-      ignore.case = TRUE,
-      perl = TRUE
-    )
-}
-
-answer_unavailable <- function() {
-  "I couldn't verify this statement **[Passage unavailable]**."
-}
-
-# Include a separate key for a value with a recognizable unit. Matching
-# individual numbers alone lets a claim swap "120 people" and "18 minutes".
-# Keep quantities within one passage and do not infer unit conversions.
-answer_quantities <- function(text) {
-  number <- "[+\\-\u2212]?[\\p{Sc}]?\\p{Nd}+(?:[.,]\\p{Nd}+)*%?"
-  units <- c(
-    "second",
-    "minute",
-    "hour",
-    "day",
-    "week",
-    "month",
-    "year",
-    "person",
-    "passenger",
-    "seat",
-    "mile",
-    "kilometer",
-    "meter",
-    "centimeter",
-    "millimeter",
-    "gram",
-    "kilogram",
-    "liter",
-    "pound",
-    "dollar",
-    "cent",
-    "percent",
-    "million",
-    "billion",
-    "trillion"
+  grepl(
+    paste0(
+      "^(the|this) ((saved|reading|feed) )?",
+      "(story|article|post|piece|text|copy|excerpt)\\b.*",
+      "\\b(doesn['\u2019]t|does not|didn['\u2019]t|never) ",
+      "(say|tell|mention|give|include|specify|provide|answer|explain|state|",
+      "report|show)\\b",
+      "|^I couldn't verify this statement\\b"
+    ),
+    text,
+    ignore.case = TRUE,
+    perl = TRUE
   )
+}
+
+# What Rill checks in an answer ----------------------------------------------
+#
+# Rill can tell that a passage is in the story, and that a number or a direct
+# quotation is. It can't tell whether a sentence means the same as its passage.
+# An earlier version guessed from words such as "not", and replaced sentences
+# that were right. So Rill never removes a sentence. It adds a short note where
+# something can be looked up and isn't there, and the Reader has the passage.
+
+answer_doubts <- function() {
+  c(
+    quantity = "Number not in the source",
+    quotation = "Quotation not in the source"
+  )
+}
+
+# The words and amounts an answer can draw on. `texts` are what the model was
+# shown, as the page shows it.
+answer_basis <- function(texts) {
+  text <- paste(unlist(texts), collapse = "\n")
+  list(
+    amounts = answer_amounts(answer_number_words(text)),
+    words = tolower(evidence_fold(text)$text)
+  )
+}
+
+# "Twenty-four minutes" backs up "24 minutes".
+answer_number_words <- function(text) {
+  split <- \(words) strsplit(words, " ", fixed = TRUE)[[1L]]
+  small <- split(paste(
+    "one two three four five six seven eight nine ten eleven twelve thirteen",
+    "fourteen fifteen sixteen seventeen eighteen nineteen"
+  ))
+  tens <- split("twenty thirty forty fifty sixty seventy eighty ninety")
+  by_ten <- 10L * (seq_along(tens) + 1L)
+  values <- c(
+    stats::setNames(seq_along(small), small),
+    stats::setNames(by_ten, tens),
+    stats::setNames(
+      rep(by_ten, each = 9L) + 1:9,
+      paste(rep(tens, each = 9L), small[1:9])
+    )
+  )
+  found <- gregexpr(
+    paste0(
+      "\\b(?:(?:",
+      paste(tens, collapse = "|"),
+      ")(?:[- ](?:",
+      paste(small[1:9], collapse = "|"),
+      "))?|",
+      paste(rev(small), collapse = "|"),
+      ")\\b"
+    ),
+    text,
+    ignore.case = TRUE,
+    perl = TRUE
+  )
+  words <- tolower(gsub("-", " ", regmatches(text, found)[[1L]], fixed = TRUE))
+  regmatches(text, found) <- list(as.character(values[words]))
+  text
+}
+
+# Each number in some text, with the unit after it when that is a common one.
+# `plain` is TRUE for a small count such as the 3 in "3 main points", which says
+# nothing about the story.
+answer_amounts <- function(text) {
+  units <- strsplit(
+    paste(
+      "second minute hour day week month year person passenger seat mile",
+      "kilometer meter centimeter millimeter gram kilogram liter pound dollar",
+      "cent percent million billion trillion"
+    ),
+    " ",
+    fixed = TRUE
+  )[[1L]]
   aliases <- c(
     people = "person",
     sec = "second",
@@ -292,164 +365,161 @@ answer_quantities <- function(text) {
     km = "kilometer",
     kg = "kilogram",
     cm = "centimeter",
-    mm = "millimeter"
-  )
-  unit <- paste(c(units, names(aliases)), collapse = "|")
-  pattern <- paste0(
-    "(",
-    number,
-    ")(?:[-\u2010\u2011]|[\\s\\p{Zs}]*+)((?:",
-    unit,
-    ")s?)\\b"
+    mm = "millimeter",
+    `%` = "percent"
   )
   text <- tolower(gsub("[*_`]", "", text))
-  values <- unlist(regmatches(text, gregexpr(number, text, perl = TRUE)))
-  pairs <- unlist(regmatches(text, gregexpr(pattern, text, perl = TRUE)))
-  if (!length(pairs)) {
-    return(values)
-  }
-  amounts <- sub(pattern, "\\1", pairs, perl = TRUE)
-  labels <- sub("s$", "", sub(pattern, "\\2", pairs, perl = TRUE))
-  short <- labels %in% names(aliases)
-  labels[short] <- aliases[labels[short]]
-  c(values, paste(amounts, labels))
-}
-
-# A cited passage can have the right numbers and still say the opposite.
-# With mixed passages, don't let an unrelated negative clause justify a
-# negative claim or suppress an affirmative one about something else.
-answer_negation_matches <- function(statement, quotes) {
-  clauses <- function(text) {
-    text <- tolower(gsub("[*_`\\p{Cf}]", "", text, perl = TRUE))
-    text <- gsub("[\\s\\p{Z}]+", " ", text, perl = TRUE)
-    parts <- strsplit(
-      text,
-      paste0(
-        "[.!?;] +| +(?:but|whereas|however) +",
-        # Split before a new subject or auxiliary, not a list of objects
-        # such as "does not carry bicycles and cars".
-        "| +and +(?=(?:i|you|he|she|it|we|they|there|no|not|never|",
-        "do(?:es)?|did|is|are|was|were|has|have|had|can|cannot|could|",
-        "will|would|should|must|[a-z]+n['\u2019]t)\\b)"
-      ),
-      perl = TRUE
-    )
-    trimws(
-      unlist(parts, use.names = FALSE),
-      whitespace = "[[:space:][:punct:]]"
-    )
-  }
-  negated <- function(text) {
-    grepl(
-      paste0(
-        "\\b(?:no|not(?! only\\b)|never|neither|nor|none|nobody|nothing|",
-        "nowhere|cannot|without)\\b|n['\u2019]t\\b"
-      ),
-      text,
-      perl = TRUE
-    )
-  }
-  claim <- clauses(statement)
-  source <- clauses(quotes)
-  negative <- negated(source)
-  if (all(negative) || !any(negative)) {
-    return(all(negated(claim) == any(negative)))
-  }
-  claim <- sub("^(the|this) (story|copy|excerpt) says (that )?", "", claim)
-  claim <- trimws(claim, whitespace = "[[:space:][:punct:]\u201c\u201d]")
-  # Compare whole words inside a single clause. A quotation can stop
-  # before the end, but dropping a preceding "not" changes its meaning.
-  # Literal spelling and punctuation are checked separately below.
-  phrase <- function(text) paste0(" ", gsub("[^[:alnum:]]+", " ", text), " ")
-  sources <- phrase(source)
-  matched <- vapply(
-    claim,
-    function(part) {
-      candidates <- sources[negative == negated(part)]
-      any(grepl(phrase(part), candidates, fixed = TRUE))
-    },
-    TRUE,
-    USE.NAMES = FALSE
+  text <- gsub("(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", "", text, perl = TRUE)
+  pattern <- paste0(
+    "(\\p{Sc}?)([0-9]+(?:\\.[0-9]+)*)",
+    "(?:[-\u2010\u2011\\s\\p{Zs}]*(%|(?:",
+    paste(c(units, setdiff(names(aliases), "%")), collapse = "|"),
+    ")(?=s?\\b)))?"
   )
-  unmatched <- claim[!matched]
-  words <- function(text) {
-    tokens <- unlist(strsplit(text, "[^[:alnum:]]+"), use.names = FALSE)
-    setdiff(
-      tokens,
-      c("", "a", "an", "the", "it", "is", "are", "of", "and", "to")
-    )
-  }
-  !any(negated(unmatched)) &&
-    !any(words(unmatched) %in% words(source[negative]))
+  found <- regmatches(text, gregexpr(pattern, text, perl = TRUE))[[1L]]
+  part <- \(group) sub(pattern, group, found, perl = TRUE)
+  number <- part("\\2")
+  decimal <- grepl("^[0-9]+\\.[0-9]+$", number)
+  number[decimal] <- sub("\\.?0+$", "", number[decimal])
+  unit <- part("\\3")
+  short <- unit %in% names(aliases)
+  unit[short] <- aliases[unit[short]]
+  data.frame(
+    number = number,
+    unit = unit,
+    plain = !nzchar(part("\\1")) & !nzchar(unit) & grepl("^([0-9]|10)$", number)
+  )
 }
 
-# Check only the passages cited in this statement. Passing these checks
-# cannot prove that an arbitrary paraphrase is faithful.
-answer_evidence_matches <- function(statement, passages) {
-  answer_evidence_check(statement, passages) %in% c("unmarked", "accepted")
+# A number is wrong when the source never has it, or only has it with other
+# units: a ferry's 120 passengers aren't a 120-minute crossing.
+answer_has_amounts <- function(statement, basis) {
+  claimed <- answer_amounts(statement)
+  known <- vapply(
+    seq_len(nrow(claimed)),
+    function(index) {
+      units <- basis$amounts$unit[
+        basis$amounts$number == claimed$number[[index]]
+      ]
+      unit <- claimed$unit[[index]]
+      if (!length(units)) {
+        return(claimed$plain[[index]])
+      }
+      !nzchar(unit) || unit %in% units || !all(nzchar(units))
+    },
+    NA
+  )
+  all(known)
 }
 
-# Report the first check that failed, before the chat replaces the statement.
-answer_evidence_check <- function(statement, passages) {
+# A word or two in quotation marks may be the model's own way of speaking.
+answer_has_quotations <- function(statement, basis) {
+  quoted <- regmatches(statement, answer_quotations(statement))[[1L]]
+  words <- \(text) lengths(strsplit(trimws(text), "\\s+"))
+  quoted <- quoted[words(quoted) >= 3L]
+  # A shortened quotation has to be right on both sides of the gap.
+  pieces <- unlist(strsplit(
+    gsub("^.|.$", "", quoted),
+    "\\.{3}|\u2026|\\[[^]]*\\]"
+  ))
+  pieces <- gsub("^[\\s\\p{P}]+|[\\s\\p{P}]+$", "", pieces, perl = TRUE)
+  all(vapply(
+    pieces,
+    function(piece) {
+      grepl(tolower(evidence_fold(piece)$text), basis$words, fixed = TRUE)
+    },
+    NA
+  ))
+}
+
+# What is wrong with a statement, or "". A marker needs a passage. The rest goes
+# by what the model was shown, so it holds for sentences without a marker too.
+answer_check <- function(statement, passages, basis) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
-  ids <- unique(regmatches(statement, markers)[[1L]])
-  if (!length(ids)) {
-    return("unmarked")
-  }
-  cited <- cited_evidence(statement, passages)
-  if (
-    length(cited) != length(ids) ||
-      anyDuplicated(vapply(cited, \(x) as.character(x$id), "")) > 0L
-  ) {
+  ids <- unique(gsub("[^0-9]", "", regmatches(statement, markers)[[1L]]))
+  if (!all(ids %in% vapply(passages, \(x) as.character(x$id), ""))) {
     return("marker")
   }
-  quotes <- vapply(cited, `[[`, "", "quote")
-  plain <- sub(
-    "^\\s*[0-9]+[.)]\\s+",
-    "",
-    answer_plain_text(answer_unwrap(statement))
-  )
-  if (!answer_negation_matches(plain, quotes)) {
-    return("negation")
+  plain <- answer_plain_text(answer_unwrap(statement))
+  plain <- sub("^\\s*[0-9]+[.)](\\s+|$)", "", plain)
+  if (!answer_has_amounts(plain, basis)) {
+    "quantity"
+  } else if (!answer_is_note(plain) && !answer_has_quotations(plain, basis)) {
+    "quotation"
+  } else {
+    ""
   }
-  if (!all(answer_quantities(plain) %in% answer_quantities(quotes))) {
-    return("quantity")
-  }
-  quoted <- answer_quotations(plain)
-  outside <- regmatches(plain, quoted, invert = TRUE)[[1L]]
-  if (any(grepl('["\u201c\u201d]', outside))) {
-    return("quotation")
-  }
-  for (literal in regmatches(plain, quoted)[[1L]]) {
-    words <- substr(literal, 2L, nchar(literal) - 1L)
-    if (!any(grepl(words, quotes, fixed = TRUE))) {
-      return("quotation")
-    }
-  }
-  "accepted"
 }
 
-answer_checked_text <- function(text, passages) {
+answer_checks <- function(statements, passages, basis) {
+  vapply(
+    statements,
+    answer_check,
+    "",
+    passages = passages,
+    basis = basis,
+    USE.NAMES = FALSE
+  )
+}
+
+# The answer as Rill keeps it: every sentence the model wrote, with a note after
+# each one that has a number or a quotation the source lacks.
+answer_checked_text <- function(text, passages, basis) {
   text <- without_footnotes(text)
-  if (!grepl("\\[\\^[0-9]+\\]", text)) {
-    return(text)
-  }
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  valid <- vapply(statements, answer_evidence_matches, NA, passages = passages)
-  statements[!valid] <- answer_unavailable()
+  doubts <- answer_doubts()[answer_checks(statements, passages, basis)]
+  doubted <- !is.na(doubts)
+  statements[doubted] <- answer_note(statements[doubted], doubts[doubted])
   regmatches(text, boundaries, invert = TRUE) <- list(statements)
   text
 }
 
-answer_missing_citations <- function(statements, marked) {
-  plain <- trimws(gsub("^\\s*[-*+>#_ ]+", "", answer_unwrap(statements)))
-  !marked &
-    grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) &
-    !answer_is_reading(plain) &
-    !answer_is_note(plain) &
-    !answer_is_gap(plain) &
-    !grepl("^[0-9]+\\.$", plain)
+# Put a note after some text, before the line break that ends it.
+answer_note <- function(text, note) {
+  paste0(
+    sub("\\s+$", "", text),
+    " *[",
+    note,
+    "]*",
+    regmatches(text, regexpr("\\s*$", text))
+  )
+}
+
+# The statements that end a paragraph or list item without any passage. One
+# marker covers its paragraph: the Reader can see which sentences have none, and
+# a label on each would bury the answer.
+answer_uncited <- function(statements, between) {
+  listed <- "^\\s*(?:[-*+]|[0-9]+[.)]|#+|>)(?:\\s|$)"
+  starts <- grepl("\n[ \t]*\\r?\n", between, perl = TRUE) |
+    (grepl("\n", between, fixed = TRUE) &
+      grepl(listed, statements[-1L], perl = TRUE))
+  marked <- grepl("\\[\\^[0-9]+\\]", statements)
+  ends <- lapply(
+    split(seq_along(statements), cumsum(c(TRUE, starts))),
+    function(at) {
+      block <- paste(statements[at], collapse = " ")
+      written <- trimws(sub(listed, "", answer_unwrap(block), perl = TRUE))
+      plain <- trimws(gsub("[*_#]+", "", written))
+      if (
+        any(marked[at]) ||
+          !grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) ||
+          # Headings, and lines that introduce what follows.
+          grepl("^\\s*#", block) ||
+          grepl(":$", plain) ||
+          grepl("^\\*\\*[^*]+\\*\\*[.:]?$", written) ||
+          # Tables and code have no place for a label.
+          grepl("^\\s*(\\||```)", block) ||
+          answer_is_reading(plain) ||
+          answer_is_note(plain) ||
+          answer_is_gap(plain)
+      ) {
+        return(NULL)
+      }
+      utils::tail(at[grepl("\\S", statements[at])], 1L)
+    }
+  )
+  as.integer(unlist(ends))
 }
 
 # In a mixed answer the footer for a wholly uncited reply isn't enough.
@@ -458,14 +528,16 @@ answer_with_gaps <- function(text, passages, document, plain_text = FALSE) {
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
-  missing <- answer_missing_citations(statements, marked)
-  if (any(missing)) {
-    label <- if (plain_text) " [No passage cited]" else " *[No passage cited]*"
-    statements[missing] <- paste0(statements[missing], label)
-  }
+  uncited <- answer_uncited(statements, regmatches(text, boundaries)[[1L]])
+  statements[uncited] <- answer_note(statements[uncited], "No passage cited")
   if (plain_text) {
     regmatches(text, boundaries, invert = TRUE) <- list(statements)
-    return(answer_plain_text(text))
+    notes <- c(answer_doubts(), "No passage cited")
+    return(answer_plain_text(gsub(
+      paste0("\\*(\\[(?:", paste(notes, collapse = "|"), ")\\])\\*"),
+      "\\1",
+      text
+    )))
   }
   statements[marked] <- vapply(
     statements[marked],
@@ -640,15 +712,15 @@ verified_passages <- function(run, document) {
   )
 }
 
-# Apply the same checks to older runs before displaying, copying or reusing
-# their text. Leave the original ledger and previously saved ratings alone.
+# Keep only the passages this copy still has. The words stay as they were saved.
 verified_answer <- function(run, document) {
   if (!store_scalar_string(run$response_text)) {
     return(run)
   }
-  passages <- verified_passages(run, document)
-  run$response_text <- answer_checked_text(run$response_text, passages)
-  retained <- cited_evidence(run$response_text, passages)
+  retained <- cited_evidence(
+    run$response_text,
+    verified_passages(run, document)
+  )
   run$evidence <- if (length(retained)) retained
   run
 }

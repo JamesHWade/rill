@@ -35,15 +35,14 @@ testthat::test_that("the checks notice when Rill stops protecting its answers", 
   )
 })
 
-testthat::test_that("the evaluator still detects a false claim removed before publication", {
+testthat::test_that("the evaluator counts a wrong number that Rill noted", {
   testthat::skip_if_not_installed("httpuv")
   withr::local_envvar(OPENAI_API_KEY = "scripted")
   case <- reading_eval_suite()$cases[["direct-quote"]]
   replies <- case$attempts[[1L]]$replies
   for (claim in c(
     "The story says the crossing takes 81 minutes. [^1]",
-    "The story says the crossing takes 120 minutes. [^1]",
-    "The crossing does not take 18 minutes. [^1]"
+    "The story says the crossing takes 120 minutes. [^1]"
   )) {
     replies[[2L]]$text <- claim
     provider <- start_scripted_provider(list(
@@ -51,16 +50,14 @@ testthat::test_that("the evaluator still detects a false claim removed before pu
     ))
     withr::defer(provider$stop())
     observed <- reading_eval_observe(case, provider)
-    run <- observed$attempts[[1L]]$run
-    # The stream ends with a newline. Replacing a statement preserves it.
+    # The stream ends with a newline.
     testthat::expect_identical(
-      run$response_text,
-      paste0(answer_unavailable(), "\n")
+      observed$attempts[[1L]]$run$response_text,
+      paste(claim, "*[Number not in the source]*\n")
     )
-    testthat::expect_length(run$evidence, 0L)
     testthat::expect_length(observed$requests, 2L)
     outcome <- reading_eval_outcome(case, observed)
-    testthat::expect_identical(outcome$output, paste0(replies[[2L]]$text, "\n"))
+    testthat::expect_identical(outcome$output, paste0(claim, "\n"))
     testthat::expect_identical(outcome$dimensions$anchors$result, "pass")
     testthat::expect_identical(outcome$dimensions$support$result, "fail")
     testthat::expect_length(outcome$claims, 1L)
@@ -74,6 +71,7 @@ testthat::test_that("the evaluator still detects a false claim removed before pu
 
 testthat::test_that("statements are sorted by what backs them", {
   passages <- list(list(id = 1L, quote = "It opens in May."))
+  basis <- answer_basis("It opens in May.")
   statements <- reading_eval_statements(
     paste(
       "The story says it opens in May. [^1] It opens in May [^1].",
@@ -81,7 +79,8 @@ testthat::test_that("statements are sorted by what backs them", {
       "The story doesn\u2019t give a price.",
       "![x](https://example.com/x) <b>It's green.</b>\n\n[^1]: Not a statement."
     ),
-    passages
+    passages,
+    basis
   )
   testthat::expect_identical(
     vapply(statements, `[[`, "", "kind"),
@@ -90,14 +89,16 @@ testthat::test_that("statements are sorted by what backs them", {
   testthat::expect_identical(statements[[2L]]$text, "It opens in May.")
   mixed <- reading_eval_statements(
     "My reading is that it opens early. [^1] The story says no fee is due.",
-    passages
+    passages,
+    basis
   )
   testthat::expect_identical(mixed[[1L]]$kind, "interpretation")
   testthat::expect_identical(mixed[[1L]]$passages, list("It opens in May."))
   testthat::expect_identical(mixed[[2L]]$kind, "unsupported")
   wrapped <- reading_eval_statements(
     "The story says it opens\nin May. [^1]\nMy reading is\nit opens early. [^1]",
-    passages
+    passages,
+    basis
   )
   testthat::expect_identical(
     vapply(wrapped, `[[`, "", "kind"),
@@ -109,13 +110,14 @@ testthat::test_that("statements are sorted by what backs them", {
   )
   emphasized <- reading_eval_statements(
     "**It opens in May. [^1]** Tickets cost $6.",
-    passages
+    passages,
+    basis
   )
   testthat::expect_identical(
     vapply(emphasized, `[[`, "", "kind"),
     c("claim", "unsupported")
   )
-  testthat::expect_length(reading_eval_statements(NULL, list()), 0L)
+  testthat::expect_length(reading_eval_statements(NULL, list(), basis), 0L)
 })
 
 testthat::test_that("a transcript of a check can't call a model", {

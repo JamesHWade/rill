@@ -347,7 +347,7 @@ testthat::test_that("an answer is stored with the passages it uses", {
   )
 })
 
-testthat::test_that("a real citation cannot vouch for an invented detail", {
+testthat::test_that("an invented detail is kept, and noted for the Reader", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   reader <- config$actor_id
@@ -370,13 +370,18 @@ testthat::test_that("a real citation cannot vouch for an invented detail", {
     agent$end()
     wait_until(asked$live$ended)
     saved <- store_get_agent_run(store, reader, asked$run$run_id)
-    testthat::expect_no_match(saved$response_text, "database|81|free")
-    testthat::expect_match(saved$response_text, "Rill is a feed reader.")
-    testthat::expect_match(saved$response_text, "couldn't verify")
-    testthat::expect_identical(vapply(saved$evidence, \(x) x$id, 0L), 1L)
+    testthat::expect_identical(
+      saved$response_text,
+      paste(
+        'The story says “Rill is a feed reader.” [^1]',
+        'It says “Rill is a database.” [^2] *[Quotation not in the source]*',
+        'It costs $81. [^2] *[Number not in the source]* It is free.'
+      )
+    )
+    testthat::expect_identical(vapply(saved$evidence, \(x) x$id, 0L), 1:2)
     shown <- answer_message(saved, document)
     testthat::expect_match(shown, "rill-passage")
-    testthat::expect_no_match(shown, "database|costs|free")
+    testthat::expect_no_match(shown, "Passage unavailable", fixed = TRUE)
     feedback <- feedback_target(store, reader, "question", saved)
     testthat::expect_identical(
       feedback$snapshot$output$response,
@@ -389,7 +394,11 @@ testthat::test_that("a real citation cannot vouch for an invented detail", {
     followup <- ask("follow-up")
     testthat::expect_identical(
       fakes$latest()$turns[[2L]]@text,
-      answer_plain_text(saved$response_text)
+      paste(
+        'The story says “Rill is a feed reader.”',
+        'It says “Rill is a database.” [Quotation not in the source]',
+        'It costs $81. [Number not in the source] It is free.'
+      )
     )
     fakes$latest()$fail()
     wait_until(followup$live$ended)
@@ -833,13 +842,13 @@ testthat::test_that("a follow-up keeps the gap beside the unsupported detail", {
   next_question <- ask("next")
   testthat::expect_identical(
     fakes$latest()$turns[[2L]]@text,
-    "Rill is a feed reader. It costs $15. [No passage cited]"
+    "Rill is a feed reader. It costs $15. [Number not in the source]"
   )
   fakes$latest()$fail()
   wait_until(next_question$live$ended)
 })
 
-testthat::test_that("a contradicted claim never returns on reopen, rating or Retry", {
+testthat::test_that("an answer reads the same on reopen, copy, rating and Retry", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   reader <- config$actor_id
@@ -862,30 +871,28 @@ testthat::test_that("a contradicted claim never returns on reopen, rating or Ret
     }
     first <- ask("first")
     fakes$latest()$cite("Rill is a feed reader.")
-    fakes$latest()$say("Rill is not a feed reader. [^1]")
+    fakes$latest()$say("It isn't a database, but a reader. [^1]")
     fakes$latest()$end()
     wait_until(first$live$ended)
     run <- store_get_agent_run(store, reader, first$run$run_id, history = TRUE)
-    testthat::expect_identical(run$response_text, answer_unavailable())
-    testthat::expect_length(run$evidence, 0L)
-    testthat::expect_no_match(
-      answer_message(run, doc),
-      "not a feed|rill-passage"
-    )
+    said <- "It isn't a database, but a reader."
+    testthat::expect_identical(run$response_text, paste(said, "[^1]"))
+    testthat::expect_match(answer_message(run, doc), said, fixed = TRUE)
+    testthat::expect_match(answer_message(run, doc), "rill-passage")
     feedback <- feedback_target(store, reader, "question", run)
     testthat::expect_identical(
       feedback$snapshot$output$response,
-      answer_unavailable()
+      run$response_text
     )
-    testthat::expect_no_match(as.character(copy_answer_ui(run)), "not a feed")
+    testthat::expect_identical(
+      copy_answer_ui(run)$attribs[["data-answer"]],
+      said
+    )
     failed <- ask("failed")
     fakes$latest()$fail()
     wait_until(failed$live$ended)
     retried <- ask("retry", failed$live$run)
-    testthat::expect_identical(
-      fakes$latest()$turns[[2L]]@text,
-      answer_unavailable()
-    )
+    testthat::expect_identical(fakes$latest()$turns[[2L]]@text, said)
     retried$live$stop("reader_cancelled")
     fakes$latest()$end("reader_cancelled")
     wait_until(retried$live$ended)
