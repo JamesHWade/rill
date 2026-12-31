@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Moving to the next or previous story in a queue is now almost instant. Rill gets the text of the nearby stories ready while you read. A story still counts as read only once you open it.
+
 * On a phone, swiping past the last story in a queue now opens a page that says you've reached the end. If you skipped any stories, it offers the next unread one. You can also start a swipe on the **Next story** card below an article.
 
 * Choose **Add to Library** in a link preview to keep the page you're reading. Rill saves the text on screen as a captured copy that only you can see. Open it in Rill to highlight it, write notes, or ask about it.

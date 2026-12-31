@@ -65,6 +65,7 @@
   let activeEntrySurface = null;
   let pagePlace = null;
   let pendingEntrySurface = null;
+  let selectionRequests = 0;
   let pendingReaderFocus = false;
   let modalReturnsFocus = false;
   let pendingOrientationDismissal = null;
@@ -1410,6 +1411,7 @@
       position,
       surface: pendingEntrySurface,
       telemetry_id: pendingArticleTiming && pendingArticleTiming.id,
+      request: ++selectionRequests,
       nonce: Math.random()
     };
     if (provenance) {
@@ -1433,6 +1435,7 @@
       payload,
       { priority: "event" }
     );
+    window.rillShowReadyStory?.(payload, pendingEntrySurface === "story_list" && !provenance);
   };
 
   window.rillDismissOrientation = function (
@@ -2512,6 +2515,7 @@
     window.Shiny.addCustomMessageHandler(
       "rill-selection-accepted",
       function (message) {
+        window.rillSelectionAccepted?.(message.request);
         pendingEntrySurface = null;
         pendingOrientationSelectionCardId = null;
         if (isPage(message.surface) && !pendingCompactQueue) {

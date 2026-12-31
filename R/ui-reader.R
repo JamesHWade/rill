@@ -269,6 +269,7 @@ reader_toolbar_ui <- function(
 
   shiny::tags$div(
     class = "reader-toolbar",
+    `data-story` = entry$entry_id,
     role = "group",
     `aria-label` = "Story actions",
     if (!is.null(page)) {
@@ -391,6 +392,7 @@ reader_article_header_ui <- function(
 
   shiny::tags$header(
     class = "article-header",
+    `data-story` = entry$entry_id,
     shiny::tags$p(
       class = "article-source",
       source_mark_ui(source_name),

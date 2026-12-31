@@ -1210,6 +1210,7 @@ testthat::test_that("scripts and styles change address with their contents", {
     "styles.css",
     "app.js",
     "queue.js",
+    "ready.js",
     "search.js",
     "passage.js",
     "notes.js",
