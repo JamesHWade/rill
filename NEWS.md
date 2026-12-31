@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* On a phone, swiping past the last story in a queue now opens a page that says you've reached the end. If you skipped any stories, it offers the next unread one. You can also start a swipe on the **Next story** card below an article.
+
 * Choose **Add to Library** in a link preview to keep the page you're reading. Rill saves the text on screen as a captured copy that only you can see. Open it in Rill to highlight it, write notes, or ask about it.
 
 * Delete a page you captured or added from a link preview. Open it, choose **Delete…** and check what goes with it, such as highlights and questions. A story from one of your feeds stays, with Rill's copy instead of yours.

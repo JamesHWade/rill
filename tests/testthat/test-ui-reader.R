@@ -35,3 +35,17 @@ testthat::test_that("an episode identifies the player in the selected Feed copy"
     document$record_hash
   )
 })
+
+testthat::test_that("the end of the queue starts hidden and names itself", {
+  page <- xml2::read_html(as.character(queue_end_ui()))
+  end <- xml2::xml_find_first(page, ".//section[@id = 'queue-end']")
+  testthat::expect_true(xml2::xml_has_attr(end, "hidden"))
+  testthat::expect_identical(
+    xml2::xml_attr(end, "aria-labelledby"),
+    xml2::xml_attr(xml2::xml_find_first(end, ".//h1"), "id")
+  )
+  testthat::expect_identical(
+    xml2::xml_attr(xml2::xml_find_all(end, ".//button"), "onclick"),
+    c("rillOpenNextUnread()", "rillLeaveQueueEnd()", "rillOpenQueue()")
+  )
+})
