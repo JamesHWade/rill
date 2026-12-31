@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Hacker News threads show who posted and who wrote each comment again. Since early November, new reading copies had called everyone “[deleted]”. Copies saved before this fix keep the old label.
+
 * Moving to the next or previous story in a queue is now almost instant. Rill gets the text of the nearby stories ready while you read. A story still counts as read only once you open it.
 
 * On a phone, swiping past the last story in a queue now opens a page that says you've reached the end. If you skipped any stories, it offers the next unread one. You can also start a swipe on the **Next story** card below an article.

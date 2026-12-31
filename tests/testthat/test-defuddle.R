@@ -732,6 +732,61 @@ testthat::test_that("the shipped extractor reads a structured article on Node an
   }
 })
 
+testthat::test_that("the shipped extractor names the people in a Hacker News thread", {
+  testthat::skip_if_not(
+    any(nzchar(Sys.which(c("node", "deno")))),
+    "Node or Deno is required"
+  )
+  path <- withr::local_tempfile(fileext = ".html")
+  person <- \(name) paste0("<a href='user?id=", name, "'>", name, "</a>")
+  comment <- function(id, name, text) {
+    paste0(
+      "<tr class='athing comtr' id='",
+      id,
+      "'><td><table><tr><td class='ind' indent='0'><img width='0'></td>",
+      "<td class='default'><span class='comhead'>",
+      person(name),
+      " <span class='age' title='2026-12-30T12:00:00'><a href='item?id=",
+      id,
+      "'>1 hour ago</a></span></span><div class='comment'>",
+      "<div class='commtext c00'>",
+      text,
+      "</div></div></td></tr></table></td></tr>"
+    )
+  }
+  writeLines(
+    paste0(
+      "<html><head><title>A quiet library | Hacker News</title></head><body>",
+      "<table class='fatitem'><tr class='athing submission' id='1'>",
+      "<td class='title'><span class='titleline'>",
+      "<a href='https://example.com/library'>A quiet library</a></span></td></tr>",
+      "<tr><td class='subtext'><span class='subline'>",
+      "<span class='score' id='score_1'>12 points</span> by ",
+      person("poster"),
+      " <span class='age' title='2026-12-30T11:00:00'>",
+      "<a href='item?id=1'>2 hours ago</a></span></span></td></tr></table>",
+      "<table class='comment-tree'>",
+      comment(2, "first_reader", "The reading room is open late."),
+      comment(3, "second_reader", "It has good chairs."),
+      "</table></body></html>"
+    ),
+    path
+  )
+  result <- run_bundled_defuddle(
+    c(path, "https://news.ycombinator.com/item?id=1"),
+    timeout = 30
+  )
+  testthat::expect_identical(result$status, 0L, info = result$stderr)
+  parsed <- parse_markdown_frontmatter(result$stdout)
+  testthat::expect_identical(parsed$metadata$author, "poster")
+  text <- xml2::xml_text(xml2::read_html(as.character(render_document(list(
+    markdown = parsed$markdown
+  )))))
+  testthat::expect_match(text, "first_reader", fixed = TRUE)
+  testthat::expect_match(text, "second_reader", fixed = TRUE)
+  testthat::expect_no_match(text, "[deleted]", fixed = TRUE)
+})
+
 testthat::test_that("bundled extraction records the shipped producer version", {
   store <- preparation_test_store()
   entry <- as.list(store$memory$entries[1, , drop = FALSE])
@@ -745,7 +800,7 @@ testthat::test_that("bundled extraction records the shipped producer version", {
     list(defuddle_backend = "local")
   )
   testthat::expect_identical(document$producer, "defuddle-local")
-  testthat::expect_identical(document$producer_version, "0.19.3")
+  testthat::expect_identical(document$producer_version, "0.19.13")
   testthat::expect_identical(document$acquisition_method, "web_extraction")
 })
 
