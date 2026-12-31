@@ -304,7 +304,7 @@ library_matches <- function(store, reader_id, query, view, limit = 12L) {
   note <- NULL
   words <- search_keywords(query)
   if (length(terms) && nrow(rows) < 3L && length(words) > 1L) {
-    ranked <- ranked_question_entries(store, reader_id, words, limit = limit)
+    ranked <- ranked_question_entries(store, reader_id, words, limit, view)
     some <- stories(entry_ids = setdiff(ranked$entry_id, rows$entry_id))
     some <- some[order(match(some$entry_id, ranked$entry_id)), , drop = FALSE]
     if (nrow(some)) {

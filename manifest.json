@@ -2874,7 +2874,7 @@
       "checksum": "08cbca8fabcf8724cb464111a6f242e3"
     },
     "R/ask-rill-tools.R": {
-      "checksum": "68fb39325a277390acb5b04ef9132864"
+      "checksum": "fa6fcba7aa5ddea6f02a385113aabdc2"
     },
     "R/ask-rill.R": {
       "checksum": "d527a1ab51dd9e78f89f5b42473f2062"
@@ -2910,7 +2910,7 @@
       "checksum": "7a4dfa4c89bb0dd79d97f0eddf436b56"
     },
     "R/db-entries.R": {
-      "checksum": "c95b9951c08bfbb10c39fa2383c749cd"
+      "checksum": "7aa46cd727756b4067226fc896f3987e"
     },
     "R/db-feed-aliases.R": {
       "checksum": "fdb497b567c77b31775f4724762c9b46"
@@ -3087,7 +3087,7 @@
       "checksum": "0c5ba0f379a6226131889dcf1793e52e"
     },
     "R/reading-questions.R": {
-      "checksum": "d869015aac1d0df4b1d1cc740bee0995"
+      "checksum": "179a1ec499dc3cb724049bb0f6e5ab93"
     },
     "R/ready-stories.R": {
       "checksum": "f92346fdd522aa9c520d25b5555bb47a"

@@ -40,6 +40,22 @@ testthat::test_that("a search falls back to stories with some of the words", {
   }
 })
 
+testthat::test_that("the fallback ranks only stories in the view", {
+  for (backend in c("memory", "postgres")) {
+    store <- local_research(backend)$store
+    found <- function(view) {
+      query <- "sourdough and tide timetables"
+      library_matches(store, "reader-1", query, view, limit = 1L)$rows$entry_id
+    }
+    first <- found("all")
+    other <- setdiff(c("story-2", "story-3"), first)
+    store_set_entry_flag(store, "reader-1", other, "starred", TRUE)
+    testthat::expect_identical(found("all"), first)
+    testthat::expect_identical(found("starred"), other)
+    testthat::expect_length(found("saved"), 0L)
+  }
+})
+
 testthat::test_that("the model can only open what Rill showed it", {
   test <- local_research()
   for (number in list(2L, 0L, "story-2", NA, NULL)) {
