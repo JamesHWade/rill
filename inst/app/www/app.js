@@ -65,6 +65,7 @@
   let activeEntrySurface = null;
   let pagePlace = null;
   let pendingEntrySurface = null;
+  let selectionRequests = 0;
   let pendingReaderFocus = false;
   let modalReturnsFocus = false;
   let pendingOrientationDismissal = null;
@@ -102,6 +103,7 @@
   let readingPlace = null;
   let shownStoryId = null;
   let shownIssueId = null;
+  let atQueueEnd = false;
   let agentFocusPending = false;
   let agentFocusesQuestion = false;
   const dialogOwnedEscapeEvents = new WeakSet();
@@ -859,7 +861,7 @@
     const surface = shell.dataset.compactSurface;
     const view = document.querySelector('input[name="view"]:checked')?.value;
     const current =
-      surface === "queue"
+      surface === "queue" || atQueueEnd
         ? view === "saved"
           ? "saved"
           : "queue"
@@ -1056,6 +1058,7 @@
     const navigationSidebar = document.querySelector(".nav-sidebar");
     const storyPane = document.querySelector(".story-pane");
     if (!compactReaderMode.matches) {
+      hideQueueEnd();
       compactReadingTelemetryPaused = false;
       syncReadingTelemetryPaused();
       delete shell.dataset.compactSurface;
@@ -1093,7 +1096,8 @@
       hasOrientation
     );
     shell.dataset.compactSurface = compactSurface;
-    compactReadingTelemetryPaused = compactSurface !== "reader";
+    if (compactSurface !== "reader") hideQueueEnd();
+    compactReadingTelemetryPaused = compactSurface !== "reader" || atQueueEnd;
     syncReadingTelemetryPaused();
     syncCompactSurfaceControls(shell, hasReader);
 
@@ -1273,6 +1277,7 @@
         compactSurface = "queue";
       }
     }
+    if (selectionChanged || !nextId) hideQueueEnd();
     syncMobileSurfaces(shell, hasReader, hasOrientation);
 
     if (!nextId) {
@@ -1394,6 +1399,7 @@
     pagePlace = null;
     if (id === activeEntryId && pendingEntrySurface === activeEntrySurface &&
         (!provenance || !provenance.document_id || provenance.document_id === activeDocumentId)) {
+      hideQueueEnd();
       showCompactSurface("reader");
     }
     pendingOrientationSelectionCardId =
@@ -1405,6 +1411,7 @@
       position,
       surface: pendingEntrySurface,
       telemetry_id: pendingArticleTiming && pendingArticleTiming.id,
+      request: ++selectionRequests,
       nonce: Math.random()
     };
     if (provenance) {
@@ -1428,6 +1435,7 @@
       payload,
       { priority: "event" }
     );
+    window.rillShowReadyStory?.(payload, pendingEntrySurface === "story_list" && !provenance);
   };
 
   window.rillDismissOrientation = function (
@@ -1845,11 +1853,89 @@
     return { cards, index, upcoming: index < 0 ? null : cards[index + 1] };
   }
 
+  // The open story is the last one, with no more to load.
+  function lastInQueue({ index, upcoming } = queuePosition()) {
+    return index >= 0 && !upcoming && !document.querySelector("#queue_more");
+  }
+
+  function firstUnreadCard() {
+    return document.querySelector(
+      "#story_list .story-row:not(.is-read, .is-selected) .story-card"
+    );
+  }
+
+  // The queue can change while its end is on screen.
+  function describeQueueEnd() {
+    const unread = document.querySelectorAll(
+      "#story_list .story-row:not(.is-read, .is-selected)"
+    ).length;
+    const searching = document.getElementById("story_search")?.value.trim();
+    const queue = searching
+      ? "your search"
+      : document.querySelector("#list_title h1")?.textContent || "your queue";
+    const next = document.querySelector(".queue-end-next");
+    const parts = [
+      ["#queue-end-title", unread ? "That was the last story" : "You\u2019re all caught up"],
+      [".queue-end-detail", !unread
+        ? `That was the last story in ${queue}.`
+        : unread === 1
+          ? `1 earlier story in ${queue} is still unread.`
+          : `${unread} earlier stories in ${queue} are still unread.`],
+      [".queue-end-story", firstUnreadCard()?.querySelector("h3")?.textContent || ""]
+    ];
+    parts.forEach(function ([selector, text]) {
+      const element = document.querySelector(selector);
+      if (element.textContent !== text) element.textContent = text;
+    });
+    if (next.hidden !== !unread) next.hidden = !unread;
+  }
+
+  // A desktop shows the queue beside the story. On a phone the last story would
+  // otherwise just stop, so the end gets a page of its own.
+  function toggleQueueEnd(shown) {
+    atQueueEnd = shown;
+    document.querySelector(".app-shell")?.classList.toggle("at-queue-end", shown);
+    document.getElementById("queue-end").hidden = !shown;
+    [".reader-toolbar-slot", ".reader-scroll"].forEach(function (selector) {
+      setSurfaceCovered(document.querySelector(selector), shown);
+    });
+  }
+
+  function hideQueueEnd() {
+    if (atQueueEnd) toggleQueueEnd(false);
+  }
+
+  function showQueueEnd() {
+    if (!compactReaderMode.matches || compactSurface !== "reader" || !lastInQueue()) return false;
+    resetReaderSwipe();
+    describeQueueEnd();
+    toggleQueueEnd(true);
+    syncReader();
+    slideIn(document.getElementById("queue-end"), "12%");
+    placeFocus(() => document.getElementById("queue-end-title")?.focus({ preventScroll: true }));
+    return true;
+  }
+
+  function leaveQueueEnd() {
+    resetReaderSwipe();
+    hideQueueEnd();
+    syncReader();
+    slideIn(document.querySelector(".reader-scroll"), "-12%");
+    focusReader();
+    return true;
+  }
+
+  window.rillLeaveQueueEnd = leaveQueueEnd;
+  window.rillOpenNextUnread = function () {
+    firstUnreadCard()?.click();
+  };
+
   function moveStory(direction) {
     const shell = document.querySelector(".app-shell");
     if (compactReaderMode.matches && compactSurface === "library") {
       return false;
     }
+    if (atQueueEnd) return direction < 0 && leaveQueueEnd();
     const stones = pickStones();
     if (stones.length) return movePick(stones, direction);
     if (
@@ -1875,7 +1961,8 @@
         : Math.max(0, Math.min(cards.length - 1, selectedIndex + direction));
 
     if (nextIndex === selectedIndex) {
-      return direction > 0 && Boolean(window.rillLoadNextStory?.(cards[selectedIndex]));
+      return direction > 0 &&
+        (Boolean(window.rillLoadNextStory?.(cards[selectedIndex])) || showQueueEnd());
     }
 
     window.rillCancelQueueNavigation?.();
@@ -1895,6 +1982,11 @@
 
   // Only use the titles already on this device. Peeking must not open a story.
   function swipeDestination(next) {
+    if (atQueueEnd) {
+      return next
+        ? { label: "End of queue", unavailable: true }
+        : { label: "Back", title: document.getElementById("reader-document")?.dataset.title };
+    }
     if (!next) {
       const title = {
         orientation: "Orientation",
@@ -1914,6 +2006,7 @@
     }
     const { upcoming, index } = queuePosition();
     if (index < 0) return { label: "End of queue", unavailable: true };
+    if (lastInQueue()) return { label: "Next", title: "End of the queue" };
     const title = upcoming?.querySelector("h3")?.textContent;
     return { label: "Next", title: title || "More stories in this queue", target: upcoming?.dataset.entryId };
   }
@@ -1955,6 +2048,8 @@
         return cancelReaderSwipe();
       }
     }
+    if (atQueueEnd) return leaveQueueEnd();
+    if (next && !pickStones().length && lastInQueue()) return showQueueEnd();
     swipe.opening = true;
     surface.classList.add("is-reader-opening");
     surface.style.setProperty("--reader-swipe-distance", next ? "-100%" : "100%");
@@ -1974,15 +2069,30 @@
       return;
     }
     resetReaderSwipe();
-    if (!previousId || !id || reducedMotion.matches) return;
+    if (!previousId || !id) return;
     const pane = document.querySelector(".reader-scroll");
-    arrival = pane?.animate?.([
-      { transform: swiped ? "translateX(12%)" : "translateY(5px)", opacity: 0.6 },
-      { transform: "none", opacity: 1 }
-    ], { duration: swiped ? 190 : 140, easing: "cubic-bezier(.2,.7,.25,1)" });
+    if (swiped) slideIn(pane, "12%");
+    else arrive(pane, "translateY(5px)", 140);
   }
 
-  listenForMediaQueryChange(compactReaderMode, resetReaderSwipe);
+  function arrive(pane, from, duration) {
+    arrival?.cancel();
+    if (reducedMotion.matches) return;
+    arrival = pane?.animate?.([
+      { transform: from, opacity: 0.6 },
+      { transform: "none", opacity: 1 }
+    ], { duration, easing: "cubic-bezier(.2,.7,.25,1)" });
+  }
+
+  function slideIn(pane, from) {
+    arrive(pane, `translateX(${from})`, 190);
+  }
+
+  listenForMediaQueryChange(compactReaderMode, () => {
+    resetReaderSwipe();
+    syncReader();
+    syncStoryNavigation();
+  });
   listenForMediaQueryChange(reducedMotion, () => {
     arrival?.cancel();
     resetReaderSwipe();
@@ -1994,8 +2104,8 @@
     if (!compactReaderMode.matches || compactSurface !== "reader" ||
         event.pointerType === "mouse" || !event.isPrimary ||
         event.clientX < 24 || event.clientX > window.innerWidth - 24 ||
-        !event.target.closest("#reader-document, .article-header, .reader-swipe-preview") ||
-        event.target.closest("a, button, input, textarea, select, [contenteditable], pre, table, video, audio, iframe, summary") ||
+        !event.target.closest("#reader-document, .article-header, .reader-swipe-preview, .queue-end") ||
+        event.target.closest("a, button:not(.next-story, .queue-end *), input, textarea, select, [contenteditable], pre, table, video, audio, iframe, summary") ||
         window.getSelection()?.toString() || visibleDialogOwnsEscape()) return;
     const surface = event.target.closest(".reader-surface");
     if (!surface || !activeEntryId) return;
@@ -2076,7 +2186,7 @@
   }, {passive: true});
   document.addEventListener("click", event => {
     if (event.detail !== 0 && performance.now() < suppressReaderClickUntil &&
-        event.target.closest(".reader-scroll")) {
+        event.target.closest(".reader-scroll, .queue-end")) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
@@ -2198,6 +2308,9 @@
     ) {
       return;
     }
+
+    // The last story is out of sight, so its own shortcuts wait.
+    if (atQueueEnd && !["j", "k", "escape", "/", "?"].includes(key)) return;
 
     let handled = false;
     if (key === "j") handled = moveStory(1);
@@ -2402,6 +2515,7 @@
     window.Shiny.addCustomMessageHandler(
       "rill-selection-accepted",
       function (message) {
+        window.rillSelectionAccepted?.(message.request);
         pendingEntrySurface = null;
         pendingOrientationSelectionCardId = null;
         if (isPage(message.surface) && !pendingCompactQueue) {
@@ -2849,7 +2963,9 @@
     document.querySelectorAll("#reader-document pre").forEach(function (block) {
       block.tabIndex = 0;
     });
-    const { cards, index, upcoming } = queuePosition();
+    if (atQueueEnd) describeQueueEnd();
+    const { index, upcoming } = queuePosition();
+    const last = lastInQueue({ index, upcoming });
     const previous = document.querySelector(".reader-previous");
     const next = document.querySelector(".reader-next");
     const stones = Array.from(document.querySelectorAll(".reader-path .path-stone"));
@@ -2867,12 +2983,11 @@
       return;
     }
     if (previous) previous.disabled = index <= 0;
-    if (next) next.disabled = index < 0 ||
-      (index >= cards.length - 1 && !document.querySelector("#queue_more"));
+    if (next) next.disabled = index < 0 || (last && !compactReaderMode.matches);
     document.querySelectorAll(".next-story").forEach(function (button) {
       const more = !next || next.disabled ? null : upcoming
         ? upcoming.querySelector("h3")?.textContent
-        : "More stories in this queue";
+        : last ? "End of the queue" : "More stories in this queue";
       labelNextStory(button, "Next story", more);
     });
   }

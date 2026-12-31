@@ -78,7 +78,8 @@ show_ask_rill_note <- function(text) {
 # stops watching. The answer finishes, and is there on return.
 #
 # `document()` is the open Document, and may fail when no story is open.
-# `orientation_selection()` is what led the Reader to it.
+# `orientation_selection()` is what led the Reader to it. `story_shown()` is
+# FALSE while the page still shows a story that Rill couldn't open.
 #
 # The page sends these inputs:
 # * `reader_chat_user_input`, with `reader_chat_submission_id`, asks a question.
@@ -108,7 +109,8 @@ ask_rill_server <- function(
   session_id,
   document,
   orientation_selection = \() NULL,
-  memory_access = NULL
+  memory_access = NULL,
+  story_shown = \() TRUE
 ) {
   in_session <- \(callback) rill_session_callback(session, callback)
   run <- shiny::reactiveVal(NULL)
@@ -621,6 +623,13 @@ ask_rill_server <- function(
       if (is.null(current)) {
         reader_chat_say(session, "Open a story first, then ask about it.")
         return()
+      }
+      if (!story_shown()) {
+        return(refuse(
+          question,
+          current,
+          "That story didn't open, so Rill didn't send your question."
+        ))
       }
       show_document(current)
       panel$request_count <- panel$request_count + 1L

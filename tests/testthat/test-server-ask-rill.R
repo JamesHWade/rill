@@ -41,6 +41,26 @@ testthat::test_that("asking streams an answer into the panel", {
   })
 })
 
+testthat::test_that("a question for a story that didn't open isn't sent", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  local_fake_reader_agents()
+  chat <- local_reader_chat()
+  shown <- FALSE
+
+  app <- ask_rill_test_app(store, config, story_shown = \() shown)
+  shiny::testServer(app, {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    testthat::expect_null(panel$run())
+    testthat::expect_identical(chat$returned, "What changed?")
+    shown <<- TRUE
+    ask("What changed?")
+    testthat::expect_identical(panel$run()$status, "running")
+  })
+})
+
 testthat::test_that("a submission that arrives twice is asked once", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()

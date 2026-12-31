@@ -51,6 +51,7 @@ reader_pane_ui <- function(config) {
         passage_actions_ui(),
         highlight_actions_ui()
       ),
+      queue_end_ui(),
       reader_note_template_ui(),
       notice_ui("reader-notice", "reader-undo", "Highlights and notes")
     ),
@@ -129,6 +130,43 @@ reader_pane_ui <- function(config) {
     padding = 0,
     gap = 0,
     height = "100%"
+  )
+}
+
+# A phone shows this after the last story in the queue. The browser fills it in,
+# because it already has the queue.
+queue_end_ui <- function() {
+  shiny::tags$section(
+    id = "queue-end",
+    class = "queue-end",
+    `aria-labelledby` = "queue-end-title",
+    hidden = NA,
+    rill_reading_otter("empty-otter"),
+    shiny::tags$h1(id = "queue-end-title", tabindex = "-1"),
+    shiny::tags$p(class = "queue-end-detail"),
+    shiny::tags$button(
+      type = "button",
+      class = "queue-end-next",
+      onclick = "rillOpenNextUnread()",
+      shiny::tags$small("Next unread"),
+      shiny::tags$strong(class = "queue-end-story"),
+      bsicons::bs_icon("arrow-right")
+    ),
+    shiny::tags$div(
+      class = "queue-end-actions",
+      shiny::tags$button(
+        type = "button",
+        class = "btn btn-outline-secondary",
+        onclick = "rillLeaveQueueEnd()",
+        "Back to the story"
+      ),
+      shiny::tags$button(
+        type = "button",
+        class = "btn btn-outline-secondary",
+        onclick = "rillOpenQueue()",
+        "Open the queue"
+      )
+    )
   )
 }
 
@@ -231,6 +269,7 @@ reader_toolbar_ui <- function(
 
   shiny::tags$div(
     class = "reader-toolbar",
+    `data-story` = entry$entry_id,
     role = "group",
     `aria-label` = "Story actions",
     if (!is.null(page)) {
@@ -353,6 +392,7 @@ reader_article_header_ui <- function(
 
   shiny::tags$header(
     class = "article-header",
+    `data-story` = entry$entry_id,
     shiny::tags$p(
       class = "article-source",
       source_mark_ui(source_name),

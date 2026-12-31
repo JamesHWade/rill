@@ -66,6 +66,14 @@ async function drag(selector, dx, release = true, dy = 0) {
 try {
   await page.goto(`${url}?stress=1`);
   await page.locator('.story-card').first().waitFor();
+  // Without stories made ready, this part shows what a swipe looks like while
+  // the Reader waits for the server. ready-stories.mjs covers the rest.
+  await page.evaluate(() => {
+    const original = window.Shiny.setInputValue;
+    window.Shiny.setInputValue = function (name, ...args) {
+      if (name !== 'ready_stories') return original.call(this, name, ...args);
+    };
+  });
   const first = await page.locator('.story-card').first().getAttribute('data-entry-id');
   await drag('.story-card', -30);
   await page.waitForFunction(() => !document.querySelector('.story-row').classList.contains('is-swiping') &&

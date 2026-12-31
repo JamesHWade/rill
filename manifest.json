@@ -2876,8 +2876,14 @@
     "R/queue-actions.R": {
       "checksum": "ef80261b24dc5f4724abe6a27e5b0797"
     },
+    "R/ready-stories.R": {
+      "checksum": "f92346fdd522aa9c520d25b5555bb47a"
+    },
     "inst/app/www/queue.js": {
       "checksum": "9b27e63560a175413a4dde47be38702e"
+    },
+    "inst/app/www/ready.js": {
+      "checksum": "fe27f4332ef55f775fea9eae092bf520"
     },
     "inst/sql/015_entry_previews.sql": {
       "checksum": "3f80dc51d967299855400561a88ebbd6"
@@ -2904,7 +2910,7 @@
       "checksum": "7e65077d8df8d551562cd1b335783604"
     },
     "inst/app/www/app.js": {
-      "checksum": "16ac16b365acb8bc0d2fa96e64d63a66"
+      "checksum": "c5ff3a0cb1f8703d3660cdfacfd93f85"
     },
     "inst/local/rill": {
       "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
@@ -2934,7 +2940,7 @@
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
     "inst/app/www/styles.css": {
-      "checksum": "88c39badfc446fa751503db29a907f66"
+      "checksum": "737764c0cb9a0980e439a9e37012658c"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -3057,13 +3063,13 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "6d05c6a7015604c2042d58fc81a2324c"
+      "checksum": "26089fb02e0cb33bcb56799f5db5aab9"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui.R": {
-      "checksum": "e04cfccbaffab5ed93f5036deee9ef28"
+      "checksum": "d0da11a21abbb1e482472add39fd6ec5"
     },
     "R/groups.R": {
       "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
@@ -3138,7 +3144,7 @@
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "cacc0e619a64a0ecf9b49e5bec2f8095"
+      "checksum": "c5bc351c5bd01f7a99087e2e8c5b10d4"
     },
     "R/ui-shell.R": {
       "checksum": "f7fae9604cc5d8d2c3de5d490b309e3c"
@@ -3201,7 +3207,7 @@
       "checksum": "2a71e8183fe36c18226c5baa3ce3ff17"
     },
     "R/server-ask-rill.R": {
-      "checksum": "94e654e73281707b3fade29bd03f54eb"
+      "checksum": "fc5c62dd159524819462485d7f4f1c77"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"

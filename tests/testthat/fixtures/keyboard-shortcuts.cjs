@@ -24,6 +24,7 @@ const context = vm.createContext({
   compactReaderMode: { matches: false },
   compactSurface: "queue",
   activeEntryId: null,
+  atQueueEnd: false,
   visibleDialogOwnsEscape: () => dialogOpen,
   moveStory: direction => moves.push(direction) || true,
   openOriginal: () => actions.push("original") || true,
@@ -71,3 +72,9 @@ assert.equal(press("o"), true);
 assert.equal(press("s"), true);
 assert.equal(press("f"), true);
 assert.deepEqual(actions, ["original", "toggle_save", "toggle_star"]);
+
+context.atQueueEnd = true;
+assert.equal(press("s"), false, "A story behind the end of the queue isn't changed");
+assert.equal(press("k"), true, "K leads back from the end of the queue");
+assert.deepEqual(actions, ["original", "toggle_save", "toggle_star"]);
+assert.deepEqual(moves, [1, -1, -1]);

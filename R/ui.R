@@ -53,6 +53,7 @@ rill_ui <- function(config) {
       shiny::tags$script(src = rill_asset("passage-links.js")),
       shiny::tags$script(src = rill_asset("notice.js")),
       shiny::tags$script(src = rill_asset("queue.js")),
+      shiny::tags$script(src = rill_asset("ready.js")),
       shiny::tags$script(src = rill_asset("search.js")),
       shiny::tags$script(src = rill_asset("passage.js")),
       shiny::tags$script(src = rill_asset("highlights.js")),

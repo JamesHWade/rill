@@ -484,6 +484,20 @@ rill_server <- function(
       entry
     })
 
+    # The page may show a story before the server refuses to open it. Until the
+    # page says the open story is back, an action is meant for the refused one.
+    refused_request <- NULL
+    story_shown <- \() is.null(refused_request)
+    shown_entry <- function() {
+      shiny::req(story_shown())
+      selected_entry()
+    }
+    shiny::observeEvent(input$refusal_seen, {
+      if (identical(input$refusal_seen, refused_request)) {
+        refused_request <<- NULL
+      }
+    })
+
     selected_document <- shiny::reactive({
       opening_telemetry$activate()
       shiny::req(selected_id())
@@ -537,7 +551,8 @@ rill_server <- function(
       session_id = session_id,
       document = selected_document,
       orientation_selection = selected_orientation_provenance,
-      memory_access = memory_access
+      memory_access = memory_access,
+      story_shown = story_shown
     )
     resumed_document <- ask_rill_session$resume()
     if (!is.null(resumed_document)) {
@@ -1028,7 +1043,59 @@ rill_server <- function(
       )
     })
 
+    # Draws the open story again in place of the refused one.
+    reader_redraw <- shiny::reactiveVal(0L)
+    refuse_selection <- function(request) {
+      refused_request <<- request$request
+      session$sendCustomMessage(
+        "rill-selection-rejected",
+        list(entry_id = request$id, request = request$request)
+      )
+      reader_redraw(shiny::isolate(reader_redraw()) + 1L)
+    }
+
+    story_header <- function(entry, document, pinned = FALSE, older = NULL) {
+      preparation <- if (!full_reading_document(document) && !pinned) {
+        article_preparation_status(
+          store,
+          entry$entry_id,
+          article_preparer$busy(entry$entry_id),
+          backend = config$defuddle_backend
+        )
+      } else {
+        "missing"
+      }
+      reader_article_header_ui(
+        entry,
+        document,
+        can_prepare = !pinned &&
+          isTRUE(has_article_page(entry, entry$site_url)),
+        preparation = preparation,
+        older_copy = older
+      )
+    }
+
+    ready_stories_server(input, session, function(entry_id) {
+      entry <- store_get_entry(store, actor_id, entry_id)
+      if (is.null(entry)) {
+        return(NULL)
+      }
+      entry$library_access <- TRUE
+      document <- reading_document(store, actor_id, entry)
+      # Opening a story marks it as read.
+      if (!store_scalar_string(as.character(entry$read_at %||% ""))) {
+        entry$read_at <- utc_now()
+      }
+      list(
+        document_id = document$document_id,
+        toolbar = reader_toolbar_ui(entry, document),
+        header = story_header(entry, document),
+        body = reader_document_ui(document, entry_id, "story_list")
+      )
+    })
+
     output$reader_toolbar <- shiny::renderUI({
+      reader_redraw()
       if (is.null(selected_id())) {
         return(NULL)
       }
@@ -1128,6 +1195,7 @@ rill_server <- function(
 
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")
+      reader_redraw()
       if (is.null(selected_id()) && newsletter_session$on_page()) {
         # A rating may have changed under My saved ratings.
         feedback_controller$edited()
@@ -1163,32 +1231,16 @@ rill_server <- function(
 
       document <- selected_document()
       preparation_tick()
-      state <- if (
-        !full_reading_document(document) && is.null(selected_document_id())
-      ) {
+      pinned <- !is.null(selected_document_id())
+      if (!full_reading_document(document) && !pinned) {
         shiny::invalidateLater(30000, session)
-        article_preparation_status(
-          store,
-          selected_id(),
-          article_preparer$busy(selected_id()),
-          backend = config$defuddle_backend
-        )
-      } else {
-        "missing"
       }
-      entry <- selected_entry()
-      reader_article_header_ui(
-        entry,
-        document,
-        can_prepare = is.null(selected_document_id()) &&
-          isTRUE(has_article_page(entry, entry$site_url)),
-        preparation = state,
-        older_copy = older_copy()
-      )
+      story_header(selected_entry(), document, pinned, older_copy())
     })
 
     output$reader_body <- shiny::renderUI({
       opening_telemetry$activate()
+      reader_redraw()
       if (is.null(selected_id())) {
         return(NULL)
       }
@@ -1471,6 +1523,7 @@ rill_server <- function(
         if (is.null(entry_id)) {
           return()
         }
+        refused_request <<- NULL
         previous_id <- selected_id()
         previous_document_id <- selected_document_id()
         surface <- request$surface %||% "story_list"
@@ -1608,6 +1661,7 @@ rill_server <- function(
             "Rill couldn't open that story. Try again."
           )
           if (is.null(was_unread)) {
+            refuse_selection(request)
             return()
           }
         }
@@ -1653,7 +1707,7 @@ rill_server <- function(
         }
         session$sendCustomMessage(
           "rill-selection-accepted",
-          list(surface = surface)
+          list(surface = surface, request = request$request)
         )
         bump_entry_refresh(entry_id, counts = was_unread)
       },
@@ -1933,7 +1987,7 @@ rill_server <- function(
       input,
       store,
       actor_id,
-      story = selected_entry,
+      story = shown_entry,
       attempt = attempt_reader_action,
       on_deleted = function(entry_id) {
         entry <- store_get_entry(store, actor_id, entry_id)
@@ -1979,7 +2033,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$toggle_star,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         value <- !isTRUE(entry$starred)
         changed <- attempt_reader_action(
@@ -2012,7 +2066,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$mark_unread,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         changed <- attempt_reader_action(
           \() store_mark_unread(store, actor_id, entry$entry_id),
@@ -2038,7 +2092,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$mark_read,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         marked <- attempt_reader_action(
           \() list(store_queue_mark_read(store, actor_id, entry$entry_id)),
@@ -2073,7 +2127,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$toggle_save,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         value <- !isTRUE(entry$saved)
         changed <- attempt_reader_action(
@@ -2164,7 +2218,7 @@ rill_server <- function(
       input$prepare_article,
       {
         shiny::req(!is.null(selected_id()), is.null(selected_document_id()))
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         article_preparer$request(entry$entry_id, retry = TRUE)
         preparation_tick(preparation_tick() + 1L)
@@ -2205,7 +2259,7 @@ rill_server <- function(
       input$use_prepared_article,
       {
         shiny::req(!is.null(selected_id()), is.null(selected_document_id()))
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         previous <- selected_document()
         shiny::req(identical(previous$acquisition_method, "feed_fallback"))

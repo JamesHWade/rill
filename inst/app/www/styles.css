@@ -1828,6 +1828,80 @@ div.story-list.shiny-html-output {
   outline-offset: -3px;
 }
 
+/* The page after the last story, on a phone. It covers the story it followed. */
+.queue-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: max(3rem, 14dvh) 24px calc(var(--tab-bar, 0px) + 2rem);
+  background: var(--paper);
+  color: var(--muted);
+  text-align: center;
+}
+
+.queue-end[hidden] {
+  display: none;
+}
+
+/* These still belong to the story before this one. */
+.is-catching-up :is(#changed_highlights, #passage-returns) {
+  display: none;
+}
+
+.at-queue-end .reader-surface {
+  position: relative;
+}
+
+.at-queue-end :is(.reader-toolbar-slot, .reader-scroll) {
+  visibility: hidden;
+}
+
+.queue-end h1 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-family: var(--reading-font);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.queue-end p {
+  max-width: 20rem;
+  margin: 0 0 1.5rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.queue-end-next {
+  max-width: 24rem;
+}
+
+.queue-end-next[hidden] {
+  display: none;
+}
+
+.queue-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.queue-end-actions .btn {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-color: var(--line);
+  border-radius: 10px;
+  color: var(--green-deep);
+}
+
+.queue-end-actions .btn:is(:hover, :focus-visible) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
 .article-header,
 .reader-document {
   width: min(var(--measure) * var(--text-scale), 100% - 2 * var(--gutter));
@@ -2423,7 +2497,7 @@ div.story-list.shiny-html-output {
   font-size: 0.875rem;
 }
 
-.next-story {
+:is(.next-story, .queue-end-next) {
   display: grid;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2438,17 +2512,17 @@ div.story-list.shiny-html-output {
   text-align: left;
 }
 
-.next-story:hover {
+:is(.next-story, .queue-end-next):hover {
   border-color: var(--green);
   background: var(--green-soft);
 }
 
-.next-story small {
+:is(.next-story, .queue-end-next) small {
   color: var(--muted);
   font-size: 0.8125rem;
 }
 
-.next-story strong {
+:is(.next-story, .queue-end-next) strong {
   grid-row: 2;
   font-family: var(--reading-font);
   font-size: 1.0625rem;
@@ -2456,7 +2530,7 @@ div.story-list.shiny-html-output {
   line-height: 1.35;
 }
 
-.next-story .bi {
+:is(.next-story, .queue-end-next) .bi {
   width: 1.125rem;
   height: 1.125rem;
   grid-row: 1 / 3;
@@ -5285,7 +5359,7 @@ button.highlight-row-passage:hover span {
     background: var(--paper);
   }
 
-  .has-reader[data-compact-surface="reader"] .compact-navigation {
+  .has-reader[data-compact-surface="reader"]:not(.at-queue-end) .compact-navigation {
     display: none;
   }
 
@@ -5586,6 +5660,7 @@ button.highlight-row-passage:hover span {
      containers (wide tables and code) keep their own touch behavior. */
   #reader-document,
   .article-header,
+  .queue-end,
   .reader-swipe-preview {
     touch-action: pan-y pinch-zoom;
   }
@@ -5596,7 +5671,7 @@ button.highlight-row-passage:hover span {
     --turn: 180ms cubic-bezier(0.2, 0.7, 0.25, 1);
   }
 
-  .is-reader-swiping .reader-scroll {
+  .is-reader-swiping :is(.reader-scroll, .queue-end) {
     transform: translateX(var(--reader-swipe-distance));
     background: var(--paper);
     box-shadow: 0 0 18px var(--line);
@@ -5681,7 +5756,8 @@ button.highlight-row-passage:hover span {
     visibility: hidden;
   }
 
-  :is(.is-reader-settling, .is-reader-opening) :is(.reader-scroll, .reader-swipe-preview) {
+  :is(.is-reader-settling, .is-reader-opening)
+    :is(.reader-scroll, .queue-end, .reader-swipe-preview) {
     transition: transform var(--turn);
   }
 
@@ -5696,7 +5772,7 @@ button.highlight-row-passage:hover span {
 }
 
 @media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
-  .is-reader-swiping .reader-scroll {
+  .is-reader-swiping :is(.reader-scroll, .queue-end) {
     transform: none;
     box-shadow: none;
   }
