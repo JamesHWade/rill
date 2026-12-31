@@ -9,7 +9,12 @@ testthat::test_that("the model gets the whole story, or as much as Rill allows",
   suite <- reading_eval_suite()
   sent <- vapply(suite$cases, `[[`, "", "sent_hash")
   text <- function(case) {
-    lapply(unname(reading_eval_stories(case)), `[[`, "markdown")
+    stories <- if (identical(case$kind, "question")) {
+      utils::tail(case$stories, 1L)
+    } else {
+      reading_eval_stories(case)
+    }
+    lapply(unname(stories), `[[`, "markdown")
   }
   whole <- vapply(suite$cases, \(case) reading_eval_text_hash(text(case)), "")
   # The only story longer than Orientation sends in full.

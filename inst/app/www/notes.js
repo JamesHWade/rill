@@ -239,8 +239,8 @@
   // highlights.js calls this after the Reader changes something of theirs.
   window.rillUpdateNotes = update;
 
-  // Opens a story at a passage: the one behind a pick, or one of the Reader's
-  // highlights.
+  // Opens a story at a passage: the one behind a pick, one that an answer quotes,
+  // or one of the Reader's highlights.
   let startAt = null;
   const startsIn = story => startAt &&
     (startAt.documentId === story.dataset.documentId || startAt.entryId === story.dataset.entryId);
@@ -248,7 +248,8 @@
   function openAtPassage() {
     if (!startAt || startAt.opened || !placedIn) return;
     if (startAt.quote) {
-      if (!placedFrom) return;
+      // A pick has notes, which move the passage when they arrive.
+      if (startAt.noted && !placedFrom) return;
       window.rillShowPassage(startAt.quote);
     } else if (!window.rillHighlights.show(startAt.highlightId)) return;
     const opening = startAt;
@@ -265,7 +266,11 @@
   window.rillForgetPassage = () => { startAt = null; };
 
   window.rillStartAtPassage = function (button, open) {
-    startAt = { documentId: button.dataset.documentId, quote: button.dataset.quote };
+    startAt = {
+      documentId: button.dataset.documentId,
+      quote: button.dataset.quote,
+      noted: !button.matches("rill-passage")
+    };
     open();
   };
 

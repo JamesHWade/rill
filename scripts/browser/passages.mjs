@@ -213,9 +213,80 @@ async function passages(width) {
   await context.close();
 }
 
+// An answer that also quotes another story and a web page.
+async function elsewhere(width) {
+  const touch = width < 768;
+  const context = await browser.newContext({
+    viewport: {width, height: 900}, reducedMotion: 'reduce', hasTouch: touch, isMobile: touch
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(45000);
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await quiet(page);
+  await page.evaluate(() => window.rillOpenQueue());
+  await page.locator('.story-card').first().click();
+  await page.locator('#reader-document p').first().waitFor();
+  await quiet(page);
+  const copy = () => page.locator('#reader-document').getAttribute('data-document-id');
+  const opened = await copy();
+  await page.locator('.reader-agent-trigger').click();
+  await page.locator(composer).fill('What else');
+  await page.keyboard.press('Enter');
+
+  // The panel says what Rill is doing while the Reader waits.
+  await page.getByText('Searching your Library for “harbor”…').waitFor();
+  await page.screenshot({path: new URL(`looking-${width}.png`, output).pathname});
+  const answer = page.locator('.shiny-chat-messages');
+  const pills = answer.locator('.shiny-aside-pill');
+  await pills.nth(1).waitFor();
+  await page.waitForFunction(selector =>
+    document.activeElement === document.querySelector(selector), composer);
+  await quiet(page);
+
+  // Only addresses that Rill has seen are links, however they are written.
+  const links = await answer.locator('a').evaluateAll(found => found.map(a => a.href));
+  assert.ok(links.includes('https://harbor.example/plan'));
+  assert.deepEqual(links.filter(link => link !== 'https://harbor.example/plan'), []);
+  assert.match(await answer.innerText(), /evil\.example/);
+
+  // A web page has a link, and no button that would look for it in Rill.
+  await pills.nth(1).focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('Quoted from the web').waitFor();
+  const source = page.getByRole('link', {name: 'The harbor plan (harbor.example)'});
+  assert.equal(await source.getAttribute('href'), 'https://harbor.example/plan');
+  assert.equal(await page.locator('.evidence-show:visible').count(), 0);
+  await audit(page);
+  await page.screenshot({path: new URL(`web-${width}.png`, output).pathname});
+  await pills.nth(1).focus();
+  await page.keyboard.press('Enter');
+
+  // Another story opens at the passage.
+  await pills.nth(0).focus();
+  await page.keyboard.press('Enter');
+  await page.getByText('Quoted from another story').waitFor();
+  const open = page.getByRole('button', {name: 'Open story'});
+  const passage = page.locator('rill-passage:visible');
+  const [cited, target] = [await passage.getAttribute('data-quote'),
+    await passage.getAttribute('data-document-id')];
+  assert.notEqual(target, opened);
+  await audit(page);
+  await page.screenshot({path: new URL(`other-${width}.png`, output).pathname});
+  await open.click();
+  await page.waitForFunction(id =>
+    document.querySelector('#reader-document')?.dataset.documentId === id, target);
+  await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
+  assert.equal(await page.evaluate(() => [...CSS.highlights.get('rill-passage')][0]
+    .toString().replace(/\s+/g, ' ')), cited);
+  await quiet(page);
+  await page.screenshot({path: new URL(`opened-${width}.png`, output).pathname});
+  await context.close();
+}
+
 try {
   for (const width of only || [320, 390, 900, 1440]) {
-    await passages(width);
+    await Promise.all([passages(width), elsewhere(width)]);
     console.log(`${width}: passages passed`);
   }
   assert.deepEqual(errors, []);

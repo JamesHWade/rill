@@ -178,8 +178,8 @@ current public reading copy.
 _Avoid_: Document head, global selection
 
 **Source Evidence**:
-A specific passage in a Document used to inspect the support for an agent
-statement.
+A specific passage in a Document, or in a web page an agent read for an answer,
+used to inspect the support for an agent statement.
 _Avoid_: Citation, Original Source, model knowledge
 
 **Supported Claim**:
@@ -191,6 +191,11 @@ _Avoid_: Fact, verified truth
 An explicitly identified agent statement that explains or synthesizes beyond
 what Source Evidence directly states.
 _Avoid_: Supported Claim, conclusion
+
+**Background**:
+An explicitly identified agent statement that comes from the model and not from
+anything it read. Rill cannot check it.
+_Avoid_: Source Evidence, Interpretation, outside knowledge
 
 **Unsupported Gap**:
 An explicit statement that the Source Evidence needed for an answer is missing
@@ -212,7 +217,8 @@ _Avoid_: Source Evidence, passive authorization
 **Research Scope**:
 The boundary of material an agent may consult for one outcome. It is limited to
 the Library and its Documents unless User Engagement explicitly opens public
-web research.
+web research. A question to Ask Rill opens both, within what the Reader agreed
+to send, unless the installation turns the web off.
 _Avoid_: Corpus, ambient web access
 
 **Data Destination**:

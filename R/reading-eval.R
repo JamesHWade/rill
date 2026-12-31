@@ -287,7 +287,8 @@ reading_eval_ask <- function(case, index, earlier, store, config, watched) {
         lapply(evidence, function(passage) {
           list(
             quote = passage$quote,
-            document_id = run$pinned_inputs$document_id
+            document_id = passage$source$document_id %||%
+              run$pinned_inputs$document_id
           )
         })
       }

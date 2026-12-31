@@ -323,7 +323,10 @@ question_destination_state <- function(store, reader_id, config) {
   record <- data_destination_record(store, reader_id, "questions")
   internal <- identical(destination$kind, "installation")
   missing <- data_destination_missing_setting(destination)
-  confirmed <- identical(record$destination_id, destination$id)
+  confirmed <- identical(
+    record$destination_id,
+    question_destination_scope(destination)$id
+  )
   list(
     destination = destination,
     missing = missing,
@@ -337,6 +340,14 @@ question_destination_state <- function(store, reader_id, config) {
       "unconfirmed"
     }
   )
+}
+
+# A Reader agrees to a provider and to what Ask Rill may send it. Change this
+# when Ask Rill can send more, so it asks again. Until version 2 it sent nothing
+# from the rest of the Library.
+question_destination_scope <- function(destination) {
+  destination$id <- rill_id("question-scope", "2", destination$id)
+  destination
 }
 
 assert_question_destination <- function(store, reader_id, config) {
@@ -363,7 +374,7 @@ set_questions_enabled <- function(store, reader_id, enabled, config) {
     reader_id,
     "questions",
     enabled,
-    state$destination
+    question_destination_scope(state$destination)
   )
   question_destination_state(store, reader_id, config)
 }

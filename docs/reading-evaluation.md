@@ -143,5 +143,8 @@ you update `input_hash`, because old and new results can no longer be compared.
 The message gives the new value. A changed `sent_hash` means Rill sends the
 model different text than before.
 
+A question is about the case's last document. List others under an attempt's
+`arrivals` to have them in the Library, where the model can search for them.
+
 In a reply, `@name` stands for the ID of that story. To make the model fail,
 give a reply a `status` such as 503. To cut it off, set `finish` to `length`.

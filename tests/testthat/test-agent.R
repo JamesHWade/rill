@@ -164,10 +164,10 @@ testthat::test_that("the prompt removes credentials from source addresses", {
 testthat::test_that("the reader Agent is tightly bounded", {
   limits <- rill_agent_usage_limits()
 
-  testthat::expect_identical(limits$max_requests, 8L)
-  testthat::expect_identical(limits$max_tool_calls, 16L)
-  testthat::expect_identical(limits$max_total_tokens, 200000L)
-  testthat::expect_identical(limits$max_output_tokens, 8000L)
+  testthat::expect_identical(limits$max_requests, 14L)
+  testthat::expect_identical(limits$max_tool_calls, 30L)
+  testthat::expect_identical(limits$max_total_tokens, 800000L)
+  testthat::expect_identical(limits$max_output_tokens, 12000L)
   testthat::expect_identical(limits$max_cost_usd, 2)
   testthat::expect_identical(rill_agent_wall_time_seconds(), 5 * 60)
   testthat::expect_identical(

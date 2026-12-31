@@ -216,8 +216,8 @@ testthat::test_that("each way a real run ends is settled once, with its usage", 
     classes = "ellmer_tool_failure"
   )
   testthat::expect_identical(ending(endless), "failed: request_limit")
-  testthat::expect_identical(endless$sent, 8L)
-  testthat::expect_identical(endless$usage$requests, 8L)
+  testthat::expect_identical(endless$sent, 14L)
+  testthat::expect_identical(endless$usage$requests, 14L)
 })
 
 testthat::test_that("a question pins its inputs, streams, and keeps its answer", {
@@ -269,7 +269,7 @@ testthat::test_that("a question pins its inputs, streams, and keeps its answer",
   testthat::expect_identical(pinned$document_record_hash, document$record_hash)
   testthat::expect_identical(
     pinned$research_scope,
-    list(kind = "selected_document", document_ids = document$document_id)
+    list(kind = "library", document_ids = document$document_id, web = TRUE)
   )
   testthat::expect_identical(pinned$orientation_selection, provenance)
   testthat::expect_identical(

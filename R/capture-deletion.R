@@ -19,12 +19,12 @@ capture_deletion <- function(store, reader_id, entry_id) {
   }
   questions <- lapply(
     found$document_ids,
-    \(document_id) question_ids(store, reader_id, document_id)
+    \(document_id) question_ids(store, reader_id, document_id, quoting = TRUE)
   )
   c(
     list(entry_id = entry_id),
     found,
-    list(question_ids = sort(as.character(unlist(questions))))
+    list(question_ids = sort(unique(as.character(unlist(questions)))))
   )
 }
 
@@ -130,10 +130,10 @@ store_delete_capture <- function(store, reader_id, expected) {
         params = list(reader_id, entry_id)
       )
     }
-    active <- store_get_active_agent_run(tx, reader_id, "question")
-    if (isTRUE(active$pinned_inputs$document_id %in% expected$document_ids)) {
+    # A question about any story can have led Rill to this page.
+    if (!is.null(store_get_active_agent_run(tx, reader_id, "question"))) {
       abort_capture_deletion(
-        "Rill is still answering a question about this page.",
+        "Rill is still answering a question.",
         "rill_capture_deletion_busy"
       )
     }
@@ -238,7 +238,7 @@ capture_deletion_ui <- function(plan, title, feed_title = NULL) {
     if (length(plan$question_ids)) {
       paste0(
         count(plan$question_ids, "question"),
-        " to Ask Rill, with the answers"
+        " to Ask Rill about this page or answered with it"
       )
     },
     if (length(plan$passage_ids)) {
@@ -355,7 +355,7 @@ capture_deletion_server <- function(
             rill_capture_deletion = function(condition) {
               shiny::showNotification(
                 if (inherits(condition, "rill_capture_deletion_busy")) {
-                  "Rill is still answering a question about this page. Delete it when the answer is done."
+                  "Rill is still answering a question. Delete this page when the answer is done."
                 } else {
                   "Something changed on this page. Choose Delete again to see what goes with it now."
                 },

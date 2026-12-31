@@ -2834,98 +2834,383 @@
     }
   },
   "files": {
-    "R/run-records.R": {
-      "checksum": "2027dd3d4440a9cdce0a075c49ee79b4"
-    },
-    "R/run-scans.R": {
-      "checksum": "0bc19ffdb065e38391d5c618f3d4c2cc"
-    },
-    "inst/evals/reading-reviews.csv": {
-      "checksum": "c08677949539b4c09703f6e9dc649257"
-    },
-    "R/reading-eval-compare.R": {
-      "checksum": "f2d8d1f8ef49b85d113fcbf5a06a4c5a"
-    },
-    "inst/evals/reading-cases.json": {
-      "checksum": "c3b8a5fa1392abe7579e8ff0f12cc364"
-    },
-    "R/reading-eval.R": {
-      "checksum": "17c316bd79920dc34b09303fa0a691e2"
-    },
-    "R/reading-eval-score.R": {
-      "checksum": "24105e2139db83093c1ef4f944918b90"
-    },
-    "R/reading-eval-report.R": {
-      "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
-    },
-    "R/reading-eval-provider.R": {
-      "checksum": "2c1776510b03474fe516561781bcd3ae"
-    },
-    "inst/examples/reader-feedback.json": {
-      "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
-    },
-    "R/reader-feedback-eval.R": {
-      "checksum": "583fed0c3681ecdf5cb2bbd3f38b6662"
-    },
-    "R/queue-preview.R": {
-      "checksum": "5f4c81960cedbc993c162dd25de049ad"
-    },
-    "R/entry-preview.R": {
-      "checksum": "c14a8612cac22202bc6fb59ab25f41de"
-    },
-    "R/queue-actions.R": {
-      "checksum": "ef80261b24dc5f4724abe6a27e5b0797"
-    },
-    "R/ready-stories.R": {
-      "checksum": "f92346fdd522aa9c520d25b5555bb47a"
-    },
-    "inst/app/www/queue.js": {
-      "checksum": "9b27e63560a175413a4dde47be38702e"
-    },
-    "inst/app/www/ready.js": {
-      "checksum": "fe27f4332ef55f775fea9eae092bf520"
-    },
-    "inst/sql/015_entry_previews.sql": {
-      "checksum": "3f80dc51d967299855400561a88ebbd6"
-    },
-    "inst/defuddle/defuddle.cjs": {
-      "checksum": "e5bfc64b129c73d4ad1bb796f1e73894"
-    },
-    "inst/defuddle/LICENSES.txt": {
-      "checksum": "58ae0a5a186504371f64254827ebebb5"
-    },
-    "inst/defuddle/version.txt": {
-      "checksum": "51bb337fba8954b9cbcf01961982c47d"
-    },
     ".Rbuildignore": {
       "checksum": "bc58f814fa973215be3b01688f06568a"
-    },
-    "app.R": {
-      "checksum": "64f113371bef2cc057b97c74ed7ba22a"
     },
     "DESCRIPTION": {
       "checksum": "4ff7866c5bd593766c0134288e270fe9"
     },
+    "LICENSE": {
+      "checksum": "ea9f2fb64a073a932e9ae152ea0f1041"
+    },
+    "NAMESPACE": {
+      "checksum": "ca49808d0a0791e4e890a5c3a479abd9"
+    },
+    "R/access-requests.R": {
+      "checksum": "44d9368fe028d40cd29a131b67dca8c8"
+    },
+    "R/agent-run-live.R": {
+      "checksum": "a12ab1326a28fb781b8ae7e2206d2e34"
+    },
+    "R/agent-run-retention.R": {
+      "checksum": "32e6d45b71670dedac8c0baaaf9619b0"
+    },
+    "R/agent-run-storage.R": {
+      "checksum": "13456494e37c60caf4a9e5b4208f9700"
+    },
+    "R/agent-run-terminalization.R": {
+      "checksum": "47acc1fe8ec19e11815621de2642282d"
+    },
+    "R/agent-runs.R": {
+      "checksum": "ebfa346ad0a9677049e9b42292920528"
+    },
+    "R/agent.R": {
+      "checksum": "1b4f381ed749d8491678812ec60965a8"
+    },
+    "R/app.R": {
+      "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
+    },
+    "R/article-preparation.R": {
+      "checksum": "08cbca8fabcf8724cb464111a6f242e3"
+    },
+    "R/ask-rill-tools.R": {
+      "checksum": "68fb39325a277390acb5b04ef9132864"
+    },
+    "R/ask-rill.R": {
+      "checksum": "d527a1ab51dd9e78f89f5b42473f2062"
+    },
+    "R/capture-deletion.R": {
+      "checksum": "f44de10c1dd5ffa1a98820c789a46d62"
+    },
+    "R/capture.R": {
+      "checksum": "0469ca9950280ce3e384556c6f6771da"
+    },
+    "R/chatgpt-chat.R": {
+      "checksum": "862d13f1fcc617e5b1481fa3670300b3"
+    },
+    "R/chatgpt-login.R": {
+      "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
+    },
+    "R/config.R": {
+      "checksum": "3de91595084dc979d764b6c520dcd59f"
+    },
+    "R/conversation-deletion.R": {
+      "checksum": "78fe27e79fd98e7031d35a9af52b954b"
+    },
+    "R/conversation-exchanges.R": {
+      "checksum": "accc4eda72906b7e877a3411cc6a0d52"
+    },
+    "R/conversation-history.R": {
+      "checksum": "dd60c4d7bba29d3d2f1a940625a464a8"
+    },
+    "R/data-destination.R": {
+      "checksum": "9245229905838883beffa89305682a40"
+    },
+    "R/db-documents.R": {
+      "checksum": "7a4dfa4c89bb0dd79d97f0eddf436b56"
+    },
+    "R/db-entries.R": {
+      "checksum": "c95b9951c08bfbb10c39fa2383c749cd"
+    },
+    "R/db-feed-aliases.R": {
+      "checksum": "fdb497b567c77b31775f4724762c9b46"
+    },
+    "R/db-feeds.R": {
+      "checksum": "0b5d13272645ea5b95620520c4eb611f"
+    },
+    "R/db-library.R": {
+      "checksum": "f01cf5613be44f82347f7eacf6f276cc"
+    },
+    "R/db-migrations.R": {
+      "checksum": "44b1469a985d7e5bc82bb479a86063d6"
+    },
+    "R/db-state.R": {
+      "checksum": "cd47ac876408f5f71f9fe40ae889a68b"
+    },
+    "R/db.R": {
+      "checksum": "5d88960ed80a5ed61239d89556154f52"
+    },
+    "R/defuddle.R": {
+      "checksum": "71a8bec9182f71f1220b68f720c26fa3"
+    },
+    "R/document-render.R": {
+      "checksum": "dfae77901cd876cf311dc8c86498b74d"
+    },
+    "R/documents.R": {
+      "checksum": "43798e096cc2503b656ef14b701d2e04"
+    },
+    "R/entry-preview.R": {
+      "checksum": "c14a8612cac22202bc6fb59ab25f41de"
+    },
+    "R/evidence.R": {
+      "checksum": "b3abfe78a9757725f9c991a930e6e120"
+    },
+    "R/feed-content.R": {
+      "checksum": "fd541b728ee54ee2599da8288bd2ad4c"
+    },
+    "R/feed-discovery.R": {
+      "checksum": "83c23790f2cfa5396647a5db90a4d10b"
+    },
+    "R/feed-refresh.R": {
+      "checksum": "4b4e2de8a81e4737aaa7f9a2908590b5"
+    },
+    "R/feed-review.R": {
+      "checksum": "5bea40cd7f9b0c5d5e8b252ac270dd7b"
+    },
+    "R/feed-search.R": {
+      "checksum": "a0fd8bfff844cfba8f79426f563427b3"
+    },
+    "R/feed-suggestions.R": {
+      "checksum": "6eb439d7e13cf1e9d19e6bd4de1ab55d"
+    },
+    "R/feeds.R": {
+      "checksum": "52ba0e817f5fcf0af148a25dc1f24631"
+    },
+    "R/groups.R": {
+      "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
+    },
+    "R/highlights-model.R": {
+      "checksum": "0c420b545bda54a5b73ddcd8e578b9d6"
+    },
+    "R/highlights-page.R": {
+      "checksum": "ba5ee123db9921c81f1d138b30efa69e"
+    },
+    "R/highlights.R": {
+      "checksum": "acf4fe7b82dad937e3d0e0b811c3280f"
+    },
+    "R/identity-admissions.R": {
+      "checksum": "6bd019d4eb31546f6db211c4e3c41639"
+    },
+    "R/identity-readers.R": {
+      "checksum": "a322a443df4d7611b48649e0f3846872"
+    },
+    "R/identity-tailscale.R": {
+      "checksum": "b0c3d94244152d5cd048087c699e0d2b"
+    },
+    "R/identity.R": {
+      "checksum": "13f57d79fc8e66c55113b5ac7f3689cc"
+    },
+    "R/json-feed.R": {
+      "checksum": "2930d325dbd43ad5d572eda8604bff15"
+    },
+    "R/link-preview.R": {
+      "checksum": "7bc533e69f8b05bc5647335f92b954e7"
+    },
+    "R/newsletter-check.R": {
+      "checksum": "0583b576f6d5465744cc2ff953fe94d3"
+    },
+    "R/newsletter-ratings.R": {
+      "checksum": "411ec0f6d17335c7d23277e188e20d41"
+    },
+    "R/newsletter-schedule.R": {
+      "checksum": "d2ef44ad6e49e14501175edefa53426a"
+    },
+    "R/newsletter-writer.R": {
+      "checksum": "a4cf0ee89a537ec9558b2291bb0ac36d"
+    },
+    "R/newsletter.R": {
+      "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"
+    },
+    "R/opml.R": {
+      "checksum": "83a8d3d7b62ea718e99211d068b0b931"
+    },
+    "R/orientation-agent.R": {
+      "checksum": "318680d49202ee93dcbf184dac13a3ed"
+    },
+    "R/orientation-diagnostics.R": {
+      "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
+    },
+    "R/orientation-maintenance.R": {
+      "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
+    },
+    "R/orientation-notes.R": {
+      "checksum": "9f202ecdc5498d0e0ca90d0c967e2676"
+    },
+    "R/orientation-ratings.R": {
+      "checksum": "5d2983bb97a12f394ab5cb627ba1f7bd"
+    },
+    "R/orientation-verdicts.R": {
+      "checksum": "24c8f1cc030abfffc8f6a72f25b45b7d"
+    },
+    "R/orientation.R": {
+      "checksum": "71853bd1888be8420fabb43860127c6f"
+    },
+    "R/passage-links.R": {
+      "checksum": "918872e8a781df9077a393bd3bec991b"
+    },
+    "R/polling-health.R": {
+      "checksum": "5f935c984c74ff799084f90895cb0aab"
+    },
+    "R/polling.R": {
+      "checksum": "063a41cfc311b097573768422d0a06d3"
+    },
+    "R/public-http.R": {
+      "checksum": "6d27600e051129afda8e2905d8404446"
+    },
+    "R/queue-actions.R": {
+      "checksum": "ef80261b24dc5f4724abe6a27e5b0797"
+    },
+    "R/queue-preview.R": {
+      "checksum": "5f4c81960cedbc993c162dd25de049ad"
+    },
+    "R/queue-render.R": {
+      "checksum": "40dedf2f18ef487baed620262e3eb6a0"
+    },
+    "R/reader-admissions.R": {
+      "checksum": "24039291b14560bee2ba1cd1f1f9fa50"
+    },
+    "R/reader-feedback-eval.R": {
+      "checksum": "583fed0c3681ecdf5cb2bbd3f38b6662"
+    },
+    "R/reader-feedback.R": {
+      "checksum": "e0fefe8d6125770dfeedd9eb7fff107a"
+    },
+    "R/reader-memory-ui.R": {
+      "checksum": "30aaeef030997d8f24081430af128862"
+    },
+    "R/reader-memory.R": {
+      "checksum": "9580f921e03d0dffd46d0863fa803fee"
+    },
+    "R/reading-eval-compare.R": {
+      "checksum": "f2d8d1f8ef49b85d113fcbf5a06a4c5a"
+    },
+    "R/reading-eval-provider.R": {
+      "checksum": "2c1776510b03474fe516561781bcd3ae"
+    },
+    "R/reading-eval-report.R": {
+      "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
+    },
+    "R/reading-eval-score.R": {
+      "checksum": "6f754fd708dcb6fa940453fefdd3a2be"
+    },
+    "R/reading-eval.R": {
+      "checksum": "0c5ba0f379a6226131889dcf1793e52e"
+    },
+    "R/reading-questions.R": {
+      "checksum": "d869015aac1d0df4b1d1cc740bee0995"
+    },
+    "R/ready-stories.R": {
+      "checksum": "f92346fdd522aa9c520d25b5555bb47a"
+    },
+    "R/rill-package.R": {
+      "checksum": "931b381347f39d9a5534f464a6dc8849"
+    },
+    "R/run-records.R": {
+      "checksum": "a2121fbe552bd6142d15e827368c8ebe"
+    },
+    "R/run-scans.R": {
+      "checksum": "0bc19ffdb065e38391d5c618f3d4c2cc"
+    },
+    "R/sample_data.R": {
+      "checksum": "c48fb0f1ddb4b42baf2664d658f47f40"
+    },
+    "R/search.R": {
+      "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
+    },
+    "R/server-ask-rill.R": {
+      "checksum": "6f5eee4bc64e0618b381c5e9892c4c1c"
+    },
+    "R/server-feed-search.R": {
+      "checksum": "291feed7b96e874db5973f44fa5ea760"
+    },
+    "R/server-highlights.R": {
+      "checksum": "b3be26bb9846500f66409babffb68189"
+    },
+    "R/server-library.R": {
+      "checksum": "7d40215bea333d17f317ddbc0223f93d"
+    },
+    "R/server-newsletter.R": {
+      "checksum": "bf6e8a48c0f58c9d308150ecac193009"
+    },
+    "R/server-orientation-verdicts.R": {
+      "checksum": "80e02a2fb2101d9e898a25193e0e05f5"
+    },
+    "R/server-orientation.R": {
+      "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
+    },
+    "R/server-reading-question.R": {
+      "checksum": "e899c1b9ab06c8c2656a3565a5657423"
+    },
+    "R/server.R": {
+      "checksum": "cb2a7552e898b574f2b3a65aa6f62432"
+    },
+    "R/telemetry.R": {
+      "checksum": "c40125b295232328e6a16d2a6e9b407b"
+    },
+    "R/ui-ask-rill.R": {
+      "checksum": "f081de268660c05c188a62ff268a29f0"
+    },
+    "R/ui-data-destination.R": {
+      "checksum": "d1f8f327c982bb98b88fcc268f5595b2"
+    },
+    "R/ui-groups.R": {
+      "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
+    },
+    "R/ui-highlights-page.R": {
+      "checksum": "a83d267089d4235587e49083cceaa52d"
+    },
+    "R/ui-highlights.R": {
+      "checksum": "8562251b19af45e760e114b43f66a543"
+    },
+    "R/ui-library.R": {
+      "checksum": "dfbaaab3ef283cf17b1845982e36636d"
+    },
+    "R/ui-newsletter.R": {
+      "checksum": "1e8fe311bd75436c98aa3273dac56c82"
+    },
+    "R/ui-orientation-reading.R": {
+      "checksum": "a80c8c0c857dc9e9b54bea28c01f7dce"
+    },
+    "R/ui-orientation-verdicts.R": {
+      "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
+    },
+    "R/ui-orientation.R": {
+      "checksum": "1dc86db53602a118be8576cf6167bf10"
+    },
+    "R/ui-queue.R": {
+      "checksum": "590613254a5a3890af3a1988588515b1"
+    },
+    "R/ui-reader.R": {
+      "checksum": "b8b715df7f8237e5bef6779a9342ec07"
+    },
+    "R/ui-shell.R": {
+      "checksum": "f7fae9604cc5d8d2c3de5d490b309e3c"
+    },
+    "R/ui.R": {
+      "checksum": "d0da11a21abbb1e482472add39fd6ec5"
+    },
+    "app.R": {
+      "checksum": "64f113371bef2cc057b97c74ed7ba22a"
+    },
+    "inst/COPYRIGHTS": {
+      "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
+    },
     "inst/app/_brand.yml": {
       "checksum": "7e65077d8df8d551562cd1b335783604"
+    },
+    "inst/app/www/address.js": {
+      "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
       "checksum": "c5ff3a0cb1f8703d3660cdfacfd93f85"
     },
-    "inst/local/rill": {
-      "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
+    "inst/app/www/app.json": {
+      "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "8489ac28be76af63a4b44e59f3c84e71"
     },
+    "inst/app/www/comfort.js": {
+      "checksum": "52c70c0ac90031ee38622075bc014e1f"
+    },
     "inst/app/www/favicon-32.png": {
       "checksum": "4acdde78ba90422daad419c1740f2b2a"
     },
-    "inst/app/www/rill-duck-dark.png": {
-      "checksum": "21486198a27f8f81c131d9363b207eee"
+    "inst/app/www/highlights.js": {
+      "checksum": "882f97db59742973dc9f46369c260cb9"
     },
-    "inst/app/www/rill-duck.png": {
-      "checksum": "13eca81e135c048173520d80046ee2b4"
+    "inst/app/www/icon-1024.png": {
+      "checksum": "bb9ac54b9338c131f8d26ae1d1e4e2bd"
     },
     "inst/app/www/icon-192.png": {
       "checksum": "fa3a0e442d0f89c44e8d9c540ada2fd5"
@@ -2933,14 +3218,101 @@
     "inst/app/www/icon-512.png": {
       "checksum": "892fab58387c22e5e7a4f85b5380f51b"
     },
-    "inst/app/www/icon-1024.png": {
-      "checksum": "bb9ac54b9338c131f8d26ae1d1e4e2bd"
+    "inst/app/www/link-preview.js": {
+      "checksum": "ce2311acbaf268f245a0fbe7c24608d4"
+    },
+    "inst/app/www/notes.js": {
+      "checksum": "045d2a676a33f33db53ca9daaaf3126a"
+    },
+    "inst/app/www/notice.js": {
+      "checksum": "ac94ecb206e8ff053c6a2bff8ec9dadb"
+    },
+    "inst/app/www/obsidian.js": {
+      "checksum": "2a054d721e21f10130f0548a91cacae4"
+    },
+    "inst/app/www/passage-links.js": {
+      "checksum": "249618065d202cf5d24be765a8c18e4c"
+    },
+    "inst/app/www/passage.js": {
+      "checksum": "c2f6d49add2f42d621e21f97c7a4ca28"
+    },
+    "inst/app/www/queue.js": {
+      "checksum": "9b27e63560a175413a4dde47be38702e"
+    },
+    "inst/app/www/ready.js": {
+      "checksum": "fe27f4332ef55f775fea9eae092bf520"
+    },
+    "inst/app/www/rill-duck-dark.png": {
+      "checksum": "21486198a27f8f81c131d9363b207eee"
+    },
+    "inst/app/www/rill-duck.png": {
+      "checksum": "13eca81e135c048173520d80046ee2b4"
+    },
+    "inst/app/www/rill-otter-choosing.png": {
+      "checksum": "94755e4596d9657cb81a5ab2aee12863"
     },
     "inst/app/www/rill-otter-reading.png": {
       "checksum": "0efce38dec762eec522fa9f7312f054a"
     },
+    "inst/app/www/search.js": {
+      "checksum": "3ac236c94a17fd83c1e09138943edad9"
+    },
+    "inst/app/www/stream.js": {
+      "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
+    },
     "inst/app/www/styles.css": {
-      "checksum": "737764c0cb9a0980e439a9e37012658c"
+      "checksum": "ad12c0248485a0cb02ca1a0038265a09"
+    },
+    "inst/app/www/verdict.js": {
+      "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"
+    },
+    "inst/defuddle/LICENSES.txt": {
+      "checksum": "58ae0a5a186504371f64254827ebebb5"
+    },
+    "inst/defuddle/defuddle.cjs": {
+      "checksum": "e5bfc64b129c73d4ad1bb796f1e73894"
+    },
+    "inst/defuddle/version.txt": {
+      "checksum": "51bb337fba8954b9cbcf01961982c47d"
+    },
+    "inst/evals/reading-cases.json": {
+      "checksum": "323fd598f2be348fdb3bd07214a50573"
+    },
+    "inst/evals/reading-reviews.csv": {
+      "checksum": "c08677949539b4c09703f6e9dc649257"
+    },
+    "inst/examples/reader-feedback.json": {
+      "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
+    },
+    "inst/local/rill": {
+      "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
+    },
+    "inst/newsletter/collison.md": {
+      "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"
+    },
+    "inst/newsletter/cowen.md": {
+      "checksum": "5fd89463c6e06e64cd932a79948db28f"
+    },
+    "inst/newsletter/edit.md": {
+      "checksum": "581e5111cd50498ccdffecc5c69c2dd1"
+    },
+    "inst/newsletter/hankgreen.md": {
+      "checksum": "8abc89ba65be25767dc0bf977a1e4604"
+    },
+    "inst/newsletter/house.md": {
+      "checksum": "ae5ec4043b98a6fa768e5cf7ecc739fc"
+    },
+    "inst/newsletter/johngreen.md": {
+      "checksum": "6c47f8a2fc4c260d29d5a8c30b68dedb"
+    },
+    "inst/newsletter/levine.md": {
+      "checksum": "29a45fde21ecca6485304e771d788e44"
+    },
+    "inst/newsletter/pick.md": {
+      "checksum": "0a31ad2907a6d5d81663c3bdb368e313"
+    },
+    "inst/newsletter/thompson.md": {
+      "checksum": "49f56d996c771a7da4582b6ea3609b31"
     },
     "inst/sql/001_init.sql": {
       "checksum": "795e0e159626640e97b605a94cde4c5e"
@@ -2978,431 +3350,62 @@
     "inst/sql/012_article_preparation.sql": {
       "checksum": "0d996ceaa2b91996be1f78fe32ed20c0"
     },
-    "LICENSE": {
-      "checksum": "ea9f2fb64a073a932e9ae152ea0f1041"
-    },
-    "NAMESPACE": {
-      "checksum": "ca49808d0a0791e4e890a5c3a479abd9"
-    },
-    "R/access-requests.R": {
-      "checksum": "44d9368fe028d40cd29a131b67dca8c8"
-    },
-    "R/agent-runs.R": {
-      "checksum": "ebfa346ad0a9677049e9b42292920528"
-    },
-    "R/agent.R": {
-      "checksum": "b15849a2851c4f7ff803e10a3c2dcaf5"
-    },
-    "R/app.R": {
-      "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
-    },
-    "R/article-preparation.R": {
-      "checksum": "08cbca8fabcf8724cb464111a6f242e3"
-    },
-    "R/capture-deletion.R": {
-      "checksum": "7dd531ae9e6f86763f41fee8bddc20d7"
-    },
-    "R/capture.R": {
-      "checksum": "0469ca9950280ce3e384556c6f6771da"
-    },
-    "R/config.R": {
-      "checksum": "8fecf2687010d4706fd7076e717a74ea"
-    },
-    "R/db.R": {
-      "checksum": "5d88960ed80a5ed61239d89556154f52"
-    },
-    "R/defuddle.R": {
-      "checksum": "71a8bec9182f71f1220b68f720c26fa3"
-    },
-    "R/documents.R": {
-      "checksum": "43798e096cc2503b656ef14b701d2e04"
-    },
-    "R/feed-refresh.R": {
-      "checksum": "4b4e2de8a81e4737aaa7f9a2908590b5"
-    },
-    "R/feeds.R": {
-      "checksum": "52ba0e817f5fcf0af148a25dc1f24631"
-    },
-    "R/identity.R": {
-      "checksum": "13f57d79fc8e66c55113b5ac7f3689cc"
-    },
-    "R/identity-tailscale.R": {
-      "checksum": "b0c3d94244152d5cd048087c699e0d2b"
-    },
-    "R/opml.R": {
-      "checksum": "83a8d3d7b62ea718e99211d068b0b931"
-    },
-    "R/orientation-agent.R": {
-      "checksum": "318680d49202ee93dcbf184dac13a3ed"
-    },
-    "R/orientation-diagnostics.R": {
-      "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
-    },
-    "R/orientation-maintenance.R": {
-      "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
-    },
-    "R/orientation-verdicts.R": {
-      "checksum": "24c8f1cc030abfffc8f6a72f25b45b7d"
-    },
-    "R/orientation.R": {
-      "checksum": "71853bd1888be8420fabb43860127c6f"
-    },
-    "R/polling-health.R": {
-      "checksum": "5f935c984c74ff799084f90895cb0aab"
-    },
-    "R/polling.R": {
-      "checksum": "063a41cfc311b097573768422d0a06d3"
-    },
-    "R/reader-admissions.R": {
-      "checksum": "24039291b14560bee2ba1cd1f1f9fa50"
-    },
-    "R/rill-package.R": {
-      "checksum": "931b381347f39d9a5534f464a6dc8849"
-    },
-    "R/sample_data.R": {
-      "checksum": "a89efb61de746698699d46e778f1c310"
-    },
-    "R/server.R": {
-      "checksum": "26089fb02e0cb33bcb56799f5db5aab9"
-    },
-    "R/telemetry.R": {
-      "checksum": "c40125b295232328e6a16d2a6e9b407b"
-    },
-    "R/ui.R": {
-      "checksum": "d0da11a21abbb1e482472add39fd6ec5"
-    },
-    "R/groups.R": {
-      "checksum": "930e342663e14877e20b7b7dd1c2f7a2"
-    },
     "inst/sql/013_feed_groups.sql": {
       "checksum": "34bbf3194f462446829880b0e71c10a7"
-    },
-    "R/reader-feedback.R": {
-      "checksum": "7376bb54234f87332da29855eb8bab43"
     },
     "inst/sql/014_reader_feedback.sql": {
       "checksum": "2905a9af9863e33d94dca74b56de379d"
     },
-    "R/queue-render.R": {
-      "checksum": "40dedf2f18ef487baed620262e3eb6a0"
+    "inst/sql/015_entry_previews.sql": {
+      "checksum": "3f80dc51d967299855400561a88ebbd6"
     },
     "inst/sql/016_reader_memory.sql": {
       "checksum": "a135500a8f41ab57343a55c41d77f428"
     },
-    "R/reader-memory-ui.R": {
-      "checksum": "30aaeef030997d8f24081430af128862"
-    },
-    "R/reader-memory.R": {
-      "checksum": "9580f921e03d0dffd46d0863fa803fee"
-    },
-    "R/agent-run-storage.R": {
-      "checksum": "13456494e37c60caf4a9e5b4208f9700"
-    },
-    "R/agent-run-terminalization.R": {
-      "checksum": "47acc1fe8ec19e11815621de2642282d"
-    },
-    "R/db-documents.R": {
-      "checksum": "7a4dfa4c89bb0dd79d97f0eddf436b56"
-    },
-    "R/db-entries.R": {
-      "checksum": "c95b9951c08bfbb10c39fa2383c749cd"
-    },
-    "R/db-feeds.R": {
-      "checksum": "0b5d13272645ea5b95620520c4eb611f"
-    },
-    "R/db-migrations.R": {
-      "checksum": "44b1469a985d7e5bc82bb479a86063d6"
-    },
-    "R/db-state.R": {
-      "checksum": "cd47ac876408f5f71f9fe40ae889a68b"
-    },
-    "R/document-render.R": {
-      "checksum": "dfae77901cd876cf311dc8c86498b74d"
-    },
-    "R/server-library.R": {
-      "checksum": "7d40215bea333d17f317ddbc0223f93d"
-    },
-    "R/server-orientation-verdicts.R": {
-      "checksum": "80e02a2fb2101d9e898a25193e0e05f5"
-    },
-    "R/server-orientation.R": {
-      "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
-    },
-    "R/ui-groups.R": {
-      "checksum": "edbee3f53df7249e6949da21bf1f8a4c"
-    },
-    "R/ui-library.R": {
-      "checksum": "dfbaaab3ef283cf17b1845982e36636d"
-    },
-    "R/ui-orientation-verdicts.R": {
-      "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
-    },
-    "R/ui-orientation.R": {
-      "checksum": "1dc86db53602a118be8576cf6167bf10"
-    },
-    "R/ui-queue.R": {
-      "checksum": "590613254a5a3890af3a1988588515b1"
-    },
-    "R/ui-reader.R": {
-      "checksum": "c5bc351c5bd01f7a99087e2e8c5b10d4"
-    },
-    "R/ui-shell.R": {
-      "checksum": "f7fae9604cc5d8d2c3de5d490b309e3c"
-    },
-    "R/identity-admissions.R": {
-      "checksum": "6bd019d4eb31546f6db211c4e3c41639"
-    },
-    "R/identity-readers.R": {
-      "checksum": "a322a443df4d7611b48649e0f3846872"
-    },
-    "R/db-feed-aliases.R": {
-      "checksum": "fdb497b567c77b31775f4724762c9b46"
-    },
-    "R/public-http.R": {
-      "checksum": "6d27600e051129afda8e2905d8404446"
-    },
     "inst/sql/017_feed_url_aliases.sql": {
       "checksum": "afdac41a7a22f9f97ed9408ba8f9dc3b"
-    },
-    "R/feed-content.R": {
-      "checksum": "fd541b728ee54ee2599da8288bd2ad4c"
-    },
-    "R/json-feed.R": {
-      "checksum": "2930d325dbd43ad5d572eda8604bff15"
-    },
-    "R/feed-discovery.R": {
-      "checksum": "83c23790f2cfa5396647a5db90a4d10b"
-    },
-    "inst/app/www/address.js": {
-      "checksum": "d45350264bd45f386c195942e94e445a"
-    },
-    "inst/app/www/app.json": {
-      "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
-    },
-    "inst/app/www/comfort.js": {
-      "checksum": "52c70c0ac90031ee38622075bc014e1f"
-    },
-    "R/db-library.R": {
-      "checksum": "f01cf5613be44f82347f7eacf6f276cc"
     },
     "inst/sql/018_fast_library.sql": {
       "checksum": "88814a82ae0df81fe463e7707e13c9bf"
     },
-    "R/search.R": {
-      "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
-    },
     "inst/sql/019_library_search.sql": {
       "checksum": "8ca350f17733a125021c14e135bd9f62"
-    },
-    "inst/app/www/search.js": {
-      "checksum": "3ac236c94a17fd83c1e09138943edad9"
-    },
-    "R/ui-ask-rill.R": {
-      "checksum": "e67cd90f4e9a5af2db1f74d60b3666cc"
-    },
-    "R/agent-run-live.R": {
-      "checksum": "8e3952670064a093af9b011fc660fe85"
-    },
-    "R/ask-rill.R": {
-      "checksum": "d1f2c188a5dc57be7c82dc8d4bc034f7"
-    },
-    "R/server-ask-rill.R": {
-      "checksum": "fc5c62dd159524819462485d7f4f1c77"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
-    "R/evidence.R": {
-      "checksum": "ec01078452de007fca5f67071f754dcc"
-    },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"
-    },
-    "inst/app/www/passage.js": {
-      "checksum": "9247d438151eb1d752c16c7694b251ab"
-    },
-    "R/data-destination.R": {
-      "checksum": "ab25aaf62b6cf91afe8862584065823c"
-    },
-    "R/ui-data-destination.R": {
-      "checksum": "293aece60b222fe057e586bf9edc0b42"
     },
     "inst/sql/022_data_destinations.sql": {
       "checksum": "e4604c9e5f22c7bd75a74c277ff299eb"
     },
-    "R/feed-search.R": {
-      "checksum": "a0fd8bfff844cfba8f79426f563427b3"
-    },
-    "R/server-feed-search.R": {
-      "checksum": "291feed7b96e874db5973f44fa5ea760"
-    },
-    "R/conversation-history.R": {
-      "checksum": "dd60c4d7bba29d3d2f1a940625a464a8"
-    },
-    "R/conversation-exchanges.R": {
-      "checksum": "accc4eda72906b7e877a3411cc6a0d52"
-    },
     "inst/sql/023_conversation_exchanges.sql": {
       "checksum": "bb73dad36d00982107171ee48df4b39e"
-    },
-    "R/conversation-deletion.R": {
-      "checksum": "6a862989bf4476cdc403e20506cb899f"
-    },
-    "R/agent-run-retention.R": {
-      "checksum": "32e6d45b71670dedac8c0baaaf9619b0"
     },
     "inst/sql/024_run_retention.sql": {
       "checksum": "832831e1e081dea4cc483c503e2aae55"
     },
-    "R/chatgpt-chat.R": {
-      "checksum": "862d13f1fcc617e5b1481fa3670300b3"
-    },
-    "R/chatgpt-login.R": {
-      "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
-    },
-    "inst/app/www/verdict.js": {
-      "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"
-    },
-    "inst/COPYRIGHTS": {
-      "checksum": "e6447cfa23af3c9d4d77db1f28fe4256"
-    },
-    "R/feed-review.R": {
-      "checksum": "5bea40cd7f9b0c5d5e8b252ac270dd7b"
-    },
     "inst/sql/025_kept_feeds.sql": {
       "checksum": "a2758c14f72b295429bf0495998ee393"
-    },
-    "R/feed-suggestions.R": {
-      "checksum": "6eb439d7e13cf1e9d19e6bd4de1ab55d"
     },
     "inst/sql/026_settled_sites.sql": {
       "checksum": "1fe48ba5ad5fdc4f8db7bce58a3d1a2a"
     },
-    "R/newsletter-check.R": {
-      "checksum": "0583b576f6d5465744cc2ff953fe94d3"
-    },
-    "R/newsletter-writer.R": {
-      "checksum": "a4cf0ee89a537ec9558b2291bb0ac36d"
-    },
-    "R/newsletter.R": {
-      "checksum": "7fc59a9a7480d7a954bcc408c3ad64ae"
-    },
-    "R/orientation-notes.R": {
-      "checksum": "9f202ecdc5498d0e0ca90d0c967e2676"
-    },
-    "R/orientation-ratings.R": {
-      "checksum": "5d2983bb97a12f394ab5cb627ba1f7bd"
-    },
-    "R/server-newsletter.R": {
-      "checksum": "bf6e8a48c0f58c9d308150ecac193009"
-    },
-    "R/ui-newsletter.R": {
-      "checksum": "1e8fe311bd75436c98aa3273dac56c82"
-    },
-    "R/ui-orientation-reading.R": {
-      "checksum": "a80c8c0c857dc9e9b54bea28c01f7dce"
-    },
-    "inst/app/www/notes.js": {
-      "checksum": "d1e972f807d3cece9526c6fc28e16ae3"
-    },
-    "inst/app/www/rill-otter-choosing.png": {
-      "checksum": "94755e4596d9657cb81a5ab2aee12863"
-    },
-    "inst/app/www/stream.js": {
-      "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
-    },
-    "inst/newsletter/collison.md": {
-      "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"
-    },
-    "inst/newsletter/cowen.md": {
-      "checksum": "5fd89463c6e06e64cd932a79948db28f"
-    },
-    "inst/newsletter/edit.md": {
-      "checksum": "581e5111cd50498ccdffecc5c69c2dd1"
-    },
-    "inst/newsletter/hankgreen.md": {
-      "checksum": "8abc89ba65be25767dc0bf977a1e4604"
-    },
-    "inst/newsletter/house.md": {
-      "checksum": "ae5ec4043b98a6fa768e5cf7ecc739fc"
-    },
-    "inst/newsletter/johngreen.md": {
-      "checksum": "6c47f8a2fc4c260d29d5a8c30b68dedb"
-    },
-    "inst/newsletter/levine.md": {
-      "checksum": "29a45fde21ecca6485304e771d788e44"
-    },
-    "inst/newsletter/pick.md": {
-      "checksum": "0a31ad2907a6d5d81663c3bdb368e313"
-    },
-    "inst/newsletter/thompson.md": {
-      "checksum": "49f56d996c771a7da4582b6ea3609b31"
-    },
     "inst/sql/027_newsletter.sql": {
       "checksum": "0706cf66aee4b6fb6d0134f431ac9c78"
-    },
-    "R/newsletter-ratings.R": {
-      "checksum": "411ec0f6d17335c7d23277e188e20d41"
-    },
-    "R/newsletter-schedule.R": {
-      "checksum": "d2ef44ad6e49e14501175edefa53426a"
-    },
-    "R/highlights.R": {
-      "checksum": "acf4fe7b82dad937e3d0e0b811c3280f"
     },
     "inst/sql/028_highlights.sql": {
       "checksum": "5b4eca8bfb536f04db13006577f7989f"
     },
-    "R/server-highlights.R": {
-      "checksum": "b3be26bb9846500f66409babffb68189"
-    },
-    "R/ui-highlights.R": {
-      "checksum": "8562251b19af45e760e114b43f66a543"
-    },
-    "inst/app/www/highlights.js": {
-      "checksum": "882f97db59742973dc9f46369c260cb9"
-    },
-    "inst/app/www/notice.js": {
-      "checksum": "ac94ecb206e8ff053c6a2bff8ec9dadb"
-    },
-    "R/highlights-page.R": {
-      "checksum": "ba5ee123db9921c81f1d138b30efa69e"
-    },
-    "R/ui-highlights-page.R": {
-      "checksum": "a83d267089d4235587e49083cceaa52d"
-    },
-    "R/highlights-model.R": {
-      "checksum": "0c420b545bda54a5b73ddcd8e578b9d6"
-    },
-    "R/passage-links.R": {
-      "checksum": "918872e8a781df9077a393bd3bec991b"
-    },
-    "inst/app/www/passage-links.js": {
-      "checksum": "249618065d202cf5d24be765a8c18e4c"
-    },
     "inst/sql/029_passage_links.sql": {
       "checksum": "0f9d3a58262654bd10904be3ed8a6f25"
-    },
-    "inst/app/www/obsidian.js": {
-      "checksum": "2a054d721e21f10130f0548a91cacae4"
-    },
-    "R/reading-questions.R": {
-      "checksum": "3a08c626fb5fffd95afe18edae8ba611"
-    },
-    "R/server-reading-question.R": {
-      "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "inst/sql/030_reading_questions.sql": {
       "checksum": "e60e36cc6e223193dcab42b90b325430"
     },
     "inst/sql/031_link_captures.sql": {
       "checksum": "7d6f5e5e2e407f5b439e0dcd9efb4043"
-    },
-    "R/link-preview.R": {
-      "checksum": "7bc533e69f8b05bc5647335f92b954e7"
-    },
-    "inst/app/www/link-preview.js": {
-      "checksum": "ce2311acbaf268f245a0fbe7c24608d4"
     }
   },
   "users": null

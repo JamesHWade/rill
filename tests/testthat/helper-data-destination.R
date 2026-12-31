@@ -96,6 +96,16 @@ expect_question_destination_contract <- function(store, reader_id) {
     FALSE
   )
 
+  # Consent from when Ask Rill sent only the open story.
+  save_destination_choice(
+    store,
+    reader_id,
+    "questions",
+    TRUE,
+    question_destination_state(store, reader_id, config)$destination
+  )
+  testthat::expect_identical(status(), "unconfirmed")
+
   set_questions_enabled(store, reader_id, FALSE, config)
   testthat::expect_identical(status(), "off")
   testthat::expect_identical(status(model = "anthropic"), "off")

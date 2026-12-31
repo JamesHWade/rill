@@ -92,13 +92,14 @@ reader_pane_ui <- function(config) {
           paste0(
             if (isTRUE(config$reader_memory_enabled)) {
               paste(
-                "Your questions, the story's text, your highlights and notes on",
-                "it, and your accepted Reader Memory go to "
+                "Your questions, the story's text, your highlights and notes,",
+                "your accepted Reader Memory, and what Rill looks up in your",
+                "Library go to "
               )
             } else {
               paste(
-                "Your questions, the story's text, and your highlights and notes",
-                "on it go to "
+                "Your questions, the story's text, your highlights and notes,",
+                "and what Rill looks up in your Library go to "
               )
             },
             rill_agent_data_destination(
@@ -425,6 +426,8 @@ reader_article_header_ui <- function(
           "The copy the newsletter used"
         } else if (identical(older_copy, "highlight")) {
           "The copy you highlighted"
+        } else if (identical(older_copy, "answer")) {
+          "The copy Rill's answer quotes"
         } else if (is_fallback && (is.null(player) || isTRUE(can_prepare))) {
           switch(
             preparation,
@@ -442,11 +445,12 @@ reader_article_header_ui <- function(
           "read_current_copy",
           "Read the current copy",
           class = "btn-prepare-today",
-          title = if (identical(older_copy, "highlight")) {
-            "This story has changed since you highlighted it"
-          } else {
+          title = switch(
+            older_copy,
+            highlight = "This story has changed since you highlighted it",
+            answer = "This story has changed since Rill answered",
             "This story has changed since the newsletter was written"
-          }
+          )
         )
       } else if (
         is_fallback && isTRUE(can_prepare) && isTRUE(entry$library_access)
@@ -566,7 +570,7 @@ reader_agent_context_ui <- function(entry, document) {
     id = "reader-agent-context",
     class = "reader-agent-context",
     title = title,
-    "Answers use ",
+    "Answers start from ",
     shiny::tags$strong(title)
   )
 }

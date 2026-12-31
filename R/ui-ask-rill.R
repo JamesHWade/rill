@@ -2,13 +2,15 @@ ask_rill_greeting <- function() {
   suggestions <- c(
     "What are the main points?",
     "What evidence does it give?",
-    "What does it leave unanswered?"
+    "What does it leave unanswered?",
+    "What else have I read about this?"
   )
   shinychat::chat_greeting(paste(
     c(
       paste(
-        "I answer from this story, and show you the passages I rely on.",
-        "Select any part of the story to ask about it, type a question, or",
+        "I start from this story, and can look through the rest of your",
+        "Library when your question needs it. I show you the passages I rely",
+        "on. Select any part of the story to ask about it, type a question, or",
         "start with one of these:"
       ),
       "",
@@ -30,16 +32,17 @@ reader_agent_document_note_ui <- function(document) {
   shiny::tags$p(
     class = "reader-agent-note",
     paste0(
-      "This story is too long to send whole. Rill answers from its first ",
+      "This story is too long to send whole. Rill starts with its first ",
       rill_agent_document_percent(share),
-      "%."
+      "%, and reads on when your question needs it."
     )
   )
 }
 
 # `run` is the newest question about the open Document. `elsewhere` names the
-# story of an answer still on its way in another Conversation.
-reader_agent_status_ui <- function(run, elsewhere = NULL) {
+# story of an answer still on its way in another Conversation. `activity` is what
+# Rill is looking up, if anything.
+reader_agent_status_ui <- function(run, elsewhere = NULL, activity = "") {
   status <- function(icon, ...) {
     shiny::tags$p(
       class = "reader-agent-run-status",
@@ -75,7 +78,14 @@ reader_agent_status_ui <- function(run, elsewhere = NULL) {
   switch(
     run$status,
     pending = ,
-    running = return(status("stars", "Answering\u2026 Passages unchecked.")),
+    running = return(status(
+      "stars",
+      if (store_scalar_string(activity)) {
+        activity
+      } else {
+        "Answering\u2026 Passages unchecked."
+      }
+    )),
     cancelling = return(status(
       "stop-circle",
       "Stopping\u2026 Passages unchecked."

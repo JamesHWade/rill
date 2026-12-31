@@ -18,7 +18,7 @@
       It leaves your Library, with the 2 copies you saved.
       This goes too:
       3 highlights, with 1 note
-      2 questions to Ask Rill, with the answers
+      2 questions to Ask Rill about this page or answered with it
       1 passage link. Citations in your notes won't open here any more.
       You can't undo this.
       Cancel

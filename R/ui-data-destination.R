@@ -120,7 +120,8 @@ question_destination_settings_ui <- function(state) {
       "Runs inside this Rill installation."
     } else {
       paste0(
-        "When you ask, sends your question and the story to ",
+        "When you ask, sends your question, the story and anything Rill looks ",
+        "up in your Library to ",
         destination$label,
         ", outside this installation."
       )
@@ -150,7 +151,8 @@ question_destination_note_ui <- function(state) {
 question_destination_confirmation_ui <- function(
   state,
   memory = FALSE,
-  from_settings = FALSE
+  from_settings = FALSE,
+  web = TRUE
 ) {
   destination <- state$destination
   external <- identical(destination$kind, "external")
@@ -173,10 +175,21 @@ question_destination_confirmation_ui <- function(
     ),
     shiny::tags$p(
       paste(
-        "Rill sends nothing until you ask. It doesn't send the rest of your",
-        "Library or your reading history."
+        "If your question reaches past the story, Rill can also search your",
+        "Library. It then sends what it finds: parts of other stories, whether",
+        "you've read, starred or saved them, and your highlights and notes."
       )
     ),
+    if (web) {
+      shiny::tags$p(
+        paste(
+          "It can search the web and open links from what it reads, too. The",
+          "sites it opens see a visit from this installation, not your",
+          "question."
+        )
+      )
+    },
+    shiny::tags$p("Rill sends nothing until you ask."),
     if (external) {
       shiny::tagList(
         shiny::tags$p(

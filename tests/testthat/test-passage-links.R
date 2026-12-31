@@ -71,3 +71,26 @@ testthat::test_that("a citation replaces a stale copy of the same story in this 
     testthat::expect_null(older_copy())
   })
 })
+
+testthat::test_that("an answer's passage opens the copy it came from", {
+  store <- highlight_test_store()
+  shiny::testServer(rill_server(newsletter_server_config(), store), {
+    session$setInputs(reader_timezone = "UTC", view = "unread")
+    session$setInputs(select_entry = list(id = "story-1"))
+    original <- selected_document()$document_id
+    save_highlight_test_copy(
+      store,
+      highlight_test_markdown("Another crossing.")
+    )
+    session$setInputs(
+      select_entry = list(
+        id = "story-1",
+        surface = "story_list",
+        document_id = original,
+        nonce = 1
+      )
+    )
+    testthat::expect_identical(selected_document()$document_id, original)
+    testthat::expect_identical(older_copy(), "answer")
+  })
+})

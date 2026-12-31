@@ -120,7 +120,7 @@ question_guidance <- function(current) {
 
 # Count one vote per word and story across the full visible Library. Each
 # search already deduplicates matches from a feed and its reading copy.
-ranked_question_entries <- function(store, reader_id, words) {
+ranked_question_entries <- function(store, reader_id, words, limit = 3L) {
   terms <- lapply(words, parse_search_query)
   if (identical(store$mode, "postgres")) {
     searches <- vapply(seq_along(terms) + 1L, search_entries_sql, "")
@@ -136,7 +136,8 @@ ranked_question_entries <- function(store, reader_id, words) {
         library_visible_sql(),
         "ORDER BY ranks.score DESC,",
         entry_date_sql(),
-        "DESC, e.entry_id LIMIT 3"
+        "DESC, e.entry_id LIMIT",
+        as.integer(limit)
       ),
       params = c(list(reader_id), lapply(terms, search_tsquery))
     ))
@@ -152,47 +153,26 @@ ranked_question_entries <- function(store, reader_id, words) {
     -as.numeric(entry_effective_time(rows)),
     rows$entry_id
   )
-  rows[utils::head(ranked[scores[ranked] > 0L], 3L), , drop = FALSE]
+  rows[utils::head(ranked[scores[ranked] > 0L], limit), , drop = FALSE]
+}
+
+# The words of a question worth searching for.
+search_keywords <- function(text) {
+  words <- unique(search_words(search_fold(text)))
+  common <- paste(
+    "the and what why how when where does who are this can our did for",
+    "that which with would could should have from about has will was",
+    "not your you"
+  )
+  words <- setdiff(
+    words[nchar(words) >= 3L],
+    strsplit(common, " ", fixed = TRUE)[[1L]]
+  )
+  utils::head(words[nchar(words) <= 60L], 5L)
 }
 
 question_matches <- function(store, reader_id, current) {
-  words <- unique(search_words(search_fold(current$question)))
-  words <- setdiff(
-    words[nchar(words) >= 3L],
-    c(
-      "the",
-      "and",
-      "what",
-      "why",
-      "how",
-      "when",
-      "where",
-      "does",
-      "who",
-      "are",
-      "this",
-      "can",
-      "our",
-      "did",
-      "for",
-      "that",
-      "which",
-      "with",
-      "would",
-      "could",
-      "should",
-      "have",
-      "from",
-      "about",
-      "has",
-      "will",
-      "was",
-      "not",
-      "your",
-      "you"
-    )
-  )
-  words <- utils::head(words[nchar(words) <= 60L], 5L)
+  words <- search_keywords(current$question)
   if (!length(words)) {
     return(list())
   }

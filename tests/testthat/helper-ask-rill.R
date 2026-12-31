@@ -60,6 +60,7 @@ wait_until <- function(condition, session = NULL, timeout = 60) {
 # asked until the test ends or fails it.
 fake_reader_agent <- function(evidence) {
   agent <- new.env(parent = emptyenv())
+  agent$evidence <- evidence
   agent$asked <- character()
   agent$interrupts <- character()
   agent$working <- TRUE
@@ -115,6 +116,9 @@ fake_reader_agent <- function(evidence) {
   }
 
   agent$say <- \(text) deliver(ellmer::ContentText(text))
+  agent$call <- function(name, arguments) {
+    deliver(ellmer::ContentToolRequest("call", name, arguments))
+  }
   agent$cite <- function(...) {
     deliver(ellmer::ContentToolResult(evidence$cite(c(...))))
   }

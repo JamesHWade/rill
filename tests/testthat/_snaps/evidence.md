@@ -5,7 +5,7 @@
         "Fire is hot. ", 60L))))
     Output
       Quotation 1: [^1]
-      Quotation 2: Not in the story, or in it more than once. Copy one unbroken passage exactly, with enough words around it to be the only match.
+      Quotation 2: Not in anything you have read. Copy one unbroken passage exactly, or leave the marker out.
       Quotation 3: [^2]
       Quotation 4: Too long. Quote one or two sentences.
 

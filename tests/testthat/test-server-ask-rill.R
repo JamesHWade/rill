@@ -41,6 +41,27 @@ testthat::test_that("asking streams an answer into the panel", {
   })
 })
 
+testthat::test_that("the panel says where Rill is looking", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What else have I read about this?")
+    fakes$latest()$call("search_library", list(query = "tides"))
+    looking <- "Searching your Library for \u201ctides\u201d"
+    wait_until(\() grepl(looking, chat$status, fixed = TRUE), session)
+    fakes$latest()$say("Nothing.")
+    wait_until(\() !grepl(looking, chat$status, fixed = TRUE), session)
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    testthat::expect_identical(panel$run()$status, "completed")
+  })
+})
+
 testthat::test_that("a question for a story that didn't open isn't sent", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()

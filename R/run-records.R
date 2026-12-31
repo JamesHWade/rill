@@ -110,14 +110,12 @@ complete_question <- function(run) {
 # in the summary. Each statement counts once, whatever it cites or lacks.
 citation_counts <- function(text, passages, lookups, basis) {
   text <- without_footnotes(text)
-  boundaries <- answer_boundaries(text)
-  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  between <- regmatches(text, boundaries)[[1L]]
-  checks <- answer_checks(statements, between, passages, basis)
+  statements <- answer_statements(text)
+  checks <- answer_checks(statements, passages, basis)
   # A marker covers its paragraph. What's between two statements isn't one.
-  covered <- answer_covered(statements, answer_blocks(statements, between)) &
-    grepl("[\\p{L}\\p{N}]", statements, perl = TRUE)
-  uncited <- answer_uncited(statements, between)
+  covered <- answer_covered(statements) &
+    grepl("[\\p{L}\\p{N}]", statements$text, perl = TRUE)
+  uncited <- answer_uncited(statements)
   c(
     lookups,
     accepted = sum(covered & checks == ""),
