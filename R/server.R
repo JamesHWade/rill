@@ -484,6 +484,20 @@ rill_server <- function(
       entry
     })
 
+    # The page may show a story before the server refuses to open it. Until the
+    # page says the open story is back, an action is meant for the refused one.
+    refused_request <- NULL
+    story_shown <- \() is.null(refused_request)
+    shown_entry <- function() {
+      shiny::req(story_shown())
+      selected_entry()
+    }
+    shiny::observeEvent(input$refusal_seen, {
+      if (identical(input$refusal_seen, refused_request)) {
+        refused_request <<- NULL
+      }
+    })
+
     selected_document <- shiny::reactive({
       opening_telemetry$activate()
       shiny::req(selected_id())
@@ -537,7 +551,8 @@ rill_server <- function(
       session_id = session_id,
       document = selected_document,
       orientation_selection = selected_orientation_provenance,
-      memory_access = memory_access
+      memory_access = memory_access,
+      story_shown = story_shown
     )
     resumed_document <- ask_rill_session$resume()
     if (!is.null(resumed_document)) {
@@ -1028,9 +1043,10 @@ rill_server <- function(
       )
     })
 
-    # The browser may already show a story that the server then can't open.
+    # Draws the open story again in place of the refused one.
     reader_redraw <- shiny::reactiveVal(0L)
     refuse_selection <- function(request) {
+      refused_request <<- request$request
       session$sendCustomMessage(
         "rill-selection-rejected",
         list(entry_id = request$id, request = request$request)
@@ -1507,6 +1523,7 @@ rill_server <- function(
         if (is.null(entry_id)) {
           return()
         }
+        refused_request <<- NULL
         previous_id <- selected_id()
         previous_document_id <- selected_document_id()
         surface <- request$surface %||% "story_list"
@@ -1970,7 +1987,7 @@ rill_server <- function(
       input,
       store,
       actor_id,
-      story = selected_entry,
+      story = shown_entry,
       attempt = attempt_reader_action,
       on_deleted = function(entry_id) {
         entry <- store_get_entry(store, actor_id, entry_id)
@@ -2016,7 +2033,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$toggle_star,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         value <- !isTRUE(entry$starred)
         changed <- attempt_reader_action(
@@ -2049,7 +2066,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$mark_unread,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         changed <- attempt_reader_action(
           \() store_mark_unread(store, actor_id, entry$entry_id),
@@ -2075,7 +2092,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$mark_read,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         marked <- attempt_reader_action(
           \() list(store_queue_mark_read(store, actor_id, entry$entry_id)),
@@ -2110,7 +2127,7 @@ rill_server <- function(
     shiny::observeEvent(
       input$toggle_save,
       {
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         value <- !isTRUE(entry$saved)
         changed <- attempt_reader_action(
@@ -2201,7 +2218,7 @@ rill_server <- function(
       input$prepare_article,
       {
         shiny::req(!is.null(selected_id()), is.null(selected_document_id()))
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         article_preparer$request(entry$entry_id, retry = TRUE)
         preparation_tick(preparation_tick() + 1L)
@@ -2242,7 +2259,7 @@ rill_server <- function(
       input$use_prepared_article,
       {
         shiny::req(!is.null(selected_id()), is.null(selected_document_id()))
-        entry <- selected_entry()
+        entry <- shown_entry()
         shiny::req(isTRUE(entry$library_access))
         previous <- selected_document()
         shiny::req(identical(previous$acquisition_method, "feed_fallback"))

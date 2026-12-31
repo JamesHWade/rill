@@ -162,3 +162,45 @@ testthat::test_that("a refused story puts the open one back", {
     )
   })
 })
+
+testthat::test_that("an action meant for a refused story doesn't reach the open one", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  open <- "sample-entry-1"
+  shiny::testServer(rill_server(config, store), {
+    flags <- function() {
+      entry <- store_get_entry(store, config$actor_id, open)
+      c(
+        saved = isTRUE(entry$saved),
+        starred = isTRUE(entry$starred),
+        read = store_scalar_string(as.character(entry$read_at %||% ""))
+      )
+    }
+    session$setInputs(
+      select_entry = NULL,
+      toggle_save = NULL,
+      toggle_star = NULL,
+      mark_unread = NULL
+    )
+    session$setInputs(select_entry = list(id = open, request = 1L))
+    session$setInputs(select_entry = list(id = "missing", request = 2L))
+    session$setInputs(toggle_save = 1L, toggle_star = 1L, mark_unread = 1L)
+    untouched <- c(saved = FALSE, starred = FALSE, read = TRUE)
+    testthat::expect_identical(flags(), untouched)
+    # The page answers for an earlier refusal.
+    session$setInputs(refusal_seen = 1L)
+    session$setInputs(toggle_save = 2L)
+    testthat::expect_identical(flags(), untouched)
+
+    session$setInputs(refusal_seen = 2L)
+    session$setInputs(toggle_save = 3L)
+    testthat::expect_identical(flags()[["saved"]], TRUE)
+
+    # Opening another story ends it too.
+    session$setInputs(select_entry = list(id = "missing", request = 3L))
+    session$setInputs(select_entry = list(id = open, request = 4L))
+    session$setInputs(toggle_star = 2L)
+    testthat::expect_identical(flags()[["starred"]], TRUE)
+  })
+})

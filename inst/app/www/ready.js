@@ -14,8 +14,8 @@
   const shown = {};
   // The last request to open a story, until the server has drawn that story.
   let opening = null;
-  // The server refused a story, so its next drawing says which one is open.
-  let refused = false;
+  // The request the server refused. Its next drawing says which story is open.
+  let refused = null;
   let asked = [];
   let askTimer = null;
   let extendedFrom = null;
@@ -58,6 +58,7 @@
   // Reader does next reaches it in order. `fromQueue` is false for the ways of
   // opening a story that only the server can resolve.
   window.rillShowReadyStory = function ({ id, request, telemetry_id: openId }, fromQueue) {
+    refused = null;
     if (!fromQueue) return setOpening(null);
     const current = article()?.dataset;
     if (!connected() || !current || id === (opening?.id || current.entryId)) return;
@@ -93,7 +94,7 @@
   }
 
   function takeOver(event) {
-    if (!outputs[event.name] || !(opening || refused || shown[event.name])) return;
+    if (!outputs[event.name] || !(opening || refused !== null || shown[event.name])) return;
     // This answers an earlier request, and the Reader has moved past it.
     if (opening && !opening.accepted) return skip(event);
     const html = event.value?.html || "";
@@ -110,15 +111,21 @@
     else delete shown[event.name];
     if (!body) return;
     if (same && story.openId) current.openId = story.openId;
-    if (refused) selectCard(story?.id);
-    refused = false;
+    if (refused !== null) restored(story?.id);
     setOpening(null);
+  }
+
+  // Until it hears this, the server ignores actions meant for the refused story.
+  function restored(id) {
+    selectCard(id);
+    window.Shiny.setInputValue("refusal_seen", refused, { priority: "event" });
+    refused = null;
   }
 
   function refuse({ entry_id: id, request }) {
     stories.delete(id);
     if (opening && opening.request !== request) return;
-    refused = true;
+    refused = request;
     forgetShown();
     setOpening(null);
   }
@@ -158,7 +165,7 @@
     forgetShown();
     asked = [];
     extendedFrom = null;
-    refused = false;
+    refused = null;
     setOpening(null);
   }
 
@@ -186,6 +193,7 @@
       .on("shiny:error.rillReady", event => {
         if (!outputs[event.name]) return;
         delete shown[event.name];
+        if (refused !== null && event.name === "reader_body") restored();
         setOpening(null);
       });
   });

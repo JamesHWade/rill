@@ -144,10 +144,18 @@ async function phone() {
   page.lag = 200;
   await page.swipe(-150);
   await shows(page, ids[at + 1], 180);
+  await page.keyboard.press('s');
   await page.getByText('That story is no longer in your Library.').waitFor();
   await shows(page, reached);
   await page.waitForFunction(() => !document.querySelector('.recalculating'));
   assert.deepEqual(await onScreen(page), all(reached));
+  // What was meant for the refused story doesn't happen to this one.
+  await page.waitForTimeout(1000);
+  const saved = page.locator(`.story-row[data-entry-id="${reached}"] .story-save`);
+  assert.equal(await saved.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.press('s');
+  await page.waitForFunction(id => document.querySelector(`.story-row[data-entry-id="${id}"] .story-save`)
+    ?.getAttribute('aria-pressed') === 'true', reached);
 
   // Offline, a story that can't be recorded doesn't open.
   page.lag = 0;

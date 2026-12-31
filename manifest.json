@@ -2883,7 +2883,7 @@
       "checksum": "9b27e63560a175413a4dde47be38702e"
     },
     "inst/app/www/ready.js": {
-      "checksum": "e999d07d34d4112525761d3381117704"
+      "checksum": "fe27f4332ef55f775fea9eae092bf520"
     },
     "inst/sql/015_entry_previews.sql": {
       "checksum": "3f80dc51d967299855400561a88ebbd6"
@@ -3063,7 +3063,7 @@
       "checksum": "a89efb61de746698699d46e778f1c310"
     },
     "R/server.R": {
-      "checksum": "1a2a085da9ca5398f354b26d98da92a6"
+      "checksum": "26089fb02e0cb33bcb56799f5db5aab9"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3207,7 +3207,7 @@
       "checksum": "2a71e8183fe36c18226c5baa3ce3ff17"
     },
     "R/server-ask-rill.R": {
-      "checksum": "94e654e73281707b3fade29bd03f54eb"
+      "checksum": "fc5c62dd159524819462485d7f4f1c77"
     },
     "inst/sql/020_agent_run_kinds.sql": {
       "checksum": "6103f727568167abe748efcabf4ac8d2"
