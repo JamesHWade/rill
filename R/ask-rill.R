@@ -256,7 +256,8 @@ ask_rill <- function(
       memory_basis = memory_basis,
       evidence = evidence,
       highlights = highlights,
-      research = research
+      research = research,
+      notes = notes_enabled(config)
     ),
     error = \(error) error
   )

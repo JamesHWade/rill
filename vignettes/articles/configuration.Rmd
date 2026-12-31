@@ -60,6 +60,7 @@ describes how to admit more readers.
 | `RILL_AGENT_WEB` | `true` | Let Ask Rill open links from stories and search the web. Set it to `false` to keep it to each Reader's Library. |
 | `RILL_ORIENTATION_ENABLED` | `false` | Allow automatic Orientation. Each Reader still has to turn it on in the app. |
 | `RILL_READER_MEMORY_ENABLED` | `false` | Show the Reader Memory pilot. |
+| `RILL_NOTES_DIR` | unset | A folder on this computer, such as one in an Obsidian vault, where **Save as note** puts answers as new Markdown files. Only `local` and `tailscale` sign-in allow it. See the [Mac guide](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#save-answers-as-notes). |
 | `RILL_RUN_RECORDS_DAYS` | unset | Keep each step of every question, Orientation and newsletter on this computer for this many days, including story text and the highlights and notes that went with it. Only `local` and `tailscale` sign-in allow it. See the [Mac guide](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#find-out-why-an-answer-went-wrong). |
 | `RILL_RUN_RECORDS_DIR` | R's data directory for Rill | Where those records go. The Mac service uses `~/.rill/run-records`. |
 

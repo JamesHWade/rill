@@ -137,6 +137,13 @@ A provider that stops replying holds up the whole app until the request times
 out, after two minutes. A slow local model may need longer: set
 `options(ellmer_timeout_s = 600)` before starting Rill.
 
+**Copy answer** copies the text. If Rill runs on your own computer, **Save as
+note** can also put an answer in a folder of yours, such as one in an Obsidian
+vault, with the passages it rests on. You can edit it first. To get something other
+than the answer itself, ask for it: "Write a note on what we've found so far."
+[Set `RILL_NOTES_DIR`](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#save-answers-as-notes)
+to turn it on.
+
 You don't have to wait for an answer. Open another story, or close the
 browser, and Rill finishes in the background. It tells you when the answer is
 ready, and the answer is there when you return to the story. Rill works on one

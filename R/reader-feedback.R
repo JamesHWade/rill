@@ -789,7 +789,8 @@ reader_feedback_server <- function(
   active_run,
   session,
   partial = \(run_id) NULL,
-  verdict_dialog = \(record, return_focus) NULL
+  verdict_dialog = \(record, return_focus) NULL,
+  notes = FALSE
 ) {
   input <- session$input
   output <- session$output
@@ -852,6 +853,9 @@ reader_feedback_server <- function(
     shiny::tagList(
       if (store_scalar_string(run$response_text)) {
         copy_answer_ui(visible_answer(run))
+      },
+      if (notes && store_scalar_string(run$response_text)) {
+        feedback_action_button("save_as_note", "Save as note", run$run_id)
       },
       if (feedback_question_ready(run)) {
         feedback_action_button(

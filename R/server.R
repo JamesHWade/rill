@@ -572,7 +572,16 @@ rill_server <- function(
       ask_rill_session$run,
       session,
       partial = ask_rill_session$partial,
-      verdict_dialog = verdicts$dialog
+      verdict_dialog = verdicts$dialog,
+      notes = notes_enabled(config)
+    )
+    answer_notes_server(
+      input,
+      session,
+      store,
+      config,
+      actor_id,
+      ask_rill_session$run
     )
 
     article_preparer <- article_preparation_controller(

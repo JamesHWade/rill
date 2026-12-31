@@ -1,0 +1,220 @@
+testthat::test_that("only a Reader on their own computer can have a folder", {
+  withr::local_envvar(RILL_NOTES_DIR = NA)
+  testthat::expect_identical(notes_dir_config("auth0"), "")
+  withr::local_envvar(RILL_NOTES_DIR = "~/notes/Rill/")
+  testthat::expect_identical(
+    notes_dir_config("tailscale"),
+    path.expand("~/notes/Rill")
+  )
+  for (mode in c("auth0", "oidc_proxy")) {
+    testthat::expect_error(
+      notes_dir_config(mode),
+      class = "rill_notes_dir_invalid"
+    )
+  }
+  withr::local_envvar(RILL_NOTES_DIR = "notes/Rill")
+  testthat::expect_error(
+    notes_dir_config("local"),
+    class = "rill_notes_dir_invalid"
+  )
+})
+
+testthat::test_that("any title makes a file name", {
+  testthat::expect_identical(
+    vapply(
+      c(
+        "Tides: why the *ferry* waits?",
+        "../../etc/passwd",
+        " .hidden [[link]] #tag ",
+        "",
+        "\n"
+      ),
+      note_title,
+      "",
+      USE.NAMES = FALSE
+    ),
+    c(
+      "Tides - why the ferry waits",
+      "etc passwd",
+      "hidden link tag",
+      "Note from Rill",
+      "Note from Rill"
+    )
+  )
+  long <- note_title(strrep("\u6f6e", 200L))
+  testthat::expect_identical(long, strrep("\u6f6e", 60L))
+})
+
+testthat::test_that("a note starts from the answer, without anything that runs", {
+  document <- list(title = "The ferry")
+  draft <- \(text) answer_note_draft(list(response_text = text), document)
+
+  testthat::expect_identical(
+    draft("It takes 24 minutes. [^1]"),
+    list(title = "The ferry", body = "It takes 24 minutes. [^1]")
+  )
+  testthat::expect_identical(
+    draft(
+      "## Tides **and** ferries\n\nThe ferry waits. [^1]\n\n## Later\n\nYes."
+    ),
+    list(
+      title = "Tides and ferries",
+      body = "The ferry waits. [^1]\n\n## Later\n\nYes."
+    )
+  )
+  testthat::expect_identical(
+    draft(paste0(
+      "![x](https://a.example/x.png) ![[Private]] <img src=x> <%* tp %> 1 < 2\n",
+      "```dataviewjs\nrun()\n```\n`= this.x` `$= run()`"
+    ))$body,
+    paste0(
+      "[x](https://a.example/x.png) [[Private]] <\u2060img src=x> ",
+      "<\u2060%* tp %> 1 < 2\n```\nrun()\n```\n` = this.x` ` $= run()`"
+    )
+  )
+})
+
+testthat::test_that("a note names its sources and the question", {
+  run <- list(
+    pinned_inputs = list(question = "> The ferry waits.\n\nWhy   is that?"),
+    evidence = list(
+      list(id = 1L, quote = "The *ferry* waits for [high] tide."),
+      list(
+        id = 2L,
+        quote = "Tides follow the moon. #tides",
+        source = list(title = "Tides", document_id = "other", entry_id = "e")
+      ),
+      list(
+        id = 3L,
+        quote = "The harbor is full.",
+        source = list(title = "Plan", url = "https://harbor.example/a_(b)?c=1")
+      ),
+      list(id = 4L, quote = "The Reader took this one out.")
+    )
+  )
+  note <- answer_note_markdown(
+    "It waits for the tide. [^1] [^2]\n\nThe harbor is full. [^3] So I said. [^9]\n",
+    run,
+    list(
+      document_id = "open",
+      title = "The ferry",
+      canonical_url = NA_character_,
+      source_url = "https://ferry.example/1?id=2"
+    ),
+    \(passage, document_id) paste0("https://rill.example/#", document_id),
+    as.Date("2026-12-05")
+  )
+  testthat::expect_snapshot(cat(note))
+})
+
+testthat::test_that("saving a note never touches another one", {
+  vault <- withr::local_tempdir()
+  folder <- file.path(vault, "Rill")
+  writeLines("mine", file.path(vault, "mine.md"))
+
+  first <- save_note(folder, "Tides", "One \u2014 h\u00f6y\n")
+  second <- save_note(folder, "Tides", "Two\n")
+
+  testthat::expect_identical(
+    basename(c(first, second)),
+    c("Tides.md", "Tides 2.md")
+  )
+  testthat::expect_identical(
+    readLines(first, encoding = "UTF-8"),
+    "One \u2014 h\u00f6y"
+  )
+  testthat::expect_setequal(
+    list.files(vault, recursive = TRUE, all.files = TRUE),
+    c("mine.md", "Rill/Tides.md", "Rill/Tides 2.md")
+  )
+  testthat::expect_error(
+    save_note(file.path(vault, "none", "Rill"), "Tides", "Three\n"),
+    class = "rill_note_not_saved"
+  )
+})
+
+testthat::test_that("memory links the place an answer quotes", {
+  expect_quote_link_contract("memory")
+})
+
+testthat::test_that("PostgreSQL links the place an answer quotes", {
+  expect_quote_link_contract("postgres")
+})
+
+testthat::test_that("the Reader sees, edits and saves an answer as a note", {
+  withr::local_envvar(
+    DATABASE_URL = "",
+    RILL_LINK_BASE_URL = "https://rill.example/",
+    RILL_NOTES_BASE_URL = "https://notes.example/",
+    RILL_NOTES_VAULT = "my notes"
+  )
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  config$notes_dir <- file.path(withr::local_tempdir(), "Rill")
+  document <- store$memory$documents[[1L]]
+  evidence <- answer_evidence(document)
+  evidence$cite("Rill is a feed reader.")
+  run <- list(
+    run_id = "run",
+    status = "completed",
+    terminal_reason = "complete",
+    response_text = "It reads feeds. [^1]",
+    evidence = evidence$passages(),
+    pinned_inputs = list(
+      question = "What is Rill?",
+      document_id = document$document_id,
+      document_content_hash = document$content_hash,
+      document_record_hash = document$record_hash
+    )
+  )
+  shown <- new.env()
+  testthat::local_mocked_bindings(
+    save_note_dialog = function(draft, ...) {
+      shown$draft <- draft
+      NULL
+    }
+  )
+
+  shiny::testServer(
+    function(input, output, session) {
+      answer_notes_server(
+        input,
+        session,
+        store,
+        config,
+        config$actor_id,
+        \() run
+      )
+    },
+    {
+      session$setInputs(save_as_note = "earlier")
+      testthat::expect_null(shown$draft)
+      session$setInputs(save_as_note = "run")
+      testthat::expect_identical(shown$draft$body, "It reads feeds. [^1]")
+
+      session$setInputs(note_title = "Rill?", note_body = " ")
+      session$setInputs(confirm_note = 1L)
+      testthat::expect_identical(dir.exists(config$notes_dir), FALSE)
+
+      session$setInputs(note_body = "My words. [^1]", confirm_note = 2L)
+      # A second click has nothing left to save.
+      session$setInputs(confirm_note = 3L)
+    }
+  )
+
+  testthat::expect_identical(list.files(config$notes_dir), "Rill.md")
+  note <- paste(
+    readLines(file.path(config$notes_dir, "Rill.md"), encoding = "UTF-8"),
+    collapse = "\n"
+  )
+  testthat::expect_match(
+    note,
+    "^My words. \\[\\^1\\]\n\n---\n\n\\*Rill wrote this"
+  )
+  id <- names(store$memory$passage_links[[config$actor_id]])
+  testthat::expect_match(
+    note,
+    paste0("](https://rill.example/#passage=", id, ")"),
+    fixed = TRUE
+  )
+})

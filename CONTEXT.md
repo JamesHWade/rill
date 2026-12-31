@@ -115,6 +115,12 @@ not a claim from the source and not Reader Memory. A note that Rill wrote is
 always called Rill's note.
 _Avoid_: Comment, Reader Memory, Reading Artifact
 
+**Saved answer**:
+An answer the Reader kept as a Markdown file in their own folder, after reading
+and perhaps editing it. It says that Rill wrote it. The file is theirs, and Rill
+neither changes nor tracks it.
+_Avoid_: Note, Reading Artifact, export
+
 **Carry-forward**:
 The transition from reading into a durable conclusion or follow-up after User
 Engagement. It never occurs from passive behavior alone.

@@ -4,6 +4,8 @@
 
 * Ask Rill can now look beyond the open story. It searches your Library, your highlights and notes, and the web, opens links, and reads long stories to the end. Try “What else have I read about this?” A passage from another story opens that story at the right place.
 
+* Save an answer from Ask Rill as a note in Obsidian, or in any folder on your computer. Set `RILL_NOTES_DIR`, then choose **Save as note** below an answer. You can edit it first. The note keeps the exact passages, with links back to them. To get a note on a whole conversation, ask Rill to write one.
+
 * Ask Rill asks for your permission once more, because it can now send parts of other stories. To keep it off the web, set `RILL_AGENT_WEB=false`.
 
 * Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.
