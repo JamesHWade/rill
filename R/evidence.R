@@ -346,7 +346,8 @@ answer_number_words <- function(text) {
 
 # Each number in some text, with the unit after it when that is a common one.
 # `plain` is TRUE for a small count such as the 3 in "3 main points", which says
-# nothing about the story.
+# nothing about the story. `falls` is TRUE near a word such as "fell" or "loss",
+# which can stand in for a minus sign.
 answer_amounts <- function(text) {
   units <- strsplit(
     paste(
@@ -371,35 +372,62 @@ answer_amounts <- function(text) {
   text <- tolower(gsub("[*_`]", "", text))
   text <- gsub("(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", "", text, perl = TRUE)
   pattern <- paste0(
+    "((?<![^\\s(\\[|])[-\u2010\u2011\u2013\u2212](?=\\p{Sc}?[0-9])|)",
     "(\\p{Sc}?)([0-9]+(?:\\.[0-9]+)*)",
     "(?:[-\u2010\u2011\\s\\p{Zs}]*(%|(?:",
     paste(c(units, setdiff(names(aliases), "%")), collapse = "|"),
     ")(?=s?\\b)))?"
   )
-  found <- regmatches(text, gregexpr(pattern, text, perl = TRUE))[[1L]]
+  at <- gregexpr(pattern, text, perl = TRUE)
+  found <- regmatches(text, at)[[1L]]
   part <- \(group) sub(pattern, group, found, perl = TRUE)
-  number <- part("\\2")
+  number <- part("\\3")
   decimal <- grepl("^[0-9]+\\.[0-9]+$", number)
   number[decimal] <- sub("\\.?0+$", "", number[decimal])
-  unit <- part("\\3")
+  unit <- part("\\4")
   short <- unit %in% names(aliases)
   unit[short] <- aliases[unit[short]]
+  negative <- nzchar(part("\\1"))
   data.frame(
     number = number,
     unit = unit,
-    plain = !nzchar(part("\\1")) & !nzchar(unit) & grepl("^([0-9]|10)$", number)
+    negative = negative,
+    falls = if (length(found)) answer_near_fall(text, at[[1L]]) else logical(),
+    plain = !negative &
+      !nzchar(part("\\2")) &
+      !nzchar(unit) &
+      grepl("^([0-9]|10)$", number)
   )
 }
 
+answer_near_fall <- function(text, at) {
+  words <- paste0(
+    "\\b(?:minus|negative|below|under|down|off|less|fewer|behind|deficit|",
+    "f[ae]ll|drop|declin|decreas|los[eist]|lower|cut|reduc|shr[aiu]nk|slid|",
+    "slump|s[aiu]nk|plung|tumbl|contract|worse|short)"
+  )
+  falls <- as.integer(gregexpr(words, text, perl = TRUE)[[1L]])
+  if (falls[[1L]] < 0L) {
+    return(rep(FALSE, length(at)))
+  }
+  before <- c(-Inf, falls, Inf)
+  index <- findInterval(at, before)
+  at - before[index] <= 80 | before[index + 1L] - at <= 80
+}
+
 # A number is wrong when the source never has it, or only has it with other
-# units: a ferry's 120 passengers aren't a 120-minute crossing.
+# units: a ferry's 120 passengers aren't a 120-minute crossing. The same goes for
+# a gain of 18% that the source has as -18%.
 answer_has_amounts <- function(statement, basis) {
   claimed <- answer_amounts(statement)
   known <- vapply(
     seq_len(nrow(claimed)),
     function(index) {
       units <- basis$amounts$unit[
-        basis$amounts$number == claimed$number[[index]]
+        basis$amounts$number == claimed$number[[index]] &
+          (basis$amounts$negative == claimed$negative[[index]] |
+            basis$amounts$falls |
+            claimed$falls[[index]])
       ]
       unit <- claimed$unit[[index]]
       if (!length(units)) {
@@ -486,17 +514,27 @@ answer_note <- function(text, note) {
   )
 }
 
+answer_list_start <- function() {
+  "^\\s*(?:[-*+]|[0-9]+[.)]|#+|>)(?:\\s|$)"
+}
+
+# Which paragraph or list item each statement is in. `between` is the text that
+# separates one statement from the next.
+answer_blocks <- function(statements, between) {
+  starts <- grepl("\n[ \t]*\\r?\n", between, perl = TRUE) |
+    (grepl("\n", between, fixed = TRUE) &
+      grepl(answer_list_start(), statements[-1L], perl = TRUE))
+  cumsum(c(TRUE, starts))
+}
+
 # The statements that end a paragraph or list item without any passage. One
 # marker covers its paragraph: the Reader can see which sentences have none, and
 # a label on each would bury the answer.
 answer_uncited <- function(statements, between) {
-  listed <- "^\\s*(?:[-*+]|[0-9]+[.)]|#+|>)(?:\\s|$)"
-  starts <- grepl("\n[ \t]*\\r?\n", between, perl = TRUE) |
-    (grepl("\n", between, fixed = TRUE) &
-      grepl(listed, statements[-1L], perl = TRUE))
+  listed <- answer_list_start()
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
   ends <- lapply(
-    split(seq_along(statements), cumsum(c(TRUE, starts))),
+    split(seq_along(statements), answer_blocks(statements, between)),
     function(at) {
       block <- paste(statements[at], collapse = " ")
       written <- trimws(sub(listed, "", answer_unwrap(block), perl = TRUE))

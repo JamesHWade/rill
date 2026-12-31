@@ -302,6 +302,38 @@ testthat::test_that("a number with another unit isn't the source's number", {
   )
 })
 
+testthat::test_that("a gain isn't the source's loss", {
+  basis <- answer_basis(paste0(
+    "Margin: -18%. Refunds came to \u2212$40. ",
+    strrep("The harbor is quiet in winter. ", 5L),
+    "Sales fell 12%. ",
+    strrep("The harbor is quiet in winter. ", 5L),
+    "Visits rose 30% between 2024-2025."
+  ))
+  doubted <- function(claim) {
+    !identical(answer_checked_text(claim, list(), basis), claim)
+  }
+  testthat::expect_all_true(vapply(
+    c("The margin was 18%.", "Refunds came to $40.", "Visits changed by -30%."),
+    doubted,
+    NA
+  ))
+  testthat::expect_all_equal(
+    vapply(
+      c(
+        "The margin was -18%.",
+        "The margin was \u221218 percent.",
+        "The margin fell to minus 18%.",
+        "Sales changed by -12%.",
+        "Visits rose 30% in 2025."
+      ),
+      doubted,
+      NA
+    ),
+    FALSE
+  )
+})
+
 testthat::test_that("one citation covers a complete multi-sentence quotation", {
   quote <- "It takes 18 minutes. Tickets cost $6.50."
   passages <- list(list(id = 1L, quote = quote))

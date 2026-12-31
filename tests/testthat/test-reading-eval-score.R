@@ -117,6 +117,19 @@ testthat::test_that("statements are sorted by what backs them", {
     vapply(emphasized, `[[`, "", "kind"),
     c("claim", "unsupported")
   )
+  covered <- reading_eval_statements(
+    paste0(
+      "It opens in spring. The story doesn\u2019t give a price. It opens in May. ",
+      "[^1] It's green.\n\nIt's blue."
+    ),
+    passages,
+    basis
+  )
+  testthat::expect_identical(
+    vapply(covered, `[[`, "", "kind"),
+    c("claim", "gap", "claim", "unsupported", "unsupported")
+  )
+  testthat::expect_identical(covered[[1L]]$passages, list("It opens in May."))
   testthat::expect_length(reading_eval_statements(NULL, list(), basis), 0L)
 })
 
