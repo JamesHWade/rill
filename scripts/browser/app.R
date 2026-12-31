@@ -676,6 +676,10 @@ app <- shiny::shinyApp(
       )
     })
     shiny::observeEvent(input$audit_disconnect, session$close())
+    shiny::observeEvent(input$audit_remove, {
+      kept <- store$memory$entries$entry_id != input$audit_remove
+      store$memory$entries <- store$memory$entries[kept, ]
+    })
     shiny::observeEvent(input$audit_highlights, {
       store$memory$highlights_down <- identical(input$audit_highlights, "down")
       if (identical(input$audit_highlights, "changed")) {

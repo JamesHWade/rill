@@ -204,6 +204,11 @@ ending in `/` to save the screenshots and results elsewhere.
 nothing left, the shortcuts it holds back, axe, and that a wider window drops
 it. Screenshots go to `artifacts/queue-end/`.
 
+`node ready-stories.mjs` checks moving between stories over a slow connection, on
+a phone and a desktop. The next story must show before the server could answer.
+It covers several stories in a row, late answers, an action right after a move, a
+story the server refuses, a lost connection, and loading more of the queue early.
+
 `node orientation-entry.mjs` checks fresh visits with a completed answer,
 Orientation in the Library and in the phone tab bar, explicit answer recovery,
 reloading, and late replies after a Reader has moved on, at phone and desktop

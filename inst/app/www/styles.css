@@ -1846,6 +1846,11 @@ div.story-list.shiny-html-output {
   display: none;
 }
 
+/* These still belong to the story before this one. */
+.is-catching-up :is(#changed_highlights, #passage-returns) {
+  display: none;
+}
+
 .at-queue-end .reader-surface {
   position: relative;
 }

@@ -234,7 +234,8 @@ ask_rill_test_app <- function(
   store,
   config,
   memory_access = NULL,
-  allowed = TRUE
+  allowed = TRUE,
+  story_shown = \() TRUE
 ) {
   if (allowed) {
     allow_test_questions(store, config)
@@ -260,7 +261,8 @@ ask_rill_test_app <- function(
       session_id = rill_id("session", stats::runif(1)),
       document = selected,
       orientation_selection = opened_from,
-      memory_access = memory_access
+      memory_access = memory_access,
+      story_shown = story_shown
     )
   }
 }

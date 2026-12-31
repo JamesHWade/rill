@@ -174,6 +174,7 @@ testthat::test_that("every action in the page has a script behind it", {
         "app.js",
         "comfort.js",
         "queue.js",
+        "ready.js",
         "search.js",
         "passage.js",
         "highlights.js",
