@@ -116,7 +116,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-defuddle 0.19.3 (MIT)
+defuddle 0.19.13 (MIT)
 MIT License
 
 Copyright (c) 2025 Steph Ango (@kepano)
