@@ -401,6 +401,7 @@ testthat::test_that("a number from the question isn't one from the story", {
     c(
       "The fare is $81. [^1]",
       "It repeats what \u201cthe old sign says\u201d. [^1]",
+      "The fare is $81. The crossing takes 18 minutes. [^1]",
       "The fare is $82."
     ),
     doubted,
@@ -411,7 +412,9 @@ testthat::test_that("a number from the question isn't one from the story", {
       c(
         "The story doesn't say that the fare is $81. [^1]",
         "You asked about $81.",
-        "The crossing takes 18 minutes. [^1]"
+        "You asked about $81. The crossing takes 18 minutes. [^1]",
+        "My reading: $81 is steep. The crossing takes 18 minutes. [^1]",
+        "The crossing takes 18 minutes. [^1]\n\nThe fare is $81."
       ),
       doubted,
       NA

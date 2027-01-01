@@ -293,6 +293,7 @@ reading_eval_statements <- function(answer, passages, basis) {
   boundaries <- answer_boundaries(text)
   parts <- regmatches(text, boundaries, invert = TRUE)[[1L]]
   blocks <- answer_blocks(parts, regmatches(text, boundaries)[[1L]])
+  covered <- answer_covered(parts, blocks)
   sentences <- trimws(answer_unwrap(parts))
   quotes <- lapply(sentences, function(sentence) {
     lapply(cited_evidence(sentence, passages), `[[`, "quote")
@@ -300,7 +301,13 @@ reading_eval_statements <- function(answer, passages, basis) {
   lapply(which(grepl("[[:alnum:]]", sentences)), function(index) {
     cited <- quotes[[index]]
     plain <- answer_plain_text(sentences[[index]])
-    kind <- if (nzchar(answer_check(sentences[[index]], passages, basis))) {
+    check <- answer_check(
+      sentences[[index]],
+      passages,
+      basis,
+      covered[[index]]
+    )
+    kind <- if (nzchar(check)) {
       "unsupported"
     } else if (answer_is_reading(plain)) {
       "interpretation"

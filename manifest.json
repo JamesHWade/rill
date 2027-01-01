@@ -2835,7 +2835,7 @@
   },
   "files": {
     "R/run-records.R": {
-      "checksum": "71eee8ce7c0d0971d263a9d7151a5891"
+      "checksum": "67e0917fcfc357624ce934d3a665425c"
     },
     "R/run-scans.R": {
       "checksum": "0bc19ffdb065e38391d5c618f3d4c2cc"
@@ -2853,7 +2853,7 @@
       "checksum": "17c316bd79920dc34b09303fa0a691e2"
     },
     "R/reading-eval-score.R": {
-      "checksum": "8bbbf5cfc66271d472c0b600e13daefd"
+      "checksum": "24105e2139db83093c1ef4f944918b90"
     },
     "R/reading-eval-report.R": {
       "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
@@ -3213,7 +3213,7 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "49dcaf773f9fc815d56698a15ac37cdb"
+      "checksum": "8d4cac11fa90cf08d1eb1e026feaa8c3"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"

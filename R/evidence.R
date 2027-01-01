@@ -315,13 +315,19 @@ answer_basis <- function(texts, question = NULL) {
   basis
 }
 
-# A sentence that cites a passage needs its numbers from the source, unless it
-# says that the source doesn't have them.
-answer_basis_for <- function(statement, basis, cited) {
-  denies <- "\\b(?:not|no|never|nor|neither|without|whether)\\b|n['\u2019]t\\b"
+# Where a paragraph cites a passage, its numbers need to come from the source. A
+# sentence can still repeat the question to answer it: to say that the source
+# doesn't have a number, to say "you asked", or in the model's own reading.
+answer_basis_for <- function(statement, basis, covered) {
+  repeats <- paste0(
+    "\\b(?:not|no|never|nor|neither|without|whether|you|your)\\b",
+    "|n['\u2019]t\\b"
+  )
   if (
     is.null(basis$asked) ||
-      (cited && !grepl(denies, statement, ignore.case = TRUE, perl = TRUE))
+      (covered &&
+        !answer_is_reading(statement) &&
+        !grepl(repeats, statement, ignore.case = TRUE, perl = TRUE))
   ) {
     return(basis)
   }
@@ -584,8 +590,9 @@ answer_has_quotations <- function(statement, basis) {
 
 # What is wrong with a statement, or "". A marker needs a passage. The rest goes
 # by what the model was shown, so it holds for sentences without a marker too.
-# The source can't settle what a Reader's own note says.
-answer_check <- function(statement, passages, basis) {
+# A sentence is covered when its paragraph has a marker. The source can't settle
+# what a Reader's own note says.
+answer_check <- function(statement, passages, basis, covered) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(gsub("[^0-9]", "", regmatches(statement, markers)[[1L]]))
   if (!all(ids %in% vapply(passages, \(x) as.character(x$id), ""))) {
@@ -593,7 +600,7 @@ answer_check <- function(statement, passages, basis) {
   }
   plain <- answer_plain_text(answer_unwrap(statement))
   plain <- sub("^\\s*[0-9]+[.)](\\s+|$)", "", plain)
-  basis <- answer_basis_for(plain, basis, cited = length(ids) > 0L)
+  basis <- answer_basis_for(plain, basis, covered)
   if (answer_is_note(plain)) {
     ""
   } else if (!answer_has_amounts(plain, basis)) {
@@ -605,13 +612,12 @@ answer_check <- function(statement, passages, basis) {
   }
 }
 
-answer_checks <- function(statements, passages, basis) {
-  vapply(
-    statements,
+answer_checks <- function(statements, between, passages, basis) {
+  mapply(
     answer_check,
-    "",
-    passages = passages,
-    basis = basis,
+    statements,
+    covered = answer_covered(statements, answer_blocks(statements, between)),
+    MoreArgs = list(passages = passages, basis = basis),
     USE.NAMES = FALSE
   )
 }
@@ -622,7 +628,10 @@ answer_checked_text <- function(text, passages, basis) {
   text <- without_footnotes(text)
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  doubts <- answer_doubts()[answer_checks(statements, passages, basis)]
+  between <- regmatches(text, boundaries)[[1L]]
+  doubts <- answer_doubts()[
+    answer_checks(statements, between, passages, basis)
+  ]
   doubted <- !is.na(doubts)
   statements[doubted] <- answer_note(statements[doubted], doubts[doubted])
   regmatches(text, boundaries, invert = TRUE) <- list(statements)
@@ -653,20 +662,26 @@ answer_blocks <- function(statements, between) {
   cumsum(c(TRUE, starts))
 }
 
+# The statements whose paragraph or list item cites a passage.
+answer_covered <- function(statements, blocks) {
+  blocks %in% blocks[grepl("\\[\\^[0-9]+\\]", statements)]
+}
+
 # The statements that end a paragraph or list item without any passage. One
 # marker covers its paragraph: the Reader can see which sentences have none, and
 # a label on each would bury the answer.
 answer_uncited <- function(statements, between) {
   listed <- answer_list_start()
-  marked <- grepl("\\[\\^[0-9]+\\]", statements)
+  blocks <- answer_blocks(statements, between)
+  covered <- answer_covered(statements, blocks)
   ends <- lapply(
-    split(seq_along(statements), answer_blocks(statements, between)),
+    split(seq_along(statements), blocks),
     function(at) {
       block <- paste(statements[at], collapse = " ")
       written <- trimws(sub(listed, "", answer_unwrap(block), perl = TRUE))
       plain <- trimws(gsub("[*_#]+", "", written))
       if (
-        any(marked[at]) ||
+        any(covered[at]) ||
           !grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) ||
           # Headings, and lines that introduce what follows.
           grepl("^\\s*#", block) ||

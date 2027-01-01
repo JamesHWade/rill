@@ -112,9 +112,10 @@ citation_counts <- function(text, passages, lookups, basis) {
   text <- without_footnotes(text)
   boundaries <- answer_boundaries(text)
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  checks <- answer_checks(statements, passages, basis)
+  between <- regmatches(text, boundaries)[[1L]]
+  checks <- answer_checks(statements, between, passages, basis)
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
-  uncited <- answer_uncited(statements, regmatches(text, boundaries)[[1L]])
+  uncited <- answer_uncited(statements, between)
   c(
     lookups,
     accepted = sum(marked & checks == ""),
