@@ -38,8 +38,8 @@ first and edit `~/.rill/rill.env`.
 
 ## What it installs
 
-Everything is in `~/.rill`: settings in `rill.env`, Rill and its packages in
-`library`, plus `logs` and `backups`. Rill comes from the `main` branch on
+The service keeps its settings in `~/.rill/rill.env`, Rill and its packages in
+`~/.rill/library`, and logs and backups beside them. Rill comes from the `main` branch on
 GitHub, so work in a clone never changes the copy you read with. Three launchd
 agents start when you log in:
 
@@ -48,6 +48,24 @@ agents start when you log in:
 | `com.jameshwade.rill.web` | Runs the app on `127.0.0.1:7455` and restarts it if it stops. If you turned the newsletter on, writes it on Sundays. |
 | `com.jameshwade.rill.poll` | Checks feeds hourly, and on waking if the Mac slept through a check. |
 | `com.jameshwade.rill.backup` | Saves the database each night and keeps the newest 14 copies. |
+
+## Personal OS usage report
+
+The web service writes private monthly files such as `rill-2027-01.jsonl` in
+`~/Library/Application Support/Personal OS/usage`. Set `RILL_USAGE_DIR=""` in
+`~/.rill/rill.env` to turn this off, or set it to another dedicated folder.
+Restart the service to apply the change. A separate `RILL_HOME` or a checkout
+has no default folder. Rill works without Personal OS.
+
+The report counts opens, story and feed actions, reading activity and failed
+saves. A random visit code changes after five minutes away. When a highlighted
+Orientation pick is visible on opening, the report can tell whether you opened
+or skipped it. It gets no titles, links, text or story identifiers.
+
+A background process checks Reading History every 30 seconds and retries
+after a write failure. On first use it includes earlier actions in the month
+they happened in Detroit. It leaves earlier app opens and visits unknown.
+Reading time counts once per story and session, without a duration.
 
 ## Look after it
 

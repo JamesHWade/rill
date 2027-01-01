@@ -22,6 +22,26 @@ testthat::test_that("the Mac service writes private settings once", {
   testthat::expect_in("library", list.files(service$home))
 })
 
+testthat::test_that("only the installed reader defaults to the Studio usage folder", {
+  testthat::skip_on_os("windows")
+  programs <- list(Rscript = 'echo "${RILL_USAGE_DIR-unset}"')
+  service <- local_service(programs, home_name = ".rill")
+  separate <- local_service(programs)
+  dir.create(service$home)
+  dir.create(separate$home)
+  home <- dirname(service$home)
+  withr::local_envvar(HOME = home, RILL_USAGE_DIR = NA)
+  testthat::expect_identical(
+    service$run("web")$output,
+    file.path(home, "Library", "Application Support", "Personal OS", "usage")
+  )
+  testthat::expect_identical(separate$run("web")$output, "unset")
+  withr::local_envvar(RILL_USAGE_DIR = separate$home)
+  testthat::expect_identical(service$run("web")$output, separate$home)
+  withr::local_envvar(RILL_USAGE_DIR = "")
+  testthat::expect_identical(service$run("web")$output, "")
+})
+
 testthat::test_that("the Mac service finds versioned Homebrew Node for Defuddle", {
   testthat::skip_on_os("windows")
   brew <- withr::local_tempdir()

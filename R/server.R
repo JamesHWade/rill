@@ -291,7 +291,12 @@ rill_server <- function(
         entry_id = entry_id,
         session_id = session_id,
         event_type = type,
-        happened_at = happened_at %||% utc_now(),
+        happened_at = happened_at %||%
+          format(
+            Sys.time(),
+            "%Y-%m-%d %H:%M:%OS3 UTC",
+            tz = "UTC"
+          ),
         surface = surface,
         position = position,
         payload = payload
@@ -307,6 +312,32 @@ rill_server <- function(
         }
       )
       invisible(event)
+    }
+
+    if (usage_enabled(config)) {
+      shiny::observeEvent(input$app_opened, {
+        opened <- input$app_opened
+        if (
+          !is.list(opened) ||
+            !store_scalar_string(opened$id) ||
+            !store_scalar_string(opened$visit) ||
+            !grepl("^[0-9a-f]{8}$", opened$visit) ||
+            !store_scalar_string(opened$device) ||
+            !opened$device %in% c("phone", "computer")
+        ) {
+          return()
+        }
+        record_event(
+          "app_opened",
+          event_id = rill_id("app-open", actor_id, opened$id),
+          surface = "app",
+          payload = list(
+            device = opened$device,
+            visit = opened$visit,
+            pick = if (store_scalar_string(opened$pick)) opened$pick
+          )
+        )
+      })
     }
 
     library_feeds <- shiny::reactive({
@@ -2171,7 +2202,8 @@ rill_server <- function(
       bump_entry_refresh,
       record_event,
       session,
-      telemetry_enabled = config$telemetry_enabled
+      telemetry_enabled = config$telemetry_enabled,
+      report_save_failure = usage_enabled(config)
     )
 
     shiny::observeEvent(
@@ -2193,6 +2225,9 @@ rill_server <- function(
           "Rill couldn't save that story. Try again."
         )
         if (is.null(changed)) {
+          if (usage_enabled(config)) {
+            record_event("save_failed")
+          }
           return()
         }
         if (changed) {

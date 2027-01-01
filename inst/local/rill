@@ -289,6 +289,11 @@ update() {
 }
 
 web() {
+  # Only the installed personal reader shares usage with Personal OS. A
+  # separate RILL_HOME (including a test service) needs its own opt-in.
+  if [[ "$home" == "$HOME/.rill" ]]; then
+    export RILL_USAGE_DIR="${RILL_USAGE_DIR-$HOME/Library/Application Support/Personal OS/usage}"
+  fi
   run_r -e 'shiny::runApp(
     rill::rill_app(),
     host = "127.0.0.1",

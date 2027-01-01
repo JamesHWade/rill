@@ -30,6 +30,10 @@ The fixture-only `audit_error` and `audit_disconnect` inputs exercise native
 Shiny feedback and actual session loss. They are not registered by the product.
 No production accounts, feeds, or model services are used.
 
+Run `node scripts/browser/usage.mjs` from the repository root to check app
+opens and visible Orientation picks on phone and desktop. It intercepts the
+browser input in the demo and never writes a usage file.
+
 Run `node feedback.mjs` from `scripts/browser` to verify Reader feedback at 320,
 390, and 1440 CSS pixels. Its `?feedback=fixture` mode seeds finished synthetic
 responses and one other Reader's private rating. The checks exercise optional

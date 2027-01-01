@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* The Mac service now records when you open Rill and what you do in the Personal OS usage report. Story titles, links, searches and passages stay out of the report.
+
 * Orientation's question is now a line or two above the picks instead of half a screen, and Rill keeps new ones to about twelve words. Each pick is more compact too, with its reading time and with **Read**, **From the passage** and **Not for me** in one row, so more of them fit on the screen.
 
 * You can now read Orientation's picks one after another. The next pick continues right below the story you're reading, with its passage and Rill's note, so you don't have to go back to choose. After the last one, you can rate the picks or ask for more from there. **All picks** in the toolbar takes you back to where you were.

@@ -74,6 +74,7 @@ rill_ui <- function(config) {
       shiny::tags$main(
         id = "rill-app",
         class = "app-shell",
+        `data-usage` = if (usage_enabled(config)) "on",
         `data-compact-surface` = "queue",
         `data-operational-telemetry` = tolower(as.character(isTRUE(
           config$telemetry_enabled

@@ -1,6 +1,10 @@
 # Stand-ins for the programs the Mac service calls, so tests never touch a real
 # database, launchd, or Tailscale.
-local_service <- function(programs, frame = parent.frame()) {
+local_service <- function(
+  programs,
+  frame = parent.frame(),
+  home_name = "home"
+) {
   directory <- withr::local_tempdir(.local_envir = frame)
   bin <- file.path(directory, "bin")
   dir.create(bin)
@@ -8,7 +12,7 @@ local_service <- function(programs, frame = parent.frame()) {
     writeLines(c("#!/bin/sh", programs[[name]]), file.path(bin, name))
   }
   Sys.chmod(list.files(bin, full.names = TRUE), mode = "0755")
-  home <- file.path(directory, "home")
+  home <- file.path(directory, home_name)
 
   list(
     home = home,
