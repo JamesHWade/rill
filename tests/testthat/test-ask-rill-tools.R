@@ -28,6 +28,49 @@ testthat::test_that("Ask Rill finds, reads and cites other stories", {
   }
 })
 
+testthat::test_that("an answer keeps the stories it quotes within reach", {
+  config <- ask_rill_test_config()
+  config$actor_id <- "reader-1"
+  fakes <- local_fake_reader_agents()
+  for (backend in c("memory", "postgres")) {
+    store <- local_research(backend)$store
+    allow_test_questions(store, config)
+    story <- \(id) store_get_document(store, "reader-1", id)
+    quoted <- story("story-2")
+    other <- story("story-3")
+    asked <- ask_rill(
+      store,
+      config,
+      "reader-1",
+      "session",
+      story("story-1"),
+      "When is high tide?",
+      "key"
+    )
+    fakes$latest()$evidence$open(quoted, quoted$markdown)
+    fakes$latest()$cite("High tide is at noon.")
+    fakes$latest()$say("At noon. [^1]")
+    fakes$latest()$end()
+    wait_until(asked$live$ended)
+    for (feed in store_list_feeds(store, "reader-1")$feed_id) {
+      store_unsubscribe_feed(store, "reader-1", feed)
+    }
+
+    readable <- function(document, reader_id = "reader-1") {
+      id <- document$document_id
+      c(
+        store_get_document_by_id(store, reader_id, id)$entry_id,
+        store_get_entry_for_document_pin(store, reader_id, id)$entry_id
+      )
+    }
+    testthat::expect_null(store_get_entry(store, "reader-1", "story-2"))
+    testthat::expect_identical(readable(quoted), c("story-2", "story-2"))
+    testthat::expect_null(readable(other))
+    store_ensure_reader(store, "reader-2")
+    testthat::expect_null(readable(quoted, "reader-2"))
+  }
+})
+
 testthat::test_that("a search falls back to stories with some of the words", {
   for (backend in c("memory", "postgres")) {
     research <- local_research(backend)$research
