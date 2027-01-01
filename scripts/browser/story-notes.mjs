@@ -10,7 +10,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
-  const passage = page.getByRole('button', {name: 'Start from this passage'}).first();
+  const passage = page.getByRole('button', {name: /^Read from the passage/}).first();
   await passage.waitFor();
 
   // Rill turns the story down. The next one still gets focus on its title.

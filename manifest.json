@@ -3018,7 +3018,7 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "318680d49202ee93dcbf184dac13a3ed"
+      "checksum": "749437e971c7c39bbe0a4e4a4f9f074b"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
@@ -3027,7 +3027,7 @@
       "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
     },
     "R/orientation-notes.R": {
-      "checksum": "9f202ecdc5498d0e0ca90d0c967e2676"
+      "checksum": "cdd288877f755c0141cd08192a8188dc"
     },
     "R/orientation-ratings.R": {
       "checksum": "5d2983bb97a12f394ab5cb627ba1f7bd"
@@ -3168,13 +3168,13 @@
       "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
     },
     "R/ui-orientation.R": {
-      "checksum": "1dc86db53602a118be8576cf6167bf10"
+      "checksum": "9f7af1842ae9e935e0715b36b8d0c3a5"
     },
     "R/ui-queue.R": {
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "b1686389ee76d6a45ace4d6bfea140c6"
+      "checksum": "0050df4fa071d9b048ee72e69017783b"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
@@ -3270,7 +3270,7 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "inst/app/www/styles.css": {
-      "checksum": "d073f90b2b5dbc19fc75f5a645c40e8e"
+      "checksum": "2a0e10f898fcdbc61f06b32c42e1fbd4"
     },
     "inst/app/www/verdict.js": {
       "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"

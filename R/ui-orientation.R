@@ -998,6 +998,7 @@ orientation_card_ui <- function(card, index, orientation, first = FALSE) {
   )
   passage <- orientation_passage_shown(card$evidence)
   shortened <- nchar(passage) < nchar(card$evidence)
+  player <- feed_copy_player(document)
 
   shiny::tags$article(
     class = paste0("orientation-step", if (first) " is-next"),
@@ -1010,7 +1011,8 @@ orientation_card_ui <- function(card, index, orientation, first = FALSE) {
       class = "orientation-source",
       source_mark_ui(source),
       shiny::tags$b(source),
-      shiny::tags$span(format_story_time(entry$published_at))
+      shiny::tags$span(format_story_time(entry$published_at)),
+      if (is.null(player)) shiny::tags$span(reading_time(document))
     ),
     shiny::tags$h2(
       shiny::tags$button(
@@ -1023,15 +1025,6 @@ orientation_card_ui <- function(card, index, orientation, first = FALSE) {
     shiny::tags$blockquote(
       class = c("orientation-passage", if (shortened) "is-shortened"),
       shiny::tags$mark(passage)
-    ),
-    shiny::tags$button(
-      type = "button",
-      class = "orientation-start",
-      `data-document-id` = card$document_id,
-      `data-quote` = card$evidence,
-      onclick = sprintf("rillStartAtPassage(this, () => %s)", select),
-      "Start from this passage",
-      bsicons::bs_icon("arrow-right")
     ),
     shiny::tags$div(
       class = "orientation-note",
@@ -1049,34 +1042,45 @@ orientation_card_ui <- function(card, index, orientation, first = FALSE) {
       )
     ),
     shiny::tags$div(
-      class = "orientation-actions",
-      shiny::tags$button(
-        type = "button",
-        class = paste(
-          "btn orientation-open",
-          if (first) "btn-primary" else "btn-outline-secondary"
+      class = "orientation-choices",
+      shiny::tags$div(
+        class = "orientation-actions",
+        shiny::tags$button(
+          type = "button",
+          class = paste(
+            "btn orientation-open",
+            if (first) "btn-primary" else "btn-outline-secondary"
+          ),
+          onclick = select,
+          `aria-label` = paste("Read:", title),
+          "Read"
         ),
-        onclick = select,
-        `aria-label` = paste("Read:", title),
-        "Read"
+        shiny::tags$button(
+          type = "button",
+          class = "orientation-start orientation-quiet-button",
+          `data-document-id` = card$document_id,
+          `data-quote` = card$evidence,
+          onclick = sprintf("rillStartAtPassage(this, () => %s)", select),
+          `aria-label` = paste("Read from the passage:", title),
+          "From the passage"
+        ),
+        shiny::tags$button(
+          type = "button",
+          class = "orientation-dismiss orientation-quiet-button",
+          onclick = dismiss,
+          `aria-label` = paste("Not for me:", title),
+          "Not for me"
+        )
       ),
-      shiny::tags$button(
-        type = "button",
-        class = "orientation-dismiss orientation-quiet-button",
-        onclick = dismiss,
-        `aria-label` = paste("Not for me:", title),
-        "Not for me"
-      )
-    ),
-    orientation_copy_ui(card, if (shortened) card$evidence)
+      orientation_copy_ui(card, player, if (shortened) card$evidence)
+    )
   )
 }
 
 # Which reading copy the passage came from.
-orientation_copy_ui <- function(card, passage = NULL) {
+orientation_copy_ui <- function(card, player, passage = NULL) {
   document <- card$document
   original_source_url <- rill_document_original_source_url(document)
-  player <- feed_copy_player(document)
   copy <- reading_copy_label(document, player)
   shiny::tags$details(
     class = "orientation-evidence",

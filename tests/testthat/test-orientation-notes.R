@@ -126,3 +126,17 @@ testthat::test_that("stock phrases are found whatever their case or apostrophes"
   testthat::expect_length(orientation_stock_phrases_in(plain), 0L)
   testthat::expect_length(orientation_stock_phrases_in(NULL), 0L)
 })
+
+testthat::test_that("a first draft with a long question is sent back", {
+  problems <- \(question) {
+    orientation_draft_problems(question, list(), list(), "")
+  }
+  words <- \(count) paste(rep("word", count), collapse = " ")
+
+  testthat::expect_null(problems(NULL))
+  testthat::expect_null(problems(words(15)))
+  testthat::expect_identical(
+    problems(words(16)),
+    "Ask the framing question in at most 12 words. It has 16."
+  )
+})

@@ -347,6 +347,11 @@ reader_toolbar_ui <- function(
   )
 }
 
+reading_time <- function(document) {
+  minutes <- ceiling(as.integer(document$word_count %||% 0L) / 225)
+  paste(max(1L, minutes), "min read")
+}
+
 reader_article_header_ui <- function(
   entry,
   document,
@@ -355,10 +360,6 @@ reader_article_header_ui <- function(
   older_copy = NULL
 ) {
   is_fallback <- identical(document$acquisition_method, "feed_fallback")
-  reading_minutes <- max(
-    1L,
-    ceiling(as.integer(document$word_count %||% 0L) / 225)
-  )
   source_name <- Find(
     store_scalar_string,
     list(document$site, entry$feed_title, "Source")
@@ -390,7 +391,7 @@ reader_article_header_ui <- function(
         shiny::tags$span(document$author)
       },
       shiny::tags$span(format_story_time(entry$published_at)),
-      if (is.null(player)) shiny::tags$span(paste(reading_minutes, "min read"))
+      if (is.null(player)) shiny::tags$span(reading_time(document))
     ),
     shiny::tags$div(
       class = "article-copy-status",

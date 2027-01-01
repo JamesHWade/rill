@@ -411,7 +411,8 @@ rill_orientation_system_prompt <- function() {
     "If submission is rejected, use the tool error to correct the result",
     "and resubmit within the run limits. Stop after one accepted submission.",
     "Select zero to three independent Documents that change what the Reader",
-    "should think about, and give one framing question they share.",
+    "should think about, and give one framing question they share, in at most",
+    "twelve words. It is a small heading above the picks.",
     "Never select a candidate marked dismissed.",
     "Every card needs one Interpretation sentence of at most thirty words,",
     "a why-now tag of at most twelve words that starts with the reason,",
@@ -495,8 +496,8 @@ rill_orientation_output_type <- function() {
     ),
     question = ellmer::type_string(
       paste(
-        "The framing question the selected Documents share.",
-        "Required when cards are selected."
+        "The framing question the selected Documents share, in at most twelve",
+        "words. Required when cards are selected."
       ),
       required = FALSE
     ),
