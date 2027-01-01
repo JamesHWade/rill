@@ -3814,6 +3814,15 @@ rill-doubt {
   font-size: 0.875rem;
 }
 
+/* The space over the first pick holds this line, so the picks don't move when it
+   comes and goes. Where it can wrap, steady.js keeps them in place. */
+@container reader (min-width: 54rem) {
+  .stream-spring .orientation-more {
+    height: 0;
+    margin: 0;
+  }
+}
+
 .orientation-rest .orientation-more {
   flex-direction: column;
   align-items: center;
@@ -4152,7 +4161,7 @@ rill-doubt {
    never fills the first screen, however long it is. */
 .stream-spring {
   max-width: 41rem;
-  padding-bottom: clamp(1.25rem, 3cqi, 1.75rem);
+  padding-bottom: clamp(1.25rem, 4cqi, 2.125rem);
 }
 
 .stream-spring :is(h1, h2) {

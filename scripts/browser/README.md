@@ -132,6 +132,11 @@ pick and bringing it back, the keys, new picks that were waiting, the end of
 the last story, and the place in a story that was left halfway. It covers 320, 390, and 1440 pixels, and runs axe. Screenshots go
 to `artifacts/orientation-stream/`.
 
+Run `node orientation-still.mjs` to draw Orientation again while someone looks at
+it, at 390 and 1440 pixels: the picks stay where they are on the screen, what was
+open stays open, other picks start from the top, and the server learns whether
+anyone is on the page.
+
 Run `node newsletter.mjs` to check the newsletter at phone and desktop widths: the
 invitation, a new issue's badge, opening a story from an issue and coming back to
 the same place, an older issue, a story that has changed since, and axe in both

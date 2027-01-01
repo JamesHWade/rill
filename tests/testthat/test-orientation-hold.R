@@ -110,6 +110,64 @@ testthat::test_that("the Reader decides when to see the new picks", {
   })
 })
 
+testthat::test_that("new picks wait until nobody is on the page", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  orientation <- seed_orientation_backend(store, "reader-1")
+  config <- rill_config()
+  config$actor_id <- "reader-1"
+  config$demo_mode <- FALSE
+  config$orientation_enabled <- TRUE
+  config$agent_policy_url <- "https://provider.example/privacy"
+  config$refresh_on_start <- FALSE
+  confirm_test_orientation_destination(store, config)
+  revision <- \() store_get_orientation(store, "reader-1")$revision_id
+  checks <- 0L
+  status <- orientation_status
+  testthat::local_mocked_bindings(
+    orientation_status = function(...) {
+      state <- status(...)
+      state$due <- TRUE
+      state
+    },
+    maintain_orientation_async = function(...) {
+      checks <<- checks + 1L
+      list(status = "current")
+    },
+    orientation_cooldown = \(...) 0
+  )
+
+  shiny::testServer(rill_server(config, store), {
+    session$flushReact()
+    testthat::expect_identical(checks, 1L)
+
+    session$setInputs(orientation_in_use = TRUE)
+    current <- store_get_orientation(store, "reader-1")
+    current$waiting <- orientation
+    current$waiting$revision_id <- "newer"
+    store_save_orientation(store, current)
+    bump_refresh()
+    session$flushReact()
+    testthat::expect_identical(revision(), orientation$revision_id)
+    testthat::expect_length(orientation_session$state()$waiting, 2L)
+    testthat::expect_identical(checks, 1L)
+
+    # The Reader has gone here, but not on their phone.
+    orientation_set_in_use(store, "reader-1", "phone", TRUE)
+    session$setInputs(orientation_in_use = FALSE)
+    testthat::expect_identical(revision(), orientation$revision_id)
+    orientation_set_in_use(store, "reader-1", "phone", FALSE)
+    session$flushReact()
+    testthat::expect_identical(revision(), "newer")
+    testthat::expect_identical(checks, 2L)
+
+    session$setInputs(orientation_in_use = TRUE)
+  })
+  testthat::expect_identical(
+    shiny::isolate(orientation_in_use(store, "reader-1")),
+    FALSE
+  )
+})
+
 testthat::test_that("opening a pick is timed to the fraction of a second", {
   store <- local_orientation_backend_store("memory", "reader-1")
   orientation <- seed_orientation_backend(store, "reader-1")

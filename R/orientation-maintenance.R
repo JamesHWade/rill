@@ -143,6 +143,7 @@ maintain_orientation_async <- function(
   policy_version = "orientation-v2",
   retry_id = NULL,
   requested = FALSE,
+  asked = requested,
   agent_factory = rill_orientation_agent,
   diagnostics = orientation_diagnostics(),
   run_records = NULL
@@ -318,7 +319,9 @@ maintain_orientation_async <- function(
       worker_id = worker_id,
       usage = agent_result_usage(result),
       terminal_reason = agent_result_reason(result),
-      deputy_run_id = result$run_id
+      deputy_run_id = result$run_id,
+      in_use = !asked &&
+        shiny::isolate(orientation_in_use(store, reader_id))
     ) %||%
       cli::cli_abort(
         "The Orientation Agent Run no longer owns publication.",

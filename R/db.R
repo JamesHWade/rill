@@ -232,6 +232,7 @@ rill_store <- function(config) {
         memory = memory,
         private_reader_id = legacy_reader_id,
         live_runs = new.env(parent = emptyenv()),
+        orientation_readers = new.env(parent = emptyenv()),
         history_changes = new.env(parent = emptyenv())
       ),
       class = "rill_store"
@@ -299,6 +300,7 @@ rill_store <- function(config) {
       pool = database_pool,
       private_reader_id = legacy_reader_id,
       live_runs = new.env(parent = emptyenv()),
+      orientation_readers = new.env(parent = emptyenv()),
       history_changes = new.env(parent = emptyenv())
     ),
     class = "rill_store"

@@ -89,6 +89,29 @@ orientation_merged_dismissals <- function(dismissals, more) {
   )
 }
 
+# The sessions with the Reader on the Orientation page right now. New picks wait
+# for all of them, wherever the check was started, and every session learns when
+# the last one leaves.
+orientation_sessions <- function(store, reader_id) {
+  readers <- store$orientation_readers
+  if (is.null(readers[[reader_id]])) {
+    readers[[reader_id]] <- shiny::reactiveVal(character())
+  }
+  readers[[reader_id]]
+}
+
+orientation_set_in_use <- function(store, reader_id, session_id, in_use) {
+  sessions <- orientation_sessions(store, reader_id)
+  # The order stays the same, or two sessions would keep waking each other.
+  change <- if (in_use) union else setdiff
+  sessions(change(shiny::isolate(sessions()), session_id))
+  invisible(in_use)
+}
+
+orientation_in_use <- function(store, reader_id) {
+  length(orientation_sessions(store, reader_id)()) > 0L
+}
+
 # Put the waiting Orientation in place of the one the Reader has now. Returns
 # what they have then, or NULL when there was nothing to show.
 store_show_waiting_orientation <- function(

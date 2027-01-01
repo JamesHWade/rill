@@ -202,6 +202,7 @@ orientation_server <- function(
         },
         retry_id = retry_id,
         requested = requested,
+        asked = asked,
         diagnostics = diagnostics,
         run_records = config$run_records
       ),
@@ -334,11 +335,22 @@ orientation_server <- function(
 
   if (!isTRUE(config$demo_mode)) {
     shiny::observe({
+      orientation_set_in_use(
+        store,
+        actor_id,
+        session_id,
+        isTRUE(input$orientation_in_use)
+      )
       if (!is.null(selected_id())) {
         return()
       }
       destination <- orientation_destination_status()
       state <- orientation_state()
+      # Nothing changes under a Reader who is on the page, unless they just turned
+      # Orientation on. Rill catches up once they have left it.
+      if (orientation_in_use(store, actor_id) && !reader_asked) {
+        return()
+      }
       waiting <- state$orientation$waiting
       if (
         !is.null(waiting) &&
@@ -463,6 +475,9 @@ orientation_server <- function(
     preparing = orientation_preparing,
     display_failure = orientation_display_failure,
     failure = orientation_failure,
-    close = \() unwatch()
+    close = function() {
+      unwatch()
+      orientation_set_in_use(store, actor_id, session_id, FALSE)
+    }
   )
 }

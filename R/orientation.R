@@ -1319,7 +1319,8 @@ store_complete_orientation_run <- function(
   usage = list(),
   terminal_reason = "complete",
   deputy_run_id = NULL,
-  finished_at = Sys.time()
+  finished_at = Sys.time(),
+  in_use = FALSE
 ) {
   complete <- function(target_store) {
     owned_run <- store_get_agent_run(
@@ -1374,12 +1375,14 @@ store_complete_orientation_run <- function(
       current$dismissals
     )
     # A Reader who picked up the last Orientation while Rill was looking keeps
-    # it. Whoever asked for new picks and then left the old ones gets them.
+    # it, and so does one who is on its page (`in_use`). Whoever asked for new
+    # picks and then left the old ones gets them.
     touched_at <- if (!is.null(current)) {
       store_orientation_touched_at(target_store, orientation$reader_id, current)
     }
-    waits <- !is.null(touched_at) &&
-      touched_at > as.POSIXct(owned_run$started_at, tz = "UTC")
+    waits <- (in_use && !is.null(current)) ||
+      (!is.null(touched_at) &&
+        touched_at > as.POSIXct(owned_run$started_at, tz = "UTC"))
     orientation$evaluated_at <- as.POSIXct(finished_at, tz = "UTC")
     orientation$updated_at <- orientation$evaluated_at
     validate_orientation(target_store, orientation)
