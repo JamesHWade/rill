@@ -95,8 +95,12 @@ async function desktop(reducedMotion) {
   await focused(page, '.orientation-dismiss');
   await audit(page);
 
-  // The next pick opens from here, at its passage or at its top.
-  await page.locator(`${after} .is-next .orientation-start`).click();
+  // The next pick opens from here, at its passage or at its top. The story that's
+  // open can draw its notes once more before the next one arrives.
+  await page.locator(`${after} .is-next .orientation-start`).evaluate(button => {
+    button.click();
+    window.rillUpdateNotes();
+  });
   await shows(page, titles[1]);
   await focused(page, '#reader-document p');
   await inView(page, '#reader-document p:focus');

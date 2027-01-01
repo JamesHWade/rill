@@ -250,7 +250,8 @@
   const leaves = story => startAt?.from === story.dataset.entryId;
 
   function openAtPassage() {
-    if (!startAt || startAt.opened || !placedIn) return;
+    // Until the other story arrives, the one that is open has nothing to show.
+    if (!startAt || startAt.opened || !placedIn || !startsIn(placedIn)) return;
     if (startAt.quote) {
       // A pick has notes, which move the passage when they arrive.
       if (startAt.noted && !placedFrom) return;
