@@ -30,7 +30,14 @@ reading_eval_outcome <- function(case, observed) {
   last <- observed$attempts[[length(observed$attempts)]]
   stories <- reading_eval_stories(case)
   statements <- if (identical(case$kind, "question")) {
-    reading_eval_statements(last$output, last$evidence)
+    reading_eval_statements(
+      last$output,
+      last$evidence,
+      answer_document_basis(
+        case$stories[[length(case$stories)]],
+        case$question
+      )
+    )
   } else {
     lapply(last$cards, function(card) {
       list(
@@ -278,31 +285,42 @@ reading_eval_tool_results <- function(agents) {
 
 # The sentences of an answer. Rill's prompt asks the model to say which are its
 # own reading, so this can go by the wording. It is good enough for replies
-# written for these cases, not a judge of free prose.
-reading_eval_statements <- function(answer, passages) {
+# written for these cases, not a judge of free prose. As the prompt allows, a
+# marker also covers the sentences before it in its paragraph.
+reading_eval_statements <- function(answer, passages, basis) {
   text <- without_footnotes(answer %||% "")
   text <- gsub("!?\\[[^]^]*\\]\\([^)]*\\)|<[^>]*>", " ", text, perl = TRUE)
-  parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
+  boundaries <- answer_boundaries(text)
+  parts <- regmatches(text, boundaries, invert = TRUE)[[1L]]
+  blocks <- answer_blocks(parts, regmatches(text, boundaries)[[1L]])
+  covered <- answer_covered(parts, blocks)
   sentences <- trimws(answer_unwrap(parts))
-  sentences <- sentences[grepl("[[:alnum:]]", sentences)]
-  lapply(sentences, function(sentence) {
-    cited <- lapply(cited_evidence(sentence, passages), `[[`, "quote")
-    plain <- answer_plain_text(sentence)
-    list(
-      text = plain,
-      kind = if (!answer_evidence_matches(sentence, passages)) {
-        "unsupported"
-      } else if (answer_is_reading(plain)) {
-        "interpretation"
-      } else if (length(cited)) {
-        "claim"
-      } else if (answer_is_gap(plain)) {
-        "gap"
-      } else {
-        "unsupported"
-      },
-      passages = cited
+  quotes <- lapply(sentences, function(sentence) {
+    lapply(cited_evidence(sentence, passages), `[[`, "quote")
+  })
+  lapply(which(grepl("[[:alnum:]]", sentences)), function(index) {
+    cited <- quotes[[index]]
+    plain <- answer_plain_text(sentences[[index]])
+    check <- answer_check(
+      sentences[[index]],
+      passages,
+      basis,
+      covered[[index]]
     )
+    kind <- if (nzchar(check)) {
+      "unsupported"
+    } else if (answer_is_reading(plain)) {
+      "interpretation"
+    } else if (length(cited)) {
+      "claim"
+    } else if (answer_is_gap(plain)) {
+      "gap"
+    } else {
+      later <- blocks == blocks[[index]] & seq_along(blocks) > index
+      cited <- unlist(utils::head(Filter(length, quotes[later]), 1L), FALSE)
+      if (length(cited)) "claim" else "unsupported"
+    }
+    list(text = plain, kind = kind, passages = as.list(cited))
   })
 }
 

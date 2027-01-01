@@ -19,11 +19,11 @@ This takes a few seconds, needs no account or key, and writes to
 
 The exit status is 1 when a case doesn't do what it should.
 
-The support check scores the model's original words. If a cited number or
-direct quotation is missing from the cited passages, Rill replaces that
-statement with a warning before saving the answer. The original mistake
-still counts against the model. A matching number or quotation alone cannot
-establish that a paraphrase is faithful. That judgment stays with the reviewer.
+The support check scores the model's words. If a number or a direct quotation is
+missing from the source, Rill adds a note after that statement before it saves
+the answer, and the mistake counts against the model. A matching number or
+quotation alone cannot establish that a paraphrase is faithful. That judgment
+stays with the reviewer.
 
 You need the vitals and httpuv packages. Rill itself doesn't need vitals.
 
@@ -119,9 +119,9 @@ identify the weekend passage (#122).
 ## What it can't tell you
 
 - **Whether a paraphrase is faithful.** Rill checks the exact passage, direct
-  quotations, numbers, some units and common English negations. It can still
-  miss a change in meaning or flag a valid paraphrase. The report lists each
-  statement and passage together for a person to read.
+  quotations, numbers and some units. It can't see a change in meaning, such as
+  a missing "not". The report lists each statement and passage together for a
+  person to read.
   To record what you decide, fill in `supported` (`yes` or `no`) and `reviewer`
   in `to-read.csv`, and add those rows to
   [`reading-reviews.csv`](../inst/evals/reading-reviews.csv). A reading stops

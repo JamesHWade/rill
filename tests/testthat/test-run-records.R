@@ -74,7 +74,7 @@ testthat::test_that("a question leaves a record only when records are on", {
   )
 })
 
-testthat::test_that("the record counts statements before rejected text disappears", {
+testthat::test_that("the record counts what passed, what is uncited and what is flagged", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   directory <- withr::local_tempdir()
@@ -96,12 +96,11 @@ testthat::test_that("the record counts statements before rejected text disappear
   agent$cite("Rill is a feed reader.", "Rill has three columns.", "Missing.")
   agent$say(paste(
     "A reader. [^1] [^2]",
-    "Private statement.",
-    "No reader. [^1]",
-    "There are 12 columns. [^2]",
-    'It says "six columns". [^2]',
-    "Unknown marker. [^3]",
-    "My reading is different.",
+    "No database. [^1]",
+    "There are 97 columns. [^2]",
+    'It says "six columns in all". [^2]',
+    "Unknown marker. [^3]\n\nPrivate statement.\n\n",
+    "My reading is different.\n\n",
     "The story does not say when."
   ))
   agent$end()
@@ -113,23 +112,46 @@ testthat::test_that("the record counts statements before rejected text disappear
     c(
       requested = 3L,
       matched = 2L,
-      accepted = 1L,
+      accepted = 2L,
       missing = 1L,
       marker = 1L,
-      negation = 1L,
       quantity = 1L,
       quotation = 1L
     )
   )
-  testthat::expect_match(asked$live$run$response_text, "Passage unavailable")
+  testthat::expect_match(
+    asked$live$run$response_text,
+    "No database. [^1]",
+    fixed = TRUE
+  )
   testthat::expect_null(asked$live$run$citations)
   report <- run_citation_report(directory)
   testthat::expect_match(
     report,
-    "1/6 statements passed, 1 uncited, 4 rejected",
+    "2/6 statements passed, 1 uncited, 3 flagged",
     fixed = TRUE
   )
   testthat::expect_no_match(report, "Private|Rill|reader|columns")
+
+  # A statement that is uncited and also wrong counts once.
+  counts <- citation_counts(
+    "There are 97 columns.\n\nNobody minds.",
+    list(),
+    c(requested = 0L, matched = 0L),
+    answer_basis("Rill has three columns.")
+  )
+  testthat::expect_identical(counts[["missing"]], 1L)
+  testthat::expect_identical(counts[["quantity"]], 1L)
+
+  # A marker covers every sentence of its paragraph.
+  counts <- citation_counts(
+    "It opens in May. It opens in spring. [^1]\n\n",
+    list(list(id = 1L, quote = "It opens in May.")),
+    c(requested = 1L, matched = 1L),
+    answer_basis("It opens in May.")
+  )
+  testthat::expect_identical(counts[["accepted"]], 2L)
+  testthat::expect_identical(counts[["missing"]], 0L)
 })
 
 testthat::test_that("replay uses the supplied story and requires matching lookups", {
@@ -149,7 +171,7 @@ testthat::test_that("replay uses the supplied story and requires matching lookup
         reply,
         request = request
       ))),
-      ellmer::AssistantTurn("Rill is not a reader. [^1]")
+      ellmer::AssistantTurn("Rill has 97 readers. [^1]")
     )
   }
   run <- list(
@@ -161,13 +183,29 @@ testthat::test_that("replay uses the supplied story and requires matching lookup
   path <- write_run_record(directory, run, turns("Quotation 1: [^1]"))
   testthat::expect_match(
     run_citation_report(directory),
-    "Replayed | 1/1 quotations found | 0/1 statements passed, 0 uncited, 1 rejected (negation 1)",
+    "Replayed | 1/1 quotations found | 0/1 statements passed, 0 uncited, 1 flagged (quantity 1)",
     fixed = TRUE
   )
   testthat::expect_null(readRDS(path)$citations)
   record <- readRDS(path)
   record$terminal_reason <- "request_limit"
-  testthat::expect_match(citation_summary(record), "1 rejected")
+  testthat::expect_match(citation_summary(record), "1 flagged")
+  # A record from when Rill still judged negations.
+  record$citations <- c(
+    requested = 1L,
+    matched = 1L,
+    accepted = 0L,
+    missing = 0L,
+    marker = 0L,
+    negation = 2L,
+    quantity = 0L,
+    quotation = 0L
+  )
+  testthat::expect_match(
+    citation_summary(record),
+    "2 flagged (negation 2)",
+    fixed = TRUE
+  )
   testthat::expect_null(replay_citation_counts(turns("Quotation 1: [^2]")))
 })
 

@@ -323,20 +323,26 @@ rill_agent_system_prompt <- function(
       "",
       paste(
         "- Answer first, in plain words. Two or three sentences are often",
-        "enough."
+        "enough, but do all of what the Reader asked for."
       ),
       paste(
         "- Back what you say with passages from the story. First call",
-        "cite_passages once, with the exact words each point rests on. Then",
-        "write the answer in your own words, and put the marker for a passage,",
-        "such as [^1], right after the point it supports. The Reader can open",
-        "it there, so don't repeat or list the passages."
+        "cite_passages with the exact words each point rests on. If it turns",
+        "one down, correct the quotation and call it again. Then write the",
+        "answer in your own words, and put the marker for a passage, such as",
+        "[^1], right after the point it supports. The Reader can open it there,",
+        "so don't repeat or list the passages."
       ),
       paste(
-        "- Keep what the story says apart from what you make of it. Say \"The",
-        "story says\" for the first and \"My reading\" for the second.",
-        "Cite each sentence in either case. A quotation alone does not prove",
-        "your interpretation. If a passage repeats, quote more surrounding words."
+        "- Put a marker on every point that comes from the story. One is enough",
+        "for a point that takes a few sentences. Headings and your own",
+        "reasoning don't need one. Copy numbers and quoted words exactly."
+      ),
+      paste(
+        "- Keep what the story says apart from what you make of it. Start your",
+        "own interpretation with \"My reading\". The markers show what comes",
+        "from the story, so don't start each point with \"The story says\". If a",
+        "passage repeats in the story, quote more of the words around it."
       ),
       paste(
         "- If the story doesn't answer the question, say so. Don't fill the gap",

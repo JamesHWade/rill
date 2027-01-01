@@ -1,5 +1,7 @@
 # rill 0.0.0.9000
 
+* Ask Rill no longer replaces sentences with “I couldn’t verify this statement”. It was rejecting correct sentences that had a “not” in them. You now see everything the model wrote, with a short note after a number or a quotation that isn’t in the story.
+
 * Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.
 
 * Hacker News threads show who posted and who wrote each comment again. Since early November, new reading copies had called everyone “[deleted]”. Copies saved before this fix keep the old label.
@@ -90,15 +92,11 @@
 
 * Wide tables scroll inside the article so short words stay whole on narrow screens (#165).
 
-* Ask Rill flags simple contradictions such as “The ferry does not carry bicycles” when the cited passage says it does (#122).
-
 * Ask Rill labels drafts while they arrive and keeps a warning beside interrupted answers whose passages went unchecked (#122).
 
 * Closing Ask Rill with the keyboard returns focus to its button even if you moved back to the story while the panel was open (#122).
 
-* Copying an answer or asking a follow-up keeps the missing-passage warning beside uncited statements in a mixed reply (#122).
-
-* Ask Rill flags a cited claim that pairs a number with the wrong common unit, such as using a ferry’s passenger count as its crossing time (#122).
+* Copying an answer or asking a follow-up keeps Rill’s notes beside the statements they are about (#122).
 
 * Ask Rill lets you start, search, rename and delete conversations on the same reading copy. You can keep an answer running in the background while you read another conversation (#124).
 
@@ -108,11 +106,11 @@
 
 * Ask Rill keeps the partial answer label when you copy or reopen a reply that hit the model’s length limit. Follow-up questions leave that unfinished exchange out (#122, #124).
 
-* Ask Rill replaces a cited statement with a warning if its passage is missing or fails to contain the numbers or direct quotations in the statement (#122).
+* Ask Rill adds a short note after a sentence with a number or a direct quotation that isn’t in the source. This includes a number the source uses for something else, such as a ferry’s passenger count given as its crossing time (#122).
 
 * Ask Rill can continue a conversation after the first answer on PostgreSQL. Retry now tells you if an earlier exchange is unavailable instead of silently leaving it out (#124).
 
-* Ask Rill flags uncited sentences alongside cited ones and distinguishes passages used for an interpretation (#122).
+* Ask Rill labels a paragraph or list item that cites no passage, and distinguishes passages used for an interpretation (#122).
 
 * Ask Rill now explains when a provider stops an answer because of a content filter or the conversation size limit. You can retry without saving the partial reply (#121).
 
@@ -130,7 +128,7 @@
 
 * Find out why an answer or an Orientation went wrong. Set `RILL_RUN_RECORDS_DAYS` on your own computer, and Rill keeps each step of a run there for that many days. It's off by default, and hosted apps refuse it.
 
-* With local run records enabled, `bash ~/.rill/library/rill/local/rill citations` shows how many statements passed Rill’s citation checks, how many lacked a citation and why others were rejected. It keeps the questions and story text out of the report.
+* With local run records enabled, `bash ~/.rill/library/rill/local/rill citations` shows how many statements passed Rill’s citation checks, how many lacked a citation and what Rill noted about the others. It keeps the questions and story text out of the report.
 
 * A site that keeps answering "try again now" no longer holds up a feed check. Rill asks once more after a short pause, records the failure, and goes on to your other feeds.
 

@@ -40,11 +40,14 @@ keep_run_record <- function(live, agent, records, evidence = NULL) {
         # A question's story reaches the model in its instructions, so a record
         # without them can't show what the answer was based on.
         turns <- agent$get_turns(include_system_prompt = TRUE)
-        # Count the original statements. By now the saved answer has already
-        # replaced rejected claims and dropped the passages they cited.
         citations <- if (!is.null(evidence) && complete_question(run)) {
           tryCatch(
-            citation_counts(live$text, live$evidence, evidence$lookups()),
+            citation_counts(
+              live$text,
+              live$evidence,
+              evidence$lookups(),
+              evidence$basis(run$pinned_inputs$question)
+            ),
             error = \(error) NULL
           )
         }
@@ -104,24 +107,22 @@ complete_question <- function(run) {
 }
 
 # Counts have fixed names. Neither the model's words nor its marker IDs belong
-# in the summary. A statement with several citations still counts only once.
-citation_counts <- function(text, passages, lookups) {
+# in the summary. Each statement counts once, whatever it cites or lacks.
+citation_counts <- function(text, passages, lookups, basis) {
   text <- without_footnotes(text)
-  statements <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
-  checks <- vapply(
-    statements,
-    answer_evidence_check,
-    "",
-    passages = passages,
-    USE.NAMES = FALSE
-  )
-  missing <- answer_missing_citations(statements, checks != "unmarked")
+  boundaries <- answer_boundaries(text)
+  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
+  between <- regmatches(text, boundaries)[[1L]]
+  checks <- answer_checks(statements, between, passages, basis)
+  # A marker covers its paragraph. What's between two statements isn't one.
+  covered <- answer_covered(statements, answer_blocks(statements, between)) &
+    grepl("[\\p{L}\\p{N}]", statements, perl = TRUE)
+  uncited <- answer_uncited(statements, between)
   c(
     lookups,
-    accepted = sum(checks == "accepted"),
-    missing = sum(missing),
+    accepted = sum(covered & checks == ""),
+    missing = sum(checks[uncited] == ""),
     marker = sum(checks == "marker"),
-    negation = sum(checks == "negation"),
     quantity = sum(checks == "quantity"),
     quotation = sum(checks == "quotation")
   )
@@ -144,6 +145,7 @@ replay_citation_counts <- function(turns) {
     return(NULL)
   }
   evidence <- answer_evidence(list(markdown = source))
+  asked <- Filter(\(turn) inherits(turn, "ellmer::UserTurn"), turns)
   for (turn in turns) {
     for (result in turn@contents) {
       if (
@@ -163,7 +165,12 @@ replay_citation_counts <- function(turns) {
       }
     }
   }
-  citation_counts(answer@text, evidence$passages(), evidence$lookups())
+  citation_counts(
+    answer@text,
+    evidence$passages(),
+    evidence$lookups(),
+    evidence$basis(lapply(asked, \(turn) turn@text))
+  )
 }
 
 citation_summary <- function(record) {
@@ -188,10 +195,13 @@ citation_summary <- function(record) {
   if (!is.integer(counts) || anyNA(counts) || any(counts < 0L)) {
     return("Citation counts unavailable.")
   }
-  reasons <- counts[c("marker", "negation", "quantity", "quotation")]
-  rejected <- sum(reasons)
+  # Records from before 2027 can count "negation", when Rill still guessed at
+  # reversed meanings and replaced the statement.
+  kinds <- c("marker", "negation", "quantity", "quotation")
+  reasons <- counts[intersect(kinds, names(counts))]
+  flagged <- sum(reasons)
   reasons <- reasons[reasons > 0L]
-  total <- counts[["accepted"]] + counts[["missing"]] + rejected
+  total <- counts[["accepted"]] + counts[["missing"]] + flagged
   lookups <- if (counts[["requested"]]) {
     sprintf(
       "%d/%d quotations found",
@@ -203,12 +213,12 @@ citation_summary <- function(record) {
   }
   statements <- if (total) {
     sprintf(
-      "%d/%d statements passed, %d uncited, %d rejected%s",
+      "%d/%d statements passed, %d uncited, %d flagged%s",
       counts[["accepted"]],
       total,
       counts[["missing"]],
-      rejected,
-      if (rejected) {
+      flagged,
+      if (flagged) {
         paste0(" (", toString(paste(names(reasons), reasons)), ")")
       } else {
         ""

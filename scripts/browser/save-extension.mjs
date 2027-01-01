@@ -137,9 +137,10 @@ try {
       assert.equal(exceptionDetails, undefined, exceptionDetails?.exception?.description);
       return result.value;
     };
+    // Chrome lists the popup before its page has loaded.
     const view = () => run(`({
-      status: document.getElementById("status").textContent,
-      text: document.querySelector("main").innerText,
+      status: document.getElementById("status")?.textContent ?? "",
+      text: document.querySelector("main")?.innerText ?? "",
       buttons: [...document.querySelectorAll("button")].filter(b => !b.hidden).map(b => b.textContent),
       focus: document.activeElement?.id,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth

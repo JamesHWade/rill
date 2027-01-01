@@ -138,22 +138,22 @@ async function passages(width) {
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture. [No passage cited]');
 
-  // The provider can borrow a genuine passage for an invented price.
+  // The model can cite a genuine passage for an invented price. The sentence
+  // stays, with a note after it.
   await page.locator(composer).fill('Check the fare');
   await page.keyboard.press('Enter');
-  await answer.getByText('[Passage unavailable]', {exact: true}).waitFor();
-  // The replacement arrives before shinychat finishes the stream and
+  await answer.getByText('[Number not in the source]', {exact: true}).waitFor();
+  // The note arrives before shinychat finishes the stream and
   // restores the composer. Wait for that handoff before testing Copy.
   await page.waitForFunction(selector =>
     document.activeElement === document.querySelector(selector), composer);
   await quiet(page);
-  assert.doesNotMatch(await answer.innerText(), /83009/);
-  assert.equal(await answer.locator('.shiny-aside-pill').count(), 2);
+  assert.match(await answer.innerText(), /83009/);
+  assert.equal(await answer.locator('.shiny-aside-pill').count(), 3);
   await page.getByRole('button', {name: 'Copy answer'}).click();
   await page.getByRole('button', {name: 'Copied'}).waitFor();
-  const gap = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(gap, /couldn't verify/);
-  assert.doesNotMatch(gap, /83009/);
+  const noted = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(noted, 'The story says the fare is $83009. [Number not in the source]');
 
   await page.locator(composer).fill('Cut short');
   await page.keyboard.press('Enter');

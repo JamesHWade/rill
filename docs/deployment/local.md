@@ -133,20 +133,21 @@ bash ~/.rill/library/rill/local/rill citations
 Each line starts with the record name. The first count shows how many requested
 quotations Rill found. The second shows how many statements passed its checks.
 A sentence with two citations counts once. Uncited statements count separately
-from statements Rill replaced with **Passage unavailable**. The report skips
-uncited interpretations labeled **My reading**, sentences about your own
-highlights and notes, and explicit gaps such as “The story does not say.”
+from the ones Rill flagged. The report skips uncited interpretations labeled
+**My reading**, sentences about your own highlights and notes, and explicit gaps
+such as "The story does not say."
 
-Each rejection names the first check that failed. A marker can point to a
-missing passage, a negation can reverse the meaning, or a quantity or direct
-quotation can differ from the source. These checks can flag a good paraphrase
-or miss a bad one.
+Each flag names the first check that failed. A marker can point to a missing
+passage, or a number or a direct quotation can be absent from the source. Rill
+keeps a flagged sentence in the answer and adds a note after it. The checks can't
+tell whether a paraphrase is right.
 
-**Recorded** counts come from the original answer before Rill replaced any
-statements. For older records, **Replayed** means the current checks ran on
-the saved text and reproduced the original passage lookups. If the lookups
-differ, the report says the counts are unavailable. It leaves incomplete
-answers unscored. The command reads local records without changing them,
+**Recorded** counts were saved with the answer. For older records, **Replayed**
+means the current checks ran on the saved text and reproduced the original
+passage lookups. If the lookups differ, the report says the counts are
+unavailable. It leaves incomplete answers unscored. Records from before
+January 2027 can also show a negation check, which Rill no longer runs because it
+rejected correct sentences. The command reads local records without changing them,
 calling a model or connecting to the database.
 
 ### Inspect a run in detail
