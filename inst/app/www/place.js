@@ -23,7 +23,7 @@
     article().dataset.documentId;
   const textOf = story => Array.from(story.querySelectorAll(blocks))
     .filter(block => !block.closest(extras));
-  const isStarted = id => Boolean(places.get(id)?.block);
+  const isStarted = id => places.get(id)?.block !== undefined;
 
   function load() {
     try {
@@ -53,8 +53,11 @@
     const top = pane().getBoundingClientRect().top;
     const all = textOf(article());
     const block = all.findIndex(node => node.getBoundingClientRect().bottom > top);
-    if (block < 1) return places.has(id) && keep(id, {});
-    const box = all[block].getBoundingClientRect();
+    const box = all[block]?.getBoundingClientRect();
+    // The first one counts once they're half a screen into it.
+    if (!box || (!block && top - box.top < pane().clientHeight / 2)) {
+      return places.has(id) && keep(id, {});
+    }
     keep(id, { block, into: (top - box.top) / Math.max(1, box.height) });
   }
 
@@ -84,8 +87,10 @@
     letGo();
     notice?.hide();
     const place = places.get(pick());
+    // Reading it again is a new start.
+    if (place?.finished) keep(pick(), {});
     // A passage the Reader chose comes before the place they left.
-    if (!place?.block || window.rillOpensAtPassage?.()) return;
+    if (place?.block === undefined || window.rillOpensAtPassage?.()) return;
     const block = textOf(article())[place.block];
     if (!block) return;
     block.tabIndex = -1;

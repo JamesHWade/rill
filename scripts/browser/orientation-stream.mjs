@@ -244,6 +244,25 @@ async function keptPlace(options) {
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.reader-scroll').evaluate(pane => pane.scrollTop), 0);
   assert.equal(await notice.isVisible(), false);
+
+  // Reading it again keeps a place again, also inside a first paragraph that's
+  // taller than the screen.
+  await page.locator('#reader-document p').first()
+    .evaluate(first => { first.style.minHeight = '2000px'; });
+  await page.locator('#reader-document p').first().evaluate(first => {
+    const pane = document.querySelector('.reader-scroll');
+    pane.scrollTop += first.getBoundingClientRect().top - pane.getBoundingClientRect().top + 900;
+  });
+  await page.waitForTimeout(250);
+  await back();
+  await says('Started');
+  const [, kept] = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem('rill-pick-places')).at(-1));
+  assert.equal(kept.block, 0);
+  assert.ok(Math.abs(kept.into - 0.45) < 0.01, `${kept.into}`);
+  await page.locator('.orientation-read').first().click();
+  await shows(page, titles[0]);
+  await notice.waitFor();
   assert.deepEqual(page.errors, []);
   await page.context().close();
 }
