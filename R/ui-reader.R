@@ -46,6 +46,7 @@ reader_pane_ui <- function(config) {
         shiny::uiOutput("changed_highlights", container = shiny::tags$div),
         shiny::tags$div(id = "passage-returns"),
         shiny::uiOutput("reader_body", container = shiny::tags$div),
+        shiny::uiOutput("stream_after", container = shiny::tags$div),
         shiny::uiOutput("story_notes", container = shiny::tags$div),
         shiny::uiOutput("story_highlights", container = shiny::tags$div),
         passage_actions_ui(),
@@ -271,7 +272,7 @@ reader_toolbar_ui <- function(
       )
     } else {
       action(
-        "Orientation",
+        "All picks",
         "arrow-left",
         class = "path-return",
         key = "Escape",
@@ -524,18 +525,20 @@ reader_document_ui <- function(
     html,
     shiny::tags$footer(
       class = "article-footer",
+      # The stream goes on under a pick, so only other stories need the button.
       if (identical(selection_surface, "orientation")) {
         shiny::uiOutput("pick_rating", container = shiny::tags$div)
+      } else {
+        shiny::tags$button(
+          type = "button",
+          class = "next-story",
+          onclick = "rillMoveStory(1)",
+          hidden = NA,
+          shiny::tags$small("Next story"),
+          shiny::tags$strong(class = "next-story-title"),
+          bsicons::bs_icon("arrow-right")
+        )
       },
-      shiny::tags$button(
-        type = "button",
-        class = "next-story",
-        onclick = "rillNextStory()",
-        hidden = NA,
-        shiny::tags$small("Next story"),
-        shiny::tags$strong(class = "next-story-title"),
-        bsicons::bs_icon("arrow-right")
-      ),
       provenance
     )
   )

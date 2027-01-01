@@ -527,6 +527,32 @@ testthat::test_that("Orientation opens and dismisses Documents with provenance",
       fixed = TRUE
     )
     testthat::expect_match(output$reader_toolbar$html, "reader-path")
+    onward <- function() {
+      page <- xml2::read_html(as.character(output$stream_after$html))
+      vapply(
+        c(next_pick = "is-next", finished = "is-finished"),
+        \(state) {
+          xml2::xml_attr(
+            xml2::xml_find_first(
+              page,
+              sprintf("//article[contains(@class, '%s')]", state)
+            ),
+            "data-card-id"
+          )
+        },
+        character(1)
+      )
+    }
+    # Nothing has told the picks yet that this one was read.
+    testthat::expect_identical(
+      onward(),
+      c(next_pick = orientation$cards[[2L]]$card_id, finished = NA)
+    )
+    testthat::expect_no_match(
+      output$stream_after$html,
+      paste0('data-card-id="', first$card_id),
+      fixed = TRUE
+    )
 
     second <- orientation$cards[[2L]]
     session$setInputs(
@@ -563,6 +589,23 @@ testthat::test_that("Orientation opens and dismisses Documents with provenance",
       payload$rationale_hash,
       stored$dismissals[[1L]]$rationale_hash
     )
+    testthat::expect_identical(
+      onward(),
+      c(
+        next_pick = orientation$cards[[3L]]$card_id,
+        finished = second$card_id
+      )
+    )
+
+    session$setInputs(
+      select_entry = list(
+        id = second$entry_id,
+        position = 1L,
+        surface = "story_list",
+        nonce = 3
+      )
+    )
+    testthat::expect_null(output$stream_after)
   })
 })
 

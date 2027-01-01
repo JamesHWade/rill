@@ -166,7 +166,7 @@ It's off unless you turn it on.
 With no story open, or when you choose **Orientation** in the Library, Rill
 shows up to three unread stories worth reading now. Each one shows the passage
 behind the pick, quoted on a marker, and Rill's note on why it matters now.
-**Read** opens the story, and **Start from this passage** opens it there.
+**Read** opens the story, and **From the passage** opens it there.
 **Not for me** sets a pick aside, and **Undo** brings it back. Picks you have
 read stay on the page, so you can open them again. The rest of the unread queue
 is grouped into up to five topics, and each topic opens a filtered queue.
@@ -202,9 +202,15 @@ Orientation shows what you wrote under its question. **Clear** takes back
 everything you said. If nothing stood out, there is one question: **Is that
 right?**
 
-While you read a pick, **Next** and **Previous** move between picks. The small
-stream in the toolbar has a stone for each one. After the last pick, **Next**
-goes back to Orientation.
+The stream goes on under a pick. At the end of the story, the next pick is there
+with its passage, Rill's note and the same choices, so you can read all three
+without going back. After the last one, you find the questions about the picks
+there, with **Look again** or any new picks. **All picks** in the toolbar
+opens the whole page again, at the pick you left.
+
+**Next** and <kbd>J</kbd> open the same pick that comes next in the stream, and
+**Previous** goes back one. On a wide screen, the small stream in the toolbar has
+a stone for each pick.
 
 Orientation is off by default because it sends article text to the provider
 without you asking a question. To make it available:

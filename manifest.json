@@ -3138,7 +3138,7 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "7a26c6875f3357f960e3a6244e85f9a6"
+      "checksum": "8dfe8648cc68e286cd831a061b6dfec7"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3165,19 +3165,19 @@
       "checksum": "1e8fe311bd75436c98aa3273dac56c82"
     },
     "R/ui-orientation-reading.R": {
-      "checksum": "a80c8c0c857dc9e9b54bea28c01f7dce"
+      "checksum": "0801bb31af41d1feb0f360038766ab4e"
     },
     "R/ui-orientation-verdicts.R": {
       "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
     },
     "R/ui-orientation.R": {
-      "checksum": "69927f35407ec2fc9dbfaa8b447f7ea1"
+      "checksum": "5928794af2f27006b0b4d860ab8c1043"
     },
     "R/ui-queue.R": {
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "0050df4fa071d9b048ee72e69017783b"
+      "checksum": "d7d1fd5e3f3cef175dbd42929ee9252f"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
@@ -3198,7 +3198,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "8302b81a31af7e7d142419123fbe9e3c"
+      "checksum": "1cf9f17f57c02e6fc782a846b591961f"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3234,7 +3234,7 @@
       "checksum": "ce2311acbaf268f245a0fbe7c24608d4"
     },
     "inst/app/www/notes.js": {
-      "checksum": "045d2a676a33f33db53ca9daaaf3126a"
+      "checksum": "55a2b03afc74101953404000b68bf599"
     },
     "inst/app/www/notice.js": {
       "checksum": "ac94ecb206e8ff053c6a2bff8ec9dadb"
@@ -3270,10 +3270,10 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "inst/app/www/stream.js": {
-      "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
+      "checksum": "1aca3a4b88349b113ea2a80594387471"
     },
     "inst/app/www/styles.css": {
-      "checksum": "1b13b0a793c3bfe01a6b4b73c5fbe1c9"
+      "checksum": "ace6e86f94a1c747b586ed69e794b96f"
     },
     "inst/app/www/verdict.js": {
       "checksum": "261f96c5c0fcf7021c9c70976eeaacec"

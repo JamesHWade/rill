@@ -1,13 +1,15 @@
 // Draws Orientation as a stream. The page is ordinary text. This measures where
 // each pick and topic ended up, then draws the water past them and sets a stone
-// beside each pick. The otter floats at the next one to read.
+// beside each pick. The otter floats at the next one to read. The same stream goes
+// on under a pick that's open, where the otter waits for the Reader to finish.
 (function () {
   const svgns = "http://www.w3.org/2000/svg";
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let river = null;
   let drift = null;
-  // What the Reader last saw, so only what changed since then moves.
-  let seen = null;
+  // What the Reader last saw on the page and under a story, so only what changed
+  // since then moves.
+  const seen = { page: null, story: null };
 
   const topWithin = (stream, element) =>
     element.getBoundingClientRect().top - stream.getBoundingClientRect().top;
@@ -58,7 +60,7 @@
   function course(stream, bed, wide) {
     const picks = Array.from(stream.querySelectorAll(".orientation-step"));
     const sides = wide ? [0.64, 0.36, 0.62] : [0.56, 0.44, 0.55];
-    const heading = stream.querySelector(".stream-spring h1");
+    const heading = stream.querySelector(".stream-spring :is(h1, h2)");
     const topics = stream.querySelector(".orientation-themes h2");
     const mouth = topics || stream.querySelector(".stream-mouth");
     const lead = wide ? 26 : 16;
@@ -69,7 +71,7 @@
     picks.forEach(function (pick, index) {
       stops.push({
         x: bed * sides[index % sides.length],
-        y: topWithin(stream, pick.querySelector("h2")) + (wide ? 22 : 14)
+        y: topWithin(stream, pick.querySelector(":is(h2, h3)")) + (wide ? 22 : 14)
       });
     });
     stops.push({
@@ -195,6 +197,7 @@
   // The page may be measured again while the otter is on its way, so this goes
   // by time and not by the length of any one drawing.
   function otterAt() {
+    if (isWaiting()) return 0;
     const home = river.lengths[river.home];
     if (!drift) return home;
     const t = Math.min(1, (performance.now() - drift.begun) / drift.time);
@@ -279,31 +282,72 @@
     home
   });
 
+  // The story that the stream goes on under, or null on the page of its own.
+  const storyOver = element => element.closest("#stream-after")?.dataset.after || null;
+
+  function look(picks, home, story) {
+    const now = nowSeen(picks, home);
+    if (!story) {
+      const before = seen.page;
+      seen.page = now;
+      return before;
+    }
+    const before = seen.story?.story === story ? seen.story : null;
+    seen.story = { ...now, story, waiting: before ? before.waiting : !calm.matches };
+    // A pick that was passed on here doesn't go skipping off there as well.
+    if (now.revision && seen.page?.revision !== now.revision) {
+      seen.page = { ...now, states: new Map(now.states), home: 1 };
+    } else if (seen.page) {
+      now.states.forEach((state, card) => seen.page.states.set(card, state));
+    }
+    return before;
+  }
+
   function enliven() {
-    const before = seen;
-    seen = nowSeen(river.picks, river.home);
+    const story = storyOver(river.stream);
+    const before = look(river.picks, river.home, story);
     drift = null;
     if (calm.matches) return;
-    if (!before || before.revision !== seen.revision) {
+    if (story && seen.story.waiting) return watchForReader();
+    if (!before || before.revision !== nowSeen(river.picks).revision) {
       arrive();
       return;
     }
-    const from = Math.min(before.home, river.lengths.length - 1);
-    if (from !== river.home) {
-      const span = Math.abs(river.lengths[river.home] - river.lengths[from]);
-      drift = {
-        from,
-        begun: performance.now(),
-        time: Math.min(2400, 900 + span * 1.6)
-      };
-      window.requestAnimationFrame(float);
-    }
+    setOff(Math.min(before.home, river.lengths.length - 1));
     river.picks.forEach(function (pick, index) {
       const was = before.states.get(pick.dataset.cardId);
       if (was === pick.dataset.state) return;
       pick.classList.add("is-settling");
       if (pick.dataset.state === "dismissed") skip(index);
     });
+  }
+
+  function setOff(from) {
+    if (from === river.home) return;
+    const span = Math.abs(river.lengths[river.home] - river.lengths[from]);
+    drift = {
+      from,
+      begun: performance.now(),
+      time: Math.min(2400, 900 + span * 1.6)
+    };
+    window.requestAnimationFrame(float);
+  }
+
+  // Under a story, the otter stays at the top of the stream until the Reader
+  // gets there. Then it leads the way to the next pick.
+  const isWaiting = () => Boolean(seen.story?.waiting && storyOver(river.stream));
+
+  let watched = null;
+  function watchForReader() {
+    watched?.disconnect();
+    watched = new IntersectionObserver(function (entries) {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      watched.disconnect();
+      if (!river || !isWaiting()) return;
+      seen.story.waiting = false;
+      setOff(0);
+    }, { root: river.stream.closest(".reader-scroll"), rootMargin: "0px 0px -20% 0px" });
+    watched.observe(river.stream.querySelector(".stream-spring"));
   }
 
   // Pat the otter and it rolls over. It does nothing else.
@@ -345,6 +389,9 @@
       heading.textContent.trim() !== from.title ||
       performance.now() - from.at > 4000
     ) return;
+    // The next pick is at the end of the last one, and its story starts at the top.
+    const surface = heading.closest(".reader-scroll");
+    surface.scrollTop = 0;
     const box = heading.getBoundingClientRect();
     const scale = from.size / Number.parseFloat(getComputedStyle(heading).fontSize);
     const timing = { duration: 480, easing: "cubic-bezier(0.45, 0.05, 0.25, 1)" };
@@ -359,7 +406,6 @@
       timing
     );
     // The story's text comes in once the title is out of its way.
-    const surface = heading.closest(".reader-scroll");
     surface.classList.add("is-opening");
     window.setTimeout(() => surface.classList.remove("is-opening"), 1200);
   }
@@ -392,7 +438,7 @@
     if (!stream) {
       // Undo on the finished page brings the stream back with the otter at its end.
       const finished = Array.from(document.querySelectorAll(".orientation-step"));
-      if (finished.length) seen = nowSeen(finished, Infinity);
+      if (finished.length) look(finished, Infinity, storyOver(finished[0]));
       return;
     }
     draw(stream);

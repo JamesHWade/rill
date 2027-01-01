@@ -18,12 +18,15 @@ dependency to the package.
    each **About this copy** summary has a 44-pixel target. Confirm that the
    stream passes beside the text and never under it.
 5. Open a card. Confirm that the normal reader opens with
-   `data-selection-surface="orientation"`, then return to Orientation and check
-   that focus lands on its heading.
-6. Choose **Not for me** on each remaining pick. Confirm that each folds in
-   place with focus on **Undo**, and that after the last one the page says how
-   many you read and passed on.
-7. Turn on reduced motion in the system settings and reload. Confirm that
+   `data-selection-surface="orientation"`, and that the stream goes on below the
+   story with the other picks. Choose **All picks** and check that focus lands on
+   the pick you opened.
+6. Open it again and scroll to the end. Confirm that the otter waits at the top of
+   the stream and then goes to the next pick. Choose **Read** there, and confirm
+   that the next story opens from its top.
+7. Choose **Not for me** on the last pick. Confirm that it folds away with focus on
+   **Undo**, and that the stream says how many you read and passed on.
+8. Turn on reduced motion in the system settings and reload. Confirm that
    nothing on the page moves. `scripts/browser/orientation-motion.mjs` checks
    this too.
 

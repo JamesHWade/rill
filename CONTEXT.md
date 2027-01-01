@@ -58,7 +58,8 @@ A maintained editorial selection that identifies unread stories deserving the
 Reader's attention and gives an inspectable reason for each. It changes only
 when available evidence or reading state materially changes. Opening or turning
 down a pick starts it, and a started Orientation stays until the Reader finishes
-it, asks for more, or leaves it for a day.
+it, asks for more, or leaves it for a day. It's one stream: a page with all its
+picks, which goes on under any pick the Reader opens.
 _Avoid_: Ranking, recommendation feed, daily summary
 
 **Newsletter**:

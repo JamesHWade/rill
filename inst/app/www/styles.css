@@ -1877,7 +1877,7 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
 }
 
 /* These still belong to the story before this one. */
-.is-catching-up :is(#changed_highlights, #passage-returns) {
+.is-catching-up :is(#changed_highlights, #passage-returns, #stream_after) {
   display: none;
 }
 
@@ -3668,7 +3668,7 @@ rill-doubt {
   padding: clamp(1rem, 2.6cqi, 1.75rem) clamp(1rem, 4cqi, 2.5rem) 5rem;
 }
 
-.orientation-canvas :is(h1, h2, p, ul, blockquote) {
+.orientation-canvas :is(h1, h2, h3, p, ul, blockquote) {
   margin: 0;
 }
 
@@ -4150,7 +4150,7 @@ rill-doubt {
   padding-bottom: clamp(1.25rem, 3cqi, 1.75rem);
 }
 
-.stream-spring h1 {
+.stream-spring :is(h1, h2) {
   margin-bottom: 0.25rem;
   color: var(--reader-copy);
   font-size: clamp(1.125rem, 2.2cqi, 1.3125rem);
@@ -4180,7 +4180,7 @@ rill-doubt {
   color: var(--ink);
 }
 
-.orientation-step h2 {
+.orientation-step :is(h2, h3) {
   margin: 2px 0 8px;
   font-family: var(--reading-font);
   font-size: clamp(1.375rem, 3cqi, 1.625rem);
@@ -4311,7 +4311,7 @@ rill-doubt {
   padding-bottom: 1.5rem;
 }
 
-.orientation-step.is-finished h2 {
+.orientation-step.is-finished :is(h2, h3) {
   margin: 2px 0 0;
   color: var(--muted);
   font-size: 1.1875rem;
@@ -4874,6 +4874,73 @@ rill-doubt {
 .orientation-quiet > .welcome-otter {
   width: clamp(120px, 24cqi, 170px);
   height: auto;
+}
+
+/* Under a story ----------------------------------------------------------- */
+
+/* The slot is as wide as the story's own space, with or without notes beside
+   it, so the words here start where the story's do. The water hangs to their
+   left, in the margin when there's room for it. */
+#stream_after {
+  display: block;
+  container-type: inline-size;
+}
+
+/* A length, so the slot gets the gutter of the whole pane and not its own. */
+@property --pane-gutter {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 18px;
+}
+
+.reader-scroll {
+  --pane-gutter: var(--gutter);
+}
+
+.stream-after {
+  --text: min(var(--measure) * var(--text-scale), 100cqi - 2 * var(--pane-gutter));
+  --edge: calc((100cqi - var(--text)) / 2);
+
+  max-width: none;
+  min-height: 0;
+  margin: 1.5rem var(--edge) 0;
+  padding: 0 0 max(3rem, env(safe-area-inset-bottom));
+}
+
+.stream-after > .stream {
+  --gap: clamp(0.875rem, 3cqi, 2rem);
+  --bed: clamp(3.25rem, var(--edge) - var(--gap) - 0.625rem, 9rem);
+
+  margin-left: max(0.625rem - var(--edge), -1 * (var(--bed) + var(--gap)));
+  column-gap: var(--gap);
+}
+
+.stream-after :is(.stream-spring, .orientation-step) {
+  max-width: none;
+}
+
+.stream-after .stream-spring {
+  padding-bottom: 1rem;
+}
+
+.stream-after :is(#stream-after-title, .orientation-rest h2) {
+  outline: none;
+}
+
+.stream-after .orientation-rest h2 {
+  font-family: var(--reading-font);
+  font-size: clamp(1.5rem, 3.6cqi, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.016em;
+  line-height: 1.15;
+}
+
+.stream-after > :is(.orientation-rest, .orientation-finished, .orientation-themes, .orientation-totals, .orientation-foot) {
+  max-width: none;
+}
+
+.stream-after .lagoon {
+  width: min(22rem, 100%);
 }
 
 /* Turning it on ----------------------------------------------------------- */
@@ -5547,6 +5614,15 @@ button.highlight-row-passage:hover span {
 
   .orientation-canvas:has(> .stream) {
     padding-left: 0.625rem;
+  }
+
+  .stream-after.stream-after {
+    padding-left: 0;
+  }
+
+  .stream-after > .stream {
+    --bed: 3.25rem;
+    --gap: 0.75rem;
   }
 
   .orientation-actions .orientation-quiet-button {
@@ -6344,24 +6420,10 @@ button.highlight-row-passage:hover span {
     display: inline-flex !important;
   }
 
-  /* The buttons keep their row, and the stream takes the next one. */
-  .reader-toolbar:has(.reader-path) {
-    position: relative;
-    padding-bottom: 44px;
-  }
-
+  /* The story's end shows the other picks, so the stones don't need a row. They
+     stay in the page for the swipes. */
   .reader-path {
-    position: absolute;
-    right: 56px;
-    bottom: 6px;
-    left: 12px;
-    width: auto;
-  }
-
-  .reader-toolbar:has(.reader-path) .story-notes-toggle {
-    position: absolute;
-    right: 4px;
-    bottom: 0;
+    display: none;
   }
 
   .passage-actions button {
@@ -6508,6 +6570,7 @@ button.highlight-row-passage:hover span {
   /* Turn the scrollport as one sheet. The toolbar stays put. Nested scroll
      containers (wide tables and code) keep their own touch behavior. */
   #reader-document,
+  #stream-after,
   .article-header,
   .queue-end,
   .reader-swipe-preview {
@@ -6669,7 +6732,7 @@ button.highlight-row-passage:hover span {
   }
 
   /* The Notes button takes the room of a label. */
-  .reader-toolbar:not(:has(.reader-path))
+  .reader-toolbar
     .story-notes-toggle:not([hidden])
     ~ .reader-agent-trigger
     .tool-label {
@@ -6703,7 +6766,7 @@ button.highlight-row-passage:hover span {
 
 /* The source's name, above the title, opens the original too. */
 @container reader (max-width: 21rem) {
-  .reader-toolbar:not(:has(.reader-path))
+  .reader-toolbar
     .story-notes-toggle:not([hidden])
     ~ .original-link {
     display: none;
