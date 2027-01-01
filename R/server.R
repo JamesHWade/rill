@@ -1194,6 +1194,30 @@ rill_server <- function(
       }
     }
 
+    # What the Orientation page and the stream under a pick both show.
+    orientation_view <- function() {
+      state <- orientation_session$state()
+      destination <- orientation_session$destination()
+      preparing <- orientation_session$preparing()
+      list(
+        orientation = state$orientation,
+        candidates = state$candidates,
+        verdict = verdicts$view(state$orientation, state$candidates),
+        preparing = preparing,
+        failure = orientation_session$display_failure(),
+        can_look_again = isTRUE(destination$enabled) &&
+          length(state$candidates) > 0L,
+        waiting = state$waiting,
+        processing_note = orientation_processing_note(
+          store,
+          state$orientation,
+          config,
+          destination_state = destination,
+          preparing = preparing
+        )
+      )
+    }
+
     output$reader_header <- shiny::renderUI({
       telemetry_local_span("article.header.render")
       reader_redraw()
@@ -1206,24 +1230,14 @@ rill_server <- function(
         return(highlights_session$ui())
       }
       if (is.null(selected_id())) {
-        state <- orientation_session$state()
-        header <- orientation_ui(
-          state$orientation,
-          state$candidates,
-          verdict = verdicts$view(state$orientation, state$candidates),
-          preparing = orientation_session$preparing(),
-          failure = orientation_session$display_failure(),
-          can_look_again = isTRUE(orientation_session$destination()$enabled) &&
-            length(state$candidates) > 0L,
-          destination = orientation_session$destination(),
-          held = !is.null(state$held_until),
-          waiting = state$waiting,
-          processing_note = orientation_processing_note(
-            store,
-            state$orientation,
-            config,
-            destination_state = orientation_session$destination(),
-            preparing = orientation_session$preparing()
+        header <- do.call(
+          orientation_ui,
+          c(
+            orientation_view(),
+            list(
+              destination = orientation_session$destination(),
+              held = !is.null(orientation_session$state()$held_until)
+            )
           )
         )
         if (isTRUE(orientation_requested())) {
@@ -1264,6 +1278,23 @@ rill_server <- function(
           open_id = opening_telemetry$id()
         )
       )
+    })
+
+    # Apart from the article, so a change to the picks never redraws the story.
+    output$stream_after <- shiny::renderUI({
+      reader_redraw()
+      provenance <- selected_orientation_provenance()
+      if (is.null(selected_id()) || is.null(provenance)) {
+        return(NULL)
+      }
+      view <- orientation_view()
+      # Opening a story marks it as read, and the picks learn that a moment later.
+      view$orientation <- orientation_with_open_pick(
+        view$orientation,
+        provenance,
+        read_at = shiny::isolate(selected_entry())$read_at
+      )
+      do.call(orientation_after_ui, c(view, list(provenance = provenance)))
     })
 
     shiny::observeEvent(

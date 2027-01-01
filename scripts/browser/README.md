@@ -126,6 +126,12 @@ Screenshots go to `artifacts/add-feed/`.
 Run `node orientation-motion.mjs` to check that Orientation's animations end by
 themselves, never hold up focus or text, and don't run with reduced motion.
 
+Run `node orientation-stream.mjs` to read one pick after another without leaving
+the story: what the stream under it shows, where focus and scrolling go, folding a
+pick and bringing it back, the keys, new picks that were waiting, and the end of
+the last story. It covers 320, 390, and 1440 pixels, and runs axe. Screenshots go
+to `artifacts/orientation-stream/`.
+
 Run `node newsletter.mjs` to check the newsletter at phone and desktop widths: the
 invitation, a new issue's badge, opening a story from an issue and coming back to
 the same place, an older issue, a story that has changed since, and axe in both

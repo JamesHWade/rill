@@ -72,6 +72,12 @@
   let pendingOrientationRestore = null;
   let pendingOrientationSelectionCardId = null;
   let pendingOrientationReturnFocus = null;
+  // The pick the Reader opened last, to come back to.
+  let openedPick = null;
+  // What has focus in the stream under a story, and the button there that the
+  // server hasn't answered yet.
+  let streamFocus = null;
+  let askedFromStream = null;
   let openedAt = 0;
   let lastHeartbeatAt = 0;
   let accumulatedReadingMs = 0;
@@ -623,7 +629,8 @@
       // The list of highlights puts it back where it was.
       if (onlyIfLost && (!focusWasLost() || window.rillHighlights?.holdsFocus())) return;
       const page = shownPage();
-      if (!page || returnToPagePlace(page) || document.activeElement.matches(pageLinks)) return;
+      if (!page || returnToPagePlace(page) || returnToPick(page) ||
+          document.activeElement.matches(pageLinks)) return;
 
       const target =
         Array.from(page.querySelectorAll("h1")).find(h1 => h1.getClientRects().length) ||
@@ -671,6 +678,50 @@
     }
     link?.focus({ preventScroll: true });
     return Boolean(link);
+  }
+
+  // Back from a pick, Orientation shows that pick and what comes after it.
+  function returnToPick(page) {
+    if (!openedPick) return false;
+    const pane = document.querySelector(".reader-scroll");
+    const step = page.querySelector(
+      `.orientation-step[data-card-id="${CSS.escape(openedPick)}"]`
+    );
+    openedPick = null;
+    pane.scrollTop = 0;
+    if (!step) return false;
+    const top = step.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    if (top > pane.clientHeight * 0.5) pane.scrollTop = top - pane.clientHeight * 0.2;
+    step.querySelector(".orientation-read, .orientation-restore")?.focus({ preventScroll: true });
+    return true;
+  }
+
+  // The stream under a pick draws again as the picks change. Focus goes back to
+  // the same button, or to the heading when that button has gone.
+  function keepStreamFocus() {
+    if (!streamFocus) return false;
+    const { card, control } = streamFocus;
+    placeFocus(function () {
+      const title = document.getElementById("stream-after-title");
+      if (!title || !focusWasLost()) return;
+      const same = card && control && document.querySelector(
+        `#stream-after [data-card-id="${CSS.escape(card)}"] .${CSS.escape(control)}`
+      );
+      (same || title).focus({ preventScroll: true });
+    });
+    return true;
+  }
+
+  // What comes after this story, from its top.
+  function showStreamAfter() {
+    const title = document.getElementById("stream-after-title");
+    if (!title) return false;
+    title.closest("#stream-after").scrollIntoView({
+      behavior: reducedMotion.matches ? "auto" : "smooth",
+      block: "start"
+    });
+    title.focus({ preventScroll: true });
+    return true;
   }
 
   function focusReader({ onlyIfLost = false } = {}) {
@@ -1325,12 +1376,18 @@
     ) {
       const readerSurfaceVisible =
         !compactReaderMode.matches || compactSurface === "reader";
+      restoreOrientationDismissFocus();
+      if (askedFromStream && !askedFromStream.isConnected) {
+        askedFromStream = null;
+        showStreamAfter();
+      }
       if (readerSurfaceVisible && pendingReaderFocus) {
         focusReader();
       } else if (
         readerSurfaceVisible &&
         isPage(nextSurface) &&
-        focusWasLost()
+        focusWasLost() &&
+        !keepStreamFocus()
       ) {
         focusReader({ onlyIfLost: true });
       }
@@ -1406,6 +1463,7 @@
       pendingEntrySurface === "orientation" && provenance
         ? provenance.card_id || null
         : null;
+    openedPick = pendingOrientationSelectionCardId;
     const payload = {
       id,
       position,
@@ -1588,9 +1646,14 @@
   function askOrientation(button, name, value) {
     if (!window.Shiny) return;
     button.disabled = true;
-    document.querySelector(".app-shell")?.classList.remove("orientation-queue-visible");
-    pendingOrientationReturnFocus = "";
+    if (button.closest("#stream-after")) {
+      askedFromStream = button;
+    } else {
+      document.querySelector(".app-shell")?.classList.remove("orientation-queue-visible");
+      pendingOrientationReturnFocus = "";
+    }
     window.setTimeout(function () {
+      if (askedFromStream === button) askedFromStream = null;
       if (pendingOrientationReturnFocus === "") pendingOrientationReturnFocus = null;
       button.disabled = false;
     }, 5000);
@@ -1831,27 +1894,16 @@
       .find(stone => !stone.classList.contains("is-read"));
   }
 
-  function nextPick(stones) {
-    return stones[currentStone(stones) + 1] || nextUnreadStone(stones);
-  }
-
+  // The next one is the pick that the end of the story shows. After the last,
+  // the end of the story is what's left.
   function movePick(stones, direction) {
-    const next = direction > 0 ? nextPick(stones) : stones[currentStone(stones) - 1];
-    if (!next && direction < 0) return false;
-    if (next) next.click();
-    else window.rillShowOrientation();
+    const next = direction > 0
+      ? nextUnreadStone(stones)
+      : stones[currentStone(stones) - 1];
+    if (!next) return direction > 0 && showStreamAfter();
+    next.click();
     return true;
   }
-
-  // The card at the end of a story.
-  window.rillNextStory = function () {
-    const stones = pickStones();
-    if (!stones.length) return moveStory(1);
-    const next = nextUnreadStone(stones);
-    if (next) next.click();
-    else window.rillShowOrientation();
-    return true;
-  };
 
   function queuePosition() {
     const cards = Array.from(document.querySelectorAll(".story-card"));
@@ -2006,7 +2058,7 @@
     }
     const stones = pickStones();
     if (stones.length) {
-      const pick = nextPick(stones);
+      const pick = nextUnreadStone(stones);
       return pick ? { label: "Next pick", title: pick.dataset.title, target: pick }
         : { label: "Back", title: "Orientation" };
     }
@@ -2060,9 +2112,10 @@
     surface.classList.add("is-reader-opening");
     surface.style.setProperty("--reader-swipe-distance", next ? "-100%" : "100%");
     swipe.timer = setTimeout(resetReaderSwipe, 15000);
-    if (next) {
-      if (!moveStory(1)) resetReaderSwipe();
-    } else leaveCompactStory();
+    // The old page is out of the way, so a turn after the last pick goes back.
+    const stones = pickStones();
+    if (!next || (stones.length && !nextUnreadStone(stones))) leaveCompactStory();
+    else if (!moveStory(1)) resetReaderSwipe();
   }
 
   function revealStory(previousId, id) {
@@ -2110,7 +2163,7 @@
     if (!compactReaderMode.matches || compactSurface !== "reader" ||
         event.pointerType === "mouse" || !event.isPrimary ||
         event.clientX < 24 || event.clientX > window.innerWidth - 24 ||
-        !event.target.closest("#reader-document, .article-header, .reader-swipe-preview, .queue-end") ||
+        !event.target.closest("#reader-document, #stream-after, .article-header, .reader-swipe-preview, .queue-end") ||
         event.target.closest("a, button:not(.next-story, .queue-end *), input, textarea, select, [contenteditable], pre, table, video, audio, iframe, summary") ||
         window.getSelection()?.toString() || visibleDialogOwnsEscape()) return;
     const surface = event.target.closest(".reader-surface");
@@ -2399,6 +2452,20 @@
       scrollPane.getBoundingClientRect().top;
   }
 
+  // How much of the article is behind the Reader, from 0 to 1. What comes after
+  // the article doesn't count.
+  function articleProgress() {
+    const scrollPane = document.querySelector(".reader-scroll");
+    const article = document.getElementById("reader-document");
+    if (!scrollPane || !article) return 0;
+    const below = article.getBoundingClientRect().bottom -
+      scrollPane.getBoundingClientRect().top - scrollPane.clientHeight;
+    const total = below + scrollPane.scrollTop;
+    return total > 1 ? Math.min(1, scrollPane.scrollTop / total) : 1;
+  }
+
+  window.rillArticleProgress = articleProgress;
+
   function watchScroll() {
     const scrollPane = document.querySelector(".reader-scroll");
     if (!scrollPane) return;
@@ -2418,9 +2485,7 @@
         window.clearTimeout(settled);
         settled = window.setTimeout(() => rememberReadingPlace(scrollPane), 120);
         if (!readingTelemetryActive()) return;
-        const available = scrollPane.scrollHeight - scrollPane.clientHeight;
-        if (available <= 0) return;
-        const percent = Math.min(100, Math.round((scrollPane.scrollTop / available) * 100));
+        const percent = Math.round(articleProgress() * 100);
         [25, 50, 75, 100].forEach(function (milestone) {
           if (percent >= milestone && !milestones.has(milestone)) {
             milestones.add(milestone);
@@ -2979,14 +3044,6 @@
     if (stones.length) {
       if (previous) previous.disabled = currentStone(stones) <= 0;
       if (next) next.disabled = false;
-      const pick = nextUnreadStone(stones);
-      document.querySelectorAll(".next-story").forEach(function (button) {
-        labelNextStory(
-          button,
-          pick ? "Next pick" : "That was the last pick",
-          pick ? pick.dataset.title : "Back to Orientation"
-        );
-      });
       return;
     }
     if (previous) previous.disabled = index <= 0;
@@ -3181,6 +3238,16 @@
     ) {
       setInputValidity({ id: event.target.id, invalid: false });
     }
+  });
+  document.addEventListener("focusin", function (event) {
+    const inStream = event.target.closest?.("#stream_after");
+    streamFocus = inStream ? {
+      card: event.target.closest(".orientation-step")?.dataset.cardId,
+      control: event.target.classList[0]
+    } : null;
+  });
+  document.addEventListener("pointerdown", function (event) {
+    if (!event.target.closest?.("#stream_after")) streamFocus = null;
   });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") syncReaderTimezone();

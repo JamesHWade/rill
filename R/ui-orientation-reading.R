@@ -10,20 +10,35 @@ orientation_path <- function(orientation, provenance) {
     \(pick) isTRUE(pick$current) && !identical(pick$state, "dismissed"),
     orientation$picks %||% list()
   )
-  open <- if (
+  list(
+    orientation = orientation,
+    picks = picks,
+    index = match(
+      orientation_open_card(orientation, provenance) %||% NA_character_,
+      vapply(picks, `[[`, character(1), "card_id")
+    )
+  )
+}
+
+# The pick that's open, or NULL when these picks came after it.
+orientation_open_card <- function(orientation, provenance) {
+  if (
     identical(orientation$orientation_id, provenance$orientation_id) &&
       identical(orientation$revision_id, provenance$revision_id)
   ) {
     provenance$card_id
   }
-  list(
-    orientation = orientation,
-    picks = picks,
-    index = match(
-      open %||% NA_character_,
-      vapply(picks, `[[`, character(1), "card_id")
-    )
-  )
+}
+
+orientation_with_open_pick <- function(orientation, provenance, read_at) {
+  open <- orientation_open_card(orientation, provenance)
+  for (index in seq_along(orientation$picks)) {
+    if (identical(orientation$picks[[index]]$card_id, open)) {
+      read <- store_scalar_string(as.character(read_at %||% ""))
+      orientation$picks[[index]]$state <- if (read) "read" else "open"
+    }
+  }
+  orientation
 }
 
 # A short stretch of the stream, with a stone for each pick. The otter floats

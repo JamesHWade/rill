@@ -167,7 +167,8 @@
     const scroll = pane();
     const otter = path?.querySelector(".path-otter");
     const here = path?.querySelector('[aria-current="true"]');
-    if (!otter || !scroll) return;
+    // A phone keeps the stones for its swipes and doesn't show them.
+    if (!otter || !scroll || !path.getClientRects().length) return;
     if (otter.hidden !== !here) otter.hidden = !here;
     if (!here) return;
     const stones = Array.from(path.querySelectorAll(".path-stone"));
@@ -175,8 +176,7 @@
     const from = at(here);
     const next = stones[stones.indexOf(here) + 1];
     const to = next ? at(next) - 0.08 : 0.97;
-    const room = scroll.scrollHeight - scroll.clientHeight;
-    const share = from + (to - from) * (room > 0 ? Math.min(1, scroll.scrollTop / room) : 0);
+    const share = from + (to - from) * window.rillArticleProgress();
     const water = path.querySelector(".path-filled");
     const total = water.getTotalLength();
     let low = 0;
@@ -202,7 +202,7 @@
   function update() {
     window.cancelAnimationFrame(waiting);
     const story = article();
-    if (story && !startsIn(story)) startAt = null;
+    if (story && !startsIn(story) && !leaves(story)) startAt = null;
     const sent = document.getElementById("story-notes");
     const source = story && sent?.dataset.documentId === story.dataset.documentId ? sent : null;
     // A box that's open in the story may have a place on the Highlights page, which
@@ -245,6 +245,10 @@
   const startsIn = story => startAt &&
     (startAt.documentId === story.dataset.documentId || startAt.entryId === story.dataset.entryId);
 
+  // The story that was open when the Reader chose a passage in another one. It can
+  // draw again before the other one arrives.
+  const leaves = story => startAt?.from === story.dataset.entryId;
+
   function openAtPassage() {
     if (!startAt || startAt.opened || !placedIn) return;
     if (startAt.quote) {
@@ -269,7 +273,8 @@
     startAt = {
       documentId: button.dataset.documentId,
       quote: button.dataset.quote,
-      noted: !button.matches("rill-passage")
+      noted: !button.matches("rill-passage"),
+      from: article()?.dataset.entryId
     };
     open();
   };

@@ -442,8 +442,8 @@ save_highlight_story <- function(
 # `audit_highlights` says "down" to refuse every change, as a database that has
 # gone away does.
 # `audit_verdict` says "down" to refuse what the Reader says about an
-# Orientation, "next" to bring in other picks, "nothing" for none, and "again"
-# to draw the same ones again.
+# Orientation, "next" to bring in other picks, "waiting" to have them wait behind
+# these, "nothing" for none, and "again" to draw the same ones again.
 for (change in c("feedback_write", "feedback_withdraw")) {
   local({
     save_feedback <- getFromNamespace(change, "rill")
@@ -460,7 +460,7 @@ for (change in c("feedback_write", "feedback_withdraw")) {
   })
 }
 # The next Orientation, from a run that was given what the Reader said.
-next_orientation <- function(store, picks = TRUE) {
+next_orientation <- function(store, picks = TRUE, waiting = FALSE) {
   reader <- config$actor_id
   orientation <- store$memory$sample_orientation %||%
     store_get_orientation(store, reader)
@@ -482,6 +482,11 @@ next_orientation <- function(store, picks = TRUE) {
     orientation_steering(store, reader)$ratings %||% character()
   )
   store$memory$agent_runs[[run$run_id]] <- run
+  if (waiting) {
+    current <- store_get_orientation(store, reader)
+    current$waiting <- orientation
+    orientation <- current
+  }
   store_save_orientation(store, orientation)
 }
 change_highlights <- store_change_highlights
@@ -752,8 +757,12 @@ app <- shiny::shinyApp(
     })
     shiny::observeEvent(input$audit_verdict, {
       store$memory$feedback_down <- identical(input$audit_verdict, "down")
-      if (input$audit_verdict %in% c("next", "nothing")) {
-        next_orientation(store, picks = identical(input$audit_verdict, "next"))
+      if (input$audit_verdict %in% c("next", "waiting", "nothing")) {
+        next_orientation(
+          store,
+          picks = !identical(input$audit_verdict, "nothing"),
+          waiting = identical(input$audit_verdict, "waiting")
+        )
       }
       if (identical(input$audit_verdict, "again")) {
         # Rill draws them again when a topic loses its stories.

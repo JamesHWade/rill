@@ -262,6 +262,145 @@ orientation_ui <- function(
   )
 }
 
+# Orientation has a page of its own, and it goes on under a pick that the Reader
+# has open. `after` is that pick's card, or NULL on the page. Under a story, the
+# headings are one level down.
+orientation_section_ui <- function(after, ..., class = NULL) {
+  page <- is.null(after)
+  shiny::tags$section(
+    id = if (page) "rill-orientation" else "stream-after",
+    class = paste(
+      c("orientation-canvas", if (!page) "stream-after", class),
+      collapse = " "
+    ),
+    `data-after` = after,
+    `aria-labelledby` = if (page) "orientation-title" else "stream-after-title",
+    ...
+  )
+}
+
+orientation_heading_ui <- function(after, ...) {
+  if (is.null(after)) {
+    shiny::tags$h1(id = "orientation-title", ...)
+  } else {
+    shiny::tags$h2(id = "stream-after-title", tabindex = "-1", ...)
+  }
+}
+
+# The rest of the stream, under the pick that the Reader has open, so one story
+# leads to the next. It starts with the pick that comes after this one and goes
+# round to the earlier ones. Picks they've read aren't here, and the page with
+# all of them has the topics and totals until no pick is left.
+orientation_after_ui <- function(
+  orientation,
+  candidates,
+  provenance,
+  preparing = FALSE,
+  processing_note = NULL,
+  failure = NULL,
+  verdict = NULL,
+  can_look_again = FALSE,
+  waiting = NULL
+) {
+  if (is.null(orientation) || is.null(provenance)) {
+    return(NULL)
+  }
+  after <- provenance$card_id
+  picks <- orientation$picks %||% list()
+  order <- orientation_after_order(orientation, provenance)
+  if (length(orientation_open_picks(picks[order]))) {
+    return(orientation_section_ui(
+      after,
+      orientation_notice_ui(failure, kept = TRUE),
+      shiny::tags$div(
+        class = "stream",
+        `data-stream` = NA,
+        orientation_river_ui(),
+        shiny::tags$header(
+          class = "stream-spring",
+          orientation_heading_ui(
+            after,
+            if (is.null(orientation_open_card(orientation, provenance))) {
+              "New in the stream"
+            } else {
+              "Next in the stream"
+            }
+          )
+        ),
+        orientation_picks_ui(picks, orientation, order, after = after),
+        shiny::tags$div(
+          class = "stream-mouth",
+          orientation_stay_ui(orientation, waiting),
+          shiny::tags$button(
+            type = "button",
+            class = "orientation-text-button",
+            onclick = "rillShowOrientation()",
+            "All picks and topics"
+          )
+        ),
+        orientation_otter_ui()
+      ),
+      orientation_foot_ui(processing_note)
+    ))
+  }
+  if (preparing) {
+    return(orientation_looking_ui(candidates, processing_note, after = after))
+  }
+
+  themes <- orientation_live_themes(
+    orientation$themes %||% list(),
+    candidates,
+    orientation_open_picks(picks)
+  )
+  orientation_section_ui(
+    after,
+    orientation_notice_ui(failure),
+    orientation_rest_ui(
+      orientation,
+      picks,
+      orientation_evaluated_basis(
+        orientation,
+        orientation_boundary(candidates)
+      ),
+      can_look_again,
+      verdict,
+      waiting,
+      after = after
+    ),
+    # Undo stays where the Reader can reach it.
+    if (length(order)) {
+      shiny::tags$section(
+        class = "orientation-finished",
+        `aria-label` = "The picks you passed on",
+        orientation_picks_ui(picks, orientation, order, after = after)
+      )
+    },
+    orientation_themes_ui(themes, candidates),
+    orientation_totals_ui(
+      orientation,
+      candidates,
+      orientation_unread_total(candidates),
+      themes
+    ),
+    orientation_foot_ui(processing_note)
+  )
+}
+
+# The picks to show under an open one, by their place on the page: the ones after
+# it, and then the ones before. A pick that was passed on stays, with its Undo.
+orientation_after_order <- function(orientation, provenance) {
+  picks <- orientation$picks %||% list()
+  here <- match(
+    orientation_open_card(orientation, provenance) %||% NA_character_,
+    vapply(picks, `[[`, character(1), "card_id")
+  )
+  order <- seq_along(picks)
+  if (!is.na(here)) {
+    order <- c(order[order > here], order[order < here])
+  }
+  Filter(\(index) !identical(picks[[index]]$state, "read"), order)
+}
+
 orientation_empty_ui <- function(failure = NULL, processing_note = NULL) {
   shiny::tags$section(
     class = "orientation-canvas orientation-quiet",
@@ -353,7 +492,11 @@ orientation_invitation_ui <- function(destination, processing_note = NULL) {
   )
 }
 
-orientation_looking_ui <- function(candidates, processing_note = NULL) {
+orientation_looking_ui <- function(
+  candidates,
+  processing_note = NULL,
+  after = NULL
+) {
   count <- length(candidates)
   titles <- vapply(
     candidates,
@@ -363,10 +506,9 @@ orientation_looking_ui <- function(candidates, processing_note = NULL) {
     character(1)
   )
   titles <- titles[!is.na(titles) & nzchar(titles)]
-  shiny::tags$section(
-    id = "rill-orientation",
-    class = "orientation-canvas is-looking",
-    `aria-labelledby` = "orientation-title",
+  orientation_section_ui(
+    after,
+    class = "is-looking",
     shiny::tags$div(
       class = "stream",
       `data-stream` = NA,
@@ -374,8 +516,8 @@ orientation_looking_ui <- function(candidates, processing_note = NULL) {
       shiny::tags$header(
         class = "stream-spring",
         role = "status",
-        shiny::tags$h1(
-          id = "orientation-title",
+        orientation_heading_ui(
+          after,
           paste(
             "Looking through",
             count,
@@ -420,17 +562,21 @@ orientation_rest_ui <- function(
   basis,
   can_look_again = FALSE,
   verdict = NULL,
-  waiting = NULL
+  waiting = NULL,
+  after = NULL
 ) {
-  read <- sum(vapply(picks, \(pick) identical(pick$state, "read"), logical(1)))
+  states <- vapply(picks, `[[`, character(1), "state")
+  read <- sum(states == "read")
+  # The Reader can mark the story they have open as unread again.
+  kept <- any(states == "open")
   shiny::tags$header(
     class = "orientation-rest",
     orientation_lagoon_ui(picks),
-    shiny::tags$h1(
-      id = "orientation-title",
+    orientation_heading_ui(
+      after,
       if (!length(picks)) {
         "Nothing stands out"
-      } else if (!read && length(picks) > 1L) {
+      } else if (!read && !kept && length(picks) > 1L) {
         "None of those, then"
       } else {
         "That's all for now"
@@ -440,7 +586,9 @@ orientation_rest_ui <- function(
       class = "orientation-lede",
       role = "status",
       `aria-live` = "polite",
-      if (length(picks)) {
+      if (kept) {
+        "You've been through the picks, and this story is still unread."
+      } else if (length(picks)) {
         orientation_finished_sentence(read, length(picks))
       } else {
         orientation$status
@@ -687,24 +835,42 @@ orientation_lagoon_ui <- function(picks) {
 
 # The picks -----------------------------------------------------------------
 
-orientation_picks_ui <- function(picks, orientation) {
-  open <- vapply(picks, \(pick) identical(pick$state, "open"), logical(1))
-  lapply(seq_along(picks), function(index) {
-    if (open[[index]]) {
+# `order` has the picks to show, by their place on the page with all of them.
+orientation_picks_ui <- function(
+  picks,
+  orientation,
+  order = seq_along(picks),
+  after = NULL
+) {
+  heading <- if (is.null(after)) shiny::tags$h2 else shiny::tags$h3
+  open <- Filter(\(index) identical(picks[[index]]$state, "open"), order)
+  lapply(order, function(index) {
+    if (index %in% open) {
       orientation_card_ui(
         picks[[index]],
         index,
         orientation,
-        first = index == which(open)[[1L]]
+        first = index == open[[1L]],
+        heading = heading
       )
     } else {
-      orientation_finished_pick_ui(picks[[index]], index, orientation)
+      orientation_finished_pick_ui(
+        picks[[index]],
+        index,
+        orientation,
+        heading = heading
+      )
     }
   })
 }
 
 # One line for a pick the Reader has finished with, in the same place.
-orientation_finished_pick_ui <- function(pick, index, orientation) {
+orientation_finished_pick_ui <- function(
+  pick,
+  index,
+  orientation,
+  heading = shiny::tags$h2
+) {
   dismissed <- identical(pick$state, "dismissed")
   title <- pick$document$title %||% pick$entry$title
   shiny::tags$article(
@@ -733,7 +899,7 @@ orientation_finished_pick_ui <- function(pick, index, orientation) {
         )
       }
     ),
-    shiny::tags$h2(
+    heading(
       if (dismissed) {
         shiny::tags$span(class = "orientation-step-title", title)
       } else {
@@ -1098,7 +1264,13 @@ orientation_evaluated_basis <- function(
   )
 }
 
-orientation_card_ui <- function(card, index, orientation, first = FALSE) {
+orientation_card_ui <- function(
+  card,
+  index,
+  orientation,
+  first = FALSE,
+  heading = shiny::tags$h2
+) {
   document <- card$document
   entry <- card$entry
   title <- document$title %||% entry$title
@@ -1128,7 +1300,7 @@ orientation_card_ui <- function(card, index, orientation, first = FALSE) {
       shiny::tags$span(format_story_time(entry$published_at)),
       if (is.null(player)) shiny::tags$span(reading_time(document))
     ),
-    shiny::tags$h2(
+    heading(
       shiny::tags$button(
         type = "button",
         class = "orientation-read",

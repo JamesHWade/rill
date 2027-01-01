@@ -2,6 +2,8 @@
 
 * Orientation's question is now a line or two above the picks instead of half a screen, and Rill keeps new ones to about twelve words. Each pick is more compact too, with its reading time and with **Read**, **From the passage** and **Not for me** in one row, so more of them fit on the screen.
 
+* You can now read Orientation's picks one after another. The next pick continues right below the story you're reading, with its passage and Rill's note, so you don't have to go back to choose. After the last one, you can rate the picks or ask for more from there. **All picks** in the toolbar takes you back to where you were.
+
 * Orientation now picks from up to 150 unread stories instead of the 36 newest, and each check starts fresh instead of holding on to its last picks. Because that sends your provider more titles, Rill asks for your permission once more before the next update.
 
 * Once you open or turn down a pick, Orientation keeps the others until you've finished them, ask for more, or leave them for 18 hours. New picks made in the meantime wait behind **Show the new picks**. Until you start, each check still replaces them.
