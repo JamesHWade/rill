@@ -1174,6 +1174,44 @@ expect_orientation_waiting_contract <- function(store, reader_id) {
   testthat::expect_identical(orientation()$revision_id, published$revision_id)
   testthat::expect_null(orientation()$waiting)
 
+  # A story they turned down and then took back is still one of the new picks.
+  kept <- orientation()
+  turned_down <- kept$cards[[1L]]
+  agent <- orientation_test_working_agent()
+  control <- maintain_test_orientation(
+    store,
+    agent,
+    reader_id = reader_id,
+    candidate_limit = 12L,
+    retry_id = "taken-back",
+    requested = TRUE
+  )
+  store_dismiss_orientation_card(
+    store,
+    reader_id,
+    turned_down$card_id,
+    kept$revision_id,
+    turned_down$rationale_hash
+  )
+  agent$submit(orientation_test_output(candidates[[4L]]$document))
+  agent$end()
+  await_orientation(control)
+  waiting <- \() length(orientation_status(store, reader_id)$waiting)
+  testthat::expect_identical(waiting(), 0L)
+  store_restore_orientation_card(
+    store,
+    reader_id,
+    turned_down$card_id,
+    kept$revision_id
+  )
+  testthat::expect_identical(waiting(), 1L)
+  store_show_waiting_orientation(
+    store,
+    reader_id,
+    orientation()$waiting$revision_id
+  )
+  testthat::expect_length(orientation()$dismissals, 1L)
+
   # New picks that were all read from the queue leave nothing to show.
   published <- look_again(candidates[[5L]]$document, reading = TRUE)
   kept <- orientation()$revision_id

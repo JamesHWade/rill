@@ -109,3 +109,29 @@ testthat::test_that("the Reader decides when to see the new picks", {
     )
   })
 })
+
+testthat::test_that("opening a pick is timed to the fraction of a second", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  orientation <- seed_orientation_backend(store, "reader-1")
+  config <- rill_config()
+  config$actor_id <- "reader-1"
+  config$orientation_enabled <- FALSE
+  config$refresh_on_start <- FALSE
+  card <- orientation$cards[[1L]]
+
+  shiny::testServer(rill_server(config, store), {
+    session$flushReact()
+    before <- Sys.time()
+    session$setInputs(
+      select_entry = c(
+        list(id = card$entry_id, surface = "orientation", position = 1L),
+        orientation[c("orientation_id", "revision_id")],
+        card[c("card_id", "document_id", "basis_hash", "rationale_hash")]
+      )
+    )
+    testthat::expect_gte(
+      as.numeric(store_orientation_touched_at(store, "reader-1", orientation)),
+      as.numeric(before) - 1e-3
+    )
+  })
+})

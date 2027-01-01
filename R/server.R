@@ -1555,7 +1555,8 @@ rill_server <- function(
           pinned_document_id <- request$document_id %||% NULL
         }
         if (identical(surface, "orientation")) {
-          selected_at <- utc_now()
+          # To the fraction of a second, because a check may have just started.
+          selected_at <- Sys.time()
           selection <- tryCatch(
             store_select_orientation_card(
               store,

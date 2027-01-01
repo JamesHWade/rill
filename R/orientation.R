@@ -797,22 +797,27 @@ orientation_payload <- function(orientation) {
     cards = orientation$cards,
     themes = orientation$themes %||% list(),
     policy_version = orientation$policy_version,
-    dismissals = orientation$dismissals,
+    dismissals = lapply(orientation$dismissals, function(dismissal) {
+      dismissal$dismissed_at <- orientation_exact_time(dismissal$dismissed_at)
+      dismissal
+    }),
     waiting = if (!is.null(waiting)) {
       c(
         list(
           revision_id = waiting$revision_id,
           agent_run_id = waiting$agent_run_id,
-          evaluated_at = format(
-            waiting$evaluated_at,
-            "%Y-%m-%d %H:%M:%OS3",
-            tz = "UTC"
-          )
+          evaluated_at = orientation_exact_time(waiting$evaluated_at)
         ),
         orientation_payload(waiting)
       )
     }
   )
+}
+
+# JSON would drop the fraction of a second, which tells what came first when the
+# Reader acts just after a check starts.
+orientation_exact_time <- function(time) {
+  format(time, "%Y-%m-%d %H:%M:%OS6", tz = "UTC")
 }
 
 orientation_json <- function(value) {
@@ -927,7 +932,7 @@ store_select_orientation_card <- function(
   rationale_hash,
   event_id,
   session_id,
-  selected_at = utc_now(),
+  selected_at = Sys.time(),
   lock = FALSE
 ) {
   if (

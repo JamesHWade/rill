@@ -349,7 +349,7 @@ store_claim_agent_run <- function(
   reader_id,
   run_id,
   worker_id,
-  started_at = utc_now(),
+  started_at = Sys.time(),
   lease_expires_at
 ) {
   if (identical(store$mode, "postgres")) {

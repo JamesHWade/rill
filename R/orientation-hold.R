@@ -73,13 +73,11 @@ orientation_held_until <- function(touched_at, picks, now = Sys.time()) {
 }
 
 # The new picks that are waiting, as far as they can still be read: one the
-# Reader has read in the meantime isn't new.
+# Reader has read in the meantime isn't new. What they turned down is what the
+# current Orientation says now, because they may have taken it back.
 orientation_waiting_picks <- function(store, reader_id, orientation) {
   waiting <- orientation$waiting
-  waiting$dismissals <- orientation_merged_dismissals(
-    waiting$dismissals,
-    orientation$dismissals
-  )
+  waiting$dismissals <- orientation$dismissals
   orientation_open_picks(orientation_picks(store, reader_id, waiting))
 }
 
@@ -121,10 +119,7 @@ store_show_waiting_orientation <- function(
   picks <- orientation_waiting_picks(store, reader_id, current)
   shown <- if (length(picks) || !length(waiting$cards)) {
     waiting$cards <- lapply(picks, orientation_card)
-    waiting$dismissals <- orientation_merged_dismissals(
-      waiting$dismissals,
-      current$dismissals
-    )
+    waiting$dismissals <- current$dismissals
     waiting
   } else {
     # Every new pick has been read or replaced since.
