@@ -156,7 +156,8 @@ reading_eval_sent_candidates <- function(messages) {
     )
     if (is.list(candidates) && length(candidates)) {
       return(stats::setNames(
-        vapply(candidates, `[[`, "", "markdown"),
+        # The older stories in a long list come as titles.
+        vapply(candidates, \(candidate) candidate$markdown %||% "", ""),
         vapply(candidates, `[[`, "", "title")
       ))
     }
