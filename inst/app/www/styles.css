@@ -1774,6 +1774,36 @@ div.story-list.shiny-html-output {
   background: var(--green-soft);
 }
 
+/* On the corner, since a phone's toolbar has no room beside the label. */
+[data-answer-ready] .reader-agent-trigger[aria-expanded="false"] {
+  position: relative;
+}
+
+[data-answer-ready] .reader-agent-trigger[aria-expanded="false"]::after {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--notice-action);
+  content: "" / ", answer ready";
+}
+
+/* The open panel says so itself. */
+body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.answer-ready) {
+  display: none;
+}
+
+.reader-agent-run-status:has(.answer-ready) {
+  align-items: baseline;
+}
+
+.reader-agent-run-status .answer-ready .btn {
+  padding: 0;
+}
+
 /* The queue button only appears when the queue is out of sight. */
 .app-shell:not(.queue-hidden) .queue-return {
   display: none;
@@ -2662,30 +2692,135 @@ div.story-list.shiny-html-output {
 
 .reader-agent-heading {
   gap: 2px;
-  padding: 6px 10px 6px 16px;
+  padding: 6px 8px 6px 16px;
+}
+
+.reader-agent-heading > .icon-button,
+.reader-agent-heading > .rill-menu {
+  flex: 0 0 auto;
+}
+
+/* Focus and Close act on the panel, and the rest on the conversation. */
+.reader-agent-heading > .pane-focus {
+  position: relative;
+  margin-left: 13px;
+}
+
+.reader-agent-heading > .pane-focus::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -8px;
+  width: 1px;
+  background: var(--line);
+  content: "";
+}
+
+.reader-agent-name {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .reader-agent-heading h2 {
-  flex: 1 1 auto;
   margin: 0;
   font-family: var(--reading-font);
   font-size: 1.1875rem;
   font-weight: 500;
+  line-height: 1.25;
 }
 
+/* Opening the panel puts a screen reader here, and there's nothing to press. */
+.reader-agent-heading h2:focus-visible {
+  outline: none;
+}
+
+/* The story is in view beside the panel, unless the panel covers it. */
 .reader-agent-context {
-  margin: -6px 0 0;
-  padding: 0 16px 10px;
+  display: none;
+  margin: 1px 0 0;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.8125rem;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.reader-agent-context strong {
+#rill-app[data-pane-focus="ask"] .reader-agent-context {
+  display: block;
+}
+
+/* The chat keeps its history button and drawer inside itself. Without a position
+   of its own, both belong to the whole panel: the button lands in the gap in the
+   header, and the drawer covers the header too. */
+.reader-agent-sidebar > .sidebar-content {
+  position: relative;
+}
+
+.reader-agent-sidebar shiny-chat-container {
+  --_chat-inline-controls-inset: 0px !important;
+
+  position: static !important;
+}
+
+.reader-agent-history {
+  flex: 0 0 auto;
+  width: 2rem;
+}
+
+.reader-agent-sidebar .shiny-chat-history-trigger {
+  top: calc((var(--header-height) - 2rem) / 2);
+  right: calc(27px + 3 * 2rem);
+  left: auto;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  box-shadow: none;
+}
+
+.reader-agent-sidebar
+  .shiny-chat-history-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.reader-agent-sidebar .shiny-chat-history {
+  --shiny-chat-history-bg: var(--paper);
+  --shiny-chat-history-border-color: var(--line);
+  --shiny-chat-history-accent: var(--green);
+
+  z-index: 6;
+}
+
+.ask-rill-menu {
+  min-width: 17rem;
+  padding: 6px !important;
+}
+
+.ask-rill-menu .dropdown-item {
+  display: flex;
+  min-height: 2.5rem;
+  padding: 6px 10px;
+  align-items: center;
+  gap: 11px;
+  border-radius: 6px;
   color: var(--ink);
-  font-weight: 400;
+}
+
+.ask-rill-menu .dropdown-item > svg {
+  color: var(--muted);
+}
+
+.ask-rill-menu .dropdown-item:is(:hover, :focus-visible, :active) {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.ask-rill-menu .dropdown-item:disabled {
+  opacity: 0.5;
 }
 
 .reader-agent-note,
@@ -2704,14 +2839,6 @@ div.story-list.shiny-html-output {
 
 .modal-footer:has(#confirm_delete_questions) {
   gap: 8px;
-}
-
-.reader-agent-status-slot :is(#background_answer, #delete_questions) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  margin-inline: 16px;
-  font-size: 0.8125rem;
 }
 
 .reader-agent-retry {
@@ -2747,18 +2874,67 @@ div.story-list.shiny-html-output {
   gap: 20px;
 }
 
-.reader-agent-sidebar .shiny-chat-greeting {
+.reader-agent-sidebar .shiny-chat-greeting.shiny-chat-greeting {
+  margin-block: auto 0;
   padding: 4px 0;
   font-size: 0.9375rem;
   line-height: 1.55;
 }
 
-.reader-agent-sidebar .shiny-chat-suggestion-list .shiny-chat-suggestion-list-item {
-  border-color: var(--line);
+.ask-rill-hello > img {
+  display: block;
+  margin: 8px 0 8px -4px;
 }
 
-.reader-agent-sidebar .shiny-chat-suggestion-list .shiny-chat-suggestion-list-item-body {
+.ask-rill-hello > h3 {
+  margin: 0;
   color: var(--ink);
+  font-family: var(--reading-font);
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.ask-rill-hello > p {
+  margin: 4px 0 14px;
+  text-wrap: pretty;
+}
+
+.ask-rill-starters {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.ask-rill-starters .suggestion {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 9px 8px;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+  background: none;
+  text-align: left;
+  text-decoration: none;
+}
+
+.ask-rill-starters .suggestion::after {
+  color: var(--muted);
+  content: "\2192" / "";
+}
+
+.ask-rill-starters .suggestion:is(:hover, :focus-visible) {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.ask-rill-starters .suggestion:hover::after {
+  color: inherit;
 }
 
 .reader-agent-sidebar .shiny-chat-message {
@@ -2803,8 +2979,39 @@ div.story-list.shiny-html-output {
 }
 
 .reader-agent-sidebar .shiny-chat-footer {
-  padding: 0 16px 12px;
+  padding: 0 16px 8px;
   line-height: 1.4;
+}
+
+.ask-rill-destination > summary {
+  display: flex;
+  min-height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ask-rill-destination > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ask-rill-destination > summary::after {
+  width: 0.4em;
+  height: 0.4em;
+  border: solid currentcolor;
+  border-width: 1.5px 1.5px 0 0;
+  content: "";
+  transform: translateY(0.1em) rotate(-45deg);
+}
+
+.ask-rill-destination[open] > summary::after {
+  transform: translateY(-0.1em) rotate(135deg);
+}
+
+.ask-rill-destination > p {
+  margin: 2px 0 6px;
 }
 
 .reader-feedback-actions:not(:empty) {
@@ -5612,6 +5819,38 @@ button.highlight-row-passage:hover span {
 
   .reader-agent-sidebar {
     --shiny-chat-input-padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .reader-agent-heading {
+    gap: 0;
+    padding-block: 0;
+    padding-right: 4px;
+  }
+
+  .reader-agent-heading .icon-button,
+  .reader-agent-history,
+  .reader-agent-sidebar .shiny-chat-history-trigger {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .reader-agent-sidebar .shiny-chat-history-trigger {
+    top: calc((var(--header-height) - 2.75rem) / 2);
+    right: calc(4px + 2 * 2.75rem);
+  }
+
+  .reader-agent-context {
+    display: block;
+  }
+
+  /* A phone's browser zooms in on a field with text smaller than 16px. */
+  .reader-agent-sidebar .shiny-chat-input .tiptap {
+    font-size: max(1rem, 16px);
+  }
+
+  .ask-rill-destination > summary,
+  .ask-rill-menu .dropdown-item {
+    min-height: 2.75rem;
   }
 
   .rill-system-status {

@@ -43,7 +43,7 @@ async function check(width) {
     await finished();
     await history();
     await first.waitFor();
-    await activate(button('New conversation'));
+    await activate(page.locator('.shiny-chat-history-new'));
     await log.getByText('First question?').waitFor({state: 'hidden'});
     await ask('Second question?');
     await finished();
@@ -60,10 +60,10 @@ async function check(width) {
     assert.ok(await second.isDisabled());
     await activate(button('Close history'));
     await closed();
-    await activate(page.locator('#background_answer'));
+    await activate(page.locator('.reader-agent-new'));
     await activate(button('Return to answer'));
     await log.getByText(/Part 1\./).waitFor();
-    await activate(page.locator('#background_answer'));
+    await activate(page.locator('.reader-agent-new'));
     await button('Return to answer').waitFor();
     await history();
     await activate(second);

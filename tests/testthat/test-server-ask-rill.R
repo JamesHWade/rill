@@ -110,16 +110,9 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
   store <- rill_store(config)
-  documents <- unname(store$memory$documents[1:2])
+  documents <- unname(store$memory$documents[1:3])
   fakes <- local_fake_reader_agents()
   chat <- local_reader_chat()
-  notes <- character()
-  testthat::local_mocked_bindings(
-    ask_rill_ready_ui = function(title) {
-      notes <<- c(notes, title)
-      title
-    }
-  )
 
   shiny::testServer(ask_rill_test_app(store, config), {
     open(documents[[1L]])
@@ -151,8 +144,11 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     open(documents[[2L]])
     fakes$latest()$say("thing.")
     fakes$latest()$end()
-    wait_until(\() length(notes) > 0L, session)
-    testthat::expect_identical(notes, documents[[1L]]$title)
+    wait_until(\() isTRUE(chat$ready), session)
+    session$flushReact()
+    testthat::expect_match(chat$status, documents[[1L]]$title, fixed = TRUE)
+    testthat::expect_match(chat$status, "Read it")
+    testthat::expect_identical(chat$notice, documents[[1L]]$title)
     testthat::expect_identical(chat$messages, character())
     testthat::expect_identical(
       panel$last_answer()$response_text,
@@ -160,12 +156,56 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     )
     testthat::expect_no_match(chat$status, "Still")
 
+    # It waits for the Reader on every story but its own.
+    open(documents[[3L]])
+    testthat::expect_match(chat$status, "Read it")
+    testthat::expect_identical(chat$ready, TRUE)
+
     open(documents[[1L]])
+    testthat::expect_identical(chat$status, character())
+    testthat::expect_null(chat$notice)
     testthat::expect_identical(
       chat$messages,
       c("user: What changed?", uncited_answer("Everything."))
     )
     testthat::expect_identical(panel$run()$status, "completed")
+  })
+})
+
+testthat::test_that("a new conversation leaves the answer on its way alone", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    fakes$latest()$say("Every")
+    session$setInputs(new_conversation = 1)
+    testthat::expect_null(panel$run())
+    testthat::expect_identical(chat$messages, character())
+    testthat::expect_identical(chat$open, 0L)
+    testthat::expect_match(chat$status, "Return to answer", fixed = TRUE)
+
+    fakes$latest()$say("thing.")
+    fakes$latest()$end()
+    wait_until(\() !is.null(panel$last_answer()), session)
+    testthat::expect_identical(
+      panel$last_answer()$response_text,
+      "Everything."
+    )
+    testthat::expect_null(panel$run())
+    testthat::expect_match(chat$status, "Read it")
+
+    # Without an answer on its way, it only starts over.
+    session$setInputs(new_conversation = 2)
+    testthat::expect_null(panel$run())
+    testthat::expect_match(chat$status, "Read it")
+
+    ask("And now?")
+    testthat::expect_no_match(chat$status, "Read it")
   })
 })
 

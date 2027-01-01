@@ -194,16 +194,20 @@ async function passages(width) {
 
   await page.locator('.reader-agent-trigger').click();
   const clear = page.locator('#delete_questions');
-  await clear.click();
+  const choose = async () => {
+    await page.locator('#ask_rill_menu').click();
+    await clear.click();
+  };
+  await choose();
   const dialog = page.locator('.modal.show');
-  await dialog.getByText('Delete questions for this copy?').waitFor();
+  await dialog.getByText('Delete questions about this copy?').waitFor();
   assert.match(await dialog.innerText(), /4 attempts/);
   assert.match(await dialog.innerText(), /saved ratings keep their own copies/);
   await page.screenshot({path: new URL(`deletion-${width}.png`, output).pathname});
   await dialog.getByRole('button', {name: 'Cancel'}).click();
   await dialog.waitFor({state: 'hidden'});
   assert.equal(await answer.locator('.shiny-chat-user-message').count(), 4);
-  await clear.click();
+  await choose();
   await dialog.getByRole('button', {name: 'Delete questions', exact: true}).click();
   await dialog.waitFor({state: 'hidden'});
   await clear.waitFor({state: 'hidden'});

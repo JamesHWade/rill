@@ -912,6 +912,38 @@ testthat::test_that("a follow-up keeps the gap beside the unsupported detail", {
   wait_until(next_question$live$ended)
 })
 
+testthat::test_that("an answer can repeat a number from an earlier question", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  ask <- function(question, answer) {
+    asked <- ask_rill(
+      store,
+      config,
+      config$actor_id,
+      "session",
+      document,
+      question,
+      request_key = question
+    )
+    fakes$latest()$cite("Rill is a feed reader.")
+    fakes$latest()$say(answer)
+    fakes$latest()$end()
+    wait_until(asked$live$ended)
+    asked$live$run$response_text
+  }
+  ask("Is the fare $81?", "Rill is a feed reader. [^1]")
+  repeated <- "You asked about $81; the story doesn't give that fare. [^1]"
+  testthat::expect_identical(ask("Can you clarify?", repeated), repeated)
+  testthat::expect_identical(
+    ask("And so?", "The fare is $81. [^1]"),
+    "The fare is $81. [^1] *[Number not in the source]*"
+  )
+})
+
 testthat::test_that("an answer reads the same on reopen, copy, rating and Retry", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()

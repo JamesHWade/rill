@@ -1207,7 +1207,7 @@ rill_server <- function(
       telemetry_local_span("article.header.render")
       reader_redraw()
       if (is.null(selected_id()) && newsletter_session$on_page()) {
-        # A rating may have changed under My saved ratings.
+        # A rating may have changed under Your ratings.
         feedback_controller$edited()
         return(newsletter_session$ui())
       }

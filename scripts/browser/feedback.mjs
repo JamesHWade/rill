@@ -34,6 +34,10 @@ try {
       assert.deepEqual(errors, [], `${state}: browser errors`);
       console.log(`${width}: ${state} passed`);
     }
+    const menu = async name => {
+      await page.locator('#ask_rill_menu').click();
+      await page.getByRole('button', {name, exact: true}).click();
+    };
     await page.goto(`${url}?feedback=fixture`);
     await page.waitForFunction(() => window.rillUiAudit?.().appBusy === 'false');
     const verdict = page.locator('.verdict');
@@ -46,8 +50,8 @@ try {
     await verdict.locator('.verdict-said').getByText('The source boundary is clear.', {exact: true}).waitFor();
     await page.locator('.orientation-read').first().click();
     await page.getByRole('button', {name: 'Ask Rill', exact: true}).click();
-    await page.getByRole('link', {name: 'Rate an earlier response', exact: true}).click();
-    await page.getByRole('button', {name: 'Review this response', exact: true}).click();
+    await menu('Rate an earlier answer');
+    await page.getByRole('button', {name: 'Review this answer', exact: true}).click();
     await page.locator('.feedback-answer').getByText('Interpretation: keep source material separate from generated explanation.', {exact: true}).waitFor();
     await page.getByRole('radio', {name: 'Helpful', exact: true}).check();
     assert.equal(await page.locator('.feedback-answer .action-button').count(), 0);
@@ -68,8 +72,8 @@ try {
     }
     await page.getByRole('button', {name: 'Save rating', exact: true}).click();
     await page.getByRole('dialog').waitFor({state: 'hidden'});
-    await page.waitForFunction(() => document.activeElement?.id === 'choose_feedback_response');
-    await page.getByRole('button', {name: 'My saved ratings', exact: true}).click();
+    await page.waitForFunction(() => document.activeElement?.id === 'ask_rill_menu');
+    await menu('Your ratings');
     await audit('saved-ratings');
     await page.getByRole('radio', {name: /Orientation · Stories: some/}).check();
     await page.getByRole('button', {name: 'Review rating', exact: true}).click();
@@ -84,7 +88,7 @@ try {
     await audit('orientation-verdict');
     await dialog.getByRole('button', {name: 'Close', exact: true}).last().click();
     await page.getByRole('dialog').waitFor({state: 'hidden'});
-    await page.getByRole('button', {name: 'My saved ratings', exact: true}).click();
+    await menu('Your ratings');
     assert.equal(await page.getByRole('radio', {name: /Orientation · Stories: some · Notes: no/}).isChecked(), true);
 
     const [download] = await Promise.all([
@@ -104,13 +108,13 @@ try {
     await page.getByRole('button', {name: 'Review rating', exact: true}).click();
     await page.getByRole('button', {name: 'Cancel', exact: true}).click();
     await page.getByRole('dialog').waitFor({state: 'hidden'});
-    await page.waitForFunction(() => document.activeElement?.id === 'review_feedback');
-    await page.getByRole('button', {name: 'My saved ratings', exact: true}).click();
+    await page.waitForFunction(() => document.activeElement?.id === 'ask_rill_menu');
+    await menu('Your ratings');
     await page.getByRole('radio', {name: /Explain the source boundary.*Ask Rill/}).check();
     await page.getByRole('button', {name: 'Review rating', exact: true}).click();
     await page.getByRole('button', {name: 'Withdraw rating', exact: true}).click();
     await page.getByRole('dialog').waitFor({state: 'hidden'});
-    await page.getByRole('button', {name: 'My saved ratings', exact: true}).click();
+    await menu('Your ratings');
     const [remainingDownload] = await Promise.all([
       page.waitForEvent('download'), page.getByRole('link', {name: /Download my ratings/}).click()
     ]);

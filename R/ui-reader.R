@@ -56,25 +56,7 @@ reader_pane_ui <- function(config) {
       notice_ui("reader-notice", "reader-undo", "Highlights and notes")
     ),
     sidebar = bslib::sidebar(
-      shiny::tags$header(
-        class = "reader-agent-header",
-        shiny::tags$div(
-          class = "reader-agent-heading",
-          shiny::tags$h2(id = "reader-agent-title", "Ask Rill"),
-          pane_focus_button("ask", "Focus Ask Rill"),
-          icon_button(
-            "Close Ask Rill",
-            "x-lg",
-            class = "reader-agent-close",
-            onclick = "rillCloseAskRill()"
-          )
-        ),
-        shiny::uiOutput(
-          "reader_agent_context",
-          container = shiny::tags$div,
-          class = "reader-agent-context-slot"
-        )
-      ),
+      ask_rill_header_ui(),
       shiny::uiOutput(
         "reader_agent_status",
         container = shiny::tags$div,
@@ -88,27 +70,7 @@ reader_pane_ui <- function(config) {
         fill = TRUE,
         enable_cancel = TRUE,
         allow_attachments = FALSE,
-        footer = shiny::tags$span(
-          paste0(
-            if (isTRUE(config$reader_memory_enabled)) {
-              paste(
-                "Your questions, the story's text, your highlights and notes,",
-                "your accepted Reader Memory, and what Rill looks up in your",
-                "Library go to "
-              )
-            } else {
-              paste(
-                "Your questions, the story's text, your highlights and notes,",
-                "and what Rill looks up in your Library go to "
-              )
-            },
-            rill_agent_data_destination(
-              config$agent_model,
-              config$agent_base_url %||% ""
-            ),
-            "."
-          )
-        )
+        footer = ask_rill_destination_ui(config)
       ),
       shiny::uiOutput(
         "reader_feedback_actions",
@@ -564,14 +526,15 @@ reader_document_ui <- function(
   )
 }
 
+# Names the story when Ask Rill covers it.
 reader_agent_context_ui <- function(entry, document) {
   title <- document$title %||% entry$title
   shiny::tags$p(
     id = "reader-agent-context",
     class = "reader-agent-context",
     title = title,
-    "Answers start from ",
-    shiny::tags$strong(title)
+    shiny::tags$span(class = "visually-hidden", "Answers start from "),
+    title
   )
 }
 
