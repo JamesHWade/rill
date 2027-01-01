@@ -93,6 +93,14 @@ testthat::test_that("progress keeps what Rill has done", {
   )
 })
 
+testthat::test_that("what follows a question names its run", {
+  run <- list(run_id = "run-1", status = "running")
+  live <- list(run = run, steps = character(), activity = "")
+  for (element in c(answer_progress(live), answer_outcome(run))) {
+    testthat::expect_identical(rill_element_data(element)$`run-id`, "run-1")
+  }
+})
+
 testthat::test_that("everything Rill says it's doing has a way to say it's done", {
   doing <- function(name, ...) {
     research_activity(

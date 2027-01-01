@@ -3111,7 +3111,7 @@
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
     },
     "R/server-ask-rill.R": {
-      "checksum": "447428168cce6403d9ad1851c721f4ae"
+      "checksum": "68ef1c302f3504dede3916f3887a2f75"
     },
     "R/server-feed-search.R": {
       "checksum": "291feed7b96e874db5973f44fa5ea760"
@@ -3141,7 +3141,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "0a7b9858a62b0483e3cefd526881a4b5"
+      "checksum": "9ce6a5bfd1c94e17925458acd1cc494f"
     },
     "R/ui-data-destination.R": {
       "checksum": "35b2ef8f860c9c66241c7a7f71b8d433"
@@ -3204,7 +3204,7 @@
       "checksum": "8489ac28be76af63a4b44e59f3c84e71"
     },
     "inst/app/www/ask-rill.js": {
-      "checksum": "1d947da1fb1cd2a72c2510af3994a01a"
+      "checksum": "ef298f2d8298d485c57e89d32a8aaed6"
     },
     "inst/app/www/comfort.js": {
       "checksum": "52c70c0ac90031ee38622075bc014e1f"

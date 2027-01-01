@@ -639,9 +639,15 @@ testthat::test_that("an earlier question can be changed or asked again", {
   documents <- store$memory$documents[1:2]
   fakes <- local_fake_reader_agents()
   chat <- local_reader_chat()
-  question <- "> Rill is a feed reader.\n\nIs that all?"
+  written <- "Is [that](https://a.test/b) *all*?"
+  question <- paste0("> Rill is a feed reader.\n\n", written)
 
   shiny::testServer(ask_rill_test_app(store, config), {
+    reuse <- function(question, run_id = "") {
+      session$setInputs(
+        reuse_question = list(run_id = run_id, question = question)
+      )
+    }
     open(documents[[1L]])
     ask(question)
     fakes$latest()$say("Yes.")
@@ -649,16 +655,18 @@ testthat::test_that("an earlier question can be changed or asked again", {
     wait_until(\() agent_run_ended(panel$run()), session)
     first <- panel$run()
 
-    session$setInputs(
-      reuse_question = list(
-        question = "Is that all?",
-        quote = "Rill is a feed reader."
-      )
-    )
-    testthat::expect_identical(chat$returned, "Is that all?")
+    # The chat shows a question without its Markdown.
+    reuse("> Rill is a feed reader.\n\nIs that all?", first$run_id)
+    testthat::expect_identical(chat$returned, written)
     testthat::expect_identical(chat$quoted, "Rill is a feed reader.")
-    session$setInputs(reuse_question = list(question = "And then?", quote = ""))
+    reuse("And then?")
     testthat::expect_identical(chat$returned, "And then?")
+    testthat::expect_null(chat$quoted)
+    reuse("> Not in the story.\n\nIs it?", "unknown")
+    testthat::expect_identical(
+      chat$returned,
+      "> Not in the story.\n\nIs it?"
+    )
     testthat::expect_null(chat$quoted)
 
     session$setInputs(ask_again = first$run_id)

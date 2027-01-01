@@ -199,12 +199,21 @@
     }
   }, true);
 
-  // Puts an earlier question back in the box, to change and ask again.
+  // Puts an earlier question back in the box, to change and ask again. Rill knows
+  // what the Reader wrote from the run of the reply, which comes next.
   function reuseQuestion(message) {
+    const question = ".shiny-chat-user-message";
+    const parts = Array.from(document.querySelectorAll(
+      `#reader_chat :is(${question}, rill-progress, rill-answer, rill-outcome)`));
+    const reply = parts[parts.indexOf(message) + 1];
     const body = message.querySelector(".shiny-chat-message-body");
     const quote = body.querySelector("blockquote")?.innerText.trim() || "";
-    const question = body.innerText.trim().slice(quote.length).trim();
-    send("reuse_question", { question, quote, nonce: Math.random() });
+    const words = body.innerText.trim().slice(quote.length).trim();
+    send("reuse_question", {
+      run_id: reply?.dataset.runId || "",
+      question: quote ? `> ${quote.replace(/\s+/g, " ")}\n\n${words}` : words,
+      nonce: Math.random()
+    });
   }
 
   document.addEventListener("DOMContentLoaded", function () {

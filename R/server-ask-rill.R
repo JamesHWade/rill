@@ -94,11 +94,18 @@ show_quoted_passage <- function(session, passage) {
   session$sendCustomMessage("rill-quote", list(passage = passage))
 }
 
-# Put a question back as the Reader wrote it, with its passage above the box.
-hand_back_question <- function(session, question) {
+# Put a question back as the Reader wrote it, with its passage above the box. A
+# quotation that isn't from the story stays in the question.
+hand_back_question <- function(session, question, document) {
   parts <- passage_question_parts(question)
-  show_quoted_passage(session, parts$passage)
-  return_reader_question(session, parts$question)
+  passage <- if (!is.null(parts$passage)) {
+    evidence_passage(parts$passage, evidence_text(document$markdown))
+  }
+  show_quoted_passage(session, passage)
+  return_reader_question(
+    session,
+    if (is.null(passage)) question else parts$question
+  )
 }
 
 show_ask_rill_note <- function(text) {
@@ -120,8 +127,9 @@ show_ask_rill_note <- function(text) {
 #   line breaks and spacing in the quote, but the words must be in the story.
 # * `quote_passage`, a list of `quote`, shows the passage above the question box.
 #   The page sends it back with `ask_passage`.
-# * `reuse_question`, a list of `question` and an optional `quote`, puts an
-#   earlier question back in the box.
+# * `reuse_question`, a list of `run_id` and the `question` as the chat shows it,
+#   puts an earlier question back in the box as the Reader wrote it. What the
+#   chat shows has lost its Markdown, so it's only for a question without a run.
 # * `ask_again` is the run of an answer in the panel. Its question is asked anew.
 # * `new_conversation` starts over. An answer on its way still finishes.
 # * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
@@ -569,7 +577,7 @@ ask_rill_server <- function(
     } else {
       show_document(document, selected)
     }
-    hand_back_question(session, question)
+    hand_back_question(session, question, document)
     if (!is.null(why)) {
       show_ask_rill_note(why)
     }
@@ -772,13 +780,21 @@ ask_rill_server <- function(
     input$reuse_question,
     {
       request <- as.list(input$reuse_question)
-      shiny::req(store_scalar_string(request$question))
-      # Without a passage of its own, it would go out about the one in the box.
-      passage <- if (store_scalar_string(request$quote)) {
-        selected_passage(request$quote, open_document())
+      current <- open_document()
+      shiny::req(current, store_scalar_string(request$question))
+      earlier <- if (store_scalar_string(request$run_id)) {
+        read_ledger(store_get_agent_run(
+          store,
+          reader_id,
+          request$run_id,
+          history = TRUE
+        ))
       }
-      show_quoted_passage(session, passage)
-      return_reader_question(session, request$question)
+      hand_back_question(
+        session,
+        earlier$pinned_inputs$question %||% request$question,
+        current
+      )
     },
     ignoreInit = TRUE
   )
@@ -884,7 +900,7 @@ ask_rill_server <- function(
         return()
       }
       if (is.null(waiting$retry_of)) {
-        hand_back_question(session, "")
+        hand_back_question(session, "", waiting$document)
         reader_chat_say(session, waiting$question, role = "user")
       }
       do.call(ask, waiting)

@@ -56,7 +56,7 @@ for (const width of [390, 1440]) {
 
   // The question the Reader ends up with is the one that is sent.
   await page.keyboard.press('End');
-  await page.keyboard.type(' And why?');
+  await page.keyboard.type(' [And why](https://example.com/why)?');
   await page.keyboard.press('Enter');
   await dialog.waitFor();
   await page.waitForFunction(() => document.querySelector('.modal.show')?.contains(document.activeElement));
@@ -70,6 +70,15 @@ for (const width of [390, 1440]) {
   await quiet(page);
   await page.waitForFunction(() => !document.activeElement || document.activeElement === document.body
     || document.activeElement.closest('#reader_agent_sidebar'));
+
+  // The pencil puts the question back as it was written.
+  await page.locator('.shiny-chat-user-message').hover();
+  await page.locator('.shiny-chat-edit-btn').click();
+  await page.waitForFunction(([selector, text]) =>
+    document.querySelector(selector).innerText.trim() === text,
+  [composer, 'What changed? [And why](https://example.com/why)?']);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
 
   // Settings turns questions off, and the panel says so.
   if (touch) {

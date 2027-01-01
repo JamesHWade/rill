@@ -223,6 +223,7 @@ answer_progress <- function(live, writing = FALSE) {
   }
   rill_element(
     "progress",
+    `run-id` = live$run$run_id,
     done = paste(
       utils::tail(unique(research_activity_done(steps)), 5L),
       collapse = "\n"
@@ -237,6 +238,7 @@ answer_outcome <- function(run, alone = FALSE) {
   stopped <- identical(run$status, "cancelled")
   rill_element(
     "outcome",
+    `run-id` = run$run_id,
     message = if (stopped) {
       "You stopped this answer."
     } else {
