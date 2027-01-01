@@ -99,6 +99,9 @@
   let readerDestinationSequence = 0;
   let agentReturnFocus = null;
   let agentSidebarExpanded = false;
+  let agentReturnsFocus = true;
+  // The story that Ask Rill is about, also while the Reader looks at a page.
+  let lastStoryId = null;
   let paneObserver = null;
   let panesFoldedForAsk = [];
   let queueFolded = false;
@@ -1395,7 +1398,7 @@
       return;
     }
 
-    activeEntryId = nextId;
+    activeEntryId = lastStoryId = nextId;
     activeDocumentId = nextDocumentId;
     activeEntrySurface = nextSurface;
     pendingReaderFocus = !pendingCompactQueue &&
@@ -1455,6 +1458,7 @@
     pendingCompactQueue = false;
     pendingEntrySurface = normalizeSelectionSurface(surface);
     pagePlace = null;
+    if (id !== lastStoryId) leaveAskRill(pendingEntrySurface);
     if (id === activeEntryId && pendingEntrySurface === activeEntrySurface &&
         (!provenance || !provenance.document_id || provenance.document_id === activeDocumentId)) {
       hideQueueEnd();
@@ -2924,7 +2928,8 @@
     askRillReadingTelemetryPaused = coversMain;
     syncReadingTelemetryPaused();
     if (agentSidebarExpanded && !expanded) {
-      restoreAgentFocus();
+      if (agentReturnsFocus) restoreAgentFocus();
+      agentReturnsFocus = true;
       if (!savedPaneLayout) unfoldPanesForAsk();
     }
     if (
@@ -2964,6 +2969,7 @@
       return;
     }
     agentReturnFocus = trigger || document.activeElement;
+    agentReturnsFocus = true;
     agentFocusPending = true;
     if (!savedPaneLayout) foldPanesForAsk();
     setSidebarExpanded("reader_agent_sidebar", true);
@@ -2975,6 +2981,15 @@
     }
     setSidebarExpanded("reader_agent_sidebar", false);
   };
+
+  // Another story has a conversation of its own, so the panel closes. Focus goes
+  // to that story, unless it was in the panel and nothing else would move it.
+  function leaveAskRill(surface) {
+    if (!paneExpanded("reader_agent_sidebar")) return;
+    agentReturnsFocus = !isPage(surface) &&
+      readerAgentElements().sidebar.contains(document.activeElement);
+    window.rillCloseAskRill();
+  }
 
   // Bring the article out from behind Ask Rill.
   window.rillShowArticle = function () {

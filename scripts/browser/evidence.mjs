@@ -179,6 +179,12 @@ async function elsewhere(width, scheme) {
   assert.equal(await card(page).getByRole('button', {name: /Highlight/}).count(), 0);
   assert.equal(await page.locator('#passage-margin .is-lit').count(), 0);
   await page.shot('elsewhere');
+
+  // That story has a conversation of its own.
+  await card(page).getByRole('button', {name: 'Open story'}).click();
+  await page.waitForFunction(() =>
+    document.getElementById('reader-document')?.dataset.title === 'Read faster with the keyboard');
+  await page.locator('#reader_agent_sidebar').waitFor({state: 'hidden'});
   await page.context().close();
 }
 

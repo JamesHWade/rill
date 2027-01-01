@@ -200,6 +200,8 @@
 
 * Rill has a new reading layout. One toolbar above the article holds every story action, the Library lists Orientation and all of its views in one place, and Settings has its own menu. The queue groups stories by day, shows each story's source in color, and puts the title first (#134, #96).
 
+* Ask Rill closes when you open another story. It stays open when you go back to the same one.
+
 * Ask Rill opens beside the article instead of over it. When the window is too narrow for both, the Library and then the queue step aside, and they come back when you close Ask Rill. The article keeps your place throughout (#134, #95).
 
 * Between phone and desktop widths, the Library opens over the queue and closes after you choose something, so the article keeps its room. Phones have a tab bar for Orientation, Stories, Saved, and Library (#134, #101).
