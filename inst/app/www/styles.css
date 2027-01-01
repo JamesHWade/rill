@@ -2824,8 +2824,7 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
 }
 
 .reader-agent-note,
-.reader-agent-run-status,
-.reader-agent-retry {
+.reader-agent-run-status {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -2841,18 +2840,16 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
   gap: 8px;
 }
 
-.reader-agent-retry {
-  justify-content: space-between;
+.reader-agent-run-status:has(+ .reader-agent-run-actions) {
+  padding-bottom: 4px;
+  border-bottom: 0;
 }
 
-.reader-agent-retry p {
-  margin: 0;
-}
-
-.reader-agent-retry .btn {
-  flex: 0 0 auto;
-  border-color: var(--green);
-  color: var(--green-deep);
+.reader-agent-run-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 10px;
+  border-bottom: 1px solid var(--line);
 }
 
 .reader-agent-sidebar shiny-chat-container {
@@ -2952,6 +2949,11 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
   font-weight: 500;
 }
 
+/* The panel is narrow, so a list gives its room to the words. */
+.reader-agent-sidebar .shiny-chat-message-body :is(ul, ol):not(rill-progress *) {
+  padding-inline-start: 1.25rem;
+}
+
 .reader-agent-sidebar .shiny-chat-user-message {
   max-width: 88%;
   color: var(--ink);
@@ -3014,18 +3016,7 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
   margin: 2px 0 6px;
 }
 
-.reader-feedback-actions:not(:empty) {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px 12px;
-  font-size: 0.8125rem;
-}
-
-.orientation-meta .btn,
-.reader-feedback-actions .btn {
+:is(.orientation-meta, .reader-agent-run-actions, rill-outcome) .btn {
   min-height: 2rem;
   padding: 4px 10px;
   border-color: var(--line);
@@ -3035,11 +3026,232 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
   font-size: 0.8125rem;
 }
 
-:is(.orientation-meta, .reader-feedback-actions)
+:is(.orientation-meta, .reader-agent-run-actions, rill-outcome)
   .btn:is(:hover, :focus-visible, :active) {
   border-color: var(--green);
   color: var(--green-deep);
   background-color: var(--green-soft);
+}
+
+/* In an answer */
+
+:is(rill-progress, rill-answer, rill-outcome) {
+  display: block;
+}
+
+rill-progress {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+rill-progress :is(ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+rill-progress :is(li, p) {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding-block: 3px;
+}
+
+/* One line tall, so the mark stays beside the first line of a long step. */
+rill-progress :is(li, p) > svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 1lh;
+}
+
+rill-progress li > svg {
+  color: var(--green);
+}
+
+rill-progress p {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  rill-progress li {
+    animation: rill-appear 240ms ease-out;
+  }
+}
+
+/* A little water moves while Rill works. */
+.answer-stream {
+  overflow: hidden;
+}
+
+.answer-stream path {
+  fill: none;
+  stroke: var(--water-strong, var(--green));
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* The stream above already says that Rill is at work. */
+.shiny-chat-message:has(rill-progress)
+  :is(.shiny-chat-streaming-dot, .shiny-chat-message-streaming-dot) {
+  display: none;
+}
+
+.answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: -8px;
+}
+
+.answer-action {
+  display: inline-flex;
+  min-height: 2rem;
+  padding: 4px 8px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: none;
+  font-size: 0.8125rem;
+}
+
+.answer-action:is(:hover, :focus-visible) {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.answer-actions .icon-button {
+  width: 2rem;
+  height: 2rem;
+}
+
+#answer-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 12rem;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+}
+
+/* Rill says it in the answer. */
+.reader-agent-sidebar .shiny-chat-message-cancelled {
+  display: none;
+}
+
+rill-outcome {
+  display: flex;
+  padding: 10px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+rill-outcome > p {
+  margin: 0;
+}
+
+rill-outcome > .btn {
+  flex: 0 0 auto;
+}
+
+/* Only the newest question can be tried again. */
+.shiny-chat-messages-content > :not(:last-child) rill-outcome > .btn {
+  display: none;
+}
+
+/* The passage a question is about */
+
+.reader-agent-sidebar .shiny-chat-composer {
+  display: flex;
+  flex-direction: column;
+}
+
+.reader-agent-sidebar .shiny-chat-input-toolbar {
+  order: -1;
+}
+
+.reader-agent-sidebar .shiny-chat-input-toolbar:has(.ask-rill-quote[hidden]) {
+  display: none;
+}
+
+.ask-rill-quote:not([hidden]) {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 8px;
+  gap: 8px;
+}
+
+.ask-rill-quoted {
+  display: flex;
+  padding: 6px 6px 6px 12px;
+  align-items: flex-start;
+  gap: 6px;
+  border-left: 3px solid var(--water);
+  border-radius: 0 6px 6px 0;
+  background: var(--bank);
+}
+
+.ask-rill-quoted > q {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding-block: 4px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  color: var(--ink);
+  font-family: var(--reading-font);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ask-rill-quoted > .icon-button {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+}
+
+.ask-rill-quicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ask-rill-quick {
+  min-height: 2rem;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--green-deep);
+  background: var(--paper);
+  font-size: 0.8125rem;
+}
+
+.ask-rill-quick:is(:hover, :focus-visible) {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.reader-agent-sidebar .shiny-chat-user-message blockquote {
+  margin: 0 0 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--water);
+  color: var(--muted);
+  font-family: var(--reading-font);
+  font-size: 0.875rem;
 }
 
 /* Passages ---------------------------------------------------------------- */
@@ -5701,7 +5913,9 @@ button.highlight-row-passage:hover span {
   .orientation-text-button,
   .orientation-theme-name,
   .choice-option,
-  .reader-feedback-actions .btn {
+  .answer-action,
+  .ask-rill-quick,
+  :is(.reader-agent-run-actions, rill-outcome) .btn {
     min-height: 2.75rem;
   }
 

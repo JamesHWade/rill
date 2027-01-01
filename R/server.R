@@ -569,20 +569,11 @@ rill_server <- function(
     feedback_controller <- reader_feedback_server(
       store,
       actor_id,
-      ask_rill_session$run,
       session,
       partial = ask_rill_session$partial,
-      verdict_dialog = verdicts$dialog,
-      notes = notes_enabled(config)
+      verdict_dialog = verdicts$dialog
     )
-    answer_notes_server(
-      input,
-      session,
-      store,
-      config,
-      actor_id,
-      ask_rill_session$run
-    )
+    answer_notes_server(input, session, store, config, actor_id)
 
     article_preparer <- article_preparation_controller(
       store,

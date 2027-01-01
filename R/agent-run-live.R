@@ -120,7 +120,8 @@ agent_run_outcome <- function(stop_reason, intent, finished) {
 # * `finish()` records how the agent ended.
 # * `settle(write)` records an ending that `write()` stores and returns.
 # * `say(text)` replaces the text so far.
-# * `do(activity)` says what the agent is doing. NULL changes nothing.
+# * `do(activity)` says what the agent is doing. NULL changes nothing, and ""
+#   means nothing in particular. `steps` keeps each one in order.
 # * `ended()` is TRUE once an ending is chosen, and `cancelled()` once the
 #   Reader asked for one.
 # * `watch(on_text, on_change, on_activity)` follows the run, and returns a
@@ -130,6 +131,7 @@ supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
   live$run <- run
   live$text <- ""
   live$activity <- ""
+  live$steps <- character()
   intent <- NULL
   settled <- FALSE
   timers <- list()
@@ -179,6 +181,9 @@ supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
   live$do <- function(activity) {
     if (!settled && !is.null(activity) && activity != live$activity) {
       live$activity <- activity
+      if (nzchar(activity)) {
+        live$steps <- c(live$steps, activity)
+      }
       tell("activity", activity)
     }
     invisible(NULL)

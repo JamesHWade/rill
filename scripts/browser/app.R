@@ -785,34 +785,27 @@ app <- shiny::shinyApp(
       session
     )
     if (identical(query$agent, "fixture")) {
-      agent_status <- shiny::reactiveVal(NULL)
-      output$reader_agent_status <- shiny::renderUI({
-        reader_agent_status_ui(agent_status())
-      })
-      shiny::outputOptions(
-        output,
-        "reader_agent_status",
-        suspendWhenHidden = FALSE
+      live <- new.env(parent = emptyenv())
+      live$run <- list(status = "running")
+      live$steps <- c(
+        "Searching your Library\u2026",
+        "Reading \u201cTides\u201d\u2026"
       )
-      shiny::observeEvent(input$audit_agent_status, {
-        agent_status(list(status = input$audit_agent_status))
-      })
-      shiny::observeEvent(input$audit_agent_stream, {
-        agent_status(list(status = "running"))
+      live$activity <- live$steps[[2L]]
+      shiny::observeEvent(input$audit_agent_progress, {
         answer <- reader_chat_stream(session)
-        answer$update("Interpretation: ")
-        later::later(
-          function() {
-            answer$update(
-              "Interpretation: This is a synthetic response for browser validation."
-            )
-            answer$close()
-            shiny::withReactiveDomain(
-              session,
-              agent_status(list(status = "completed"))
-            )
-          },
-          5
+        answer$update(answer_progress(live))
+        shiny::observeEvent(input$audit_agent_stream, once = TRUE, {
+          answer$update(
+            "Interpretation: This is a synthetic response for browser validation."
+          )
+          answer$close()
+        })
+      })
+      shiny::observeEvent(input$audit_agent_outcome, {
+        reader_chat_say(
+          session,
+          answer_outcome(list(status = input$audit_agent_outcome), alone = TRUE)
         )
       })
     }

@@ -76,7 +76,7 @@ async function check(width) {
     assert.equal(await log.locator('.shiny-aside-pill').count(), 1);
     await history();
     await activate(first);
-    await page.locator('#retry_agent_run').waitFor();
+    await log.locator('rill-outcome').getByRole('button', {name: 'Ask again'}).waitFor();
     assert.doesNotMatch(await log.innerText(), /Second question|Part 1\./);
     assert.equal(await log.locator('.shiny-aside-pill').count(), 1);
     console.log(width + ': switching, search, Stop and reopen passed');

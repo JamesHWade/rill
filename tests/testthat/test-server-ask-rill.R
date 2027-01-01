@@ -18,8 +18,10 @@ testthat::test_that("asking streams an answer into the panel", {
     testthat::expect_null(panel$run())
     ask("What changed?")
     testthat::expect_identical(panel$run()$status, "running")
-    testthat::expect_match(chat$status, "Answering")
-    testthat::expect_match(chat$status, "Passages unchecked", fixed = TRUE)
+    testthat::expect_identical(
+      chat$messages,
+      "assistant: (Reading the story\u2026)"
+    )
     testthat::expect_identical(
       panel$run()$pinned_inputs$orientation_selection,
       list(card_id = "card")
@@ -27,7 +29,7 @@ testthat::test_that("asking streams an answer into the panel", {
 
     fakes$latest()$say("Every")
     wait_until(
-      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      \() identical(chat$messages, drafted("Every")),
       session
     )
     fakes$latest()$say("thing.")
@@ -37,7 +39,6 @@ testthat::test_that("asking streams an answer into the panel", {
     testthat::expect_identical(chat$open, 0L)
     testthat::expect_identical(panel$run()$status, "completed")
     testthat::expect_identical(panel$last_answer(), panel$run())
-    testthat::expect_no_match(chat$status, "Answering")
   })
 })
 
@@ -53,9 +54,16 @@ testthat::test_that("the panel says where Rill is looking", {
     ask("What else have I read about this?")
     fakes$latest()$call("search_library", list(query = "tides"))
     looking <- "Searching your Library for \u201ctides\u201d"
-    wait_until(\() grepl(looking, chat$status, fixed = TRUE), session)
+    wait_until(\() grepl(looking, chat$messages, fixed = TRUE), session)
     fakes$latest()$say("Nothing.")
-    wait_until(\() !grepl(looking, chat$status, fixed = TRUE), session)
+    wait_until(\() grepl("Nothing.", chat$messages, fixed = TRUE), session)
+    testthat::expect_identical(
+      chat$messages,
+      paste0(
+        "assistant: (Searched your Library for \u201ctides\u201d ",
+        "Writing a draft. Passages unchecked.)\n\nNothing."
+      )
+    )
     fakes$latest()$end()
     wait_until(\() agent_run_ended(panel$run()), session)
     testthat::expect_identical(panel$run()$status, "completed")
@@ -119,7 +127,7 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     ask("What changed?")
     fakes$latest()$say("Every")
     wait_until(
-      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      \() identical(chat$messages, drafted("Every")),
       session
     )
 
@@ -137,7 +145,7 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
     open(documents[[1L]])
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: **Draft**\n\nEvery")
+      c("user: What changed?", drafted("Every"))
     )
     testthat::expect_identical(panel$run()$status, "running")
 
@@ -257,11 +265,14 @@ testthat::test_that("stopping keeps what was said and offers to ask again", {
     ask("What changed?")
     fakes$latest()$say("Every")
     wait_until(
-      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      \() identical(chat$messages, drafted("Every")),
       session
     )
     session$setInputs(reader_chat_cancel = 1L)
-    testthat::expect_match(chat$status, "Stopping")
+    testthat::expect_identical(
+      chat$messages,
+      "assistant: (Stopping\u2026)\n\nEvery"
+    )
     fakes$latest()$end("reader_cancelled")
     wait_until(\() agent_run_ended(panel$run()), session)
 
@@ -269,10 +280,12 @@ testthat::test_that("stopping keeps what was said and offers to ask again", {
     testthat::expect_identical(stopped$status, "cancelled")
     testthat::expect_identical(
       chat$messages,
-      "assistant: **Partial answer. Passages unchecked.**\n\nEvery"
+      paste0(
+        "assistant: **Partial answer. Passages unchecked.**\n\nEvery\n\n",
+        "(You stopped this answer. Ask again)"
+      )
     )
     testthat::expect_identical(panel$partial(stopped$run_id), "Every")
-    testthat::expect_match(chat$status, "Ask again")
     testthat::expect_null(panel$last_answer())
 
     open(store$memory$documents[[2L]])
@@ -309,7 +322,10 @@ testthat::test_that("Retry repeats a failed question as often as it takes", {
         panel$run()$retry_of_run_id,
         previous$run_id
       )
-      testthat::expect_match(chat$status, "API key")
+      testthat::expect_match(
+        utils::tail(chat$messages, 1L),
+        "API key.* Retry\\)$"
+      )
       previous <- panel$run()
       # Shiny redraws the button, so each press looks like the first one.
       session$setInputs(retry_agent_run = 0L)
@@ -317,7 +333,10 @@ testthat::test_that("Retry repeats a failed question as often as it takes", {
     }
     testthat::expect_length(fakes$agents, 4L)
     testthat::expect_identical(panel$run()$status, "running")
-    testthat::expect_identical(utils::tail(chat$messages, 1L), "assistant: ")
+    testthat::expect_identical(
+      utils::tail(chat$messages, 1L),
+      "assistant: (Reading the story\u2026)"
+    )
   })
 })
 
@@ -342,7 +361,7 @@ testthat::test_that("an answer that can't start says why", {
     ask("What changed?")
     testthat::expect_match(chat$messages, "OPENAI_API_KEY", fixed = TRUE)
     testthat::expect_identical(panel$run()$status, "failed")
-    testthat::expect_match(chat$status, "RILL_AGENT_MODEL")
+    testthat::expect_match(chat$messages, "RILL_AGENT_MODEL.* Retry\\)$")
 
     chat$messages <- character()
     offline <<- TRUE
@@ -368,7 +387,7 @@ testthat::test_that("a new session joins an answer that is on its way", {
     ask("What changed?")
     fakes$latest()$say("Every")
     wait_until(
-      \() identical(chat$messages, "assistant: **Draft**\n\nEvery"),
+      \() identical(chat$messages, drafted("Every")),
       session
     )
   })
@@ -381,7 +400,7 @@ testthat::test_that("a new session joins an answer that is on its way", {
     open(resumed)
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: **Draft**\n\nEvery")
+      c("user: What changed?", drafted("Every"))
     )
     fakes$latest()$say("thing.")
     fakes$latest()$end()
@@ -414,9 +433,9 @@ testthat::test_that("an answer lost with its process can be asked for again", {
 
   shiny::testServer(ask_rill_test_app(store, config), {
     open(panel$resume())
-    testthat::expect_identical(chat$messages, "user: What changed?")
+    testthat::expect_identical(chat$messages[[1L]], "user: What changed?")
+    testthat::expect_match(chat$messages[[2L]], "restarted.* Retry\\)$")
     testthat::expect_identical(panel$run()$status, "interrupted")
-    testthat::expect_match(chat$status, "restarted")
     session$setInputs(retry_agent_run = 1L)
     testthat::expect_identical(panel$run()$status, "running")
   })
@@ -531,7 +550,7 @@ testthat::test_that("an answer keeps the passages it cites", {
     fakes$latest()$cite("Rill is a **feed reader**.", "Not there.")
     fakes$latest()$say("A reader [^")
     wait_until(
-      \() identical(chat$messages, "assistant: **Draft**\n\nA reader"),
+      \() identical(chat$messages, drafted("A reader")),
       session
     )
     fakes$latest()$say("1].")
@@ -571,9 +590,9 @@ testthat::test_that("the Reader can ask about a passage they selected", {
       session$setInputs(ask_passage = NULL)
       session$setInputs(ask_passage = list(quote = quote, question = question))
     }
-    quote <- function(quote, draft = "") {
+    quote <- function(quote) {
       session$setInputs(quote_passage = NULL)
-      session$setInputs(quote_passage = list(quote = quote, draft = draft))
+      session$setInputs(quote_passage = list(quote = quote))
     }
     select("Rill is a feed reader.")
     open(document)
@@ -583,15 +602,12 @@ testthat::test_that("the Reader can ask about a passage they selected", {
     select(evidence_text(document$markdown) |> strrep(2L))
     quote("Words that aren't there.")
     testthat::expect_length(notes, 6L)
-    testthat::expect_null(chat$returned)
+    testthat::expect_null(chat$quoted)
 
     quote("Rill is\n\n a feed reader.")
-    testthat::expect_identical(chat$returned, "> Rill is a feed reader.\n\n")
-    quote("a feed reader", "Is that all?")
-    testthat::expect_identical(
-      chat$returned,
-      "> a feed reader\n\nIs that all?"
-    )
+    testthat::expect_identical(chat$quoted, "Rill is a feed reader.")
+    # What the Reader has written so far stays in the box.
+    testthat::expect_null(chat$returned)
     testthat::expect_length(fakes$agents, 0L)
     testthat::expect_identical(chat$messages, character())
 
@@ -614,6 +630,85 @@ testthat::test_that("the Reader can ask about a passage they selected", {
       "> a feed reader\n\nWhat does this passage mean?"
     )
   })
+})
+
+testthat::test_that("an earlier question can be changed or asked again", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  documents <- store$memory$documents[1:2]
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+  written <- "Is [that](https://a.test/b) *all*?"
+  question <- paste0("> Rill is a feed reader.\n\n", written)
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    reuse <- function(question, run_id = "") {
+      session$setInputs(
+        reuse_question = list(run_id = run_id, question = question)
+      )
+    }
+    open(documents[[1L]])
+    ask(question)
+    fakes$latest()$say("Yes.")
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+    first <- panel$run()
+
+    # The chat shows a question without its Markdown.
+    reuse("> Rill is a feed reader.\n\nIs that all?", first$run_id)
+    testthat::expect_identical(chat$returned, written)
+    testthat::expect_identical(chat$quoted, "Rill is a feed reader.")
+    reuse("And then?")
+    testthat::expect_identical(chat$returned, "And then?")
+    testthat::expect_null(chat$quoted)
+    reuse("> Not in the story.\n\nIs it?", "unknown")
+    testthat::expect_identical(
+      chat$returned,
+      "> Not in the story.\n\nIs it?"
+    )
+    testthat::expect_null(chat$quoted)
+
+    session$setInputs(ask_again = first$run_id)
+    testthat::expect_identical(
+      panel$run()$pinned_inputs$question,
+      first$pinned_inputs$question
+    )
+    testthat::expect_disjoint(panel$run()$run_id, first$run_id)
+    testthat::expect_identical(
+      utils::tail(chat$messages, 2L)[[1L]],
+      paste("user:", question)
+    )
+    fakes$latest()$end()
+    wait_until(\() agent_run_ended(panel$run()), session)
+
+    # An answer about another story isn't this panel's to repeat.
+    open(documents[[2L]])
+    session$setInputs(ask_again = "unknown")
+    session$setInputs(ask_again = first$run_id)
+    testthat::expect_length(fakes$agents, 2L)
+  })
+})
+
+testthat::test_that("a question about a passage comes back in two parts", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  chat <- local_reader_chat()
+  testthat::local_mocked_bindings(show_ask_rill_note = \(text, ...) NULL)
+
+  shiny::testServer(
+    ask_rill_test_app(store, config, story_shown = \() FALSE),
+    {
+      open(store$memory$documents[[1L]])
+      ask("> Rill is a feed reader.\n\nIs that all?")
+      testthat::expect_identical(chat$quoted, "Rill is a feed reader.")
+      testthat::expect_identical(chat$returned, "Is that all?")
+      ask("Just this?")
+      testthat::expect_null(chat$quoted)
+      testthat::expect_identical(chat$returned, "Just this?")
+    }
+  )
 })
 
 testthat::test_that("the first question waits for the Reader to agree", {
@@ -648,7 +743,7 @@ testthat::test_that("the first question waits for the Reader to agree", {
     testthat::expect_identical(chat$returned, "")
     testthat::expect_identical(
       chat$messages,
-      c("user: What changed?", "assistant: ")
+      c("user: What changed?", "assistant: (Reading the story\u2026)")
     )
     testthat::expect_identical(panel$run()$status, "running")
     session$setInputs(questions_confirm = 2)

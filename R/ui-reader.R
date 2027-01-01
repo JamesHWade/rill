@@ -70,12 +70,10 @@ reader_pane_ui <- function(config) {
         fill = TRUE,
         enable_cancel = TRUE,
         allow_attachments = FALSE,
+        toolbar_input = ask_rill_quote_ui(),
         footer = ask_rill_destination_ui(config)
       ),
-      shiny::uiOutput(
-        "reader_feedback_actions",
-        class = "reader-feedback-actions"
-      ),
+      ask_rill_templates_ui(config),
       id = "reader_agent_sidebar",
       class = "reader-agent-sidebar",
       width = "380px",

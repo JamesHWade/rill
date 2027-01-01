@@ -8,6 +8,10 @@
 
 * The Ask Rill panel is tidier. Starting over, earlier conversations, your ratings and deleting questions now sit in one row at the top. You can start a new conversation while Rill is still answering. If an answer arrives while the panel is closed, the Ask Rill button gets a dot.
 
+* Ask Rill shows each step while it works, such as the searches it ran and the stories it read. Every answer now has its own buttons to save, copy, rate or ask again, not only the newest. When an answer stops or fails, the reason and a way to try again appear right there.
+
+* Select words in a story and choose **Ask about this** to pin them above the question box. Ask your own question, or choose **Explain it**, **Check it** or **Find more**. The pencil on an earlier question now works: it puts the question back in the box, with its passage, so you can change it and ask again.
+
 * Ask Rill asks for your permission once more, because it can now send parts of other stories. To keep it off the web, set `RILL_AGENT_WEB=false`.
 
 * Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.

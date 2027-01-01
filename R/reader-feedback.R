@@ -369,20 +369,6 @@ rating_ui <- function(title_id, question, rating, effect, ...) {
   )
 }
 
-feedback_action_button <- function(input_id, label, target) {
-  shiny::tags$button(
-    id = input_id,
-    type = "button",
-    class = "btn btn-default",
-    onclick = sprintf(
-      "Shiny.setInputValue(%s, %s, {priority: 'event'})",
-      jsonlite::toJSON(input_id, auto_unbox = TRUE),
-      jsonlite::toJSON(target, auto_unbox = TRUE)
-    ),
-    label
-  )
-}
-
 feedback_source_metadata <- function(candidate) {
   document <- candidate$document
   entry <- candidate$entry
@@ -786,11 +772,9 @@ feedback_dialog <- function(target, existing = NULL, return_focus = NULL) {
 reader_feedback_server <- function(
   store,
   reader_id,
-  active_run,
   session,
   partial = \(run_id) NULL,
-  verdict_dialog = \(record, return_focus) NULL,
-  notes = FALSE
+  verdict_dialog = \(record, return_focus) NULL
 ) {
   input <- session$input
   output <- session$output
@@ -848,38 +832,19 @@ reader_feedback_server <- function(
       )
     })
   }
-  output$reader_feedback_actions <- shiny::renderUI({
-    run <- active_run()
-    shiny::tagList(
-      if (store_scalar_string(run$response_text)) {
-        copy_answer_ui(visible_answer(run))
-      },
-      if (notes && store_scalar_string(run$response_text)) {
-        feedback_action_button("save_as_note", "Save as note", run$run_id)
-      },
-      if (feedback_question_ready(run)) {
-        feedback_action_button(
-          "rate_response",
-          "Rate this response",
-          run$run_id
-        )
-      },
-    )
-  })
-  shiny::observeEvent(input$rate_response, {
-    run <- active_run()
-    if (is.null(run) || !identical(input$rate_response, run$run_id)) {
-      feedback_pending(NULL)
-      shiny::showNotification(
-        "The response changed. Review the current response or choose an earlier attempt.",
-        type = "message"
-      )
-      return(invisible(NULL))
-    }
-    feedback_return_focus <<- "rate_response"
+  open_answer <- function(run_id) {
     feedback_attempt(function() {
-      feedback_open(question_target(run))
+      feedback_open(question_target(store_get_agent_run(
+        store,
+        reader_id,
+        run_id,
+        history = TRUE
+      )))
     })
+  }
+  shiny::observeEvent(input$rate_response, {
+    feedback_return_focus <<- NULL
+    open_answer(input$rate_response)
   })
   shiny::observeEvent(input$choose_feedback_response, {
     feedback_return_focus <<- "ask_rill_menu"
@@ -923,10 +888,7 @@ reader_feedback_server <- function(
     })
   })
   shiny::observeEvent(input$open_feedback_response, {
-    feedback_attempt(function() {
-      run <- store_get_agent_run(store, reader_id, input$feedback_response_id)
-      feedback_open(question_target(run))
-    })
+    open_answer(input$feedback_response_id)
   })
   shiny::observeEvent(input$feedback_save, {
     shiny::req(feedback_pending())

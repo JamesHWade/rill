@@ -281,33 +281,17 @@
     else selecting = window.setTimeout(() => !pressed && placeActions(), 200);
   }
 
-  function draft() {
-    return document.querySelector("#reader_chat [contenteditable]")?.innerText.trim() || "";
-  }
-
-  // "explain" asks straight away. "ask" puts the passage in the question box.
+  // "explain" asks straight away. "ask" puts the passage above the question box.
   window.rillAskAboutPassage = function (action, trigger) {
     const selected = selectedPassage();
     if (!selected || !window.Shiny) return false;
     window.rillOpenAskRill(trigger || article(), action === "ask");
     window.Shiny.setInputValue(
       action === "explain" ? "ask_passage" : "quote_passage",
-      { quote: selected.quote, draft: draft(), nonce: Math.random() },
+      { quote: selected.quote, nonce: Math.random() },
       { priority: "event" }
     );
     window.rillDropSelection();
     return true;
-  };
-
-  window.rillCopyAnswer = async function (button) {
-    const label = button.querySelector("span");
-    const before = label.textContent;
-    try {
-      await navigator.clipboard.writeText(button.dataset.answer);
-      label.textContent = "Copied";
-    } catch (_error) {
-      label.textContent = "Your browser blocked copying";
-    }
-    window.setTimeout(() => { label.textContent = before; }, 2000);
   };
 })();

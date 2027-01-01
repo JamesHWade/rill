@@ -2850,7 +2850,7 @@
       "checksum": "44d9368fe028d40cd29a131b67dca8c8"
     },
     "R/agent-run-live.R": {
-      "checksum": "a12ab1326a28fb781b8ae7e2206d2e34"
+      "checksum": "cbf67c30be9864297c8c7f527e426541"
     },
     "R/agent-run-retention.R": {
       "checksum": "32e6d45b71670dedac8c0baaaf9619b0"
@@ -2868,7 +2868,7 @@
       "checksum": "f0502890095d0f8c95d1ba50bc3d468c"
     },
     "R/answer-notes.R": {
-      "checksum": "dd3f8f08cb277b258bc0d1815b90410e"
+      "checksum": "e903f08134b6715c3aa90e9ceeee3982"
     },
     "R/app.R": {
       "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
@@ -2877,7 +2877,7 @@
       "checksum": "08cbca8fabcf8724cb464111a6f242e3"
     },
     "R/ask-rill-tools.R": {
-      "checksum": "aa436a4496cab72963686d175fee1cec"
+      "checksum": "3c96e44ec3fda9362e2ea0bc99aafb99"
     },
     "R/ask-rill.R": {
       "checksum": "5c377ea730acec5cebfee976299f7619"
@@ -2904,7 +2904,7 @@
       "checksum": "accc4eda72906b7e877a3411cc6a0d52"
     },
     "R/conversation-history.R": {
-      "checksum": "dd60c4d7bba29d3d2f1a940625a464a8"
+      "checksum": "4773247a12ccc7c4a26290261a81d748"
     },
     "R/data-destination.R": {
       "checksum": "3aa620061602dfa93bab1ab15b4618b8"
@@ -2946,7 +2946,7 @@
       "checksum": "c14a8612cac22202bc6fb59ab25f41de"
     },
     "R/evidence.R": {
-      "checksum": "65311d502a9c18c5d1de6e4fab818328"
+      "checksum": "0cbf54cf831a00477876c9600ff3a1f3"
     },
     "R/feed-content.R": {
       "checksum": "fd541b728ee54ee2599da8288bd2ad4c"
@@ -3066,7 +3066,7 @@
       "checksum": "583fed0c3681ecdf5cb2bbd3f38b6662"
     },
     "R/reader-feedback.R": {
-      "checksum": "feba14f85a2aafb0ba9846113220284a"
+      "checksum": "dbc7663a51a4eea97e701ea1f0e11569"
     },
     "R/reader-memory-ui.R": {
       "checksum": "30aaeef030997d8f24081430af128862"
@@ -3111,7 +3111,7 @@
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
     },
     "R/server-ask-rill.R": {
-      "checksum": "dfefe7083bb20b7c73f9a0cfe527a4d4"
+      "checksum": "68ef1c302f3504dede3916f3887a2f75"
     },
     "R/server-feed-search.R": {
       "checksum": "291feed7b96e874db5973f44fa5ea760"
@@ -3135,13 +3135,13 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "695a06d277b4e80f1bf7e5f39b4dbccd"
+      "checksum": "1ce6f1acf9791c1e624bb700c0844715"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "2311d3eb7e8178421b0bc782b908e418"
+      "checksum": "9ce6a5bfd1c94e17925458acd1cc494f"
     },
     "R/ui-data-destination.R": {
       "checksum": "35b2ef8f860c9c66241c7a7f71b8d433"
@@ -3174,7 +3174,7 @@
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "014f4023ecbe56ce1588acc6ddbd64b0"
+      "checksum": "f8b6cb144e38092dc8219aa210edc26c"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
@@ -3195,7 +3195,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "f2c2391fcb5d86603c50ff8697cd29a8"
+      "checksum": "949c9531d7436f9ba0b02bb59f1e9277"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3204,7 +3204,7 @@
       "checksum": "8489ac28be76af63a4b44e59f3c84e71"
     },
     "inst/app/www/ask-rill.js": {
-      "checksum": "f1ba7c6aef50facad7cd4fd6f55c2968"
+      "checksum": "ef298f2d8298d485c57e89d32a8aaed6"
     },
     "inst/app/www/comfort.js": {
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
@@ -3240,7 +3240,7 @@
       "checksum": "249618065d202cf5d24be765a8c18e4c"
     },
     "inst/app/www/passage.js": {
-      "checksum": "c2f6d49add2f42d621e21f97c7a4ca28"
+      "checksum": "94a57433920f8e00c8fe46c26e229185"
     },
     "inst/app/www/queue.js": {
       "checksum": "9b27e63560a175413a4dde47be38702e"
@@ -3267,7 +3267,7 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "inst/app/www/styles.css": {
-      "checksum": "9b516f894ca481b285669e0d01ca56f0"
+      "checksum": "d3076993595a3e1fb89844ea94a14cea"
     },
     "inst/app/www/verdict.js": {
       "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"

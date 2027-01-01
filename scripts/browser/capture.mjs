@@ -77,14 +77,14 @@ try {
     await page.locator('.story-card').first().click();
     await page.waitForSelector('#reader-document');
     await page.getByRole('button', {name: 'Ask Rill', exact: true}).click();
-    await page.evaluate(() => Shiny.setInputValue('audit_agent_status', 'running'));
-    if (label === 'after') await page.locator('.reader-agent-run-status').waitFor();
+    await page.evaluate(() => Shiny.setInputValue('audit_agent_progress', Date.now()));
+    if (label === 'after') await page.locator('rill-progress').waitFor();
     else await page.waitForTimeout(500);
     await capture('agent-running', width);
     await page.evaluate(() => Shiny.setInputValue('audit_agent_stream', Date.now()));
     await page.getByText('This is a synthetic response for browser validation.', {exact: false}).waitFor();
     await capture('agent-completed', width);
-    await page.evaluate(() => Shiny.setInputValue('audit_agent_status', 'interrupted'));
+    await page.evaluate(() => Shiny.setInputValue('audit_agent_outcome', 'interrupted'));
     if (label === 'after') await page.getByRole('button', {name: 'Retry', exact: true}).waitFor();
     else await page.waitForTimeout(500);
     await capture('agent-interrupted', width);

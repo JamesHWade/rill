@@ -89,6 +89,25 @@ hide_answer_ready <- function(session) {
   shiny::removeNotification("answer_ready", session = session)
 }
 
+# The words the next question is about. NULL takes them away.
+show_quoted_passage <- function(session, passage) {
+  session$sendCustomMessage("rill-quote", list(passage = passage))
+}
+
+# Put a question back as the Reader wrote it, with its passage above the box. A
+# quotation that isn't from the story stays in the question.
+hand_back_question <- function(session, question, document) {
+  parts <- passage_question_parts(question)
+  passage <- if (!is.null(parts$passage)) {
+    evidence_passage(parts$passage, evidence_text(document$markdown))
+  }
+  show_quoted_passage(session, passage)
+  return_reader_question(
+    session,
+    if (is.null(passage)) question else parts$question
+  )
+}
+
 show_ask_rill_note <- function(text) {
   shiny::showNotification(text, type = "message")
 }
@@ -106,8 +125,12 @@ show_ask_rill_note <- function(text) {
 # * `ask_passage`, a list of `quote` and an optional `question`, asks about text
 #   the Reader selected in the story. Send it with event priority. Rill ignores
 #   line breaks and spacing in the quote, but the words must be in the story.
-# * `quote_passage`, a list of `quote` and `draft`, puts the passage in the
-#   question box above whatever the Reader has written there.
+# * `quote_passage`, a list of `quote`, shows the passage above the question box.
+#   The page sends it back with `ask_passage`.
+# * `reuse_question`, a list of `run_id` and the `question` as the chat shows it,
+#   puts an earlier question back in the box as the Reader wrote it. What the
+#   chat shows has lost its Markdown, so it's only for a question without a run.
+# * `ask_again` is the run of an answer in the panel. Its question is asked anew.
 # * `new_conversation` starts over. An answer on its way still finishes.
 # * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
 # * `retry_agent_run` repeats a question that ended without an answer.
@@ -135,7 +158,6 @@ ask_rill_server <- function(
 ) {
   in_session <- \(callback) rill_session_callback(session, callback)
   run <- shiny::reactiveVal(NULL)
-  activity <- shiny::reactiveVal("")
   elsewhere <- shiny::reactiveVal(NULL)
   last_answer <- shiny::reactiveVal(NULL)
   panel <- new.env(parent = emptyenv())
@@ -188,40 +210,47 @@ ask_rill_server <- function(
 
   watch_here <- function(live) {
     answer <- reader_chat_stream(session)
-    show <- function(text, label = "Draft") {
-      # A tool can replace the draft. Only completion can add passages.
-      body <- answer_markdown(text, NULL, streaming = TRUE)
-      answer$update(
-        if (nzchar(body)) paste0("**", label, "**\n\n", body) else ""
-      )
+    # A tool can replace the draft. Only completion can add passages.
+    draft <- \() answer_markdown(live$text, NULL, streaming = TRUE)
+    show <- function(...) {
+      body <- draft()
+      writing <- nzchar(body)
+      answer$update(paste(
+        c(answer_progress(live, writing), if (writing) body),
+        collapse = "\n\n"
+      ))
     }
     panel$close_answer <- answer$close
     panel$unwatch <- live$watch(
       on_text = in_session(show),
-      on_activity = in_session(activity),
+      on_activity = in_session(show),
       on_change = in_session(function(current) {
         run(current)
         if (!agent_run_ended(current)) {
+          show()
           return(NULL)
         }
         refresh_history()
         if (identical(current$status, "completed")) {
           last_answer(current)
-          answer$update(answer_message(current, document_for(current)))
+          answer$update(answer_with_actions(current, document_for(current)))
           mark_answer_ready(session, TRUE)
         } else if (nzchar(live$text)) {
-          # A new question replaces the panel status, but this message stays.
-          show(live$text, "Partial answer. Passages unchecked.")
+          answer$update(paste(
+            "**Partial answer. Passages unchecked.**",
+            draft(),
+            answer_outcome(current),
+            sep = "\n\n"
+          ))
           panel$partials[[current$run_id]] <- answer_plain_text(live$text)
         } else {
-          answer$update("*No answer.*")
+          answer$update(answer_outcome(current, alone = TRUE))
         }
         leave()
       })
     )
     run(live$run)
-    activity(live$activity)
-    show(live$text)
+    show()
   }
 
   # Once the answer is in, `elsewhere()` says so until the Reader opens its story
@@ -287,6 +316,7 @@ ask_rill_server <- function(
     } else if (identical(waiting$document_id, document$document_id)) {
       elsewhere(NULL)
     }
+    show_quoted_passage(session, NULL)
     panel$held <- NULL
     panel$shown_document_id <- document$document_id
     run(NULL)
@@ -319,7 +349,7 @@ ask_rill_server <- function(
       if (!past$run_id %in% restored) {
         reader_chat_say(session, past$pinned_inputs$question, role = "user")
         if (answered) {
-          reader_chat_say(session, answer_message(past, document))
+          reader_chat_say(session, answer_with_actions(past, document))
         }
       }
       if (newest) {
@@ -327,7 +357,11 @@ ask_rill_server <- function(
           watch_here(live)
           return(invisible(NULL))
         }
-        run(if (agent_run_ended(past)) past else settle_lost_run(past))
+        past <- if (agent_run_ended(past)) past else settle_lost_run(past)
+        run(past)
+        if (!answered) {
+          reader_chat_say(session, answer_outcome(past, alone = TRUE))
+        }
       }
     }
     if (!is.null(live)) {
@@ -543,7 +577,7 @@ ask_rill_server <- function(
     } else {
       show_document(document, selected)
     }
-    return_reader_question(session, question)
+    hand_back_question(session, question, document)
     if (!is.null(why)) {
       show_ask_rill_note(why)
     }
@@ -625,9 +659,12 @@ ask_rill_server <- function(
         any(startsWith(class(asked$error), "rill_"))
       reader_chat_say(
         session,
-        paste(
-          "Rill couldn't start answering.",
-          if (explained) cli::ansi_strip(conditionMessage(asked$error))
+        paste0(
+          "Rill couldn't start answering. ",
+          if (explained) cli::ansi_strip(conditionMessage(asked$error)),
+          if (!is.null(asked$run)) {
+            paste0("\n\n", answer_outcome(asked$run))
+          }
         )
       )
     }
@@ -733,11 +770,57 @@ ask_rill_server <- function(
       request <- as.list(input$quote_passage)
       passage <- selected_passage(request$quote, open_document())
       if (!is.null(passage)) {
-        return_reader_question(
-          session,
-          passage_question(passage, request$draft %||% "")
-        )
+        show_quoted_passage(session, passage)
       }
+    },
+    ignoreInit = TRUE
+  )
+
+  shiny::observeEvent(
+    input$reuse_question,
+    {
+      request <- as.list(input$reuse_question)
+      current <- open_document()
+      shiny::req(current, store_scalar_string(request$question))
+      earlier <- if (store_scalar_string(request$run_id)) {
+        read_ledger(store_get_agent_run(
+          store,
+          reader_id,
+          request$run_id,
+          history = TRUE
+        ))
+      }
+      hand_back_question(
+        session,
+        earlier$pinned_inputs$question %||% request$question,
+        current
+      )
+    },
+    ignoreInit = TRUE
+  )
+
+  shiny::observeEvent(
+    input$ask_again,
+    {
+      current <- open_document()
+      earlier <- read_ledger(store_get_agent_run(
+        store,
+        reader_id,
+        input$ask_again,
+        history = TRUE
+      ))
+      shiny::req(
+        current,
+        identical(earlier$pinned_inputs$document_id, current$document_id)
+      )
+      question <- earlier$pinned_inputs$question
+      reader_chat_say(session, question, role = "user")
+      panel$request_count <- panel$request_count + 1L
+      ask(
+        question,
+        current,
+        request_key = rill_id("ask-again", session_id, panel$request_count)
+      )
     },
     ignoreInit = TRUE
   )
@@ -817,7 +900,7 @@ ask_rill_server <- function(
         return()
       }
       if (is.null(waiting$retry_of)) {
-        return_reader_question(session, "")
+        hand_back_question(session, "", waiting$document)
         reader_chat_say(session, waiting$question, role = "user")
       }
       do.call(ask, waiting)
@@ -848,7 +931,7 @@ ask_rill_server <- function(
     shiny::tagList(
       question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
-      reader_agent_status_ui(run(), other, activity())
+      reader_agent_status_ui(other)
     )
   })
   shiny::observe({

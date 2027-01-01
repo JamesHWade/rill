@@ -299,8 +299,10 @@ testthat::test_that("the Reader sees, edits and saves an answer as a note", {
   document <- store$memory$documents[[1L]]
   evidence <- answer_evidence(document)
   evidence$cite("Rill is a feed reader.")
-  run <- list(
+  store$memory$agent_runs$run <- list(
     run_id = "run",
+    reader_id = config$actor_id,
+    kind = "question",
     status = "completed",
     terminal_reason = "complete",
     response_text = "It reads feeds. [^1]",
@@ -322,17 +324,10 @@ testthat::test_that("the Reader sees, edits and saves an answer as a note", {
 
   shiny::testServer(
     function(input, output, session) {
-      answer_notes_server(
-        input,
-        session,
-        store,
-        config,
-        config$actor_id,
-        \() run
-      )
+      answer_notes_server(input, session, store, config, config$actor_id)
     },
     {
-      session$setInputs(save_as_note = "earlier")
+      session$setInputs(save_as_note = "deleted")
       testthat::expect_null(shown$draft)
       session$setInputs(save_as_note = "run")
       testthat::expect_identical(shown$draft$body, "It reads feeds. [^1]")
