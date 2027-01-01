@@ -365,7 +365,8 @@ testthat::test_that("an invented detail is kept, and noted for the Reader", {
     agent$say(paste(
       'The story says “Rill is a feed reader.” [^1]',
       'It says “Rill is a database.” [^2]',
-      'It costs $81. [^2] It is free. [^9]'
+      'It costs $81. [^2] It is free. [^9]',
+      "It costs $97 ([source](https://invented.example/price))."
     ))
     agent$end()
     wait_until(asked$live$ended)
@@ -375,7 +376,8 @@ testthat::test_that("an invented detail is kept, and noted for the Reader", {
       paste(
         'The story says “Rill is a feed reader.” [^1]',
         'It says “Rill is a database.” [^2] *[Quotation not in the source]*',
-        'It costs $81. [^2] *[Number not in the source]* It is free.'
+        'It costs $81. [^2] *[Number not in the source]* It is free.',
+        "It costs $97 (source). *[Number not in the source]*"
       )
     )
     testthat::expect_identical(vapply(saved$evidence, \(x) x$id, 0L), 1:2)
@@ -397,7 +399,8 @@ testthat::test_that("an invented detail is kept, and noted for the Reader", {
       paste(
         'The story says “Rill is a feed reader.”',
         'It says “Rill is a database.” [Quotation not in the source]',
-        'It costs $81. [Number not in the source] It is free.'
+        'It costs $81. [Number not in the source] It is free.',
+        "It costs $97 (source). [Number not in the source]"
       )
     )
     fakes$latest()$fail()

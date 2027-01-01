@@ -405,6 +405,8 @@ stream_answer <- function(live, agent, question, evidence, research = NULL) {
       without_provider_marks(live$text),
       live$evidence
     )
+    # A link that Rill takes out can't stand in for a source below.
+    response <- answer_known_links(response, evidence$links())
     if (ending$finished && identical(ending$reason, "complete")) {
       response <- answer_checked_text(
         response,
@@ -412,7 +414,6 @@ stream_answer <- function(live, agent, question, evidence, research = NULL) {
         evidence$basis(question)
       )
     }
-    response <- answer_known_links(response, evidence$links())
     live$finish(
       ending$reason,
       finished = ending$finished,
