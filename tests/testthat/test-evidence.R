@@ -232,6 +232,24 @@ testthat::test_that("an answer links only to addresses that Rill has seen", {
   )
 })
 
+testthat::test_that("an address in a note or a search result can be opened", {
+  evidence <- answer_evidence(list(markdown = "The ferry is new."))
+  result <- function(name) {
+    ellmer::ContentToolResult(
+      "Your note: compare https://port.example/fares.",
+      request = ellmer::ContentToolRequest("1", name)
+    )
+  }
+  learn_from_chunk(evidence, result("cite_passages"))
+  testthat::expect_identical(
+    evidence$knows("https://port.example/fares"),
+    FALSE
+  )
+  learn_from_chunk(evidence, result("my_highlights"))
+  testthat::expect_identical(evidence$knows("https://port.example/fares"), TRUE)
+  testthat::expect_identical(evidence$searched(), FALSE)
+})
+
 testthat::test_that("the agent hears how to credit a web search", {
   evidence <- answer_evidence(list(markdown = "The ferry is new."))
   quote <- "The ferry is old."
@@ -383,9 +401,19 @@ testthat::test_that("Rill checks only what it can look up", {
   )
   testthat::expect_match(noted("It cost $97."), "Number not in the source")
 
-  # Rill can't see what a web search found.
+  # Rill can't see what a web search found, so a link stands in for it.
+  link <- "([Port](https://port.example))"
+  one <- paste0("It cost $97 ", link, ".")
+  testthat::expect_identical(noted(one), one)
+  two <- paste("It cost $97. It opened in 1931.", link)
+  testthat::expect_match(noted(two), "$97. *[Number not", fixed = TRUE)
   basis$web <- TRUE
-  testthat::expect_identical(noted("It cost $97."), "It cost $97.")
+  testthat::expect_identical(noted(two), two)
+  testthat::expect_match(
+    noted(paste0(two, "\n\nIt cost $98.")),
+    "$98. *[Number not in the source]*",
+    fixed = TRUE
+  )
   testthat::expect_match(noted("It cost $97. [^1]"), "Number not in the source")
 })
 

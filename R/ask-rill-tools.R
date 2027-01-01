@@ -177,13 +177,16 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
   )
 }
 
-# A long text in pieces that each fit in one reply, cut between paragraphs.
+# A long text in pieces that each fit in one reply, cut between paragraphs. Every
+# character stays, so code and tables read as they were written.
 research_parts <- function(markdown, max_bytes = research_part_max_bytes()) {
   markdown <- enc2utf8(markdown %||% "")
   if (nchar(markdown, type = "bytes") <= max_bytes) {
     return(markdown)
   }
-  blocks <- strsplit(markdown, "\n(?=\\s*\n)", perl = TRUE)[[1L]]
+  ends <- gregexpr("\n(?=\\s*\n)", markdown, perl = TRUE)[[1L]]
+  ends <- c(ends[ends > 0L], nchar(markdown))
+  blocks <- substring(markdown, c(1L, utils::head(ends, -1L) + 1L), ends)
   # One block can be longer than a part, such as a table.
   blocks <- unlist(lapply(blocks, function(block) {
     size <- nchar(block)
@@ -194,7 +197,7 @@ research_parts <- function(markdown, max_bytes = research_part_max_bytes()) {
     from <- seq(1L, size, by = max_bytes %/% 4L)
     substring(block, from, c(from[-1L] - 1L, size))
   }))
-  sizes <- nchar(blocks, type = "bytes") + 1L
+  sizes <- nchar(blocks, type = "bytes")
   part <- integer(length(blocks))
   filled <- 0
   current <- 1L
@@ -206,7 +209,7 @@ research_parts <- function(markdown, max_bytes = research_part_max_bytes()) {
     part[[index]] <- current
     filled <- filled + sizes[[index]]
   }
-  unname(vapply(split(blocks, part), paste, "", collapse = "\n"))
+  unname(vapply(split(blocks, part), paste, "", collapse = ""))
 }
 
 research_text <- function(document, parts, part, number) {

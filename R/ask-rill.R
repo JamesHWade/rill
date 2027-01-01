@@ -465,6 +465,8 @@ learn_from_chunk <- function(evidence, chunk) {
     request <- chunk@request
     if (!is.null(request) && !identical(request@name, "cite_passages")) {
       evidence$hear(chunk@value)
+      # A note or a search result can have an address worth opening.
+      evidence$learn(text_links(unlist(chunk@value)))
     }
   } else if (inherits(chunk, "ellmer::ContentToolRequestSearch")) {
     evidence$learn(character(), web = TRUE)

@@ -323,9 +323,14 @@ question_destination_state <- function(store, reader_id, config) {
   record <- data_destination_record(store, reader_id, "questions")
   internal <- identical(destination$kind, "installation")
   missing <- data_destination_missing_setting(destination)
-  confirmed <- identical(
-    record$destination_id,
-    question_destination_scope(destination)$id
+  web <- !identical(config$agent_web, FALSE)
+  # Agreeing to the web covers questions without it, and not the other way around.
+  confirmed <- isTRUE(
+    record$destination_id %in%
+      c(
+        question_destination_scope(destination, web = TRUE)$id,
+        if (!web) question_destination_scope(destination, web = FALSE)$id
+      )
   )
   list(
     destination = destination,
@@ -345,8 +350,13 @@ question_destination_state <- function(store, reader_id, config) {
 # A Reader agrees to a provider and to what Ask Rill may send it. Change this
 # when Ask Rill can send more, so it asks again. Until version 2 it sent nothing
 # from the rest of the Library.
-question_destination_scope <- function(destination) {
-  destination$id <- rill_id("question-scope", "2", destination$id)
+question_destination_scope <- function(destination, web) {
+  destination$id <- rill_id(
+    "question-scope",
+    "2",
+    destination$id,
+    if (web) "web" else "no-web"
+  )
   destination
 }
 
@@ -374,7 +384,10 @@ set_questions_enabled <- function(store, reader_id, enabled, config) {
     reader_id,
     "questions",
     enabled,
-    question_destination_scope(state$destination)
+    question_destination_scope(
+      state$destination,
+      web = !identical(config$agent_web, FALSE)
+    )
   )
   question_destination_state(store, reader_id, config)
 }

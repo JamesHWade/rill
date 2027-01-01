@@ -112,14 +112,14 @@ testthat::test_that("a long story comes in parts that lose nothing", {
   text <- paste(
     c(
       vapply(1:200, \(n) paste("Paragraph", n, strrep("word ", 20)), ""),
+      "```r\nif (x) {\n\n\n  y\n}\n```",
       strrep("\u00e9", 5000)
     ),
     collapse = "\n\n"
   )
   parts <- research_parts(text, 4000L)
-  testthat::expect_all_true(nchar(parts, type = "bytes") <= 4001L)
-  squash <- \(text) gsub("\\s", "", paste(text, collapse = ""))
-  testthat::expect_identical(squash(parts), squash(text))
+  testthat::expect_all_true(nchar(parts, type = "bytes") <= 4000L)
+  testthat::expect_identical(paste(parts, collapse = ""), text)
   testthat::expect_identical(research_parts("Short.", 4000L), "Short.")
 
   test <- local_research()

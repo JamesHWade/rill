@@ -2874,10 +2874,10 @@
       "checksum": "08cbca8fabcf8724cb464111a6f242e3"
     },
     "R/ask-rill-tools.R": {
-      "checksum": "fa6fcba7aa5ddea6f02a385113aabdc2"
+      "checksum": "52eee1635d2c2a4824507e304119c0f9"
     },
     "R/ask-rill.R": {
-      "checksum": "e369b8fa84f06e2d717d514b73018f04"
+      "checksum": "3b90fd98ffd3eae46c119c97c9eba7e5"
     },
     "R/capture-deletion.R": {
       "checksum": "f44de10c1dd5ffa1a98820c789a46d62"
@@ -2904,7 +2904,7 @@
       "checksum": "dd60c4d7bba29d3d2f1a940625a464a8"
     },
     "R/data-destination.R": {
-      "checksum": "9245229905838883beffa89305682a40"
+      "checksum": "a5fc7b8b7d665fe051a8091fb5150b2b"
     },
     "R/db-documents.R": {
       "checksum": "2a2b496860b80df9157c8579b7265478"
@@ -2943,7 +2943,7 @@
       "checksum": "c14a8612cac22202bc6fb59ab25f41de"
     },
     "R/evidence.R": {
-      "checksum": "b3abfe78a9757725f9c991a930e6e120"
+      "checksum": "5f2569a36460722b14ea21930031740a"
     },
     "R/feed-content.R": {
       "checksum": "fd541b728ee54ee2599da8288bd2ad4c"
