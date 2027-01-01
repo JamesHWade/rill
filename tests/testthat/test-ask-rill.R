@@ -981,7 +981,7 @@ testthat::test_that("an answer reads the same on reopen, copy, rating and Retry"
       run$response_text
     )
     testthat::expect_identical(
-      copy_answer_ui(run)$attribs[["data-answer"]],
+      answer_copy_text(run),
       said
     )
     failed <- ask("failed")

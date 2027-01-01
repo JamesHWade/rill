@@ -214,13 +214,13 @@ try {
     await page.locator('.story-card').first().click();
     await page.waitForSelector('#reader-document');
     await page.getByRole('button', { name: 'Ask Rill', exact: true }).click();
-    await page.evaluate(() => Shiny.setInputValue('audit_agent_status', 'running'));
-    await page.locator('.reader-agent-run-status').waitFor();
+    await page.evaluate(() => Shiny.setInputValue('audit_agent_progress', Date.now()));
+    await page.locator('rill-progress').waitFor();
     await audit('agent-running', width);
     await page.evaluate(() => Shiny.setInputValue('audit_agent_stream', Date.now()));
     await page.getByText('This is a synthetic response for browser validation.', {exact: false}).waitFor();
     await audit('agent-completed', width);
-    await page.evaluate(() => Shiny.setInputValue('audit_agent_status', 'interrupted'));
+    await page.evaluate(() => Shiny.setInputValue('audit_agent_outcome', 'interrupted'));
     await page.getByRole('button', {name: 'Retry', exact: true}).waitFor();
     await audit('agent-interrupted', width);
     for (const access of ['pending', 'denied']) {

@@ -110,30 +110,56 @@ async function passages(width) {
   const second = await select(page, 2);
   if (touch) await actions.getByRole('button', {name: /Ask about this/}).click();
   else await page.keyboard.press('a');
-  await page.waitForFunction(([composer, text]) => {
-    const box = document.querySelector(composer);
-    return box.innerText.includes(text) && box === document.activeElement;
-  }, [composer, second]);
-  assert.equal(await page.locator(composer).innerText(), `> ${second}\n\nIs that all?`);
+  const chip = page.getByRole('group', {name: 'Asking about a passage'});
+  const ready = () => page.waitForFunction(composer =>
+    document.activeElement === document.querySelector(composer), composer);
+  await chip.getByText(second).waitFor();
+  await ready();
+  assert.equal(await page.locator(composer).innerText(), 'Is that all?');
+  await audit(page);
+  await page.screenshot({path: new URL(`quote-${width}.png`, output).pathname});
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.shiny-chat-user-message').length === 2);
+  await chip.waitFor({state: 'hidden'});
+  assert.equal((await page.locator(composer).innerText()).trim(), '');
+  const asked = page.locator('.shiny-chat-user-message').last();
+  assert.equal(await asked.locator('blockquote').innerText(), second);
+  assert.match(await asked.innerText(), /Is that all\?$/);
   // Shiny can be idle between chunks. Wait for the final, verified citation
   // before starting a new selection while the composer regains focus.
   await answer.locator('.shiny-aside-pill').nth(1).waitFor();
   await quiet(page);
 
-  // With no draft, the Reader's words start below the passage.
+  // Edit puts a question back with its passage, and leaves the answer alone.
+  await asked.getByRole('button', {name: 'Edit message'}).click();
+  await chip.getByText(second).waitFor();
+  await ready();
+  assert.equal(await page.locator(composer).innerText(), 'Is that all?');
+  await chip.getByRole('button', {name: 'Ask without this passage'}).click();
+  await chip.waitFor({state: 'hidden'});
+  await ready();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await page.waitForFunction(composer =>
+    !document.querySelector(composer).innerText.trim(), composer);
+
+  // A passage can be asked about without writing anything.
   if (touch) await page.evaluate(() => window.rillCloseAskRill());
+  else await page.locator('#reader-document p').nth(2).click();
   await select(page, 2);
   await actions.getByRole('button', {name: /Ask about this/}).click();
-  await page.waitForFunction(([composer, text]) => {
-    const box = document.querySelector(composer);
-    return box.innerText.includes(text) && box === document.activeElement;
-  }, [composer, second]);
-  await page.keyboard.type('Why?');
-  assert.match(await page.locator(composer).innerText(), /:\s*\n\s*Why\?$/);
+  await chip.getByText(second).waitFor();
+  await ready();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.shiny-chat-user-message').count(), 2);
+  await chip.getByRole('button', {name: 'Find more'}).click();
+  await asked.getByText('What else have I read about this?').waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('rill-answer').length === 3);
+  await quiet(page);
 
-  await page.getByRole('button', {name: 'Copy answer'}).click();
+  // Each answer keeps its own actions, with the newest like the rest.
+  const copyButton = answer.getByRole('button', {name: 'Copy', exact: true});
+  await copyButton.first().click();
   await page.getByRole('button', {name: 'Copied'}).waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture. [No passage cited]');
@@ -149,8 +175,8 @@ async function passages(width) {
     document.activeElement === document.querySelector(selector), composer);
   await quiet(page);
   assert.match(await answer.innerText(), /83009/);
-  assert.equal(await answer.locator('.shiny-aside-pill').count(), 3);
-  await page.getByRole('button', {name: 'Copy answer'}).click();
+  assert.equal(await answer.locator('.shiny-aside-pill').count(), 4);
+  await copyButton.last().click();
   await page.getByRole('button', {name: 'Copied'}).waitFor();
   const noted = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(noted, 'The story says the fare is $83009. [Number not in the source]');
@@ -161,7 +187,7 @@ async function passages(width) {
   await page.waitForFunction(selector =>
     document.activeElement === document.querySelector(selector), composer);
   await quiet(page);
-  await page.getByRole('button', {name: 'Copy answer'}).click();
+  await copyButton.last().click();
   await page.getByRole('button', {name: 'Copied'}).waitFor();
   const partial = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(partial, 'Partial answer\n\nThe missing number is');
@@ -201,19 +227,19 @@ async function passages(width) {
   await choose();
   const dialog = page.locator('.modal.show');
   await dialog.getByText('Delete questions about this copy?').waitFor();
-  assert.match(await dialog.innerText(), /4 attempts/);
+  assert.match(await dialog.innerText(), /5 attempts/);
   assert.match(await dialog.innerText(), /saved ratings keep their own copies/);
   await page.screenshot({path: new URL(`deletion-${width}.png`, output).pathname});
   await dialog.getByRole('button', {name: 'Cancel'}).click();
   await dialog.waitFor({state: 'hidden'});
-  assert.equal(await answer.locator('.shiny-chat-user-message').count(), 4);
+  assert.equal(await answer.locator('.shiny-chat-user-message').count(), 5);
   await choose();
   await dialog.getByRole('button', {name: 'Delete questions', exact: true}).click();
   await dialog.waitFor({state: 'hidden'});
   await clear.waitFor({state: 'hidden'});
   await page.waitForFunction(() => !document.querySelector('.shiny-chat-user-message'));
   assert.doesNotMatch(await answer.innerText(), /fixture|missing number/);
-  assert.equal(await page.locator('#rate_response').count(), 0);
+  assert.equal(await page.locator('rill-answer').count(), 0);
   await context.close();
 }
 
@@ -239,7 +265,8 @@ async function elsewhere(width) {
   await page.keyboard.press('Enter');
 
   // The panel says what Rill is doing while the Reader waits.
-  await page.getByText('Searching your Library for “harbor”…').waitFor();
+  const progress = page.locator('rill-progress');
+  await progress.getByText('Searching your Library for “harbor”…').waitFor();
   await page.screenshot({path: new URL(`looking-${width}.png`, output).pathname});
   const answer = page.locator('.shiny-chat-messages');
   const pills = answer.locator('.shiny-aside-pill');

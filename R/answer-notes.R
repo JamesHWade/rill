@@ -317,14 +317,7 @@ passage_link_url <- function(id, session) {
   paste0(base, "#passage=", id)
 }
 
-answer_notes_server <- function(
-  input,
-  session,
-  store,
-  config,
-  reader_id,
-  active_run
-) {
+answer_notes_server <- function(input, session, store, config, reader_id) {
   chosen <- shiny::reactiveVal(NULL)
   say <- function(...) {
     shiny::showNotification(shiny::tagList(...), type = "message")
@@ -332,12 +325,14 @@ answer_notes_server <- function(
 
   shiny::observeEvent(input$save_as_note, {
     shiny::req(notes_enabled(config))
-    run <- active_run()
-    if (
-      !identical(run$run_id, input$save_as_note) ||
-        !store_scalar_string(run$response_text)
-    ) {
-      say("The answer changed. Choose Save as note again.")
+    run <- store_get_agent_run(
+      store,
+      reader_id,
+      input$save_as_note,
+      history = TRUE
+    )
+    if (!store_scalar_string(run$response_text)) {
+      say("This answer isn't in Rill anymore.")
       return()
     }
     document <- store_get_document_by_id(

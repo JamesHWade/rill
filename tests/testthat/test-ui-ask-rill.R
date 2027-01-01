@@ -53,36 +53,126 @@ testthat::test_that("the menu keeps Delete off until there are questions", {
   )
 })
 
-testthat::test_that("the status says what Rill is looking up", {
-  running <- list(status = "running")
-  testthat::expect_match(
-    as.character(reader_agent_status_ui(
-      running,
-      activity = "Searching your Library\u2026"
-    )),
-    "Searching your Library\u2026"
+testthat::test_that("progress keeps what Rill has done", {
+  now <- function(steps, activity = "", writing = FALSE, status = "running") {
+    live <- list(
+      run = list(status = status),
+      steps = steps,
+      activity = activity
+    )
+    rill_element_data(answer_progress(live, writing))[c("done", "now")]
+  }
+  looked <- c(
+    "Searching your Library for \u201ctides\u201d\u2026",
+    "Reading \u201cA & B\u201d\u2026"
   )
-  testthat::expect_match(
-    as.character(reader_agent_status_ui(running)),
-    "Answering\u2026"
+  testthat::expect_identical(
+    now(character())$now,
+    "Reading the story\u2026"
+  )
+  testthat::expect_identical(
+    now(looked, looked[[2L]]),
+    list(
+      done = "Searched your Library for \u201ctides\u201d",
+      now = "Reading \u201cA & B\u201d\u2026"
+    )
+  )
+  testthat::expect_identical(
+    now(looked, writing = TRUE),
+    list(
+      done = paste0(
+        "Searched your Library for \u201ctides\u201d\n",
+        "Read \u201cA & B\u201d"
+      ),
+      now = "Writing a draft. Passages unchecked."
+    )
+  )
+  testthat::expect_identical(
+    now(looked, looked[[2L]], status = "cancelling")$now,
+    "Stopping\u2026"
   )
 })
 
-testthat::test_that("a copied answer has no citation markers", {
-  button <- copy_answer_ui(list(response_text = "It says so. [^1] It does."))
+testthat::test_that("everything Rill says it's doing has a way to say it's done", {
+  doing <- function(name, ...) {
+    research_activity(
+      ellmer::ContentToolRequest("1", name, list(...)),
+      list(title = \(number) "Tides")
+    )
+  }
+  activities <- c(
+    doing("search_library", query = "tides"),
+    doing("search_library"),
+    doing("search_highlights", query = "tides"),
+    doing("search_highlights"),
+    doing("read_story", number = 2L),
+    doing("open_link", url = "https://example.com/a"),
+    doing("reader_memory"),
+    doing("cite_passages")
+  )
+  testthat::expect_length(activities, 8L)
+  testthat::expect_match(activities, "^[A-Z][a-z]+ing .*\u2026$")
+  testthat::expect_no_match(
+    research_activity_done(activities),
+    "^[A-Z][a-z]+ing |\u2026"
+  )
+})
+
+testthat::test_that("a question without a whole answer says why", {
+  outcome <- \(...) rill_element_data(answer_outcome(list(...)))
   testthat::expect_identical(
-    button$attribs[["data-answer"]],
+    outcome(status = "cancelled")[c("message", "retry")],
+    list(message = "You stopped this answer.", retry = "Ask again")
+  )
+  testthat::expect_identical(outcome(status = "interrupted")$retry, "Retry")
+  # Asking again would run out of room again.
+  testthat::expect_null(
+    outcome(
+      status = "completed",
+      terminal_reason = "max_tokens",
+      response_text = "It starts in"
+    )$retry
+  )
+})
+
+testthat::test_that("an answer's copy has no markers and keeps its warning", {
+  copied <- \(...) answer_copy_text(list(...))
+  testthat::expect_identical(
+    copied(response_text = "It says so. [^1] It does."),
     "It says so. It does."
   )
+  testthat::expect_identical(
+    copied(terminal_reason = "max_tokens", response_text = "It starts in"),
+    "Partial answer\n\nIt starts in"
+  )
 })
 
-testthat::test_that("a copied partial answer keeps its warning", {
-  button <- copy_answer_ui(list(
-    terminal_reason = "max_tokens",
-    response_text = "It starts in"
-  ))
+testthat::test_that("an answer ends with its own actions", {
+  run <- list(
+    run_id = "run-1",
+    status = "completed",
+    terminal_reason = "complete",
+    response_text = "It says \"so\".\n\nIt <does>."
+  )
+  parts <- strsplit(answer_with_actions(run), "\n\n<rill-answer", fixed = TRUE)
+  testthat::expect_identical(parts[[1L]][[1L]], answer_message(run))
+  data <- rill_element_data(paste0("<rill-answer", parts[[1L]][[2L]]))
+  testthat::expect_identical(data$`run-id`, "run-1")
+  testthat::expect_identical(data$text, answer_copy_text(run))
+  # A blank line would end the element early.
+  testthat::expect_no_match(parts[[1L]][[2L]], "\n")
+})
+
+testthat::test_that("only a Rill with a notes folder offers to save a note", {
+  actions <- function(config) {
+    page <- htmltools::tagQuery(ask_rill_templates_ui(config))
+    buttons <- page$find("button")$selectedTags()
+    unname(unlist(lapply(buttons, \(x) x$attribs[["data-answer-action"]])))
+  }
+  without <- c("copy", "ask_again", "rate_response")
+  testthat::expect_identical(actions(list()), without)
   testthat::expect_identical(
-    button$attribs[["data-answer"]],
-    "Partial answer\n\nIt starts in"
+    actions(list(notes_dir = tempdir())),
+    c("save_as_note", without)
   )
 })

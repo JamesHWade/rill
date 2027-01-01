@@ -85,8 +85,8 @@ async function untrusted(width) {
   const stop = page.locator('#reader_chat').getByRole('button', {name: /stop|cancel/i});
   await ask('Slowly');
   await reply.getByText(/Part 2\./).waitFor();
-  assert.match(await reply.innerText(), /^Draft\b/);
-  await page.locator('.reader-agent-run-status').filter({hasText: /Passages unchecked/}).waitFor();
+  await reply.locator('rill-progress').getByText('Writing a draft. Passages unchecked.').waitFor();
+  assert.equal(await reply.locator('rill-answer').count(), 0);
   assert.equal(await reply.locator('.shiny-aside-pill').count(), 0);
   await stop.click();
   await page.getByText('You stopped this answer.').waitFor();
@@ -99,7 +99,7 @@ async function untrusted(width) {
   // Asking again answers again. Escape closes Ask Rill, returns focus to its
   // button, and leaves the draft for next time.
   await page.getByRole('button', {name: 'Ask again'}).click();
-  await page.getByText('Answering…').waitFor();
+  await reply.locator('rill-progress').waitFor();
   await reply.getByText(/Part 2\./).waitFor();
   assert.equal(await messages.getByText('Partial answer. Passages unchecked.', {exact: true}).count(), 1);
   await page.locator(composer).fill('An unsent draft');
@@ -110,7 +110,8 @@ async function untrusted(width) {
   await page.locator(composer).waitFor();
   assert.equal(await page.locator(composer).innerText(), 'An unsent draft');
   if (await stop.isVisible()) await stop.click();
-  await page.getByText('You stopped this answer.').waitFor();
+  await reply.getByText('You stopped this answer.').waitFor();
+  assert.equal(await messages.getByRole('button', {name: 'Ask again'}).count(), 1);
 
   // An answer shows markup as text while it streams, once done, and reopened.
   // Only Rill's own citation is a control.
@@ -145,7 +146,7 @@ async function untrusted(width) {
   const quote = () => page.locator('rill-passage').getAttribute('data-quote');
   const first = await quote();
   assert.ok(first.length > 500);
-  const box = await page.locator('q').first().boundingBox();
+  const box = await page.locator('q:visible').first().boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= width, `The passage fits at ${width}px`);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({path: new URL(`evidence-${width}.png`, output).pathname});

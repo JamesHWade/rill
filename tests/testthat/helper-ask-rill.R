@@ -187,7 +187,7 @@ local_reader_chat <- function(.env = parent.frame()) {
   status_ui <- reader_agent_status_ui
   testthat::local_mocked_bindings(
     reader_chat_say = function(session, text, role = "assistant") {
-      chat$messages <- c(chat$messages, paste0(role, ": ", text))
+      chat$messages <- c(chat$messages, paste0(role, ": ", chat_text(text)))
     },
     reader_chat_stream = function(session) {
       index <- length(chat$messages) + 1L
@@ -196,7 +196,9 @@ local_reader_chat <- function(.env = parent.frame()) {
       open <- TRUE
       list(
         update = function(text) {
-          if (open) chat$messages[[index]] <- paste0("assistant: ", text)
+          if (open) {
+            chat$messages[[index]] <- paste0("assistant: ", chat_text(text))
+          }
         },
         close = function() {
           if (open) {
@@ -216,9 +218,45 @@ local_reader_chat <- function(.env = parent.frame()) {
     mark_answer_ready = \(session, ready) chat$ready <- ready,
     show_answer_ready = \(session, title) chat$notice <- title,
     hide_answer_ready = \(session) chat$notice <- NULL,
+    show_quoted_passage = \(session, passage) chat$quoted <- passage,
     .env = .env
   )
   chat
+}
+
+# A message as the Reader sees it, with what the page draws in parentheses and
+# without the actions under an answer.
+chat_text <- function(text) {
+  parts <- gregexpr(
+    "<rill-(progress|outcome|answer) [^>]*></rill-[a-z]+>",
+    text
+  )
+  regmatches(text, parts) <- lapply(regmatches(text, parts), function(found) {
+    vapply(
+      found,
+      function(part) {
+        if (startsWith(part, "<rill-answer")) {
+          return("")
+        }
+        shown <- unlist(rill_element_data(part)[
+          c("done", "now", "message", "retry")
+        ])
+        paste0("(", paste(shown, collapse = " "), ")")
+      },
+      ""
+    )
+  })
+  trimws(text)
+}
+
+rill_element_data <- function(html) {
+  node <- xml2::xml_find_first(xml2::read_html(html), "//body//*[@*]")
+  data <- as.list(xml2::xml_attrs(node))
+  stats::setNames(data, sub("^data-", "", names(data)))
+}
+
+drafted <- function(text) {
+  paste0("assistant: (Writing a draft. Passages unchecked.)\n\n", text)
 }
 
 uncited_answer <- function(text) {

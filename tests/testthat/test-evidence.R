@@ -1109,7 +1109,7 @@ testthat::test_that("plain text keeps the notes beside what they are about", {
   )
   testthat::expect_identical(answer_reuse_text(run), expected)
   testthat::expect_identical(
-    copy_answer_ui(run)$attribs[["data-answer"]],
+    answer_copy_text(run),
     expected
   )
   run$pinned_inputs <- list(

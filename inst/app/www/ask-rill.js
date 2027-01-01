@@ -1,20 +1,216 @@
-// The Ask Rill panel: a new conversation, and a mark on the Ask Rill button when
-// an answer arrives while the panel is closed.
+// The Ask Rill panel. The chat draws the messages, and this file adds what Rill
+// puts in and around them: what it's doing, what to do with an answer, and the
+// passage a question is about.
 (function () {
   const app = () => document.getElementById("rill-app");
+  const composer = () => document.querySelector("#reader_chat .shiny-chat-input [contenteditable]");
   const isOpen = () => Boolean(
     document.querySelector('.reader-agent-trigger[aria-expanded="true"]')
   );
+  const copyOf = id => document.getElementById(id).content.cloneNode(true);
+
+  function send(name, value) {
+    window.Shiny?.setInputValue(name, value, { priority: "event" });
+  }
 
   window.rillNewConversation = function (button) {
-    window.Shiny?.setInputValue("new_conversation", Math.random(), { priority: "event" });
+    send("new_conversation", Math.random());
     // On a phone, the keyboard would cover the questions to start with.
     if (window.matchMedia("(hover: hover)").matches) window.rillOpenAskRill(button, true);
   };
+
+  // In an answer ------------------------------------------------------------
+
+  // The chat drops buttons from a message, so Rill sends an empty element and
+  // this page fills it in. The chat can reuse one for the next message.
+
+  // What Rill has done, and what it's doing now.
+  customElements.define("rill-progress", class extends HTMLElement {
+    static observedAttributes = ["data-done", "data-now"];
+    connectedCallback() {
+      if (!this.firstChild) {
+        const now = document.createElement("p");
+        now.append(copyOf("answer-stream"), document.createElement("span"));
+        this.append(document.createElement("ul"), now);
+      }
+      this.draw();
+    }
+    attributeChangedCallback() { this.draw(); }
+    draw() {
+      if (!this.firstChild) return;
+      const [steps, now] = this.children;
+      const done = (this.dataset.done || "").split("\n").filter(Boolean);
+      // Older steps leave from the top. The rest stay, so only a new one moves.
+      const stays = () => Array.from(steps.children)
+        .every((step, index) => step.textContent.trim() === done[index]);
+      while (steps.firstChild && !stays()) steps.firstChild.remove();
+      for (const text of done.slice(steps.children.length)) {
+        const step = copyOf("answer-step");
+        step.querySelector("span").textContent = text;
+        steps.append(step);
+      }
+      const words = now.querySelector("span");
+      if (words.textContent !== this.dataset.now) words.textContent = this.dataset.now;
+    }
+  });
+
+  // What the Reader can do with an answer.
+  customElements.define("rill-answer", class extends HTMLElement {
+    connectedCallback() {
+      if (!this.firstChild) this.append(copyOf("answer-actions"));
+    }
+  });
+
+  // Why a question has no whole answer.
+  customElements.define("rill-outcome", class extends HTMLElement {
+    static observedAttributes = ["data-message", "data-retry"];
+    connectedCallback() {
+      if (!this.firstChild) {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "btn btn-sm";
+        retry.addEventListener("click", () => send("retry_agent_run", Math.random()));
+        this.append(document.createElement("p"), retry);
+      }
+      this.draw();
+    }
+    attributeChangedCallback() { this.draw(); }
+    draw() {
+      if (!this.firstChild) return;
+      const [message, retry] = this.children;
+      message.textContent = this.dataset.message || "";
+      retry.textContent = this.dataset.retry || "";
+      retry.hidden = !this.dataset.retry;
+    }
+  });
+
+  async function copyAnswer(button, text) {
+    const label = button.querySelector("span");
+    const before = button.dataset.label ||= label.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      label.textContent = "Copied";
+    } catch (_error) {
+      label.textContent = "Your browser blocked copying";
+    }
+    window.clearTimeout(button.reset);
+    button.reset = window.setTimeout(() => { label.textContent = before; }, 2000);
+  }
+
+  // A card that the chat can't clip, under the button that opened it or above it.
+  let opener = null;
+
+  function placeCard(card) {
+    const from = opener.getBoundingClientRect();
+    const below = window.innerHeight - from.bottom - 12 >= card.offsetHeight;
+    const top = below ? from.bottom + 4 : from.top - card.offsetHeight - 4;
+    const room = window.innerWidth - card.offsetWidth - 8;
+    card.style.top = `${Math.max(8, top)}px`;
+    card.style.left = `${Math.max(8, Math.min(room, from.left))}px`;
+  }
+
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest?.("[popovertarget], [data-answer-action]");
+    if (!button) return;
+    if (button.hasAttribute("popovertarget")) {
+      opener = button;
+      return;
+    }
+    // Closing the menu gives focus back to its button, which a dialog needs.
+    const menu = button.closest("[popover]");
+    menu?.hidePopover();
+    const answer = (menu ? opener : button).closest("rill-answer");
+    const action = button.dataset.answerAction;
+    if (action === "copy") copyAnswer(button, answer.dataset.text);
+    else send(action, answer.dataset.runId);
+  });
+
+  document.addEventListener("toggle", function (event) {
+    if (event.newState === "open" && event.target.id === "answer-menu") placeCard(event.target);
+  }, true);
+
+  // The menu follows its answer, and closes when that has scrolled away.
+  document.addEventListener("scroll", function (event) {
+    if (!event.target.matches?.(".shiny-chat-messages")) return;
+    const menu = document.getElementById("answer-menu");
+    if (!menu?.matches(":popover-open")) return;
+    const view = event.target.getBoundingClientRect();
+    const from = opener.getBoundingClientRect();
+    if (from.bottom < view.top || from.top > view.bottom) menu.hidePopover();
+    else placeCard(menu);
+  }, true);
+
+  // The passage a question is about -------------------------------------------
+
+  const chip = () => document.getElementById("ask-rill-quote");
+  const quoted = () => chip() && !chip().hidden ? chip().querySelector("q").textContent : "";
+
+  function showQuote(passage) {
+    if (!chip()) return;
+    chip().querySelector("q").textContent = passage || "";
+    chip().hidden = !passage;
+  }
+
+  function askAboutQuote(question) {
+    send("ask_passage", { quote: quoted(), question, nonce: Math.random() });
+    showQuote(null);
+  }
+
+  function emptyComposer() {
+    composer().focus();
+    document.execCommand("selectAll");
+    document.execCommand("delete");
+  }
+
+  // The chat would send the words without the passage.
+  function sendWithQuote(event) {
+    const busy = document.querySelector('#reader_chat .shiny-chat-btn-send[data-state="cancel"]');
+    if (!quoted() || busy) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const question = composer().innerText.trim();
+    if (!question) return;
+    emptyComposer();
+    askAboutQuote(question);
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (
+      event.key === "Enter" && !event.shiftKey && !event.isComposing &&
+      event.target === composer()
+    ) sendWithQuote(event);
+  }, true);
+
+  document.addEventListener("click", function (event) {
+    const target = event.target.closest?.("button");
+    if (!target) return;
+    if (target.matches("#reader_chat .shiny-chat-btn-send")) {
+      sendWithQuote(event);
+    } else if (target.matches("#reader_chat .shiny-chat-edit-btn")) {
+      // The chat's own editor would rewrite a question that Rill has answered.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      reuseQuestion(target.closest(".shiny-chat-user-message"));
+    } else if (target.matches(".ask-rill-quick")) {
+      askAboutQuote(target.dataset.question);
+    } else if (target.closest(".ask-rill-quoted")) {
+      showQuote(null);
+      composer().focus();
+    }
+  }, true);
+
+  // Puts an earlier question back in the box, to change and ask again.
+  function reuseQuestion(message) {
+    const body = message.querySelector(".shiny-chat-message-body");
+    const quote = body.querySelector("blockquote")?.innerText.trim() || "";
+    const question = body.innerText.trim().slice(quote.length).trim();
+    send("reuse_question", { question, quote, nonce: Math.random() });
+  }
 
   document.addEventListener("DOMContentLoaded", function () {
     window.Shiny?.addCustomMessageHandler("rill-answer-ready", function (ready) {
       app().toggleAttribute("data-answer-ready", ready && !isOpen());
     });
+    window.Shiny?.addCustomMessageHandler("rill-quote", message => showQuote(message.passage));
   });
 })();

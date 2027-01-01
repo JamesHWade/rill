@@ -555,3 +555,11 @@ research_activity <- function(chunk, research = NULL) {
     cite_passages = "Finding the passages\u2026"
   )
 }
+
+# The same, once it has happened.
+research_activity_done <- function(activity) {
+  done <- sub("\u2026$", "", activity)
+  done <- sub("^(Search|Look|Open|Check)ing", "\\1ed", done)
+  done <- sub("^Reading", "Read", done)
+  sub("^Finding", "Found", done)
+}

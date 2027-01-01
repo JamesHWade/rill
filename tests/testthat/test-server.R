@@ -2055,7 +2055,15 @@ testthat::test_that("the last answer stays within reach after newer questions", 
         c(
           "user: What changed?",
           uncited_answer("Retained answer."),
-          "user: What changed?"
+          "user: What changed?",
+          if (identical(newer, "failed")) {
+            paste(
+              "assistant: (Something went wrong before Rill could finish.",
+              "Retry)"
+            )
+          } else {
+            "assistant: (You stopped this answer. Ask again)"
+          }
         )
       )
     })

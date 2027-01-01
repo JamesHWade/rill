@@ -1397,3 +1397,15 @@ passage_question_max_characters <- function() {
 passage_question <- function(passage, question) {
   paste0("> ", passage, "\n\n", trimws(question))
 }
+
+# The other way around. A question without a passage has only `question`.
+passage_question_parts <- function(text) {
+  pattern <- "^> ([^\n]+)\n\n(.*)$"
+  if (!grepl(pattern, text, perl = TRUE)) {
+    return(list(question = text))
+  }
+  list(
+    passage = sub(pattern, "\\1", text, perl = TRUE),
+    question = sub(pattern, "\\2", text, perl = TRUE)
+  )
+}

@@ -199,7 +199,6 @@ testthat::test_that("every action in the page has a script behind it", {
     as.character(reader_toolbar_ui(entry, document)),
     as.character(reader_document_ui(document, "entry", "story_list")),
     as.character(story_card(entry, 1L)),
-    as.character(copy_answer_ui(list(response_text = "An answer."))),
     as.character(ask_rill_ready_ui("A story")),
     as.character(library_link_ui("Feed", 1L, FALSE, "rillSelectFeed", "id")),
     collapse = "\n"

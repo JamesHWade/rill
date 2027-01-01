@@ -1366,18 +1366,19 @@ testthat::test_that("queue actions have a named button and explicit state", {
   testthat::expect_match(html, ">RB</span>", fixed = TRUE)
 })
 
-testthat::test_that("agent states announce progress and expose recovery", {
-  running <- reader_agent_status_ui(list(status = "running"))
-  testthat::expect_identical(running$attribs$role, "status")
-  testthat::expect_identical(running$attribs$`aria-live`, "polite")
-  interrupted <- reader_agent_status_ui(list(status = "interrupted"))
-  testthat::expect_identical(interrupted$attribs$role, "alert")
+testthat::test_that("an answer on its way elsewhere can be reached or stopped", {
+  testthat::expect_null(reader_agent_status_ui())
+  status <- \(...) {
+    as.character(reader_agent_status_ui(list(title = "Tides", ...)))
+  }
+  testthat::expect_match(status(), 'role="status"', fixed = TRUE)
+  testthat::expect_match(status(), 'id="stop_other_answer"', fixed = TRUE)
+  testthat::expect_no_match(status(), "return_to_answer", fixed = TRUE)
   testthat::expect_match(
-    htmltools::renderTags(interrupted)$html,
-    'id="retry_agent_run"',
+    status(same_copy = TRUE),
+    'id="return_to_answer"',
     fixed = TRUE
   )
-  testthat::expect_null(reader_agent_status_ui(list(status = "completed")))
 })
 
 testthat::test_that("combined Group controls stay separate from refreshing navigation", {

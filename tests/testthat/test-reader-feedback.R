@@ -205,11 +205,11 @@ testthat::test_that("the server saves the response frozen when its dialog opened
       response_text = "First answer",
       pinned_inputs = list(question = "Why?")
     )
-    ask_rill_session$run(source)
+    store$memory$agent_runs$run <- source
     session$setInputs(rate_response = source$run_id)
     frozen <- feedback_controller$pending()
     source$response_text <- "Changed answer"
-    ask_rill_session$run(source)
+    store$memory$agent_runs$run <- source
     session$setInputs(
       feedback_rating = "not_helpful",
       feedback_reasons = "clarity",
@@ -364,11 +364,9 @@ testthat::test_that("failed streamed text is available for rating only in its se
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, config$actor_id)
     server <- function(input, output, session) {
-      active <- shiny::reactiveVal(NULL)
       controller <- reader_feedback_server(
         store,
         config$actor_id,
-        active,
         session,
         partial = \(run_id) "The last text before failure"
       )
@@ -410,7 +408,6 @@ testthat::test_that("failed streamed text is available for rating only in its se
             status
           )
         }
-        active(run)
         session$setInputs(rate_response = run$run_id)
         target <- controller$pending()
         testthat::expect_identical(
@@ -440,7 +437,6 @@ testthat::test_that("failed streamed text is available for rating only in its se
         controller <- reader_feedback_server(
           store,
           config$actor_id,
-          shiny::reactiveVal(latest),
           session
         )
       },
@@ -455,7 +451,7 @@ testthat::test_that("failed streamed text is available for rating only in its se
   }
 })
 
-testthat::test_that("response rating clicks cannot move to a newer attempt", {
+testthat::test_that("rating an answer never moves to a newer one", {
   store <- local_orientation_backend_store("memory", "reader")
   old <- list(
     reader_id = "reader",
@@ -468,24 +464,18 @@ testthat::test_that("response rating clicks cannot move to a newer attempt", {
   current <- old
   current$run_id <- "current"
   current$response_text <- "Current answer"
-  active <- shiny::reactiveVal(old)
+  store$memory$agent_runs <- list(old = old, current = current)
   shiny::testServer(
     function(input, output, session) {
-      controller <- reader_feedback_server(store, "reader", active, session)
+      controller <- reader_feedback_server(store, "reader", session)
     },
     {
-      active(current)
-      session$setInputs(rate_response = old$run_id)
-      testthat::expect_null(controller$pending())
-      session$setInputs(rate_response = current$run_id)
-      testthat::expect_identical(
-        controller$pending()$snapshot$source_id,
-        "current"
-      )
-      testthat::expect_identical(
-        controller$pending()$snapshot$output$response,
-        "Current answer"
-      )
+      for (run in list(old, current)) {
+        session$setInputs(rate_response = run$run_id)
+        snapshot <- controller$pending()$snapshot
+        testthat::expect_identical(snapshot$source_id, run$run_id)
+        testthat::expect_identical(snapshot$output$response, run$response_text)
+      }
     }
   )
 })
@@ -646,7 +636,6 @@ testthat::test_that("an earlier rating of an Orientation opens and withdraws", {
       controller <- reader_feedback_server(
         store,
         "reader",
-        shiny::reactiveVal(NULL),
         session
       )
     },

@@ -138,7 +138,7 @@ conversation_record <- function(store, reader, document_id, item) {
     lapply(runs, function(run) {
       list(
         ellmer::UserTurn(run$pinned_inputs$question),
-        ellmer::AssistantTurn(answer_message(run, document))
+        ellmer::AssistantTurn(answer_with_actions(run, document))
       )
     }),
     recursive = FALSE

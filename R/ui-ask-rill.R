@@ -132,35 +132,34 @@ reader_agent_document_note_ui <- function(document) {
   )
 }
 
-# `run` is the newest question about the open Document. `elsewhere` names the
-# story of an answer still on its way in another Conversation. `activity` is what
-# Rill is looking up, if anything.
-reader_agent_status_ui <- function(run, elsewhere = NULL, activity = "") {
+# `elsewhere` names the story of an answer in another Conversation, on its way or
+# `ready` to read.
+reader_agent_status_ui <- function(elsewhere = NULL) {
+  if (is.null(elsewhere)) {
+    return(NULL)
+  }
   status <- function(icon, ...) {
     shiny::tags$p(
       class = "reader-agent-run-status",
       role = "status",
-      `aria-live` = "polite",
       bsicons::bs_icon(icon),
       ...
     )
   }
   if (isTRUE(elsewhere$ready)) {
-    return(shiny::tagList(
-      status("check2-circle", ask_rill_ready_ui(elsewhere$title)),
-      reader_agent_status_ui(run, activity = activity)
-    ))
+    return(status("check2-circle", ask_rill_ready_ui(elsewhere$title)))
   }
-  if (!is.null(elsewhere)) {
-    return(shiny::tagList(
-      status(
-        "stars",
-        paste0(
-          "Still answering your question about \u201c",
-          elsewhere$title,
-          "\u201d"
-        )
-      ),
+  shiny::tagList(
+    status(
+      "stars",
+      paste0(
+        "Still answering your question about \u201c",
+        elsewhere$title,
+        "\u201d"
+      )
+    ),
+    shiny::tags$div(
+      class = "reader-agent-run-actions",
       if (isTRUE(elsewhere$same_copy)) {
         shiny::actionButton(
           "return_to_answer",
@@ -169,45 +168,6 @@ reader_agent_status_ui <- function(run, elsewhere = NULL, activity = "") {
         )
       },
       shiny::actionButton("stop_other_answer", "Stop", class = "btn-sm")
-    ))
-  }
-  if (is.null(run)) {
-    return(NULL)
-  }
-  switch(
-    run$status,
-    pending = ,
-    running = return(status(
-      "stars",
-      if (store_scalar_string(activity)) {
-        activity
-      } else {
-        "Answering\u2026 Passages unchecked."
-      }
-    )),
-    cancelling = return(status(
-      "stop-circle",
-      "Stopping\u2026 Passages unchecked."
-    )),
-    completed = {
-      if (!answer_is_partial(run)) {
-        return(NULL)
-      }
-      return(status("scissors", agent_run_explanation(run)))
-    }
-  )
-  # Stopping was the Reader's own choice, so it isn't an alert.
-  stopped <- identical(run$status, "cancelled")
-  shiny::tags$div(
-    class = "reader-agent-retry",
-    role = if (stopped) "status" else "alert",
-    shiny::tags$p(
-      if (stopped) "You stopped this answer." else agent_run_explanation(run)
-    ),
-    shiny::actionButton(
-      "retry_agent_run",
-      if (stopped) "Ask again" else "Retry",
-      class = "btn-sm"
     )
   )
 }
@@ -225,16 +185,180 @@ ask_rill_ready_ui <- function(title) {
   )
 }
 
-copy_answer_ui <- function(run) {
-  shiny::tags$button(
-    type = "button",
-    class = "btn",
-    onclick = "rillCopyAnswer(this)",
-    `data-answer` = answer_labeled_text(
-      run,
-      answer_reuse_text(run)
+# Rill's parts of a Conversation ------------------------------------------------
+
+# The chat treats an answer as untrusted and drops any button in it. Each of
+# these is an empty element that ask-rill.js fills in. `answer_markdown()` keeps
+# a model from writing one.
+rill_element <- function(name, ...) {
+  values <- Filter(store_scalar_string, list(...))
+  encoded <- vapply(
+    values,
+    # A blank line would end the element's paragraph.
+    \(value) gsub("\n", "&#10;", evidence_encode(value), fixed = TRUE),
+    character(1)
+  )
+  paste0(
+    "<rill-",
+    name,
+    paste0(" data-", names(encoded), "=\"", encoded, "\"", collapse = ""),
+    "></rill-",
+    name,
+    ">"
+  )
+}
+
+# What Rill has done for an answer so far, above the draft.
+answer_progress <- function(live, writing = FALSE) {
+  steps <- live$steps
+  now <- if (identical(live$run$status, "cancelling")) {
+    "Stopping\u2026"
+  } else if (nzchar(live$activity)) {
+    steps <- utils::head(steps, -1L)
+    live$activity
+  } else if (writing) {
+    "Writing a draft. Passages unchecked."
+  } else {
+    "Reading the story\u2026"
+  }
+  rill_element(
+    "progress",
+    done = paste(
+      utils::tail(unique(research_activity_done(steps)), 5L),
+      collapse = "\n"
     ),
-    bsicons::bs_icon("copy"),
-    shiny::tags$span(`aria-live` = "polite", "Copy answer")
+    now = now
+  )
+}
+
+# Why a question has no whole answer. Stopping was the Reader's own choice, so
+# it isn't an alert.
+answer_outcome <- function(run, alone = FALSE) {
+  stopped <- identical(run$status, "cancelled")
+  rill_element(
+    "outcome",
+    message = if (stopped) {
+      "You stopped this answer."
+    } else {
+      agent_run_explanation(run)
+    },
+    retry = if (stopped) {
+      "Ask again"
+    } else if (!identical(run$status, "completed")) {
+      "Retry"
+    },
+    alone = if (alone) "true"
+  )
+}
+
+# A saved answer with what the Reader can do with it.
+answer_with_actions <- function(run, document = NULL) {
+  message <- answer_message(run, document)
+  if (!store_scalar_string(run$response_text)) {
+    return(message)
+  }
+  paste(
+    c(
+      message,
+      if (answer_is_partial(run)) answer_outcome(run),
+      rill_element(
+        "answer",
+        `run-id` = run$run_id,
+        text = answer_copy_text(verified_answer(run, document))
+      )
+    ),
+    collapse = "\n\n"
+  )
+}
+
+answer_copy_text <- function(run) {
+  answer_labeled_text(run, answer_reuse_text(run))
+}
+
+# What ask-rill.js puts into those elements.
+ask_rill_templates_ui <- function(config) {
+  action <- function(name, label, icon, class = "answer-action") {
+    shiny::tags$button(
+      type = "button",
+      class = class,
+      `data-answer-action` = name,
+      bsicons::bs_icon(icon),
+      shiny::tags$span(label)
+    )
+  }
+  shiny::tagList(
+    shiny::tags$template(
+      id = "answer-actions",
+      shiny::tags$div(
+        class = "answer-actions",
+        role = "group",
+        `aria-label` = "This answer",
+        if (notes_enabled(config)) {
+          action("save_as_note", "Save as note", "journal-plus")
+        },
+        action("copy", "Copy", "copy"),
+        icon_button(
+          "More for this answer",
+          "three-dots",
+          popovertarget = "answer-menu"
+        )
+      )
+    ),
+    # The chat clips whatever reaches outside a message, so the menu is here.
+    shiny::tags$div(
+      id = "answer-menu",
+      class = "ask-rill-menu",
+      popover = "auto",
+      action("ask_again", "Ask again", "arrow-repeat", "dropdown-item"),
+      action(
+        "rate_response",
+        "Rate this answer",
+        "hand-thumbs-up",
+        "dropdown-item"
+      )
+    ),
+    shiny::tags$template(
+      id = "answer-step",
+      shiny::tags$li(bsicons::bs_icon("check2"), shiny::tags$span())
+    ),
+    shiny::tags$template(
+      id = "answer-stream",
+      htmltools::HTML(
+        "<svg class=\"answer-stream\" viewBox=\"0 0 30 12\" aria-hidden=\"true\"><path d=\"M1 6c3.5-5 7 5 10.5 0s7 5 10.5 0 5-3 7-1\"/></svg>"
+      )
+    )
+  )
+}
+
+# The words a question is about, above the message box until it's sent.
+ask_rill_quote_ui <- function() {
+  ask <- function(label, question) {
+    shiny::tags$button(
+      type = "button",
+      class = "ask-rill-quick",
+      `data-question` = question,
+      label
+    )
+  }
+  shiny::tags$div(
+    id = "ask-rill-quote",
+    class = "ask-rill-quote",
+    role = "group",
+    `aria-label` = "Asking about a passage",
+    hidden = NA,
+    shiny::tags$div(
+      class = "ask-rill-quoted",
+      shiny::tags$q(),
+      icon_button("Ask without this passage", "x-lg")
+    ),
+    shiny::tags$div(
+      class = "ask-rill-quicks",
+      ask("Explain it", "What does this passage mean?"),
+      ask(
+        "Check it",
+        "Is this right? Compare it with the rest of the story and with other sources."
+      ),
+      ask("Find more", "What else have I read about this?")
+    )
   )
 }

@@ -128,13 +128,15 @@ try {
       await page.locator('[data-rill-nav="library"]').click();
     }
     await page.getByRole('button', {name: 'Reopen last answer', exact: true}).click();
-    await page.getByRole('button', {name: 'Rate this response', exact: true}).click();
+    const more = page.getByRole('button', {name: 'More for this answer', exact: true});
+    await more.click();
+    await page.getByRole('button', {name: 'Rate this answer', exact: true}).click();
     await page.getByRole('dialog').waitFor();
     await page.getByRole('dialog').locator('.feedback-answer').getByText('Interpretation: keep source material separate from generated explanation.', {exact: true}).waitFor();
     await audit('current-response-rating');
     await page.getByRole('button', {name: 'Cancel', exact: true}).click();
     await page.getByRole('dialog').waitFor({state: 'hidden'});
-    await page.waitForFunction(() => document.activeElement?.id === 'rate_response');
+    await page.waitForFunction(() => document.activeElement?.title === 'More for this answer');
     await page.close();
   }
 } finally {

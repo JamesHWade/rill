@@ -138,7 +138,6 @@ testthat::test_that("Your ratings opens the same questions", {
       reader_feedback_server(
         store,
         "reader",
-        shiny::reactiveVal(NULL),
         session,
         verdict_dialog = \(record, return_focus) {
           orientation_verdict_dialog(record, list(), return_focus)

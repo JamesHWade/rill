@@ -2229,7 +2229,7 @@
   function visibleDialogOwnsEscape() {
     return matchingNodes(
       document,
-      '.modal.show, dialog[open], [role="dialog"], [role="alertdialog"]'
+      '.modal.show, dialog[open], [role="dialog"], [role="alertdialog"], [popover]'
     ).some(function (dialog) {
       return dialog.getClientRects().length > 0;
     });
