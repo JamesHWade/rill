@@ -24,7 +24,8 @@ notes_dir_config <- function(identity_mode) {
       class = "rill_notes_dir_invalid"
     )
   }
-  sub("/+$", "", folder)
+  # A disk's own folder, "/" or "C:/", keeps its slash.
+  sub("(?<=[^/:])/+$", "", folder, perl = TRUE)
 }
 
 # What the Reader starts from, with the labels the chat shows. A note the agent
@@ -194,17 +195,31 @@ save_note <- function(folder, title, markdown) {
   for (number in seq_len(200L)) {
     name <- paste0(title, if (number > 1L) paste0(" ", number), ".md")
     path <- file.path(folder, name)
-    # A link fails when the name is taken, so two saves can't share one. Some
-    # disks have no links.
-    if (
-      !file.exists(path) &&
-        (suppressWarnings(file.link(draft, path)) ||
-          file.copy(draft, path, overwrite = FALSE))
-    ) {
+    # Some disks have no links.
+    if (link_note(draft, path) || copy_note(draft, path)) {
       return(path)
     }
   }
   abort_note("There are too many notes with this name. Choose another one.")
+}
+
+# Both fail when anything has the name, even a link to a file that's gone. So two
+# saves can't share one, and a note can't end up outside its folder.
+link_note <- function(draft, path) {
+  suppressWarnings(file.link(draft, path))
+}
+
+copy_note <- function(draft, path) {
+  note <- tryCatch(
+    suppressWarnings(file(path, "wxb")),
+    error = \(error) NULL
+  )
+  if (is.null(note)) {
+    return(FALSE)
+  }
+  on.exit(close(note))
+  writeBin(readBin(draft, "raw", file.size(draft)), note)
+  TRUE
 }
 
 abort_note <- function(message) {

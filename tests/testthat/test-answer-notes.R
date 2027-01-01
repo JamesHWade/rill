@@ -6,6 +6,10 @@ testthat::test_that("only a Reader on their own computer can have a folder", {
     notes_dir_config("tailscale"),
     path.expand("~/notes/Rill")
   )
+  for (root in c("/", "C:/")) {
+    withr::local_envvar(RILL_NOTES_DIR = root)
+    testthat::expect_identical(notes_dir_config("local"), root)
+  }
   for (mode in c("auth0", "oidc_proxy")) {
     testthat::expect_error(
       notes_dir_config(mode),
@@ -177,6 +181,26 @@ testthat::test_that("saving a note never touches another one", {
     save_note(file.path(vault, "none", "Rill"), "Tides", "Three\n"),
     class = "rill_note_not_saved"
   )
+})
+
+testthat::test_that("a note never follows a link out of its folder", {
+  vault <- withr::local_tempdir()
+  folder <- file.path(vault, "Rill")
+  dir.create(folder)
+  outside <- file.path(vault, "outside.md")
+  file.symlink(outside, file.path(folder, "Tides.md"))
+
+  first <- save_note(folder, "Tides", "One\n")
+  # As on a disk that has no links.
+  testthat::local_mocked_bindings(link_note = \(draft, path) FALSE)
+  second <- save_note(folder, "Tides", "Two\n")
+
+  testthat::expect_identical(
+    basename(c(first, second)),
+    c("Tides 2.md", "Tides 3.md")
+  )
+  testthat::expect_identical(readLines(second), "Two")
+  testthat::expect_identical(file.exists(outside), FALSE)
 })
 
 testthat::test_that("memory links the place an answer quotes", {
