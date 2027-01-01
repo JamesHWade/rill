@@ -2330,6 +2330,30 @@ testthat::test_that("undoing a bulk action restores only the stories it changed"
   })
 })
 
+testthat::test_that("refreshing the queue clears read stories, but not the one on screen", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  ids <- store$memory$entries$entry_id
+
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(view = "unread")
+    for (index in 1:3) {
+      session$setInputs(
+        select_entry = list(id = ids[[index]], position = index, nonce = index)
+      )
+    }
+    testthat::expect_setequal(entries()$entry_id, ids)
+
+    session$setInputs(refresh_queue = list(reading = TRUE))
+    testthat::expect_setequal(entries()$entry_id, ids[-(1:2)])
+
+    session$setInputs(refresh_queue = list(reading = FALSE))
+    testthat::expect_setequal(entries()$entry_id, ids[-(1:3)])
+    testthat::expect_identical(selected_id(), ids[[3L]])
+  })
+})
+
 testthat::test_that("changing views clears the current reader and retained queue", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

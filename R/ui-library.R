@@ -194,6 +194,7 @@ navigation_sidebar_ui <- function(config) {
         "refresh_feeds",
         label = bsicons::bs_icon("arrow-repeat"),
         class = "icon-button",
+        onclick = "rillRefreshQueue()",
         title = "Refresh feeds",
         `aria-label` = "Refresh feeds"
       )

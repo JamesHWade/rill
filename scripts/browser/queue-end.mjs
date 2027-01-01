@@ -141,12 +141,49 @@ async function phone(width, height, options) {
   await page.context().close();
 }
 
+// Refreshing takes the stories already read out of the queue, except one that is
+// open beside it.
+async function refresh(width, height) {
+  const wide = width >= 768;
+  const context = await browser.newContext({viewport: {width, height}, reducedMotion: 'reduce'});
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  await page.goto(url);
+  await page.locator(wide ? '.orientation-browse' : '[data-rill-nav="queue"]').click();
+  const card = id => page.locator(`.story-card[data-entry-id="${id}"]`);
+  const read = async () => {
+    const id = await open(page, page.locator('.story-row:not(.is-read) .story-card').first());
+    await page.locator(`.story-row.is-read .story-card[data-entry-id="${id}"]`).waitFor({state: 'attached'});
+    if (!wide) await page.locator('.queue-return').click();
+    return id;
+  };
+  const press = async () => {
+    if (!wide) await page.locator('[data-rill-nav="library"]').click();
+    await page.locator('#refresh_feeds').click();
+  };
+  const first = await read();
+  const second = await read();
+  assert.equal(await card(first).count(), 1, 'A story stays once it is read');
+  await press();
+  await card(first).waitFor({state: 'detached'});
+  if (wide) {
+    assert.equal(await card(second).count(), 1, 'The story on screen stays');
+    await read();
+    await press();
+  }
+  await card(second).waitFor({state: 'detached'});
+  await context.close();
+}
+
 try {
   await Promise.all([
+    refresh(1180, 820),
+    refresh(390, 844),
     phone(390, 844),
     phone(320, 640, {colorScheme: 'dark', reducedMotion: 'reduce'})
   ]);
   console.log('The end of the queue has its own page on a phone, in light and dark.');
+  console.log('Refreshing clears the stories already read.');
 } finally {
   await browser.close();
 }

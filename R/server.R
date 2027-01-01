@@ -264,6 +264,17 @@ rill_server <- function(
       retained_ids(unique(c(ids, entry_id)))
     }
 
+    # Opened stories stay in the queue until the Reader asks for a fresh one. The
+    # story on screen keeps its place, so Previous and Next still work from it.
+    shiny::observeEvent(
+      input$refresh_queue,
+      {
+        on_screen <- if (isTRUE(input$refresh_queue$reading)) selected_id()
+        retained_ids(intersect(retained_ids(), as.character(on_screen)))
+      },
+      ignoreInit = TRUE
+    )
+
     record_event <- function(
       type,
       entry_id = NULL,

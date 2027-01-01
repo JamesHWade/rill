@@ -219,7 +219,8 @@ ending in `/` to save the screenshots and results elsewhere.
 `node queue-end.mjs` checks the page after the last story on a phone, at 320 and
 390 pixels: how to reach and leave it, the next unread story, a queue with
 nothing left, the shortcuts it holds back, axe, and that a wider window drops
-it. Screenshots go to `artifacts/queue-end/`.
+it. It also checks that refreshing clears the stories already read, at 390 and
+1180 pixels. Screenshots go to `artifacts/queue-end/`.
 
 `node ready-stories.mjs` checks moving between stories over a slow connection, on
 a phone and a desktop. The next story must show before the server could answer.
