@@ -128,8 +128,8 @@ themselves, never hold up focus or text, and don't run with reduced motion.
 
 Run `node orientation-stream.mjs` to read one pick after another without leaving
 the story: what the stream under it shows, where focus and scrolling go, folding a
-pick and bringing it back, the keys, new picks that were waiting, and the end of
-the last story. It covers 320, 390, and 1440 pixels, and runs axe. Screenshots go
+pick and bringing it back, the keys, new picks that were waiting, the end of
+the last story, and the place in a story that was left halfway. It covers 320, 390, and 1440 pixels, and runs axe. Screenshots go
 to `artifacts/orientation-stream/`.
 
 Run `node newsletter.mjs` to check the newsletter at phone and desktop widths: the

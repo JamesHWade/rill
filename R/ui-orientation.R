@@ -876,6 +876,7 @@ orientation_finished_pick_ui <- function(
   shiny::tags$article(
     class = "orientation-step is-finished",
     `data-card-id` = pick$card_id,
+    `data-document-id` = pick$document_id,
     `data-revision-id` = orientation$revision_id,
     `data-state` = pick$state,
     orientation_stone_ui(index, pick$state),

@@ -3171,19 +3171,19 @@
       "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
     },
     "R/ui-orientation.R": {
-      "checksum": "5928794af2f27006b0b4d860ab8c1043"
+      "checksum": "abf4c54bc21a9100574c66ca5af3c7c7"
     },
     "R/ui-queue.R": {
-      "checksum": "590613254a5a3890af3a1988588515b1"
+      "checksum": "ccb48afbaed531fd1b97bb2f285a4c20"
     },
     "R/ui-reader.R": {
-      "checksum": "d7d1fd5e3f3cef175dbd42929ee9252f"
+      "checksum": "7fdbb975cce5cc50db9ac7f5114b373e"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
     },
     "R/ui.R": {
-      "checksum": "c15b823e5a42d06c3f014ba173ea3dd3"
+      "checksum": "501c0b797134c84b3a104b6e151e1e37"
     },
     "app.R": {
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
@@ -3198,7 +3198,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "1cf9f17f57c02e6fc782a846b591961f"
+      "checksum": "795b5a547bf87323a5e7c8c1253e0ff7"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3248,6 +3248,9 @@
     "inst/app/www/passage.js": {
       "checksum": "a25ef8ae62ebc56043166223d48d09cf"
     },
+    "inst/app/www/place.js": {
+      "checksum": "99f76a07620bcaf582ac47f1afc80ac6"
+    },
     "inst/app/www/queue.js": {
       "checksum": "9b27e63560a175413a4dde47be38702e"
     },
@@ -3273,7 +3276,7 @@
       "checksum": "1aca3a4b88349b113ea2a80594387471"
     },
     "inst/app/www/styles.css": {
-      "checksum": "ace6e86f94a1c747b586ed69e794b96f"
+      "checksum": "b2ce6cd7955b4f2647199dd5cc12fc83"
     },
     "inst/app/www/verdict.js": {
       "checksum": "261f96c5c0fcf7021c9c70976eeaacec"

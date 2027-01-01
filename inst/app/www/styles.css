@@ -3950,6 +3950,11 @@ rill-doubt {
   display: block;
 }
 
+/* A pick the Reader left halfway gets its tick when they finish it. */
+.is-started .stone .tick {
+  display: none;
+}
+
 /* The otter covers the stone it has reached, and a pick the Reader passed on
    has none. */
 .stone.is-read .fleck,
