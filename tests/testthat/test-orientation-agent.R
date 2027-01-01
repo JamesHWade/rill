@@ -70,12 +70,12 @@ testthat::test_that("the Orientation Agent receives only bounded candidate Docum
   )
   testthat::expect_length(supplied, 3L)
   testthat::expect_identical(
-    vapply(supplied, `[[`, character(1), "document_id"),
-    vapply(
-      candidates,
-      \(candidate) candidate$document$document_id,
-      character(1)
-    )
+    vapply(supplied, `[[`, character(1), "title"),
+    vapply(candidates, \(candidate) candidate$document$title, character(1))
+  )
+  testthat::expect_identical(
+    vapply(supplied, `[[`, character(1), "id"),
+    c("s1", "s2", "s3")
   )
   testthat::expect_match(prompt, "zero to three", fixed = TRUE)
   testthat::expect_match(prompt, "Source Evidence", fixed = TRUE)
@@ -145,7 +145,7 @@ testthat::test_that("Orientation submission is typed, ordered, and singular", {
       output,
       list(
         question = NULL,
-        themes = NULL
+        themes = list()
       )
     )[c("status", "question", "cards", "themes")]
   )
@@ -263,7 +263,7 @@ testthat::test_that("the agent can read finalists in full and quote all of them"
 
   testthat::expect_identical(
     rill_orientation_unread(state$source_payload, state$read),
-    ids[[1L]]
+    c(s1 = ids[[1L]])
   )
   testthat::expect_error(complete(), class = "rill_orientation_invalid")
   testthat::expect_error(
@@ -277,7 +277,7 @@ testthat::test_that("the agent can read finalists in full and quote all of them"
 
   supplied <- jsonlite::fromJSON(read_stories(list(ids[[1L]], ids[[3L]])))
 
-  testthat::expect_identical(supplied$document_id, ids[c(1L, 3L)])
+  testthat::expect_identical(supplied$id, c("s1", "s3"))
   testthat::expect_match(supplied$markdown[[1L]], tail, fixed = TRUE)
   testthat::expect_length(
     rill_orientation_unread(state$source_payload, state$read),
@@ -330,11 +330,7 @@ testthat::test_that("Rill sends back a first draft that skims or uses stock phra
   state <- rill_orientation_tool_state()
   rill_orientation_source_tool(candidates, state)()
 
-  testthat::expect_snapshot(
-    submit(state),
-    error = TRUE,
-    transform = \(lines) gsub(document$document_id, "<id>", lines)
-  )
+  testthat::expect_snapshot(submit(state), error = TRUE)
   testthat::expect_identical(submit(state), "Orientation accepted.")
 })
 
@@ -412,7 +408,7 @@ testthat::test_that("evidence the whole Document shows differently is sent back"
 testthat::test_that("the complete candidate list stays within one bounded reply", {
   store <- local_orientation_backend_store("memory", "reader-1")
   candidate <- orientation_candidates(store, "reader-1", limit = 1L)[[1L]]
-  candidates <- lapply(seq_len(36L), function(index) {
+  candidates <- lapply(seq_len(orientation_candidate_limit()), function(index) {
     copy <- candidate
     copy$entry$entry_id <- paste0("entry-", index)
     copy$document$entry_id <- copy$entry$entry_id
@@ -423,14 +419,22 @@ testthat::test_that("the complete candidate list stays within one bounded reply"
 
   payload <- rill_orientation_source_payload(candidates)
   result <- rill_orientation_source_tool(candidates)()
-  bytes <- rill_orientation_json_bytes(payload)
   serialized_bytes <- length(serialize(result, NULL, version = 3L))
-  testthat::expect_lte(bytes, 60000L)
-  testthat::expect_type(result, "character")
-  testthat::expect_identical(
-    jsonlite::fromJSON(result, simplifyVector = FALSE),
-    jsonlite::fromJSON(orientation_json(payload), simplifyVector = FALSE)
+  testthat::expect_length(
+    rill_orientation_bounded_candidates(candidates),
+    orientation_candidate_limit()
   )
+  testthat::expect_lte(nchar(result, type = "bytes"), 60000L)
+  testthat::expect_identical(
+    vapply(
+      jsonlite::fromJSON(result, simplifyVector = FALSE),
+      `[[`,
+      character(1),
+      "id"
+    ),
+    vapply(payload, `[[`, character(1), "id")
+  )
+  testthat::expect_no_match(result, "document-1", fixed = TRUE)
   testthat::expect_lt(serialized_bytes, 65536L)
 })
 
@@ -548,7 +552,7 @@ testthat::test_that("invalid editorial content stays correctable before acceptan
     status = "One source deserves attention.",
     question = "What should stay separate?",
     cards = list(list(
-      document_id = source[[1L]]$document_id,
+      document_id = source[[1L]]$id,
       role = "anchor",
       frame = "unresolved_question",
       interpretation = "The source establishes a useful boundary.",
@@ -597,7 +601,7 @@ testthat::test_that("invalid Source Evidence can be corrected before submission 
     status = "One source deserves attention.",
     question = "What should stay separate?",
     cards = list(list(
-      document_id = source[[1L]]$document_id,
+      document_id = source[[1L]]$id,
       role = "anchor",
       frame = "unresolved_question",
       interpretation = "The source establishes a useful boundary.",
@@ -715,13 +719,7 @@ testthat::test_that("ellmer returns a rejected quotation to the model for correc
   testthat::expect_length(results, 3L)
   testthat::expect_identical(
     results[[1L]]@value,
-    as.character(jsonlite::toJSON(
-      rill_orientation_source_payload(candidates),
-      auto_unbox = TRUE,
-      null = "null",
-      na = "null",
-      digits = NA
-    ))
+    rill_orientation_source_tool(candidates)()
   )
   testthat::expect_match(
     conditionMessage(results[[2L]]@error),
@@ -850,10 +848,10 @@ testthat::test_that("Orientation output themes are bounded to unpicked candidate
   )
 })
 
-testthat::test_that("Orientation supplies full text to the newest candidates only", {
+testthat::test_that("Orientation supplies text for the newest candidates only", {
   store <- local_orientation_backend_store("memory", "reader-1")
   candidate <- orientation_candidates(store, "reader-1", limit = 1L)[[1L]]
-  candidates <- lapply(seq_len(36L), function(index) {
+  candidates <- lapply(seq_len(40L), function(index) {
     copy <- candidate
     copy$entry$entry_id <- paste0("entry-", index)
     copy$document$entry_id <- copy$entry$entry_id
@@ -872,11 +870,60 @@ testthat::test_that("Orientation supplies full text to the newest candidates onl
 
   testthat::expect_identical(unique(tiers[1:12]), "full")
   testthat::expect_identical(unique(tiers[13:36]), "opening")
+  testthat::expect_identical(unique(tiers[37:40]), "title")
   testthat::expect_gt(min(sizes[1:12]), max(sizes[13:36]))
-  testthat::expect_lte(nchar(orientation_json(payload), type = "bytes"), 60000L)
+  testthat::expect_identical(unique(sizes[37:40]), 0L)
+  view <- rill_orientation_source_view(payload)
+  testthat::expect_lte(rill_orientation_json_bytes(view), 60000L)
+  testthat::expect_named(view[[40L]], setdiff(names(view[[1L]]), "markdown"))
 })
 
-testthat::test_that("large metadata reduces the evaluated window without losing provenance", {
+testthat::test_that("a story known by its title can be picked once it's read", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  candidate <- orientation_candidates(store, "reader-1", limit = 1L)[[1L]]
+  candidates <- lapply(seq_len(40L), function(index) {
+    copy <- candidate
+    copy$entry$entry_id <- paste0("entry-", index)
+    copy$document$entry_id <- copy$entry$entry_id
+    copy$document$document_id <- paste0("document-", index)
+    copy$document$markdown <- paste("Story", index, "is out.")
+    copy
+  })
+  state <- rill_orientation_tool_state()
+  rill_orientation_source_tool(candidates, state)()
+  submit <- function() {
+    rill_orientation_submit_tool(state)(
+      status = "One story deserves attention.",
+      question = "What changed?",
+      cards = list(list(
+        document_id = "s40",
+        interpretation = "The release changes the default.",
+        why_now = "It's the only source that says so.",
+        evidence = "Story 40 is out."
+      )),
+      themes = list(list(
+        name = "Releases",
+        note = "More of the same.",
+        entry_ids = list("s1", "s39")
+      ))
+    )
+  }
+
+  testthat::expect_error(submit(), class = "rill_orientation_invalid")
+  rill_orientation_story_tool(candidates, state)(list("s40"))
+  submit()
+
+  testthat::expect_identical(
+    state$output$cards[[1L]]$document_id,
+    "document-40"
+  )
+  testthat::expect_identical(
+    as.character(unlist(state$output$themes[[1L]]$entry_ids)),
+    c("entry-1", "entry-39")
+  )
+})
+
+testthat::test_that("large metadata reduces the evaluated window", {
   store <- local_orientation_backend_store("memory", "reader-1")
   original <- orientation_candidates(store, "reader-1", limit = 1L)[[1L]]
   entries <- sample_rill_data()$entries[rep(1L, 36L), ]
@@ -916,7 +963,10 @@ testthat::test_that("large metadata reduces the evaluated window without losing 
   testthat::expect_lt(length(candidates), 36L)
   testthat::expect_identical(orientation_unread_total(candidates), 36L)
   testthat::expect_length(payload, length(candidates))
-  testthat::expect_lte(rill_orientation_json_bytes(payload), 60000L)
+  testthat::expect_lte(
+    rill_orientation_json_bytes(rill_orientation_source_view(payload)),
+    60000L
+  )
   testthat::expect_identical(
     vapply(payload, `[[`, character(1), "entry_id"),
     utils::head(entries$entry_id, length(candidates))
@@ -925,14 +975,6 @@ testthat::test_that("large metadata reduces the evaluated window without losing 
     testthat::expect_identical(
       payload[[index]]$document_id,
       candidates[[index]]$document$document_id
-    )
-    testthat::expect_identical(
-      payload[[index]]$content_hash,
-      original$document$content_hash
-    )
-    testthat::expect_identical(
-      names(payload[[index]]$provenance),
-      names(rill_agent_provenance_summary(original$document))
     )
     testthat::expect_match(
       payload[[index]]$markdown,

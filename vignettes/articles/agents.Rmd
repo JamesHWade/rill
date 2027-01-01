@@ -221,8 +221,8 @@ Each Reader then turns it on, either on the page that offers it or in
 Rill sends, and link to the policy in `RILL_AGENT_POLICY_URL`. **Not now** hides
 the offer on that device.
 Rill remembers the confirmation for that exact endpoint. Changing the endpoint
-turns Orientation off until the Reader confirms again. Upgrading the model at
-the same endpoint does not.
+turns Orientation off until the Reader confirms again. So does a version of Rill
+that sends more than before. Upgrading the model at the same endpoint does not.
 
 Rill updates Orientation when at least three new stories have arrived since the
 last update. Finishing the picks doesn't start an update; choose **Look again**
@@ -230,14 +230,16 @@ if you want more. Rill waits at least 30 minutes between updates, unless you
 press **Retry** or **Look again**. With nothing unread, it doesn't contact the
 provider.
 
-When it updates, Orientation sends the stored text of up to 36 of the newest
-unread stories. That reveals which of those stories are unread. It does not
+When it updates, Orientation sends the titles of up to 150 unread stories, with
+their sources and dates. The newest 12 go with their stored text and the next 24
+with their opening. That reveals which of those stories are unread. It does not
 send the rest of your Library, your reading history, your highlights and notes,
 Reader Memory, or credentials. If you have rated picks or notes, it also sends the
 hint described above. If you have said how an Orientation did, it sends your
 answers, the titles of its picks, and what you wrote, for the latest five from
-the last 60 days. It skims the openings first, then reads the stories it means to
-pick in full. Only very long ones are cut short.
+the last 60 days. It looks over the list first, then reads the stories it means to
+pick in full, whatever their age. Only very long ones are cut short. The page
+says how many unread stories weren't checked.
 
 Rill checks every quoted passage against the text it supplied and returns
 mismatches to the agent to correct. An update gets 8 model requests, 10 tool

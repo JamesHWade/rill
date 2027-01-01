@@ -65,55 +65,83 @@ rill_orientation_document_text <- function(markdown, max_bytes = 12000L) {
   paste0(substr(markdown, 1L, low), suffix)
 }
 
+# What Rill keeps about each story it supplies. The agent sees only what
+# `rill_orientation_source_view()` shows of it.
 rill_orientation_source_metadata <- function(candidates) {
-  lapply(
-    candidates,
-    function(candidate) {
-      document <- candidate$document
+  documents <- lapply(candidates, `[[`, "document")
+  labels <- \(name, max_bytes) {
+    lapply(
+      documents,
+      \(document) rill_orientation_bounded_string(document[[name]], max_bytes)
+    )
+  }
+  Map(
+    \(id, candidate, title, author, site, published_at) {
       list(
-        entry_id = document$entry_id,
-        document_id = document$document_id,
-        content_hash = document$content_hash,
-        record_hash = document$record_hash,
-        source_url = rill_orientation_bounded_string(
-          rill_agent_safe_url(document$source_url),
-          1024L
-        ),
-        title = rill_orientation_bounded_string(document$title, 512L),
-        author = rill_orientation_bounded_string(document$author, 256L),
-        site = rill_orientation_bounded_string(document$site, 256L),
-        published_at = rill_orientation_bounded_string(
-          document$published_at,
-          128L
-        ),
-        captured_at = rill_orientation_bounded_string(
-          document$captured_at,
-          128L
-        ),
-        provenance = lapply(
-          rill_agent_provenance_summary(document),
-          rill_orientation_bounded_string,
-          max_bytes = 256L
-        ),
+        id = id,
+        entry_id = candidate$document$entry_id,
+        document_id = candidate$document$document_id,
+        title = title,
+        author = author,
+        site = site,
+        published_at = published_at,
         dismissed = isTRUE(candidate$dismissed),
-        text_tier = "opening",
+        text_tier = "title",
         markdown = ""
       )
-    }
+    },
+    rill_orientation_story_ids(length(candidates)),
+    candidates,
+    labels("title", 512L),
+    labels("author", 256L),
+    labels("site", 256L),
+    labels("published_at", 128L),
+    USE.NAMES = FALSE
   )
 }
 
+# Rill's own identifiers are long hashes, which a model pays for in every
+# request and can miscopy. It names a story by its place in the list instead.
+rill_orientation_story_ids <- function(count) {
+  sprintf("s%d", seq_len(count))
+}
+
+# Put Rill's identifiers back where the agent named stories its own way.
+rill_orientation_known_ids <- function(ids, supplied, field) {
+  ids <- as.character(unlist(ids, use.names = FALSE))
+  place <- match(ids, vapply(supplied, `[[`, character(1), "id"))
+  known <- vapply(supplied, `[[`, character(1), field)[place]
+  ifelse(is.na(known), ids, known)
+}
+
+rill_orientation_source_view <- function(supplied) {
+  lapply(supplied, function(item) {
+    shown <- item[c("id", "title", "author", "site", "published_at")]
+    c(
+      shown[lengths(shown) > 0L],
+      if (item$dismissed) list(dismissed = TRUE),
+      list(text_tier = item$text_tier),
+      if (!identical(item$text_tier, "title")) list(markdown = item$markdown)
+    )
+  })
+}
+
+rill_orientation_payload_limit <- function() {
+  60000L
+}
+
+# The newest stories whose labels fit, with room left for the text of some.
 rill_orientation_bounded_candidates <- function(candidates) {
-  metadata <- rill_orientation_source_metadata(candidates)
-  count <- length(candidates)
-  while (count > 0L) {
-    overhead <- rill_orientation_json_bytes(utils::head(metadata, count))
-    if (overhead + count * 600L <= 60000L) {
-      break
-    }
-    count <- count - 1L
+  if (!length(candidates)) {
+    return(candidates)
   }
-  if (length(candidates) && !count) {
+  view <- rill_orientation_source_view(
+    rill_orientation_source_metadata(candidates)
+  )
+  overhead <- cumsum(vapply(view, rill_orientation_json_bytes, integer(1)) + 1L)
+  text <- 600L * pmin(seq_along(view), rill_orientation_text_count())
+  count <- sum(overhead + text <= rill_orientation_payload_limit())
+  if (!count) {
     orientation_abort(
       "An Orientation Document exceeds the source metadata budget."
     )
@@ -127,9 +155,13 @@ rill_orientation_source_payload <- function(candidates) {
   if (length(supplied)) {
     budgets <- rill_orientation_text_budgets(
       length(supplied),
-      overhead = rill_orientation_json_bytes(supplied)
+      # A little more for the name of each field of text.
+      overhead = rill_orientation_json_bytes(
+        rill_orientation_source_view(supplied)
+      ) +
+        32L * min(length(supplied), rill_orientation_text_count())
     )
-    for (index in seq_along(supplied)) {
+    for (index in seq_along(budgets$bytes)) {
       supplied[[index]]$text_tier <- budgets$tier[[index]]
       supplied[[index]]$markdown <- rill_orientation_document_text(
         candidates[[index]]$document$markdown,
@@ -150,17 +182,24 @@ rill_orientation_sources <- function(candidates) {
   )
 }
 
+# The newest stories come with text, as much of it as fits. The rest come as a
+# title, and the agent reads any of them that look worth it.
 rill_orientation_full_text_count <- function() {
   12L
+}
+
+rill_orientation_text_count <- function() {
+  36L
 }
 
 rill_orientation_text_budgets <- function(
   count,
   overhead,
-  payload_limit = 60000L,
+  payload_limit = rill_orientation_payload_limit(),
   full_text_max = 12000L,
   opening_max = 600L
 ) {
+  count <- min(count, rill_orientation_text_count())
   remaining <- payload_limit - overhead
   if (remaining <= rill_orientation_json_bytes("") * count) {
     orientation_abort("Orientation candidate metadata exceeds its tool budget.")
@@ -204,7 +243,7 @@ rill_orientation_source_tool <- function(candidates, state = NULL) {
   supplied <- rill_orientation_source_payload(candidates)
   sources <- rill_orientation_sources(candidates)
   supplied_json <- as.character(jsonlite::toJSON(
-    supplied,
+    rill_orientation_source_view(supplied),
     auto_unbox = TRUE,
     null = "null",
     na = "null",
@@ -221,9 +260,9 @@ rill_orientation_source_tool <- function(candidates, state = NULL) {
     },
     name = "read_orientation_candidates",
     description = paste(
-      "Return the bounded unread Rill Documents eligible for Orientation,",
-      "including immutable identities, source provenance, dismissal state,",
-      "and captured text."
+      "Return the Reader's unread stories, newest first, each with an id, its",
+      "title, source and date. The newest also have captured text, or its",
+      "opening."
     ),
     annotations = ellmer::tool_annotations(
       title = "Read eligible Orientation Documents",
@@ -242,6 +281,13 @@ rill_orientation_story_limit <- function() {
 }
 
 rill_orientation_story_tool <- function(candidates, state) {
+  supplied <- rill_orientation_source_metadata(
+    Filter(\(candidate) !is.null(candidate$document), candidates)
+  )
+  labels <- stats::setNames(
+    vapply(supplied, `[[`, character(1), "id"),
+    vapply(supplied, `[[`, character(1), "document_id")
+  )
   sources <- rill_orientation_sources(Filter(
     \(candidate) !isTRUE(candidate$dismissed),
     candidates
@@ -249,13 +295,17 @@ rill_orientation_story_tool <- function(candidates, state) {
   ellmer::tool(
     fun = function(document_ids) {
       without_backtrace({
-        ids <- unique(as.character(unlist(document_ids)))
+        ids <- unique(rill_orientation_known_ids(
+          document_ids,
+          supplied,
+          "document_id"
+        ))
         if (!length(ids) || length(ids) > rill_orientation_story_limit()) {
           orientation_abort("Read one to four stories at a time.")
         }
         if (!all(ids %in% names(sources))) {
           orientation_abort(
-            "Read only Documents returned by read_orientation_candidates."
+            "Read only stories returned by read_orientation_candidates."
           )
         }
         texts <- lapply(
@@ -271,8 +321,8 @@ rill_orientation_story_tool <- function(candidates, state) {
         }
         as.character(jsonlite::toJSON(
           unname(Map(
-            \(id, text) list(document_id = id, markdown = text),
-            ids,
+            \(id, text) list(id = id, markdown = text),
+            labels[ids],
             texts
           )),
           auto_unbox = TRUE
@@ -287,7 +337,7 @@ rill_orientation_story_tool <- function(candidates, state) {
     arguments = list(
       document_ids = ellmer::type_array(
         ellmer::type_string(
-          "An exact document_id returned by read_orientation_candidates."
+          "The id of a story from read_orientation_candidates, such as s4."
         )
       )
     ),
@@ -309,13 +359,47 @@ rill_orientation_inspected <- function(supplied, read) {
   })
 }
 
-# Candidates the agent was shown only part of.
+# Candidates the agent was shown only part of, named as it knows them.
 rill_orientation_unread <- function(supplied, read) {
   partial <- Filter(
-    \(item) endsWith(item$markdown, rill_orientation_truncation_marker()),
+    \(item) {
+      identical(item$text_tier, "title") ||
+        endsWith(item$markdown, rill_orientation_truncation_marker())
+    },
     supplied
   )
-  setdiff(vapply(partial, `[[`, character(1), "document_id"), names(read))
+  unread <- stats::setNames(
+    vapply(partial, `[[`, character(1), "document_id"),
+    vapply(partial, `[[`, character(1), "id")
+  )
+  unread[!unread %in% names(read)]
+}
+
+# ellmer turns an array of objects into a data frame, even an empty one.
+rill_orientation_rows <- function(value) {
+  if (!is.data.frame(value)) {
+    return(value %||% list())
+  }
+  lapply(seq_len(nrow(value)), \(index) as.list(value[index, , drop = FALSE]))
+}
+
+# The same output, with Rill's identifiers where the agent used its own.
+rill_orientation_identified <- function(output, supplied) {
+  put_back <- function(rows, name, field) {
+    rows <- rill_orientation_rows(rows)
+    if (!is.list(rows)) {
+      return(rows)
+    }
+    lapply(rows, function(row) {
+      if (is.list(row) && length(row[[name]])) {
+        row[[name]] <- rill_orientation_known_ids(row[[name]], supplied, field)
+      }
+      row
+    })
+  }
+  output$cards <- put_back(output$cards, "document_id", "document_id")
+  output$themes <- put_back(output$themes, "entry_ids", "entry_id")
+  output
 }
 
 # The backtrace of a tool's error can hold on to the whole conversation. Pass on
@@ -347,11 +431,14 @@ rill_orientation_submit_tool <- function(state) {
           )
         }
 
-        output <- list(
-          status = status,
-          question = question,
-          cards = cards,
-          themes = themes
+        output <- rill_orientation_identified(
+          list(
+            status = status,
+            question = question,
+            cards = cards,
+            themes = themes
+          ),
+          state$source_payload
         )
         cards <- rill_orientation_output_cards(
           output,
@@ -405,9 +492,11 @@ rill_orientation_submit_tool <- function(state) {
 rill_orientation_system_prompt <- function() {
   paste(
     "You are Rill's Orientation editor.",
-    "Call read_orientation_candidates before selecting anything. Read the",
-    "stories you mean to pick in full with read_stories, then call",
-    "submit_orientation with the complete typed result.",
+    "Call read_orientation_candidates before selecting anything. It lists",
+    "the newest stories first, but a newer story isn't a better one, so",
+    "consider the whole list. Read the stories you mean to pick in full with",
+    "read_stories, then call submit_orientation with the complete typed",
+    "result. Name a story by its id, such as s4.",
     "If submission is rejected, use the tool error to correct the result",
     "and resubmit within the run limits. Stop after one accepted submission.",
     "Select zero to three independent Documents that change what the Reader",
@@ -419,8 +508,9 @@ rill_orientation_system_prompt <- function() {
     "and a short contiguous Source Evidence passage copied word for word",
     "from the returned markdown.",
     "Do not paraphrase evidence or insert ellipses. Candidates marked",
-    "text_tier opening only show their opening, so quote only from that",
-    "opening. Model knowledge is not Source Evidence.",
+    "text_tier opening only show their opening, and those marked title show",
+    "no text, so quote only from what you have read. Model knowledge is not",
+    "Source Evidence.",
     "Mark up each selected Document with zero to three notes. A note marks",
     "one passage, copied word for word and no longer than two sentences, and",
     "adds what that passage leaves out in one plain sentence of at most",
@@ -437,7 +527,7 @@ rill_orientation_system_prompt <- function() {
     "Then sort the remaining non-dismissed candidates into at most five",
     "themes, each with a name of at most six words, a one-sentence note",
     "of at most thirty words, and the exact",
-    "entry_id values it covers. Themes are Interpretation over titles and",
+    "ids of the stories it covers. Themes are Interpretation over titles and",
     "openings. Leave an entry out of every theme when it fits none, and",
     "never place an entry in more than one theme or in a theme and a card.",
     paste(
@@ -503,7 +593,7 @@ rill_orientation_output_type <- function() {
     ),
     cards = ellmer::type_array(ellmer::type_object(
       document_id = ellmer::type_string(
-        "An exact document_id returned by read_orientation_candidates."
+        "The id of the story from read_orientation_candidates, such as s4."
       ),
       interpretation = ellmer::type_string(
         "One sentence of at most thirty words presented as Interpretation."
@@ -545,9 +635,9 @@ rill_orientation_output_type <- function() {
         ),
         entry_ids = ellmer::type_array(
           ellmer::type_string(
-            "An exact entry_id returned by read_orientation_candidates."
+            "The id of a story from read_orientation_candidates, such as s4."
           ),
-          "The unread entries in this theme."
+          "The unread stories in this theme."
         )
       ),
       "Themes covering the candidates that were not selected as cards.",
@@ -605,12 +695,7 @@ rill_orientation_output_cards <- function(output, inspected_payload, sources) {
   if (!is.list(output)) {
     orientation_abort("Orientation output must be a structured object.")
   }
-  cards <- output$cards %||% list()
-  if (is.data.frame(cards)) {
-    cards <- lapply(seq_len(nrow(cards)), function(index) {
-      as.list(cards[index, , drop = FALSE])
-    })
-  }
+  cards <- rill_orientation_rows(output$cards)
   if (!is.list(cards) || length(cards) > orientation_card_limit()) {
     orientation_abort("Orientation output must contain zero to three cards.")
   }
@@ -687,14 +772,7 @@ orientation_compact_text <- function(text, field, max_words) {
 }
 
 rill_orientation_output_themes <- function(output, inspected_payload, cards) {
-  themes <- output$themes %||% list()
-  if (is.data.frame(themes)) {
-    themes <- lapply(seq_len(nrow(themes)), function(index) {
-      theme <- as.list(themes[index, , drop = FALSE])
-      theme$entry_ids <- unlist(theme$entry_ids, use.names = FALSE)
-      theme
-    })
-  }
+  themes <- rill_orientation_rows(output$themes)
   if (!is.list(themes)) {
     orientation_abort("Orientation output themes must be a list.")
   }

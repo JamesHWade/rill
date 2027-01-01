@@ -79,9 +79,11 @@ orientation_disclosure <- function(destination) {
     sent = paste0(
       "Each time Orientation updates, Rill sends ",
       destination$label,
-      " the text of up to ",
+      " the titles of your unread stories, up to ",
       orientation_candidate_limit(),
-      " of your newest unread stories. That tells the provider which of those ",
+      ", and the text of the newest ",
+      rill_orientation_text_count(),
+      " and of any it stops to read. That tells the provider which of those ",
       "stories you haven't read."
     ),
     ratings = paste(
@@ -200,6 +202,9 @@ orientation_ui <- function(
     class = "orientation-canvas",
     `aria-labelledby` = "orientation-title",
     orientation_notice_ui(failure, kept = length(picks) > 0L),
+    if (isTRUE(destination$outgrown)) {
+      orientation_outgrown_ui(destination$destination)
+    },
     if (length(open)) {
       shiny::tags$div(
         class = "stream",
@@ -278,7 +283,7 @@ orientation_invitation_ui <- function(destination, processing_note = NULL) {
         shiny::tags$p(
           class = "orientation-invite-lede",
           paste(
-            "Rill looks through your newest unread stories, picks up to three,",
+            "Rill looks through your unread stories, picks up to three,",
             "and shows you the passage behind each one. You decide what's",
             "worth your time."
           )
@@ -476,6 +481,42 @@ orientation_notice_ui <- function(failure, kept = FALSE) {
       if (kept) shiny::tags$p("These are the picks from last time.")
     ),
     orientation_retry_button(failure, "retry_orientation")
+  )
+}
+
+# Orientation stops for a Reader who agreed to send less than it sends now. Like
+# the invitation, this says everything the dialog does, so its button is the
+# confirmation.
+orientation_outgrown_ui <- function(destination) {
+  disclosure <- orientation_disclosure(destination)
+  shiny::tags$div(
+    class = "orientation-notice",
+    shiny::tags$div(
+      shiny::tags$p(paste0(
+        "Orientation can now look through ",
+        orientation_candidate_limit(),
+        " unread stories instead of 36. That sends ",
+        destination$name,
+        " more than you agreed to, so it won't update until you say yes."
+      )),
+      shiny::tags$details(
+        shiny::tags$summary("What it sends"),
+        shiny::tags$p(disclosure$sent),
+        shiny::tags$p(disclosure$kept),
+        shiny::tags$p(disclosure$ratings),
+        shiny::tags$p(
+          disclosure$outside,
+          " ",
+          orientation_policy_link_ui(destination)
+        )
+      )
+    ),
+    shiny::tags$button(
+      type = "button",
+      class = "btn btn-outline-secondary",
+      onclick = "rillTurnOnOrientation(this)",
+      paste("Continue with", destination$name)
+    )
   )
 }
 

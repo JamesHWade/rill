@@ -63,6 +63,26 @@ expect_orientation_destination_contract <- function(store, reader_id) {
   other <- orientation_destination_state(store, "other-reader", config)
   testthat::expect_identical(other$enabled, FALSE)
   testthat::expect_identical(other$confirmed, FALSE)
+  testthat::expect_identical(other$outgrown, FALSE)
+
+  # Consent from when Orientation sent only the newest stories.
+  save_destination_choice(
+    store,
+    reader_id,
+    "orientation",
+    TRUE,
+    rill_agent_data_destination_details(
+      config$agent_model,
+      policy_url = config$agent_policy_url
+    )
+  )
+  earlier <- orientation_destination_state(store, reader_id, config)
+  testthat::expect_identical(earlier$enabled, FALSE)
+  testthat::expect_identical(earlier$needs_confirmation, TRUE)
+  testthat::expect_identical(earlier$outgrown, TRUE)
+  again <- confirm_orientation_destination(store, reader_id, config)
+  testthat::expect_identical(again$enabled, TRUE)
+  testthat::expect_identical(again$outgrown, FALSE)
 }
 
 expect_question_destination_contract <- function(store, reader_id) {
