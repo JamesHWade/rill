@@ -114,11 +114,13 @@ citation_counts <- function(text, passages, lookups, basis) {
   statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
   between <- regmatches(text, boundaries)[[1L]]
   checks <- answer_checks(statements, between, passages, basis)
-  marked <- grepl("\\[\\^[0-9]+\\]", statements)
+  # A marker covers its paragraph. What's between two statements isn't one.
+  covered <- answer_covered(statements, answer_blocks(statements, between)) &
+    grepl("[\\p{L}\\p{N}]", statements, perl = TRUE)
   uncited <- answer_uncited(statements, between)
   c(
     lookups,
-    accepted = sum(marked & checks == ""),
+    accepted = sum(covered & checks == ""),
     missing = sum(checks[uncited] == ""),
     marker = sum(checks == "marker"),
     quantity = sum(checks == "quantity"),

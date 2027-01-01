@@ -142,6 +142,16 @@ testthat::test_that("the record counts what passed, what is uncited and what is 
   )
   testthat::expect_identical(counts[["missing"]], 1L)
   testthat::expect_identical(counts[["quantity"]], 1L)
+
+  # A marker covers every sentence of its paragraph.
+  counts <- citation_counts(
+    "It opens in May. It opens in spring. [^1]\n\n",
+    list(list(id = 1L, quote = "It opens in May.")),
+    c(requested = 1L, matched = 1L),
+    answer_basis("It opens in May.")
+  )
+  testthat::expect_identical(counts[["accepted"]], 2L)
+  testthat::expect_identical(counts[["missing"]], 0L)
 })
 
 testthat::test_that("replay uses the supplied story and requires matching lookups", {
