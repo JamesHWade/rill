@@ -436,7 +436,7 @@ async function besideRill() {
   page.setDefaultTimeout(Number(process.env.RILL_BROWSER_TIMEOUT || 15000));
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
-  await page.getByRole('button', {name: 'Start from this passage'}).first().click();
+  await page.getByRole('button', {name: /^Read from the passage/}).first().click();
   await page.locator('.notes-beside .story-note').first().waitFor();
   await quiet(page);
   const [passage, count] = await page.evaluate(() => {

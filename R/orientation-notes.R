@@ -6,6 +6,11 @@ orientation_note_limit <- function() {
   3L
 }
 
+# The question is a small heading, so it has to be quick to read.
+orientation_question_limit <- function() {
+  12L
+}
+
 orientation_note_kinds <- function() {
   c(key = "Key claim", check = "Check this", limit = "Limit")
 }
@@ -166,7 +171,16 @@ orientation_draft_problems <- function(question, cards, themes, unread) {
   )
   phrases <- unique(orientation_stock_phrases_in(lines))
   ids <- vapply(cards, `[[`, character(1), "document_id")
+  words <- lengths(strsplit(trimws(question %||% ""), "\\s+"))
   c(
+    # A word or two over isn't worth another request.
+    if (words > orientation_question_limit() + 3L) {
+      sprintf(
+        "Ask the framing question in at most %d words. It has %d.",
+        orientation_question_limit(),
+        words
+      )
+    },
     if (length(phrases)) {
       paste0(
         "Say what is specific to the story instead of: ",

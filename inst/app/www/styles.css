@@ -3665,7 +3665,7 @@ rill-doubt {
   max-width: 62rem;
   min-height: 100%;
   margin-inline: auto;
-  padding: clamp(1.75rem, 5cqi, 3.25rem) clamp(1rem, 4cqi, 2.5rem) 5rem;
+  padding: clamp(1rem, 2.6cqi, 1.75rem) clamp(1rem, 4cqi, 2.5rem) 5rem;
 }
 
 .orientation-canvas :is(h1, h2, p, ul, blockquote) {
@@ -3703,7 +3703,11 @@ rill-doubt {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 4px 6px;
+}
+
+.orientation-actions > button {
+  white-space: nowrap;
 }
 
 .orientation-actions .btn,
@@ -3740,7 +3744,6 @@ rill-doubt {
 
 :is(
     .orientation-browse,
-    .orientation-start,
     .orientation-restore,
     .orientation-text-button
   ) {
@@ -3760,7 +3763,6 @@ rill-doubt {
 
 :is(
     .orientation-browse,
-    .orientation-start,
     .orientation-restore,
     .orientation-text-button
   ):hover {
@@ -4111,20 +4113,28 @@ rill-doubt {
   z-index: 3;
 }
 
+/* The question only introduces the picks. It's lighter than their titles, and
+   never fills the first screen, however long it is. */
 .stream-spring {
-  padding-bottom: clamp(2rem, 6cqi, 3.5rem);
+  max-width: 41rem;
+  padding-bottom: clamp(1.25rem, 3cqi, 1.75rem);
 }
 
 .stream-spring h1 {
-  max-width: 20ch;
-  margin-bottom: 0.875rem;
+  margin-bottom: 0.25rem;
+  color: var(--reader-copy);
+  font-size: clamp(1.125rem, 2.2cqi, 1.3125rem);
+  font-weight: 400;
+  letter-spacing: -0.006em;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 /* A pick ------------------------------------------------------------------ */
 
 .orientation-step {
   max-width: 41rem;
-  padding-bottom: clamp(2.5rem, 7cqi, 4rem);
+  padding-bottom: clamp(1.75rem, 4cqi, 2.25rem);
 }
 
 .orientation-source {
@@ -4141,9 +4151,9 @@ rill-doubt {
 }
 
 .orientation-step h2 {
-  margin: 4px 0 12px;
+  margin: 2px 0 8px;
   font-family: var(--reading-font);
-  font-size: clamp(1.375rem, 3.2cqi, 1.75rem);
+  font-size: clamp(1.375rem, 3cqi, 1.625rem);
   line-height: 1.22;
 }
 
@@ -4195,15 +4205,14 @@ rill-doubt {
 }
 
 .orientation-start {
-  margin-top: 6px;
-  font-size: 0.875rem;
+  color: var(--green-deep);
 }
 
 .orientation-note {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 10px;
-  margin: 1.125rem 0 1rem;
+  margin: 0.75rem 0;
   color: var(--reader-copy);
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -4223,6 +4232,10 @@ rill-doubt {
 
 .orientation-why {
   color: var(--ink);
+}
+
+.orientation-choices {
+  position: relative;
 }
 
 .orientation-evidence {
@@ -4265,7 +4278,7 @@ rill-doubt {
 }
 
 .orientation-step.is-finished {
-  padding-bottom: 2.25rem;
+  padding-bottom: 1.5rem;
 }
 
 .orientation-step.is-finished h2 {
@@ -4281,6 +4294,20 @@ rill-doubt {
 
 .orientation-restore {
   font-size: 0.875rem;
+}
+
+/* With room, what the copy is sits at the end of the row it opens under. */
+@container reader (min-width: 46rem) {
+  .orientation-evidence {
+    margin-top: 0;
+  }
+
+  .orientation-evidence summary {
+    position: absolute;
+    top: 0;
+    right: 0;
+    line-height: 2.5rem;
+  }
 }
 
 /* Everything else --------------------------------------------------------- */
@@ -5492,6 +5519,11 @@ button.highlight-row-passage:hover span {
     padding-left: 0.625rem;
   }
 
+  .orientation-actions .orientation-quiet-button {
+    padding-inline: 6px;
+    font-size: 0.875rem;
+  }
+
   .orientation-invite {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
@@ -6210,7 +6242,6 @@ button.highlight-row-passage:hover span {
   .orientation-browse,
   .orientation-quiet-button,
   .orientation-restore,
-  .orientation-start,
   .orientation-text-button,
   .orientation-theme-name,
   .choice-option,

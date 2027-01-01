@@ -837,6 +837,21 @@ testthat::test_that("Orientation presents a source-grounded reading path", {
     xml2::xml_find_all(steps, ".//button[contains(@class, 'btn-primary')]"),
     1L
   )
+  testthat::expect_identical(
+    xml2::xml_text(xml2::xml_find_all(
+      steps[[1L]],
+      ".//*[@class='orientation-actions']/button"
+    )),
+    c("Read", "From the passage", "Not for me")
+  )
+  testthat::expect_match(
+    xml2::xml_text(xml2::xml_find_first(
+      steps[[1L]],
+      ".//*[@class='orientation-source']"
+    )),
+    reading_time(candidates[[1L]]$document),
+    fixed = TRUE
+  )
 })
 
 testthat::test_that("finished picks fold in place and offer another look", {
