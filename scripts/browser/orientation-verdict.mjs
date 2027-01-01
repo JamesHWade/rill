@@ -396,7 +396,8 @@ async function keyboard(name) {
   assert.equal(await box.inputValue(), words);
   // The demo has no Look again, so this stands in for it.
   await page.evaluate(() => {
-    const again = Object.assign(document.createElement('button'), {id: 'look_again', textContent: 'Look again'});
+    const again = Object.assign(document.createElement('button'), {textContent: 'Look again'});
+    again.dataset.renewsOrientation = '';
     document.querySelector('.orientation-rest').append(again);
     again.click();
   });

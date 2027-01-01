@@ -159,6 +159,9 @@ orientation_server <- function(
     state <- orientation_status(store, actor_id)
     if (!state$due && !(requested && length(state$candidates))) {
       orientation_failure(NULL)
+      if (!is.null(state$held_until)) {
+        next_check(state$held_until)
+      }
       return(invisible(NULL))
     }
     wait <- if (asked) 0 else orientation_cooldown(store, actor_id)
@@ -301,13 +304,49 @@ orientation_server <- function(
     ignoreInit = TRUE
   )
 
+  # Returns whether the page has something else to show now.
+  show_waiting <- function(revision_id) {
+    shown <- tryCatch(
+      store_show_waiting_orientation(store, actor_id, revision_id),
+      error = function(error) {
+        shiny::showNotification(
+          "Rill couldn't show the new picks. Try Look again.",
+          type = "warning"
+        )
+        telemetry_log(
+          "warn",
+          "orientation.waiting_failed",
+          list("error.type" = class(error)[[1L]])
+        )
+        NULL
+      }
+    )
+    if (!is.null(shown)) {
+      bump_refresh()
+    }
+    !is.null(shown)
+  }
+  shiny::observeEvent(
+    input$show_new_picks,
+    show_waiting(as.character(input$show_new_picks$revision_id)),
+    ignoreInit = TRUE
+  )
+
   if (!isTRUE(config$demo_mode)) {
     shiny::observe({
       if (!is.null(selected_id())) {
         return()
       }
       destination <- orientation_destination_status()
-      orientation_state()
+      state <- orientation_state()
+      waiting <- state$orientation$waiting
+      if (
+        !is.null(waiting) &&
+          is.null(state$held_until) &&
+          shiny::isolate(show_waiting(waiting$revision_id))
+      ) {
+        return()
+      }
       if (isTRUE(destination$enabled)) {
         shiny::isolate(start_orientation_maintenance())
       }

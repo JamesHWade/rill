@@ -1584,7 +1584,8 @@
   window.rillDeclineOrientation = () => answerInvitation(true);
   window.rillInviteOrientation = () => answerInvitation(false);
 
-  window.rillTurnOnOrientation = function (button) {
+  // The page answers with a new one, which takes the focus that the button had.
+  function askOrientation(button, name, value) {
     if (!window.Shiny) return;
     button.disabled = true;
     document.querySelector(".app-shell")?.classList.remove("orientation-queue-visible");
@@ -1593,8 +1594,13 @@
       if (pendingOrientationReturnFocus === "") pendingOrientationReturnFocus = null;
       button.disabled = false;
     }, 5000);
-    window.Shiny.setInputValue("orientation_start", Math.random(), { priority: "event" });
-  };
+    window.Shiny.setInputValue(name, value, { priority: "event" });
+  }
+
+  window.rillTurnOnOrientation = button => askOrientation(button, "orientation_start", Math.random());
+  window.rillLookAgain = button => askOrientation(button, "look_again", Math.random());
+  window.rillShowNewPicks = (button, revisionId) =>
+    askOrientation(button, "show_new_picks", { revision_id: revisionId });
 
   function revealOrientation() {
     const shell = document.querySelector(".app-shell");

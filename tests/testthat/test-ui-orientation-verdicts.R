@@ -36,7 +36,7 @@ testthat::test_that("the questions sit where the Reader finishes the picks", {
     testthat::expect_identical(
       count(
         rest,
-        "//*[@id='questions']/following-sibling::*[@id='look_again']"
+        "//*[@id='questions']/following-sibling::*[@data-renews-orientation]"
       ),
       1L
     )

@@ -152,7 +152,8 @@ orientation_destination_confirmation_ui <- function(state) {
 }
 
 # With a pick still open, the picks stay while Rill looks again. `verdict` has
-# the questions about this Orientation, and what it was told.
+# the questions about this Orientation, and what it was told. `held` says that
+# the Reader has started it, and `waiting` has the picks that came since.
 orientation_ui <- function(
   orientation,
   candidates,
@@ -162,7 +163,9 @@ orientation_ui <- function(
   verdict = NULL,
   unread_total = NULL,
   can_look_again = FALSE,
-  destination = NULL
+  destination = NULL,
+  held = FALSE,
+  waiting = NULL
 ) {
   unread_total <- as.integer(
     unread_total %||% orientation_unread_total(candidates)
@@ -214,7 +217,14 @@ orientation_ui <- function(
           class = "stream-spring",
           shiny::tags$h1(id = "orientation-title", orientation$question),
           verdict$told,
-          basis
+          basis,
+          orientation_stay_ui(
+            orientation,
+            waiting,
+            arrived = if (held && can_look_again && !preparing) {
+              length(orientation_arrivals(orientation, candidates))
+            }
+          )
         ),
         orientation_picks_ui(picks, orientation),
         shiny::tags$div(class = "stream-mouth", verdict$questions, rest),
@@ -222,7 +232,14 @@ orientation_ui <- function(
       )
     } else {
       shiny::tagList(
-        orientation_rest_ui(orientation, picks, basis, can_look_again, verdict),
+        orientation_rest_ui(
+          orientation,
+          picks,
+          basis,
+          can_look_again,
+          verdict,
+          waiting
+        ),
         if (length(picks)) {
           shiny::tags$section(
             class = "orientation-finished",
@@ -402,7 +419,8 @@ orientation_rest_ui <- function(
   picks,
   basis,
   can_look_again = FALSE,
-  verdict = NULL
+  verdict = NULL,
+  waiting = NULL
 ) {
   read <- sum(vapply(picks, \(pick) identical(pick$state, "read"), logical(1)))
   shiny::tags$header(
@@ -432,7 +450,12 @@ orientation_rest_ui <- function(
     if (!length(picks)) basis,
     # The Reader says how it did, and then Look again can use it.
     verdict$questions,
-    if (can_look_again) {
+    if (length(waiting)) {
+      shiny::tags$div(
+        class = "orientation-more",
+        orientation_new_picks_ui(orientation$waiting, waiting, primary = TRUE)
+      )
+    } else if (can_look_again) {
       shiny::tagList(
         shiny::tags$p(
           class = "orientation-lede",
@@ -442,13 +465,63 @@ orientation_rest_ui <- function(
             "new stories arrive, or when you ask."
           )
         ),
-        shiny::actionButton(
-          "look_again",
-          "Look again",
-          class = "btn-outline-secondary"
-        )
+        orientation_look_again_button("btn btn-outline-secondary")
       )
     }
+  )
+}
+
+# What came in since the Reader started these picks, and how to get to it. They
+# decide when, because showing it takes the picks they have away.
+orientation_stay_ui <- function(orientation, waiting, arrived = NULL) {
+  content <- if (length(waiting)) {
+    orientation_new_picks_ui(orientation$waiting, waiting)
+  } else if (
+    !is.null(orientation$waiting) && !length(orientation$waiting$cards)
+  ) {
+    shiny::tags$span("Rill looked again, and nothing new stands out.")
+  } else if (isTRUE(arrived > 0L)) {
+    shiny::tagList(
+      shiny::tags$span(paste(
+        arrived,
+        if (arrived == 1L) "story has" else "stories have",
+        "arrived since. These picks stay while you read them."
+      )),
+      orientation_look_again_button()
+    )
+  }
+  if (!is.null(content)) {
+    shiny::tags$p(class = "orientation-more", content)
+  }
+}
+
+orientation_new_picks_ui <- function(orientation, picks, primary = FALSE) {
+  count <- length(picks)
+  shiny::tagList(
+    shiny::tags$span(paste(
+      count,
+      if (count == 1L) "new pick is ready." else "new picks are ready."
+    )),
+    shiny::tags$button(
+      type = "button",
+      class = if (primary) "btn btn-primary" else "orientation-text-button",
+      `data-renews-orientation` = NA,
+      onclick = sprintf(
+        "rillShowNewPicks(this, %s)",
+        jsonlite::toJSON(orientation$revision_id, auto_unbox = TRUE)
+      ),
+      if (count == 1L) "Show the new pick" else "Show the new picks"
+    )
+  )
+}
+
+orientation_look_again_button <- function(class = "orientation-text-button") {
+  shiny::tags$button(
+    type = "button",
+    class = class,
+    `data-renews-orientation` = NA,
+    onclick = "rillLookAgain(this)",
+    "Look again"
   )
 }
 

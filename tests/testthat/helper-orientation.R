@@ -1036,3 +1036,188 @@ verdict_test_orientation <- function(store, reader_id, revision, picks = 2L) {
     candidates
   )
 }
+
+# Open a pick the way the page does.
+open_orientation_pick <- function(
+  store,
+  reader_id,
+  orientation,
+  index,
+  selected_at = Sys.time()
+) {
+  card <- orientation$cards[[index]]
+  store_select_orientation_card(
+    store,
+    reader_id = reader_id,
+    orientation_id = orientation$orientation_id,
+    revision_id = orientation$revision_id,
+    card_id = card$card_id,
+    entry_id = card$entry_id,
+    document_id = card$document_id,
+    basis_hash = card$basis_hash,
+    rationale_hash = card$rationale_hash,
+    event_id = rill_id("opened", card$card_id, selected_at, stats::runif(1)),
+    session_id = "session-1",
+    selected_at = selected_at
+  )
+}
+
+expect_orientation_hold_contract <- function(store, reader_id) {
+  # The rest of the sample stories count as new arrivals.
+  seeded <- seed_orientation_backend(store, reader_id, candidate_limit = 2L)
+  cards <- seeded$cards
+  due <- function(hours = 0) {
+    orientation_status(store, reader_id, now = Sys.time() + hours * 3600)$due
+  }
+  dismiss <- function(index, action = store_dismiss_orientation_card, ...) {
+    action(
+      store,
+      reader_id,
+      cards[[index]]$card_id,
+      seeded$revision_id,
+      ...
+    )
+  }
+  testthat::expect_identical(due(), TRUE)
+
+  # Read from the queue, it's a story like any other.
+  store_mark_opened(store, reader_id, cards[[1L]]$entry_id)
+  testthat::expect_identical(due(), TRUE)
+  store_mark_unread(store, reader_id, cards[[1L]]$entry_id)
+
+  dismiss(1L, rationale_hash = cards[[1L]]$rationale_hash)
+  testthat::expect_identical(due(), FALSE)
+  dismiss(1L, store_restore_orientation_card)
+  testthat::expect_identical(due(), TRUE)
+
+  open_orientation_pick(store, reader_id, seeded, 1L)
+  testthat::expect_identical(due(), FALSE)
+  testthat::expect_identical(due(17), FALSE)
+  testthat::expect_identical(due(19), TRUE)
+  open_orientation_pick(store, reader_id, seeded, 2L)
+  testthat::expect_identical(due(0.5), FALSE)
+  testthat::expect_identical(due(2), TRUE)
+}
+
+expect_orientation_waiting_contract <- function(store, reader_id) {
+  seeded <- seed_orientation_backend(store, reader_id, candidate_limit = 2L)
+  orientation <- \() store_get_orientation(store, reader_id)
+  candidates <- orientation_candidates(store, reader_id)
+  # Look again, and open a pick before (`FALSE`) or while Rill looks.
+  look_again <- function(document, reading) {
+    agent <- orientation_test_working_agent()
+    open <- \() open_orientation_pick(store, reader_id, orientation(), 1L)
+    if (isFALSE(reading)) {
+      open()
+      Sys.sleep(0.01)
+    }
+    control <- maintain_test_orientation(
+      store,
+      agent,
+      reader_id = reader_id,
+      candidate_limit = 12L,
+      retry_id = document$document_id,
+      requested = TRUE
+    )
+    if (isTRUE(reading)) {
+      open()
+    }
+    agent$submit(orientation_test_output(document))
+    agent$end()
+    await_orientation(control)$orientation
+  }
+
+  # The Reader picked this Orientation up while Rill was looking.
+  published <- look_again(candidates[[3L]]$document, reading = TRUE)
+  status <- orientation_status(store, reader_id)
+  testthat::expect_identical(orientation()$revision_id, seeded$revision_id)
+  testthat::expect_identical(
+    orientation()$waiting$revision_id,
+    published$revision_id
+  )
+  testthat::expect_identical(
+    vapply(status$waiting, `[[`, character(1), "document_id"),
+    candidates[[3L]]$document$document_id
+  )
+  testthat::expect_equal(
+    as.numeric(orientation()$waiting$evaluated_at),
+    as.numeric(published$evaluated_at),
+    tolerance = 1e-9
+  )
+
+  # What they turned down meanwhile stays turned down.
+  second <- seeded$cards[[2L]]
+  store_dismiss_orientation_card(
+    store,
+    reader_id,
+    second$card_id,
+    seeded$revision_id,
+    second$rationale_hash
+  )
+  testthat::expect_null(
+    store_show_waiting_orientation(store, reader_id, "another")
+  )
+  store_show_waiting_orientation(store, reader_id, published$revision_id)
+  testthat::expect_identical(orientation()$revision_id, published$revision_id)
+  testthat::expect_null(orientation()$waiting)
+  testthat::expect_identical(
+    vapply(orientation()$dismissals, `[[`, character(1), "basis_hash"),
+    second$basis_hash
+  )
+  testthat::expect_identical(
+    store_get_agent_run(store, reader_id, published$agent_run_id)$status,
+    "completed"
+  )
+
+  # Whoever reads a pick and then asks for more gets more.
+  published <- look_again(candidates[[4L]]$document, reading = FALSE)
+  testthat::expect_identical(orientation()$revision_id, published$revision_id)
+  testthat::expect_null(orientation()$waiting)
+
+  # A story they turned down and then took back is still one of the new picks.
+  kept <- orientation()
+  turned_down <- kept$cards[[1L]]
+  agent <- orientation_test_working_agent()
+  control <- maintain_test_orientation(
+    store,
+    agent,
+    reader_id = reader_id,
+    candidate_limit = 12L,
+    retry_id = "taken-back",
+    requested = TRUE
+  )
+  store_dismiss_orientation_card(
+    store,
+    reader_id,
+    turned_down$card_id,
+    kept$revision_id,
+    turned_down$rationale_hash
+  )
+  agent$submit(orientation_test_output(candidates[[4L]]$document))
+  agent$end()
+  await_orientation(control)
+  waiting <- \() length(orientation_status(store, reader_id)$waiting)
+  testthat::expect_identical(waiting(), 0L)
+  store_restore_orientation_card(
+    store,
+    reader_id,
+    turned_down$card_id,
+    kept$revision_id
+  )
+  testthat::expect_identical(waiting(), 1L)
+  store_show_waiting_orientation(
+    store,
+    reader_id,
+    orientation()$waiting$revision_id
+  )
+  testthat::expect_length(orientation()$dismissals, 1L)
+
+  # New picks that were all read from the queue leave nothing to show.
+  published <- look_again(candidates[[5L]]$document, reading = TRUE)
+  kept <- orientation()$revision_id
+  store_mark_opened(store, reader_id, candidates[[5L]]$document$entry_id)
+  testthat::expect_length(orientation_status(store, reader_id)$waiting, 0L)
+  store_show_waiting_orientation(store, reader_id, published$revision_id)
+  testthat::expect_identical(orientation()$revision_id, kept)
+  testthat::expect_null(orientation()$waiting)
+}

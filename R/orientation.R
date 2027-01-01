@@ -90,7 +90,8 @@ new_rill_orientation <- function(
       evaluated_at = as.POSIXct(evaluated_at, tz = "UTC"),
       updated_at = as.POSIXct(evaluated_at, tz = "UTC"),
       policy_version = policy_version,
-      dismissals = dismissals
+      dismissals = dismissals,
+      waiting = NULL
     ),
     class = c("rill_orientation", "list")
   )
@@ -350,6 +351,7 @@ orientation_state_token <- function(state) {
   rill_id(
     "orientation-state",
     state$orientation$revision_id %||% "",
+    state$orientation$waiting$revision_id %||% "",
     state$boundary$hash,
     state$unread_total %||% 0L,
     paste(picks, collapse = "\u241f"),
@@ -537,7 +539,8 @@ orientation_status <- function(
   store,
   reader_id,
   limit = orientation_candidate_limit(),
-  include_text = FALSE
+  include_text = FALSE,
+  now = Sys.time()
 ) {
   orientation <- store_get_orientation(store, reader_id)
   candidates <- orientation_candidates(
@@ -556,6 +559,8 @@ orientation_status <- function(
       boundary = boundary,
       unread_total = unread_total,
       due = orientation_is_due(NULL, list(), candidates),
+      held_until = NULL,
+      waiting = NULL,
       invalid_document_ids = character()
     ))
   }
@@ -563,7 +568,20 @@ orientation_status <- function(
   document_ids <- \(cards) vapply(cards, `[[`, character(1), "document_id")
   picked <- document_ids(orientation$cards)
   picks <- orientation_picks(store, reader_id, orientation)
-  due <- orientation_is_due(orientation, picks, candidates)
+  held_until <- orientation_held_until(
+    store_orientation_touched_at(store, reader_id, orientation),
+    picks,
+    now = now
+  )
+  due <- orientation_is_due(
+    orientation,
+    picks,
+    candidates,
+    held = !is.null(held_until)
+  )
+  waiting <- if (!is.null(orientation$waiting)) {
+    orientation_waiting_picks(store, reader_id, orientation)
+  }
   orientation$picks <- picks
   orientation$cards <- lapply(orientation_open_picks(picks), orientation_card)
   if (length(orientation$cards) < length(picked)) {
@@ -581,6 +599,8 @@ orientation_status <- function(
     boundary = boundary,
     unread_total = unread_total,
     due = due,
+    held_until = held_until,
+    waiting = waiting,
     invalid_document_ids = unname(setdiff(
       picked,
       document_ids(orientation$cards)
@@ -591,14 +611,24 @@ orientation_status <- function(
 # Each check costs the Reader money, so it takes more than a different set of
 # unread stories: reading one changes that set too. Finishing the picks isn't a
 # reason either, because the Reader can ask for more. Rill checks again when
-# enough stories have arrived, or when none of its picks can be shown.
-orientation_is_due <- function(orientation, picks, candidates) {
+# enough stories have arrived, or when none of its picks can be shown. A `held`
+# Orientation is one the Reader has started (see `orientation_held_until()`).
+orientation_is_due <- function(orientation, picks, candidates, held = FALSE) {
   if (!length(candidates)) {
     return(FALSE)
   }
   if (is.null(orientation) || (length(orientation$cards) && !length(picks))) {
     return(TRUE)
   }
+  if (held) {
+    return(FALSE)
+  }
+  arrived <- length(orientation_arrivals(orientation, candidates))
+  arrived >= if (length(picks)) orientation_arrival_limit() else 1L
+}
+
+# Stories that came in since Rill last checked.
+orientation_arrivals <- function(orientation, candidates) {
   checked <- vapply(
     orientation$boundary$candidates,
     \(candidate) as.character(candidate$entry_id),
@@ -606,14 +636,13 @@ orientation_is_due <- function(orientation, picks, candidates) {
   )
   # Stories that arrived while Rill was still checking count as well.
   since <- orientation$evaluated_at - rill_orientation_wall_time_seconds()
-  arrived <- Filter(
+  Filter(
     function(candidate) {
       !as.character(candidate$entry$entry_id) %in% checked &&
         as.POSIXct(candidate$entry$inserted_at, tz = "UTC") > since
     },
     candidates
   )
-  length(arrived) >= if (length(picks)) orientation_arrival_limit() else 1L
 }
 
 orientation_arrival_limit <- function() {
@@ -759,6 +788,7 @@ store_get_orientation <- function(store, reader_id, lock = FALSE) {
 }
 
 orientation_payload <- function(orientation) {
+  waiting <- orientation$waiting
   list(
     boundary = orientation$boundary,
     question = orientation$question,
@@ -767,8 +797,27 @@ orientation_payload <- function(orientation) {
     cards = orientation$cards,
     themes = orientation$themes %||% list(),
     policy_version = orientation$policy_version,
-    dismissals = orientation$dismissals
+    dismissals = lapply(orientation$dismissals, function(dismissal) {
+      dismissal$dismissed_at <- orientation_exact_time(dismissal$dismissed_at)
+      dismissal
+    }),
+    waiting = if (!is.null(waiting)) {
+      c(
+        list(
+          revision_id = waiting$revision_id,
+          agent_run_id = waiting$agent_run_id,
+          evaluated_at = orientation_exact_time(waiting$evaluated_at)
+        ),
+        orientation_payload(waiting)
+      )
+    }
   )
+}
+
+# JSON would drop the fraction of a second, which tells what came first when the
+# Reader acts just after a check starts.
+orientation_exact_time <- function(time) {
+  format(time, "%Y-%m-%d %H:%M:%OS6", tz = "UTC")
 }
 
 orientation_json <- function(value) {
@@ -794,11 +843,31 @@ orientation_records <- function(records, identity_field) {
 }
 
 orientation_from_row <- function(row) {
-  value <- \(name) row[[name]][[1L]]
   payload <- jsonlite::fromJSON(
-    as.character(value("payload")),
+    as.character(row$payload[[1L]]),
     simplifyVector = FALSE
   )
+  identity <- list(
+    orientation_id = row$orientation_id[[1L]],
+    revision_id = row$revision_id[[1L]],
+    reader_id = row$reader_id[[1L]],
+    agent_run_id = row$evaluation_run_id[[1L]],
+    evaluated_at = row$evaluated_at[[1L]],
+    updated_at = row$updated_at[[1L]]
+  )
+  orientation <- orientation_from_payload(payload, identity)
+  waiting <- payload$waiting
+  if (!is.null(waiting)) {
+    identity$revision_id <- waiting$revision_id
+    identity$agent_run_id <- waiting$agent_run_id
+    identity$evaluated_at <- as.POSIXct(waiting$evaluated_at, tz = "UTC")
+    identity$updated_at <- identity$evaluated_at
+    orientation$waiting <- orientation_from_payload(waiting, identity)
+  }
+  orientation
+}
+
+orientation_from_payload <- function(payload, identity) {
   payload$boundary$document_ids <- as.character(unlist(
     payload$boundary$document_ids %||% list(),
     use.names = FALSE
@@ -825,18 +894,18 @@ orientation_from_row <- function(row) {
 
   structure(
     list(
-      orientation_id = value("orientation_id"),
-      revision_id = value("revision_id"),
-      reader_id = value("reader_id"),
+      orientation_id = identity$orientation_id,
+      revision_id = identity$revision_id,
+      reader_id = identity$reader_id,
       boundary = payload$boundary,
       question = payload$question,
       introduction = payload$introduction,
       status = payload$status,
       cards = cards,
       themes = themes,
-      agent_run_id = value("evaluation_run_id"),
-      evaluated_at = value("evaluated_at"),
-      updated_at = value("updated_at"),
+      agent_run_id = identity$agent_run_id,
+      evaluated_at = identity$evaluated_at,
+      updated_at = identity$updated_at,
       policy_version = payload$policy_version,
       dismissals = lapply(dismissals, function(dismissal) {
         dismissal$dismissed_at <- as.POSIXct(
@@ -844,7 +913,8 @@ orientation_from_row <- function(row) {
           tz = "UTC"
         )
         dismissal
-      })
+      }),
+      waiting = NULL
     ),
     class = c("rill_orientation", "list")
   )
@@ -862,7 +932,7 @@ store_select_orientation_card <- function(
   rationale_hash,
   event_id,
   session_id,
-  selected_at = utc_now(),
+  selected_at = Sys.time(),
   lock = FALSE
 ) {
   if (
@@ -1299,19 +1369,17 @@ store_complete_orientation_run <- function(
       orientation$reader_id,
       lock = identical(target_store$mode, "postgres")
     )
-    if (!is.null(current)) {
-      known <- vapply(
-        orientation$dismissals,
-        `[[`,
-        character(1),
-        "basis_hash"
-      )
-      carried <- Filter(
-        \(dismissal) !dismissal$basis_hash %in% known,
-        current$dismissals
-      )
-      orientation$dismissals <- c(orientation$dismissals, carried)
+    orientation$dismissals <- orientation_merged_dismissals(
+      orientation$dismissals,
+      current$dismissals
+    )
+    # A Reader who picked up the last Orientation while Rill was looking keeps
+    # it. Whoever asked for new picks and then left the old ones gets them.
+    touched_at <- if (!is.null(current)) {
+      store_orientation_touched_at(target_store, orientation$reader_id, current)
     }
+    waits <- !is.null(touched_at) &&
+      touched_at > as.POSIXct(owned_run$started_at, tz = "UTC")
     orientation$evaluated_at <- as.POSIXct(finished_at, tz = "UTC")
     orientation$updated_at <- orientation$evaluated_at
     validate_orientation(target_store, orientation)
@@ -1330,8 +1398,14 @@ store_complete_orientation_run <- function(
     if (is.null(completed_run)) {
       return(NULL)
     }
-    saved <- store_save_orientation(target_store, orientation)
-    list(run = completed_run, orientation = saved)
+    if (waits) {
+      current$waiting <- orientation
+      current$updated_at <- orientation$updated_at
+      store_save_orientation(target_store, current)
+    } else {
+      store_save_orientation(target_store, orientation)
+    }
+    list(run = completed_run, orientation = orientation)
   }
 
   if (identical(store$mode, "postgres")) {

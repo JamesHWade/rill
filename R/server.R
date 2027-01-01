@@ -1216,6 +1216,8 @@ rill_server <- function(
           can_look_again = isTRUE(orientation_session$destination()$enabled) &&
             length(state$candidates) > 0L,
           destination = orientation_session$destination(),
+          held = !is.null(state$held_until),
+          waiting = state$waiting,
           processing_note = orientation_processing_note(
             store,
             state$orientation,
@@ -1553,7 +1555,8 @@ rill_server <- function(
           pinned_document_id <- request$document_id %||% NULL
         }
         if (identical(surface, "orientation")) {
-          selected_at <- utc_now()
+          # To the fraction of a second, because a check may have just started.
+          selected_at <- Sys.time()
           selection <- tryCatch(
             store_select_orientation_card(
               store,

@@ -230,6 +230,11 @@ if you want more. Rill waits at least 30 minutes between updates, unless you
 press **Retry** or **Look again**. With nothing unread, it doesn't contact the
 provider.
 
+Opening a pick or choosing **Not for me** starts an Orientation. Rill then leaves
+it alone until the Reader finishes the picks or 18 hours have passed since they
+last touched one. If an update was already under way, its picks wait behind **Show
+the new picks**.
+
 When it updates, Orientation sends the titles of up to 150 unread stories, with
 their sources and dates. The newest 12 go with their stored text and the next 24
 with their opening. That reveals which of those stories are unread. It does not

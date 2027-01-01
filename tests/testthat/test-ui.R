@@ -897,11 +897,11 @@ testthat::test_that("finished picks fold in place and offer another look", {
   )
   testthat::expect_length(texts(page, "stream"), 0L)
   testthat::expect_length(
-    xml2::xml_find_all(page, "//button[@id='look_again']"),
+    xml2::xml_find_all(page, "//button[@data-renews-orientation]"),
     1L
   )
   testthat::expect_length(
-    xml2::xml_find_all(render(), "//button[@id='look_again']"),
+    xml2::xml_find_all(render(), "//button[@data-renews-orientation]"),
     0L
   )
 })
