@@ -420,7 +420,7 @@
     const button = event.target.closest?.("button");
     if (!button) return;
     // What the Reader wrote right above it counts, even if they didn't save it.
-    if (button.id === "look_again") {
+    if (button.matches("[data-renews-orientation]")) {
       states.forEach(state => { if (state.wasHere) saveWords(state); });
       return;
     }

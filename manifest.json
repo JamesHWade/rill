@@ -3023,6 +3023,9 @@
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
+    "R/orientation-hold.R": {
+      "checksum": "18052fb7889163085c6a9526a35ff030"
+    },
     "R/orientation-maintenance.R": {
       "checksum": "0cb5ea795cbe8e18c636afcbd5cdae65"
     },
@@ -3036,7 +3039,7 @@
       "checksum": "24c8f1cc030abfffc8f6a72f25b45b7d"
     },
     "R/orientation.R": {
-      "checksum": "2044dda82220ff32b0e61a09aea91b70"
+      "checksum": "40005838ac918ad737fcd18236d982e4"
     },
     "R/passage-links.R": {
       "checksum": "577417cd85fce3e5d423264e7ee1ef79"
@@ -3129,13 +3132,13 @@
       "checksum": "80e02a2fb2101d9e898a25193e0e05f5"
     },
     "R/server-orientation.R": {
-      "checksum": "3cab856ce790b46f97a85e8a3ac1e361"
+      "checksum": "fdd96dbc24392a817f742e4246d052e5"
     },
     "R/server-reading-question.R": {
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "1ce6f1acf9791c1e624bb700c0844715"
+      "checksum": "286698ad8539b992b3b5ae59ff48de35"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3168,7 +3171,7 @@
       "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
     },
     "R/ui-orientation.R": {
-      "checksum": "06b1d71768b7673f5e602c4880d2a67f"
+      "checksum": "69927f35407ec2fc9dbfaa8b447f7ea1"
     },
     "R/ui-queue.R": {
       "checksum": "590613254a5a3890af3a1988588515b1"
@@ -3195,7 +3198,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "949c9531d7436f9ba0b02bb59f1e9277"
+      "checksum": "8302b81a31af7e7d142419123fbe9e3c"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3270,10 +3273,10 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "inst/app/www/styles.css": {
-      "checksum": "f3251f8f108eeb3f88d30a6fe34e1b70"
+      "checksum": "1b13b0a793c3bfe01a6b4b73c5fbe1c9"
     },
     "inst/app/www/verdict.js": {
-      "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"
+      "checksum": "261f96c5c0fcf7021c9c70976eeaacec"
     },
     "inst/defuddle/LICENSES.txt": {
       "checksum": "58ae0a5a186504371f64254827ebebb5"

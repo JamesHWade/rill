@@ -1216,6 +1216,8 @@ rill_server <- function(
           can_look_again = isTRUE(orientation_session$destination()$enabled) &&
             length(state$candidates) > 0L,
           destination = orientation_session$destination(),
+          held = !is.null(state$held_until),
+          waiting = state$waiting,
           processing_note = orientation_processing_note(
             store,
             state$orientation,

@@ -3804,6 +3804,23 @@ rill-doubt {
   margin: 0;
 }
 
+.orientation-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.orientation-rest .orientation-more {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: inherit;
+}
+
 .orientation-notice details {
   margin-top: 0.25rem;
   font-size: 0.875rem;
