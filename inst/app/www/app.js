@@ -3023,6 +3023,7 @@
     if (document.getElementById("rill-app").dataset.paneFocus === "ask") {
       focusPane("restore");
     }
+    window.rillHidePastConversations();
     setSidebarExpanded("reader_agent_sidebar", false);
   };
 

@@ -139,7 +139,7 @@ async function passages(width) {
   await quiet(page);
 
   // Edit puts a question back with its passage, and leaves the answer alone.
-  await asked.getByRole('button', {name: 'Edit message'}).click();
+  await asked.getByRole('button', {name: 'Change this question'}).click();
   await chip.getByText(second).waitFor();
   await ready();
   assert.equal(await page.locator(composer).innerText(), 'Is that all?');

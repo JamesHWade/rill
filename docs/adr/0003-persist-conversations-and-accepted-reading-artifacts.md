@@ -5,7 +5,8 @@ status: accepted
 # Persist conversations and accepted reading artifacts
 
 Rill keeps two durable product records from agent interaction. A Conversation
-is the canonical, reader-visible history provided by shinychat. A Reading
+is the canonical, reader-visible history, which Rill keeps and shows
+([ADR 0032](0032-keep-and-show-conversations-in-rill.md)). A Reading
 Artifact is an explicitly accepted Carry-forward outcome stored through Graft.
 Neither record makes Deputy's runtime transcript, turns, tool calls, or run
 state into a separate product artifact.

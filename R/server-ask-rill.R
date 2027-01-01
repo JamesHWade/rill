@@ -133,6 +133,9 @@ show_ask_rill_note <- function(text) {
 # * `ask_again` is the run of an answer in the panel. Its question is asked anew.
 # * `new_conversation` starts over. An answer on its way still finishes.
 # * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
+# * `conversations_open`, `open_conversation`, `rename_conversation` and
+#   `delete_conversation` are for the list of past conversations. See
+#   `reader_conversations()`.
 # * `retry_agent_run` repeats a question that ended without an answer.
 # * `questions_enable` and `questions_disable`, in Settings, and
 #   `questions_confirm`, in the dialog, say whether Rill may send questions.
@@ -298,7 +301,7 @@ ask_rill_server <- function(
       lost
   }
 
-  show_document <- function(document, selected = NULL, restored = NULL) {
+  show_document <- function(document, selected = NULL) {
     if (
       is.null(selected) &&
         identical(document$document_id, panel$shown_document_id)
@@ -306,7 +309,7 @@ ask_rill_server <- function(
       return(invisible(NULL))
     }
     leave()
-    if (!is.null(panel$shown_document_id) && is.null(restored)) {
+    if (!is.null(panel$shown_document_id)) {
       clear_reader_chat(session)
     }
     waiting <- shiny::isolate(elsewhere())
@@ -322,6 +325,8 @@ ask_rill_server <- function(
     run(NULL)
     live <- live_question()
     asked <- if (!is.null(document)) {
+      # A conversation the Reader picked is shown from its start.
+      limit <- if (is.null(selected)) 10L else .Machine$integer.max
       if (is.null(selected)) {
         selected <- read_ledger(latest_question(
           store,
@@ -334,6 +339,7 @@ ask_rill_server <- function(
           store,
           reader_id,
           document$document_id,
+          limit = limit,
           history = TRUE,
           conversation = conversation_id(selected)
         ),
@@ -346,11 +352,9 @@ ask_rill_server <- function(
       if (!answered && !newest) {
         next
       }
-      if (!past$run_id %in% restored) {
-        reader_chat_say(session, past$pinned_inputs$question, role = "user")
-        if (answered) {
-          reader_chat_say(session, answer_with_actions(past, document))
-        }
+      reader_chat_say(session, past$pinned_inputs$question, role = "user")
+      if (answered) {
+        reader_chat_say(session, answer_with_actions(past, document))
       }
       if (newest) {
         if (identical(past$run_id, live$run$run_id)) {
@@ -373,28 +377,23 @@ ask_rill_server <- function(
   open_document <- shiny::reactive({
     tryCatch(document(), error = \(error) NULL)
   })
-  refresh_history <- reader_history(
-    session,
+  refresh_history <- reader_conversations(
+    input,
+    output,
     store,
     reader_id,
     open_document,
-    function(id, ids) {
-      current <- open_document()
+    shown = function() {
+      if (!is.null(run())) conversation_id(run())
+    },
+    open = function(run_id) {
       selected <- read_ledger(store_get_agent_run(
         store,
         reader_id,
-        ids[[1L]],
+        run_id,
         history = TRUE
       ))
-      if (
-        !identical(current$document_id, id) ||
-          !identical(selected$pinned_inputs$document_id, id)
-      ) {
-        clear_reader_chat(session)
-        refresh_history()
-        return()
-      }
-      show_document(current, selected, restored = ids)
+      if (!is.null(selected)) show_document(open_document(), selected)
     }
   )
   start_empty <- function() {
@@ -407,14 +406,7 @@ ask_rill_server <- function(
     live <- live_question()
     if (!is.null(live)) watch_elsewhere(live)
   }
-  shiny::observeEvent(
-    input$reader_chat_history_new,
-    start_empty(),
-    ignoreInit = TRUE,
-    priority = 10
-  )
-  # shinychat locks its own button while an answer arrives. Rill's closes only
-  # this tab's message, and the answer carries on.
+  # Only this tab's message closes. An answer on its way carries on.
   shiny::observeEvent(
     input$new_conversation,
     {
@@ -691,7 +683,8 @@ ask_rill_server <- function(
   shiny::observeEvent(
     input$reader_chat_user_input,
     {
-      question <- trimws(input$reader_chat_user_input %||% "")
+      # shinychat 0.5.1 sends the words, and later versions a list with them.
+      question <- trimws(c(unlist(input$reader_chat_user_input), "")[[1L]])
       if (!nzchar(question)) {
         return()
       }

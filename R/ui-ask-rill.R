@@ -1,5 +1,3 @@
-# The chat draws its own history button. The stylesheet moves it into the gap
-# between the first button and the menu.
 ask_rill_header_ui <- function() {
   shiny::tags$header(
     class = "reader-agent-header",
@@ -20,7 +18,14 @@ ask_rill_header_ui <- function() {
         class = "reader-agent-new",
         onclick = "rillNewConversation(this)"
       ),
-      shiny::tags$span(class = "reader-agent-history", `aria-hidden` = "true"),
+      icon_button(
+        "Past conversations",
+        "clock-history",
+        class = "reader-agent-history",
+        `aria-expanded` = "false",
+        `aria-controls` = "ask-rill-conversations",
+        onclick = "rillTogglePastConversations()"
+      ),
       ask_rill_menu_ui(),
       pane_focus_button("ask", "Focus Ask Rill"),
       icon_button(
@@ -61,6 +66,74 @@ ask_rill_menu_ui <- function() {
       "trash",
       disabled = NA
     )
+  )
+}
+
+# Past conversations about the open story, in place of the chat until the Reader
+# picks one. ask-rill.js shows the search once the list is long.
+ask_rill_conversations_ui <- function() {
+  shiny::tags$div(
+    id = "ask-rill-conversations",
+    class = "ask-rill-conversations",
+    role = "dialog",
+    `aria-labelledby` = "ask-rill-conversations-title",
+    tabindex = "-1",
+    hidden = NA,
+    shiny::tags$h3(id = "ask-rill-conversations-title", "Past conversations"),
+    shiny::tags$input(
+      type = "search",
+      class = "form-control",
+      placeholder = "Search",
+      `aria-label` = "Search past conversations",
+      autocomplete = "off",
+      hidden = NA
+    ),
+    shiny::uiOutput("conversations")
+  )
+}
+
+# `conversations` is NULL when Rill couldn't read them, and `current` the ID of
+# the one in the chat.
+conversation_list_ui <- function(conversations, current = NULL) {
+  if (!length(conversations)) {
+    return(shiny::tags$p(
+      class = "conversations-empty",
+      if (is.null(conversations)) {
+        "Rill couldn\u2019t read your past conversations. Close this list and try again."
+      } else {
+        "No conversations about this story yet. One appears here once Rill has answered."
+      }
+    ))
+  }
+  shiny::tags$ul(
+    class = "conversations",
+    lapply(unname(conversations), function(conversation) {
+      count <- length(conversation$run_ids)
+      shiny::tags$li(
+        class = "conversation",
+        `data-id` = conversation$id,
+        shiny::tags$button(
+          type = "button",
+          class = "conversation-open",
+          `aria-current` = if (identical(conversation$id, current)) "true",
+          shiny::tags$span(class = "conversation-title", conversation$title),
+          shiny::tags$small(
+            if (count == 1L) "1 question" else paste(count, "questions"),
+            "\u00b7",
+            shiny::tags$time(
+              datetime = format(
+                conversation$asked_at,
+                "%Y-%m-%dT%H:%M:%SZ",
+                tz = "UTC"
+              ),
+              format_story_time(conversation$asked_at)
+            )
+          )
+        ),
+        icon_button("Rename", "pencil", class = "conversation-rename"),
+        icon_button("Delete", "trash", class = "conversation-delete")
+      )
+    })
   )
 }
 
@@ -347,6 +420,50 @@ ask_rill_templates_ui <- function(config) {
     shiny::tags$template(
       id = "answer-step",
       shiny::tags$li(bsicons::bs_icon("check2"), shiny::tags$span())
+    ),
+    shiny::tags$template(
+      id = "reuse-question",
+      icon_button(
+        "Change this question",
+        "pencil",
+        class = "reuse-question"
+      )
+    ),
+    shiny::tags$template(
+      id = "conversation-rename",
+      shiny::tags$form(
+        class = "conversation-edit",
+        shiny::tags$input(
+          type = "text",
+          class = "form-control",
+          `aria-label` = "New name",
+          maxlength = "80",
+          autocomplete = "off"
+        ),
+        shiny::tags$button(type = "submit", class = "btn btn-sm", "Save"),
+        shiny::tags$button(
+          type = "button",
+          class = "btn btn-sm conversation-cancel",
+          "Cancel"
+        )
+      )
+    ),
+    shiny::tags$template(
+      id = "conversation-delete",
+      shiny::tags$form(
+        class = "conversation-edit",
+        shiny::tags$span("Delete this conversation?"),
+        shiny::tags$button(
+          type = "submit",
+          class = "btn btn-sm conversation-confirm",
+          "Delete"
+        ),
+        shiny::tags$button(
+          type = "button",
+          class = "btn btn-sm conversation-cancel",
+          "Keep"
+        )
+      )
     ),
     shiny::tags$template(
       id = "answer-stream",

@@ -26,6 +26,8 @@
 
 * Select words in a story and choose **Ask about this** to pin them above the question box. Ask your own question, or choose **Explain it**, **Check it** or **Find more**. The pencil on an earlier question now works: it puts the question back in the box, with its passage, so you can change it and ask again.
 
+* Ask Rill's **Past conversations** opens in place of the chat and says how many questions each one has and when you last asked. You can switch to another conversation while Rill is still answering. The pencil now sits beside each question, and on a phone you no longer have to hold the question to find it.
+
 * Each passage behind an Ask Rill answer now has a number. Point at one to light up the claim and the words it rests on, or choose it to read the quotation while the story moves to that place. Close it and the story goes back. The same numbers stand in the story's margin. On a phone, **Show in story** leaves a button that returns you to the answer.
 
 * Ask Rill answers now set apart what isn't from a source: Rill's own reading, its background knowledge, and anything without a passage. An answer that draws on other stories or web pages lists them under **Sources**.

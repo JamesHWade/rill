@@ -72,8 +72,8 @@ for (const width of [390, 1440]) {
     || document.activeElement.closest('#reader_agent_sidebar'));
 
   // The pencil puts the question back as it was written.
-  await page.locator('.shiny-chat-user-message').hover();
-  await page.locator('.shiny-chat-edit-btn').click();
+  if (!touch) await page.locator('.shiny-chat-user-message').hover();
+  await page.getByRole('button', {name: 'Change this question'}).click();
   await page.waitForFunction(([selector, text]) =>
     document.querySelector(selector).innerText.trim() === text,
   [composer, 'What changed? [And why](https://example.com/why)?']);

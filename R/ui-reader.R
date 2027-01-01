@@ -93,8 +93,12 @@ reader_pane_ui <- function(config) {
         enable_cancel = TRUE,
         allow_attachments = FALSE,
         toolbar_input = ask_rill_quote_ui(),
-        footer = ask_rill_destination_ui(config)
+        footer = ask_rill_destination_ui(config),
+        # Rill keeps the history. From shinychat 0.6, the box stays locked
+        # without this. Earlier versions ignore it.
+        history = FALSE
       ),
+      ask_rill_conversations_ui(),
       ask_rill_templates_ui(config),
       passage_card_ui(),
       id = "reader_agent_sidebar",
