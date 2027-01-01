@@ -52,10 +52,16 @@ newsletter_ui <- function(
   )
 }
 
-newsletter_day <- function(time, timezone, weekday = TRUE) {
+newsletter_day <- function(
+  time,
+  timezone,
+  weekday = TRUE,
+  now = Sys.time()
+) {
   day <- format(time, if (weekday) "%A, %B %e" else "%B %e", tz = timezone)
-  if (format(time, "%Y", tz = timezone) != format(Sys.time(), "%Y")) {
-    day <- paste0(day, format(time, ", %Y", tz = timezone))
+  year <- \(time) format(time, "%Y", tz = timezone)
+  if (year(time) != year(now)) {
+    day <- paste0(day, ", ", year(time))
   }
   gsub(" +", " ", day)
 }

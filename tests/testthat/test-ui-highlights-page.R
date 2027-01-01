@@ -87,6 +87,8 @@ testthat::test_that("highlights are dated in the Reader's timezone", {
   testthat::expect_identical(day("2026-12-24 12:00"), "Thursday")
   testthat::expect_identical(day("2026-12-19 12:00"), "December 19")
   testthat::expect_identical(day("2025-12-26 12:00"), "December 26, 2025")
+  now <- as.POSIXct("2027-01-01 12:00", tz = "UTC")
+  testthat::expect_identical(day("2026-12-19 12:00"), "December 19, 2026")
 })
 
 testthat::test_that("the page says when highlights leave Rill", {

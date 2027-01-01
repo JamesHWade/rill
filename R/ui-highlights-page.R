@@ -229,6 +229,6 @@ highlight_day <- function(time, timezone, now = Sys.time()) {
   } else if (ago %in% 2:6) {
     format(time, "%A", tz = timezone)
   } else {
-    newsletter_day(time, timezone, weekday = FALSE)
+    newsletter_day(time, timezone, weekday = FALSE, now = now)
   }
 }
