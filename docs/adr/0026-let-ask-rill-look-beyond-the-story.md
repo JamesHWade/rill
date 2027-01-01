@@ -26,7 +26,8 @@ Reading History ([ADR 0004](0004-authorize-agent-outcomes-at-the-rill-boundary.m
 Every passage is still looked up before an answer can use it, now in everything
 the agent read for that answer. A passage from another story names the story and
 opens it there. One from a web page links to the page. A web search returns no
-text that Rill can check, so what comes from it carries a link instead.
+text that Rill can check, so what comes from it carries a link to a page the
+search found instead.
 
 The agent may also say what it knows by itself, such as what a term means. It has
 to start that with "Background:", the way its own Interpretation starts with "My
@@ -43,11 +44,15 @@ prevent it:
 - A link in an answer works only when Rill has seen the address. Any other is
   shown as plain text. Images never load.
 - An answer can open at most six links. Rill fetches each one the way it fetches
-  a link preview, without the Reader's sign-ins.
+  a link preview: without the Reader's sign-ins, and never from a private or
+  local address, even after a redirect.
 - OpenAI's web search answers from pages OpenAI already has, so no site sees the
   search.
 
-A search query still goes to the provider, which has the question anyway.
+A search query still goes to the provider, which has the question and anything
+else the agent read. A provider may pass it to a search company. The pages it
+finds don't see it, so a hostile story can't use one to send words to its author.
+Turning off the web for an installation turns this off too.
 
 ## Consent
 

@@ -256,7 +256,9 @@ testthat::test_that("the agent hears how to credit a web search", {
   evidence <- answer_evidence(list(markdown = "The ferry is new."))
   quote <- "The ferry is old."
   testthat::expect_no_match(evidence$cite(quote), "web search")
+  evidence$learn("https://pier.example")
   evidence$learn("https://sea.example", web = TRUE)
+  testthat::expect_identical(evidence$basis()$found, "https://sea.example")
   testthat::expect_match(evidence$cite(quote), "Put a link to the page after")
 })
 
@@ -403,13 +405,16 @@ testthat::test_that("Rill checks only what it can look up", {
   )
   testthat::expect_match(noted("It cost $97."), "Number not in the source")
 
-  # Rill can't see what a web search found, so a link stands in for it.
-  link <- "([Port](https://port.example))"
+  # Rill can't see what a web search read, so a link to the page stands in for
+  # it. A link from a story doesn't.
+  link <- "([Port](https://port.example/a_(b)?utm_source=openai))"
   one <- paste0("It cost $97 ", link, ".")
-  testthat::expect_identical(noted(one), one)
   two <- paste("It cost $97. It opened in 1931.", link)
+  basis$found <- "https://sea.example"
+  testthat::expect_match(noted(one), "Number not in the source")
   testthat::expect_match(noted(two), "$97. *[Number not", fixed = TRUE)
-  basis$web <- TRUE
+  basis$found <- c("https://sea.example", "https://port.example/a_(b)")
+  testthat::expect_identical(noted(one), one)
   testthat::expect_identical(noted(two), two)
   testthat::expect_match(
     noted(paste0(two, "\n\nIt cost $98.")),

@@ -142,6 +142,7 @@ answer_evidence <- function(document) {
   saved$wrote <- character()
   saved$links <- character()
   saved$web <- FALSE
+  saved$found <- character()
   story <- answer_source(document)
   sources <- list(story)
 
@@ -232,8 +233,12 @@ answer_evidence <- function(document) {
     },
     # An address the model may open or link to.
     learn = function(links, web = FALSE) {
-      saved$links <- unique(c(saved$links, as.character(unlist(links))))
-      saved$web <- saved$web || web
+      links <- as.character(unlist(links))
+      saved$links <- unique(c(saved$links, links))
+      if (web) {
+        saved$web <- TRUE
+        saved$found <- unique(c(saved$found, links))
+      }
       invisible(NULL)
     },
     knows = \(link) link_key(link) %in% link_key(saved$links),
@@ -253,7 +258,7 @@ answer_evidence <- function(document) {
         ),
         c(question, saved$wrote)
       )
-      basis$web <- saved$web
+      basis$found <- saved$found
       basis
     }
   )
@@ -530,6 +535,14 @@ answer_is_background <- function(text) {
 # A web search can only be cited with a link.
 answer_has_link <- function(text) {
   grepl("\\]\\(https?://", text, ignore.case = TRUE)
+}
+
+# Whether each text links to one of the pages that a web search found. Rill
+# never sees what the search read there, so it can't check what the text says.
+answer_links_to <- function(text, found) {
+  address <- "\\]\\(\\s*<?\\K(?:[^\\s()<>]|\\([^\\s()]*\\))+"
+  links <- regmatches(text, gregexpr(address, text, perl = TRUE))
+  vapply(links, \(one) any(link_key(one) %in% link_key(found)), NA)
 }
 
 # What the Reader did isn't in the story, so no passage can back it.
@@ -902,14 +915,14 @@ answer_has_quotations <- function(statement, basis) {
 # What is wrong with a statement, or "". A marker needs a passage. The rest goes
 # by what the model was shown, so it holds for sentences without a marker too.
 # A sentence is covered when its paragraph has a marker. The source can't settle
-# what a Reader's own note says, or what a linked page does.
+# what a Reader's own note says, or what a page from a web search does.
 answer_check <- function(statement, passages, basis, covered) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(gsub("[^0-9]", "", regmatches(statement, markers)[[1L]]))
   if (!all(ids %in% vapply(passages, \(x) as.character(x$id), ""))) {
     return("marker")
   }
-  if (!length(ids) && answer_has_link(statement)) {
+  if (!length(ids) && answer_links_to(statement, basis$found)) {
     return("")
   }
   plain <- answer_plain_text(answer_unwrap(statement))
@@ -979,10 +992,8 @@ answer_checks <- function(statements, passages, basis) {
   # "Background:" covers the paragraph it starts.
   first <- statements$text[match(statements$block, statements$block)]
   first <- sub(answer_list_mark(), "", first, perl = TRUE)
-  # Rill never sees what a web search found, so it can't check a paragraph that
-  # links to a page.
-  searched <- isTRUE(basis$web) &
-    statements$block %in% statements$block[answer_has_link(statements$text)]
+  linked <- answer_links_to(statements$text, basis$found)
+  searched <- statements$block %in% statements$block[linked]
   checks[
     (answer_is_background(first) | searched) &
       !grepl("\\[\\^[0-9]+\\]", statements$text)
