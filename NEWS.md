@@ -4,6 +4,8 @@
 
 * You can now read Orientation's picks one after another. The next pick continues right below the story you're reading, with its passage and Rill's note, so you don't have to go back to choose. After the last one, you can rate the picks or ask for more from there. **All picks** in the toolbar takes you back to where you were.
 
+* A pick you leave halfway now opens where you stopped, with **Start from the top** if you'd rather begin again. Orientation marks it **Started** instead of **Read**. Rill remembers the place for as long as the browser tab is open.
+
 * Orientation now picks from up to 150 unread stories instead of the 36 newest, and each check starts fresh instead of holding on to its last picks. Because that sends your provider more titles, Rill asks for your permission once more before the next update.
 
 * Once you open or turn down a pick, Orientation keeps the others until you've finished them, ask for more, or leave them for 18 hours. New picks made in the meantime wait behind **Show the new picks**. Until you start, each check still replaces them.

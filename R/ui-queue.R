@@ -473,7 +473,7 @@ interleave_day_headings <- function(cards, labels) {
 
 # What just happened, with a way to take it back. notice.js shows it and hides it
 # again after a few seconds.
-notice_ui <- function(id, undo_id, label) {
+notice_ui <- function(id, undo_id, label, undo = "Undo") {
   shiny::tags$aside(
     id = id,
     class = "rill-notice",
@@ -490,7 +490,7 @@ notice_ui <- function(id, undo_id, label) {
       id = undo_id,
       class = "rill-notice-undo",
       hidden = NA,
-      "Undo"
+      undo
     ),
     shiny::tags$button(
       type = "button",

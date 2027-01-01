@@ -208,6 +208,10 @@ without going back. After the last one, you find the questions about the picks
 there, with **Look again** or any new picks. **All picks** in the toolbar
 opens the whole page again, at the pick you left.
 
+If you leave a pick halfway, it says **Started** there. Open it again to go on
+where you stopped, or choose **Start from the top**. The browser tab remembers
+the place until you close it.
+
 **Next** and <kbd>J</kbd> open the same pick that comes next in the stream, and
 **Previous** goes back one. On a wide screen, the small stream in the toolbar has
 a stone for each pick.

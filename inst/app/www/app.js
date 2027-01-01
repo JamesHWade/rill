@@ -732,7 +732,8 @@
         pendingReaderFocus = false;
         return;
       }
-      const heading = document.querySelector(".article-header h1");
+      const heading = window.rillKeptPlace?.() ||
+        document.querySelector(".article-header h1");
       const close = document.querySelector(":is(.queue-return, .path-return)");
       const target = desktopReaderMode.matches
         ? heading || close

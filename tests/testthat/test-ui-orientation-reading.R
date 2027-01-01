@@ -129,6 +129,13 @@ testthat::test_that("the stream goes on under a pick with the ones left", {
     text(finished, "//h2")[[1L]],
     "That's all for now"
   )
+  testthat::expect_identical(
+    xml2::xml_attr(
+      xml2::xml_find_first(finished, "//article"),
+      "data-document-id"
+    ),
+    orientation$picks[[3L]]$document_id
+  )
   testthat::expect_match(
     text(finished, "//header"),
     "You read two and passed on one.",

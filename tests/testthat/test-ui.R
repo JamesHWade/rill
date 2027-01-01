@@ -1247,6 +1247,7 @@ testthat::test_that("scripts and styles change address with their contents", {
     "ask-rill.js",
     "passage.js",
     "notes.js",
+    "place.js",
     "stream.js",
     "verdict.js"
   )) {

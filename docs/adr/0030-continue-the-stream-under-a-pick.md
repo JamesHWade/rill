@@ -35,6 +35,14 @@ opens at the pick the Reader left.
 - One heading names the page. The stream's heading is one level down, and each
   pick is a level below that.
 
+## Keeping a place
+
+A pick that was left halfway opens at the same passage. The browser tab keeps the
+position, as a paragraph number in a copy that never changes. It holds none of the
+story's text, and Rill doesn't send it to the server. **From the passage** still
+wins over it. A story read to its end starts from the top again. Stories from the
+queue don't keep a place: this is about going back and forth between picks.
+
 ## Considered options
 
 - **All three stories on one long page.** It has no trips at all, but a Reader

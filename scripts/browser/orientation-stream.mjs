@@ -21,13 +21,13 @@ const inView = (page, selector) => page.waitForFunction(selector => {
 const shows = (page, title) => page.waitForFunction(
   title => document.getElementById('reader-document')?.dataset.title === title, title);
 
-async function open(options) {
+async function open(options, address = url) {
   const context = await browser.newContext({viewport: {width: 1440, height: 700}, ...options});
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.errors = [];
   page.on('pageerror', error => page.errors.push(error.message));
-  await page.goto(url);
+  await page.goto(address);
   await page.locator('#rill-orientation .stream.is-drawn').waitFor();
   return page;
 }
@@ -168,22 +168,94 @@ async function newPicks() {
   await page.context().close();
 }
 
+// A pick left halfway opens where the Reader left it.
+async function keptPlace(options) {
+  // This address keeps one Library between page loads, for this run only.
+  const address = `${url}?verdict=place-${Date.now()}-${options.viewport.width}`;
+  const page = await open({reducedMotion: 'reduce', ...options}, address);
+  const titles = await text(page.locator('.orientation-read'));
+  const notice = page.locator('#place-notice');
+  const atTop = () => page.evaluate(() => {
+    const top = document.querySelector('.reader-scroll').getBoundingClientRect().top;
+    const block = Array.from(document.querySelectorAll('#reader-document :is(p, li)'))
+      .find(node => !node.closest('.story-note') && node.getBoundingClientRect().bottom > top);
+    return {words: block.innerText.slice(0, 40), into: top - block.getBoundingClientRect().top};
+  });
+  const scrollTo = async (share, pause = 250) => {
+    // Rill's notes make the story longer when they arrive.
+    await page.locator('#reader-document .story-note').first().waitFor();
+    await page.evaluate(share => {
+      const pane = document.querySelector('.reader-scroll');
+      const article = document.getElementById('reader-document').getBoundingClientRect();
+      pane.scrollTop += article.bottom - pane.getBoundingClientRect().bottom;
+      pane.scrollTop *= share;
+    }, share);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.waitForTimeout(pause);
+  };
+  const back = async () => {
+    await page.locator('.path-return').click();
+    await page.locator('#rill-orientation').waitFor();
+  };
+  const says = word => page.waitForFunction(word =>
+    document.querySelector('#rill-orientation .orientation-step-state')?.textContent === word, word);
+  await page.locator('.is-next .orientation-open').click();
+  await shows(page, titles[0]);
+  await page.locator(`${after} .stream.is-drawn`).waitFor();
+  await scrollTo(0.6);
+  const left = await atTop();
+  await back();
+  await says('Started');
+
+  const returns = async () => {
+    await notice.waitFor();
+    assert.match(await notice.innerText(), /Back where you left off\.\s*Start from the top/);
+    await page.waitForTimeout(400);
+    const here = await atTop();
+    assert.equal(here.words, left.words);
+    assert.ok(Math.abs(here.into - left.into) < 4, `${here.into}, ${left.into}`);
+  };
+  await page.locator('.orientation-read').first().click();
+  await shows(page, titles[0]);
+  await returns();
+  if (!options.isMobile) await focused(page, '#reader-document :is(p, li)');
+  await audit(page);
+
+  // The same tab keeps it through a reload.
+  await page.goto(address);
+  await says('Started');
+  assert.equal(await page.locator('.is-started .tick').isVisible(), false);
+  await page.locator('.orientation-read').first().click();
+  await shows(page, titles[0]);
+  await returns();
+
+  await notice.getByRole('button', {name: 'Start from the top'}).click();
+  assert.equal(await page.locator('.reader-scroll').evaluate(pane => pane.scrollTop), 0);
+  await focused(page, '.article-header h1');
+  assert.equal(await notice.isVisible(), false);
+
+  // A story read to its end has no place to keep, even when they leave right away.
+  await scrollTo(0.6);
+  await scrollTo(1, 0);
+  await back();
+  await says('Read');
+  await page.locator('.orientation-read').first().click();
+  await shows(page, titles[0]);
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.reader-scroll').evaluate(pane => pane.scrollTop), 0);
+  assert.equal(await notice.isVisible(), false);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+}
+
 // A finger on the words of the stream, turning the page.
-async function swipe(page, selector, dx) {
+async function swipe(page, selector, dx, read) {
+  // The stream draws once more when the picks learn that the story was read.
+  await page.waitForFunction(read => document.querySelectorAll('.path-stone.is-read').length === read, read);
+  await page.waitForFunction(() => !document.documentElement.classList.contains('shiny-busy'));
   const touch = await page.context().newCDPSession(page);
   const target = page.locator(selector);
   await target.scrollIntoViewIfNeeded();
-  // The stream draws once more when the picks learn that the story was read.
-  await page.evaluate(selector => new Promise(function (resolve) {
-    let [drawn, still] = [null, 0];
-    (function look() {
-      const now = document.querySelector(selector);
-      still = now && now === drawn && !document.documentElement.matches('.shiny-busy') ? still + 1 : 0;
-      drawn = now;
-      if (still > 18) resolve();
-      else requestAnimationFrame(look);
-    })();
-  }), selector);
   const box = await target.boundingBox();
   const [x, y] = [page.viewportSize().width / 2 - dx / 2, box.y + box.height / 2];
   const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', {type, touchPoints});
@@ -217,10 +289,10 @@ async function phone(width) {
 
   // A swipe in the stream opens the next pick. After the last, it goes back.
   await page.waitForFunction(() => document.querySelectorAll('#stream-after h3').length === 1);
-  await swipe(page, `${after} .orientation-passage`, -150);
+  await swipe(page, `${after} .orientation-passage`, -150, 2);
   await shows(page, titles[2]);
   await page.locator(`${after} .lagoon`).waitFor();
-  await swipe(page, `${after} .orientation-lede`, -150);
+  await swipe(page, `${after} .orientation-lede`, -150, 3);
   await page.locator('#rill-orientation').waitFor();
   assert.deepEqual(page.errors, []);
   await page.context().close();
@@ -230,6 +302,8 @@ const checks = {
   'one pick after another': () => desktop('no-preference'),
   'reduced motion': () => desktop('reduce'),
   'new picks under a story, dark': newPicks,
+  'a story left halfway': () => keptPlace({viewport: {width: 1440, height: 420}}),
+  'a story left halfway on a phone': () => keptPlace({viewport: {width: 390, height: 560}, hasTouch: true, isMobile: true}),
   'phone at 390': () => phone(390),
   'phone at 320': () => phone(320)
 };

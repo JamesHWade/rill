@@ -69,6 +69,12 @@ reader_pane_ui <- function(config) {
       ),
       queue_end_ui(),
       reader_note_template_ui(),
+      notice_ui(
+        "place-notice",
+        "place-start-over",
+        "Your place in the story",
+        undo = "Start from the top"
+      ),
       notice_ui("reader-notice", "reader-undo", "Highlights and notes")
     ),
     sidebar = bslib::sidebar(
