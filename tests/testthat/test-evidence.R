@@ -339,6 +339,51 @@ testthat::test_that("a price isn't another currency or another measure", {
   )
 })
 
+testthat::test_that("an amount keeps its thousands and millions", {
+  doubted <- function(claim, source) {
+    !identical(
+      answer_checked_text(claim, list(), answer_basis(source)),
+      claim
+    )
+  }
+  wrong <- list(
+    c("Tickets cost $120 million.", "Tickets cost $120."),
+    c("The bridge cost $120.", "The bridge cost $120 million."),
+    c("It sold for $4.5 billion.", "It sold for $4.5m."),
+    c("It carried 40 thousand people.", "It carried 40 people."),
+    c("It raised $30 to $40 million.", "It raised $30 to $40 billion.")
+  )
+  right <- list(
+    c("It raised $2.4 billion.", "It raised $2.4bn."),
+    c("It carried 1.2 million people.", "It carried 1,200,000 people."),
+    c("It carried 300,000 people.", "It carried 300 thousand people."),
+    c("It raised $30 million.", "It raised $30 to $40 million."),
+    c(
+      "It raised $30 to $40 million.",
+      "It raised $30 million, then $40 million."
+    ),
+    c("Sales were $120 million.", "Sales, in millions | 2024 | $120"),
+    c("The pool is 120m long.", "The pool is 120 meters long."),
+    c("See section 18b.", "Section 18 covers it.")
+  )
+  testthat::expect_all_true(vapply(wrong, \(x) doubted(x[[1L]], x[[2L]]), NA))
+  testthat::expect_all_equal(
+    vapply(right, \(x) doubted(x[[1L]], x[[2L]]), NA),
+    FALSE
+  )
+})
+
+testthat::test_that("a Reader's note can have numbers the story lacks", {
+  basis <- answer_basis("The crossing takes 18 minutes.")
+  note <- "Your note says \u201callow 30 minutes\u201d."
+  testthat::expect_identical(answer_checked_text(note, list(), basis), note)
+  testthat::expect_match(
+    answer_checked_text("The crossing takes 30 minutes.", list(), basis),
+    "Number not in the source",
+    fixed = TRUE
+  )
+})
+
 testthat::test_that("a gain isn't the source's loss", {
   basis <- answer_basis(paste0(
     "Margin: -18%. Refunds came to \u2212$40. ",

@@ -344,10 +344,12 @@ answer_number_words <- function(text) {
   text
 }
 
-# Each number in some text, with its unit or currency when that is a common one,
-# and a `scale` such as "million". `plain` is TRUE for a small count such as the
-# 3 in "3 main points", which says nothing about the story. `falls` is TRUE near
-# a word such as "fell" or "loss", which can stand in for a minus sign.
+# Each amount in some text, so "1.2 million" is 1200000, with its unit or
+# currency when that is a common one. `scaled` is a second reading of a number
+# whose "million" is elsewhere, as in "$1.2 to $1.5 million". `plain` is TRUE for
+# a small count such as the 3 in "3 main points", which says nothing about the
+# story. `falls` is TRUE near a word such as "fell" or "loss", which can stand in
+# for a minus sign.
 answer_amounts <- function(text) {
   units <- strsplit(
     paste(
@@ -385,7 +387,7 @@ answer_amounts <- function(text) {
     "(\\p{Sc}?)([0-9]+(?:\\.[0-9]+)*)",
     "(?:",
     gap,
-    "(million|billion|trillion)\\b)?",
+    "(hundred|thousand|million|billion|trillion|(?<=[0-9])(?:k|mn?|bn?|tn))\\b)?",
     "(?:",
     gap,
     "(%|\\p{Sc}(?![0-9])|(?:",
@@ -403,11 +405,22 @@ answer_amounts <- function(text) {
   short <- unit %in% names(aliases)
   unit[short] <- aliases[unit[short]]
   scale <- part("\\4")
+  # Without a currency, 120m can be meters and 18b a section.
+  short <- nchar(scale) %in% 1:2 & !nzchar(currency)
+  amount <- answer_scaled(number, ifelse(short, "", scale))
+  scaled <- ifelse(
+    short | !nzchar(scale),
+    answer_scaled(
+      number,
+      ifelse(short, scale, answer_later_scale(text, at[[1L]], scale, unit))
+    ),
+    amount
+  )
   negative <- nzchar(part("\\1"))
   data.frame(
-    number = number,
+    number = amount,
+    scaled = scaled,
     unit = unit,
-    scale = scale,
     negative = negative,
     falls = if (length(found)) answer_near_fall(text, at[[1L]]) else logical(),
     plain = !negative &
@@ -415,6 +428,67 @@ answer_amounts <- function(text) {
       !nzchar(scale) &
       grepl("^([0-9]|10)$", number)
   )
+}
+
+answer_scaled <- function(number, scale) {
+  powers <- c(
+    hundred = 2L,
+    thousand = 3L,
+    k = 3L,
+    million = 6L,
+    m = 6L,
+    mn = 6L,
+    billion = 9L,
+    b = 9L,
+    bn = 9L,
+    trillion = 12L,
+    tn = 12L
+  )
+  scaled <- nzchar(scale) & grepl("^[0-9]+(\\.[0-9]+)?$", number)
+  number[scaled] <- format(
+    as.numeric(number[scaled]) * 10^powers[scale[scaled]],
+    scientific = FALSE,
+    trim = TRUE,
+    digits = 15L
+  )
+  number
+}
+
+# The scale a number shares with the one after it, as in "$1.2 to $1.5 million",
+# or with the whole table, as in "in millions". Otherwise "".
+answer_later_scale <- function(text, at, scale, unit) {
+  words <- "(hundred|thousand|million|billion|trillion)"
+  table <- paste0(
+    "(?:\\bin\\s+(?:us)?\\p{Sc}?\\s*|\\p{Sc}\\s*|\\busd\\s+)",
+    words,
+    "s?\\b"
+  )
+  stated <- regmatches(text, regexpr(table, text, perl = TRUE))
+  later <- rep(
+    if (length(stated)) sub(table, "\\1", stated, perl = TRUE) else "",
+    length(unit)
+  )
+  if (length(unit) < 2L) {
+    return(later)
+  }
+  money <- unit %in% c("", "dollar", "euro", "pound", "yen")
+  between <- substring(
+    text,
+    utils::head(at + attr(at, "match.length"), -1L),
+    at[-1L] - 1L
+  )
+  joined <- grepl(
+    "^[\\s,]*(?:[-\u2013\u2014]|to|and|or|through)[\\s]*(?:us)?$",
+    between,
+    perl = TRUE
+  )
+  for (index in rev(which(joined))) {
+    if (money[[index]]) {
+      following <- if (nzchar(scale[[index + 1L]])) scale else later
+      later[[index]] <- following[[index + 1L]]
+    }
+  }
+  later
 }
 
 answer_near_fall <- function(text, at) {
@@ -433,17 +507,18 @@ answer_near_fall <- function(text, at) {
 }
 
 # A number is wrong when the source never has it, or only has it with other
-# units: a ferry's 120 passengers aren't a 120-minute crossing, or $120. The same
-# goes for a gain of 18% that the source has as -18%.
+# units: a ferry's 120 passengers aren't a 120-minute crossing, or $120. Nor is
+# $120 million. The same goes for a gain of 18% that the source has as -18%.
 answer_has_amounts <- function(statement, basis) {
   claimed <- answer_amounts(statement)
   known <- vapply(
     seq_len(nrow(claimed)),
     function(index) {
-      scale <- claimed$scale[[index]]
+      readings <- c(claimed$number[[index]], claimed$scaled[[index]])
       units <- basis$amounts$unit[
-        basis$amounts$number == claimed$number[[index]] &
-          (!nzchar(scale) | basis$amounts$scale %in% c("", scale)) &
+        (basis$amounts$number %in%
+          readings |
+          basis$amounts$scaled %in% readings) &
           (basis$amounts$negative == claimed$negative[[index]] |
             basis$amounts$falls |
             claimed$falls[[index]])
@@ -481,6 +556,7 @@ answer_has_quotations <- function(statement, basis) {
 
 # What is wrong with a statement, or "". A marker needs a passage. The rest goes
 # by what the model was shown, so it holds for sentences without a marker too.
+# The source can't settle what a Reader's own note says.
 answer_check <- function(statement, passages, basis) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(gsub("[^0-9]", "", regmatches(statement, markers)[[1L]]))
@@ -489,9 +565,11 @@ answer_check <- function(statement, passages, basis) {
   }
   plain <- answer_plain_text(answer_unwrap(statement))
   plain <- sub("^\\s*[0-9]+[.)](\\s+|$)", "", plain)
-  if (!answer_has_amounts(plain, basis)) {
+  if (answer_is_note(plain)) {
+    ""
+  } else if (!answer_has_amounts(plain, basis)) {
     "quantity"
-  } else if (!answer_is_note(plain) && !answer_has_quotations(plain, basis)) {
+  } else if (!answer_has_quotations(plain, basis)) {
     "quotation"
   } else {
     ""
