@@ -3,7 +3,10 @@
 # Reader saw and saved, and never changes a file that is already there. See
 # docs/adr/0027-save-an-answer-as-a-note.md.
 
-notes_dir_config <- function(identity_mode) {
+notes_dir_config <- function(
+  identity_mode,
+  windows = identical(.Platform$OS.type, "windows")
+) {
   folder <- trimws(Sys.getenv("RILL_NOTES_DIR", unset = ""))
   if (!nzchar(folder)) {
     return("")
@@ -18,7 +21,11 @@ notes_dir_config <- function(identity_mode) {
     )
   }
   folder <- path.expand(folder)
-  if (!grepl("^(/|[A-Za-z]:[/\\\\])", folder)) {
+  if (windows) {
+    folder <- chartr("\\", "/", folder)
+  }
+  # Elsewhere, "C:/notes" is a folder inside the one Rill runs in.
+  if (!grepl(if (windows) "^([A-Za-z]:/|//[^/])" else "^/", folder)) {
     cli::cli_abort(
       "Set {.envvar RILL_NOTES_DIR} to a full path, such as {.path ~/notes/Rill}.",
       class = "rill_notes_dir_invalid"
@@ -178,38 +185,33 @@ save_note <- function(folder, title, markdown) {
   ) {
     abort_note("Rill can't find the folder for notes.")
   }
+  bytes <- charToRaw(enc2utf8(markdown))
   # Obsidian ignores hidden files, so it never sees half a note.
   draft <- tempfile(".rill-", folder)
   on.exit(unlink(draft), add = TRUE)
-  written <- tryCatch(
-    suppressWarnings({
-      writeBin(charToRaw(enc2utf8(markdown)), draft)
-      TRUE
-    }),
-    error = \(error) FALSE
-  )
-  if (!written) {
-    abort_note("Rill can't write in the folder for notes.")
+  if (!write_new_note(bytes, draft)) {
+    abort_note_unwritten()
   }
   title <- note_title(title)
   for (number in seq_len(200L)) {
     name <- paste0(title, if (number > 1L) paste0(" ", number), ".md")
     path <- file.path(folder, name)
     # Some disks have no links.
-    if (link_note(draft, path) || copy_note(draft, path)) {
+    if (link_note(draft, path) || write_new_note(bytes, path)) {
       return(path)
     }
   }
   abort_note("There are too many notes with this name. Choose another one.")
 }
 
-# Both fail when anything has the name, even a link to a file that's gone. So two
-# saves can't share one, and a note can't end up outside its folder.
+# This and write_new_note() fail when anything has the name, even a link to a file
+# that's gone. So two saves can't share one, and a note can't end up outside its
+# folder.
 link_note <- function(draft, path) {
   suppressWarnings(file.link(draft, path))
 }
 
-copy_note <- function(draft, path) {
+write_new_note <- function(bytes, path) {
   note <- tryCatch(
     suppressWarnings(file(path, "wxb")),
     error = \(error) NULL
@@ -217,9 +219,26 @@ copy_note <- function(draft, path) {
   if (is.null(note)) {
     return(FALSE)
   }
-  on.exit(close(note))
-  writeBin(readBin(draft, "raw", file.size(draft)), note)
+  tryCatch(
+    write_note_bytes(bytes, note),
+    warning = \(warning) NULL,
+    error = \(error) NULL
+  )
+  # A full disk can cut a file short with only a warning, so its size decides.
+  suppressWarnings(close(note))
+  if (!identical(file.size(path), as.numeric(length(bytes)))) {
+    unlink(path)
+    abort_note_unwritten()
+  }
   TRUE
+}
+
+write_note_bytes <- function(bytes, note) {
+  writeBin(bytes, note)
+}
+
+abort_note_unwritten <- function() {
+  abort_note("Rill can't write in the folder for notes.")
 }
 
 abort_note <- function(message) {

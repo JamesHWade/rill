@@ -6,21 +6,39 @@ testthat::test_that("only a Reader on their own computer can have a folder", {
     notes_dir_config("tailscale"),
     path.expand("~/notes/Rill")
   )
-  for (root in c("/", "C:/")) {
-    withr::local_envvar(RILL_NOTES_DIR = root)
-    testthat::expect_identical(notes_dir_config("local"), root)
+  folder <- function(path, windows) {
+    withr::local_envvar(RILL_NOTES_DIR = path)
+    notes_dir_config("local", windows = windows)
   }
+  testthat::expect_identical(folder("/", windows = FALSE), "/")
+  testthat::expect_identical(folder("C:/", windows = TRUE), "C:/")
+  testthat::expect_identical(
+    folder("C:\\notes\\Rill\\", windows = TRUE),
+    "C:/notes/Rill"
+  )
+  testthat::expect_identical(
+    folder("\\\\server\\notes", windows = TRUE),
+    "//server/notes"
+  )
   for (mode in c("auth0", "oidc_proxy")) {
     testthat::expect_error(
       notes_dir_config(mode),
       class = "rill_notes_dir_invalid"
     )
   }
-  withr::local_envvar(RILL_NOTES_DIR = "notes/Rill")
-  testthat::expect_error(
-    notes_dir_config("local"),
-    class = "rill_notes_dir_invalid"
-  )
+  # A full path on one system is a folder inside Rill's own on another.
+  for (path in c("notes/Rill", "C:/notes", "C:\\notes", "\\\\server\\notes")) {
+    testthat::expect_error(
+      folder(path, windows = FALSE),
+      class = "rill_notes_dir_invalid"
+    )
+  }
+  for (path in c("notes/Rill", "/notes", "C:notes")) {
+    testthat::expect_error(
+      folder(path, windows = TRUE),
+      class = "rill_notes_dir_invalid"
+    )
+  }
 })
 
 testthat::test_that("any title makes a file name", {
@@ -201,6 +219,36 @@ testthat::test_that("a note never follows a link out of its folder", {
   )
   testthat::expect_identical(readLines(second), "Two")
   testthat::expect_identical(file.exists(outside), FALSE)
+})
+
+testthat::test_that("a note that can't be written whole leaves nothing behind", {
+  folder <- withr::local_tempdir()
+  save_note(folder, "Tides", "One\n")
+  failures <- list(
+    cut_short = \(bytes, note) writeBin(utils::head(bytes, 2L), note),
+    stopped = \(bytes, note) stop("No space left on device")
+  )
+  for (failure in failures) {
+    for (good_writes in 0:1) {
+      writes <- 0L
+      testthat::local_mocked_bindings(
+        link_note = \(draft, path) FALSE,
+        write_note_bytes = function(bytes, note) {
+          writes <<- writes + 1L
+          write <- if (writes > good_writes) failure else writeBin
+          write(bytes, note)
+        }
+      )
+      testthat::expect_error(
+        save_note(folder, "Moon", "Two\n"),
+        class = "rill_note_not_saved"
+      )
+      testthat::expect_identical(
+        list.files(folder, all.files = TRUE, no.. = TRUE),
+        "Tides.md"
+      )
+    }
+  }
 })
 
 testthat::test_that("memory links the place an answer quotes", {
