@@ -3159,7 +3159,7 @@
       "checksum": "8562251b19af45e760e114b43f66a543"
     },
     "R/ui-library.R": {
-      "checksum": "dfbaaab3ef283cf17b1845982e36636d"
+      "checksum": "e736450384116d5ca4a35b852a817d27"
     },
     "R/ui-newsletter.R": {
       "checksum": "1e8fe311bd75436c98aa3273dac56c82"
@@ -3279,7 +3279,7 @@
       "checksum": "1aca3a4b88349b113ea2a80594387471"
     },
     "inst/app/www/styles.css": {
-      "checksum": "000493089cbf5c89cedd64286cd9510d"
+      "checksum": "78df4e1d92eacf61a0d8d64745f7c3f0"
     },
     "inst/app/www/verdict.js": {
       "checksum": "261f96c5c0fcf7021c9c70976eeaacec"

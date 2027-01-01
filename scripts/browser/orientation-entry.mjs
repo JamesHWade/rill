@@ -97,6 +97,15 @@ try {
     await openQueue();
     await orientationLink.waitFor();
     if (width < 768) assert.ok((await orientationLink.boundingBox()).height >= 44);
+    // Safari wraps the names of the views unless each has the whole row.
+    assert.deepEqual(await page.locator('.library-views .nav-choice').evaluateAll(names => names
+      .filter(name => {
+        const row = name.closest('label');
+        const space = getComputedStyle(row);
+        return row.clientWidth - parseFloat(space.paddingLeft) - parseFloat(space.paddingRight) -
+          name.getBoundingClientRect().width > 1;
+      })
+      .map(name => name.textContent.trim())), []);
     await audit();
     await page.screenshot({path: new URL(`${width}-queue.png`, output).pathname});
     await orientationLink.click();

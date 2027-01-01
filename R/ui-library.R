@@ -114,9 +114,10 @@ library_view_choices <- function() {
     all = c("archive", "All stories"),
     starred = c("star", "Starred"),
     saved = c("bookmark", "Saved"),
-    today = c("calendar-day", "Today"),
-    week = c("calendar-week", "This week"),
-    month = c("calendar-month", "This month")
+    # Other calendar icons name a day or month, whatever the date is.
+    today = c("calendar3-event", "Today"),
+    week = c("calendar3-week", "This week"),
+    month = c("calendar3", "This month")
   )
   list(
     names = lapply(unname(views), function(view) {
