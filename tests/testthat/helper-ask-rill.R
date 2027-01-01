@@ -213,6 +213,9 @@ local_reader_chat <- function(.env = parent.frame()) {
       ui
     },
     return_reader_question = \(session, text) chat$returned <- text,
+    mark_answer_ready = \(session, ready) chat$ready <- ready,
+    show_answer_ready = \(session, title) chat$notice <- title,
+    hide_answer_ready = \(session) chat$notice <- NULL,
     .env = .env
   )
   chat

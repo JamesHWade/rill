@@ -1774,13 +1774,34 @@ div.story-list.shiny-html-output {
   background: var(--green-soft);
 }
 
+/* On the corner, since a phone's toolbar has no room beside the label. */
+[data-answer-ready] .reader-agent-trigger[aria-expanded="false"] {
+  position: relative;
+}
+
 [data-answer-ready] .reader-agent-trigger[aria-expanded="false"]::after {
-  width: 9px;
-  height: 9px;
-  margin-left: 2px;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--paper);
   border-radius: 50%;
   background: var(--notice-action);
   content: "" / ", answer ready";
+}
+
+/* The open panel says so itself. */
+body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.answer-ready) {
+  display: none;
+}
+
+.reader-agent-run-status:has(.answer-ready) {
+  align-items: baseline;
+}
+
+.reader-agent-run-status .answer-ready .btn {
+  padding: 0;
 }
 
 /* The queue button only appears when the queue is out of sight. */

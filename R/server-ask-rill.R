@@ -69,6 +69,26 @@ return_reader_question <- function(session, question) {
   )
 }
 
+# A dot on the Ask Rill button, if the panel is closed.
+mark_answer_ready <- function(session, ready) {
+  session$sendCustomMessage("rill-answer-ready", ready)
+}
+
+# A message that an answer came in elsewhere. It goes once the Reader is there.
+show_answer_ready <- function(session, title) {
+  shiny::showNotification(
+    ask_rill_ready_ui(title),
+    id = "answer_ready",
+    type = "message",
+    duration = 10,
+    session = session
+  )
+}
+
+hide_answer_ready <- function(session) {
+  shiny::removeNotification("answer_ready", session = session)
+}
+
 show_ask_rill_note <- function(text) {
   shiny::showNotification(text, type = "message")
 }
@@ -188,7 +208,7 @@ ask_rill_server <- function(
         if (identical(current$status, "completed")) {
           last_answer(current)
           answer$update(answer_message(current, document_for(current)))
-          session$sendCustomMessage("rill-answer-ready", TRUE)
+          mark_answer_ready(session, TRUE)
         } else if (nzchar(live$text)) {
           # A new question replaces the panel status, but this message stays.
           show(live$text, "Partial answer. Passages unchecked.")
@@ -204,31 +224,31 @@ ask_rill_server <- function(
     show(live$text)
   }
 
+  # Once the answer is in, `elsewhere()` says so until the Reader opens its story
+  # or asks something else.
   watch_elsewhere <- function(live) {
     title <- document_for(live$run)$title %||% "another story"
-    elsewhere(list(
+    document_id <- live$run$pinned_inputs$document_id
+    question <- list(
       title = title,
       run_id = live$run$run_id,
-      same_copy = identical(
-        live$run$pinned_inputs$document_id,
-        panel$shown_document_id
-      )
-    ))
+      document_id = document_id,
+      same_copy = identical(document_id, panel$shown_document_id)
+    )
+    elsewhere(question)
     panel$unwatch <- live$watch(
       on_change = in_session(function(current) {
         if (!agent_run_ended(current)) {
           return(NULL)
         }
         leave()
-        elsewhere(NULL)
+        completed <- identical(current$status, "completed")
+        elsewhere(if (completed) c(question, ready = TRUE))
         refresh_history()
-        if (identical(current$status, "completed")) {
+        if (completed) {
           last_answer(current)
-          shiny::showNotification(
-            ask_rill_ready_ui(title),
-            type = "message",
-            duration = 10
-          )
+          mark_answer_ready(session, TRUE)
+          show_answer_ready(session, title)
         }
       })
     )
@@ -260,11 +280,16 @@ ask_rill_server <- function(
     if (!is.null(panel$shown_document_id) && is.null(restored)) {
       clear_reader_chat(session)
     }
-    session$sendCustomMessage("rill-answer-ready", FALSE)
+    waiting <- shiny::isolate(elsewhere())
+    if (!isTRUE(waiting$ready)) {
+      mark_answer_ready(session, FALSE)
+      elsewhere(NULL)
+    } else if (identical(waiting$document_id, document$document_id)) {
+      elsewhere(NULL)
+    }
     panel$held <- NULL
     panel$shown_document_id <- document$document_id
     run(NULL)
-    elsewhere(NULL)
     live <- live_question()
     asked <- if (!is.null(document)) {
       if (is.null(selected)) {
@@ -342,7 +367,9 @@ ask_rill_server <- function(
     leave()
     panel$held <- NULL
     run(NULL)
-    elsewhere(NULL)
+    if (!isTRUE(shiny::isolate(elsewhere())$ready)) {
+      elsewhere(NULL)
+    }
     live <- live_question()
     if (!is.null(live)) watch_elsewhere(live)
   }
@@ -798,6 +825,13 @@ ask_rill_server <- function(
     ignoreInit = TRUE
   )
 
+  shiny::observeEvent(
+    elsewhere(),
+    if (!isTRUE(elsewhere()$ready)) hide_answer_ready(session),
+    ignoreNULL = FALSE,
+    ignoreInit = TRUE
+  )
+
   output$question_destination_settings <- shiny::renderUI({
     destination_changes()
     question_destination_settings_ui(destination_state())
@@ -806,10 +840,15 @@ ask_rill_server <- function(
   output$reader_agent_status <- shiny::renderUI({
     current <- open_document()
     destination_changes()
+    other <- elsewhere()
+    # The Reader can delete an answer before reading it.
+    if (isTRUE(other$ready) && !identical(other$run_id, last_answer()$run_id)) {
+      other <- NULL
+    }
     shiny::tagList(
       question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
-      reader_agent_status_ui(run(), elsewhere(), activity())
+      reader_agent_status_ui(run(), other, activity())
     )
   })
   shiny::observe({

@@ -145,6 +145,12 @@ reader_agent_status_ui <- function(run, elsewhere = NULL, activity = "") {
       ...
     )
   }
+  if (isTRUE(elsewhere$ready)) {
+    return(shiny::tagList(
+      status("check2-circle", ask_rill_ready_ui(elsewhere$title)),
+      reader_agent_status_ui(run, activity = activity)
+    ))
+  }
   if (!is.null(elsewhere)) {
     return(shiny::tagList(
       status(
@@ -207,7 +213,8 @@ reader_agent_status_ui <- function(run, elsewhere = NULL, activity = "") {
 }
 
 ask_rill_ready_ui <- function(title) {
-  shiny::tagList(
+  shiny::tags$span(
+    class = "answer-ready",
     paste0("Rill answered your question about \u201c", title, "\u201d. "),
     shiny::tags$button(
       type = "button",
