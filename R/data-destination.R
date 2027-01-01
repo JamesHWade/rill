@@ -124,12 +124,25 @@ store_save_data_destination <- function(store, setting) {
   invisible(setting)
 }
 
+# A Reader agrees to a provider and to what Orientation may send it. Change this
+# when Orientation can send more, so it asks again. Until version 2 it sent only
+# the 36 newest unread stories. Nothing leaves for a model inside the
+# installation, so there is nothing to ask again.
+orientation_destination_scope <- function(destination) {
+  if (identical(destination$kind, "external")) {
+    destination$id <- rill_id("orientation-scope", "2", destination$id)
+  }
+  destination
+}
+
+# `outgrown` is a choice the Reader made before Orientation could send as much.
 orientation_destination_state <- function(store, reader_id, config) {
-  destination <- rill_agent_data_destination_details(
+  provider <- rill_agent_data_destination_details(
     config$agent_model,
     base_url = config$agent_base_url %||% "",
     policy_url = config$agent_policy_url %||% ""
   )
+  destination <- orientation_destination_scope(provider)
   record <- data_destination_record(store, reader_id, "orientation")
   matches <- !is.null(record) &&
     identical(record$destination_id, destination$id)
@@ -165,6 +178,10 @@ orientation_destination_state <- function(store, reader_id, config) {
       endpoint_ready &&
       policy_ready &&
       !confirmed,
+    outgrown = available &&
+      !matches &&
+      isTRUE(record$enabled) &&
+      identical(record$destination_id, provider$id),
     confirmed_at = if (externally_confirmed) record$confirmed_at else NULL,
     destination = destination,
     demo_mode = isTRUE(config$demo_mode)

@@ -1,4 +1,11 @@
+# The Reader's unread stories, newest first. Few Readers have more than this, and
+# the page says how many weren't checked when they do.
 orientation_candidate_limit <- function() {
+  150L
+}
+
+# Stories given a Reading Copy in one go, so that a page never waits on hundreds.
+orientation_preparation_limit <- function() {
   36L
 }
 
@@ -111,7 +118,7 @@ orientation_card_rationale <- function(card) {
 prepare_orientation_documents <- function(
   store,
   reader_id,
-  limit = orientation_candidate_limit()
+  limit = orientation_preparation_limit()
 ) {
   entries <- store_list_entries(
     store,
@@ -421,7 +428,9 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       library_recent_sql(entry_date_sql()),
       "ORDER BY",
       entry_sort_sql("newest"),
-      "LIMIT 100) watched),",
+      "LIMIT",
+      orientation_candidate_limit(),
+      ") watched),",
       "(SELECT string_agg(COALESCE(document_id, ''), ',' ORDER BY entry_id)",
       "FROM (SELECT e.entry_id,",
       library_document_sql(),

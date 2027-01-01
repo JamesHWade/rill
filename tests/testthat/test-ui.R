@@ -408,11 +408,7 @@ testthat::test_that("Orientation settings disclose their Data Destination", {
   testthat::expect_match(settings_html, 'id="orientation_enable"', fixed = TRUE)
   testthat::expect_match(
     confirmation_html,
-    paste(
-      "the text of up to",
-      orientation_candidate_limit(),
-      "of your newest unread stories"
-    ),
+    "the titles of your unread stories, up to 150, and the text of the newest 36",
     fixed = TRUE
   )
   testthat::expect_match(
@@ -1119,6 +1115,30 @@ testthat::test_that("the offer to turn Orientation on says what the dialog says"
     "Turn on with",
     fixed = TRUE
   )
+})
+
+testthat::test_that("Orientation asks again before it sends more", {
+  store <- local_orientation_backend_store("memory", "reader-1")
+  seed_orientation_backend(store, "reader-1")
+  state <- orientation_status(store, "reader-1")
+  destination <- rill_agent_data_destination_details(
+    "openai/gpt-5",
+    policy_url = "https://provider.example/privacy"
+  )
+  page <- \(outgrown) {
+    html <- as.character(orientation_ui(
+      state$orientation,
+      state$candidates,
+      destination = list(outgrown = outgrown, destination = destination)
+    ))
+    gsub("\\s+", " ", xml2::xml_text(xml2::read_html(html)))
+  }
+
+  for (disclosure in orientation_disclosure(destination)) {
+    testthat::expect_match(page(TRUE), disclosure, fixed = TRUE)
+  }
+  testthat::expect_match(page(TRUE), "Continue with OpenAI", fixed = TRUE)
+  testthat::expect_no_match(page(FALSE), "Continue with", fixed = TRUE)
 })
 
 testthat::test_that("the end of the picks says what the Reader did", {

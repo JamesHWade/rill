@@ -2907,7 +2907,7 @@
       "checksum": "4773247a12ccc7c4a26290261a81d748"
     },
     "R/data-destination.R": {
-      "checksum": "3aa620061602dfa93bab1ab15b4618b8"
+      "checksum": "cd5ad909913fa47a8fefc44344e8531c"
     },
     "R/db-documents.R": {
       "checksum": "2a2b496860b80df9157c8579b7265478"
@@ -3018,16 +3018,16 @@
       "checksum": "83a8d3d7b62ea718e99211d068b0b931"
     },
     "R/orientation-agent.R": {
-      "checksum": "749437e971c7c39bbe0a4e4a4f9f074b"
+      "checksum": "046e715e69bcc541ed341dd47b7b3a29"
     },
     "R/orientation-diagnostics.R": {
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "4640f7daeaa1c348823a8dac51cc7f53"
+      "checksum": "0cb5ea795cbe8e18c636afcbd5cdae65"
     },
     "R/orientation-notes.R": {
-      "checksum": "cdd288877f755c0141cd08192a8188dc"
+      "checksum": "cc61b61345b309fa8634d056e7c87396"
     },
     "R/orientation-ratings.R": {
       "checksum": "5d2983bb97a12f394ab5cb627ba1f7bd"
@@ -3036,7 +3036,7 @@
       "checksum": "24c8f1cc030abfffc8f6a72f25b45b7d"
     },
     "R/orientation.R": {
-      "checksum": "71853bd1888be8420fabb43860127c6f"
+      "checksum": "2044dda82220ff32b0e61a09aea91b70"
     },
     "R/passage-links.R": {
       "checksum": "577417cd85fce3e5d423264e7ee1ef79"
@@ -3084,7 +3084,7 @@
       "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
     },
     "R/reading-eval-score.R": {
-      "checksum": "34fa07781d28a30a7524d09d61e1adb1"
+      "checksum": "f8a31005179200b83859d96df71a8d61"
     },
     "R/reading-eval.R": {
       "checksum": "0c5ba0f379a6226131889dcf1793e52e"
@@ -3168,7 +3168,7 @@
       "checksum": "490ca15d9e1a462e8fcec0ad0aa3215d"
     },
     "R/ui-orientation.R": {
-      "checksum": "9f7af1842ae9e935e0715b36b8d0c3a5"
+      "checksum": "06b1d71768b7673f5e602c4880d2a67f"
     },
     "R/ui-queue.R": {
       "checksum": "590613254a5a3890af3a1988588515b1"
@@ -3270,7 +3270,7 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "inst/app/www/styles.css": {
-      "checksum": "2a0e10f898fcdbc61f06b32c42e1fbd4"
+      "checksum": "f3251f8f108eeb3f88d30a6fe34e1b70"
     },
     "inst/app/www/verdict.js": {
       "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"

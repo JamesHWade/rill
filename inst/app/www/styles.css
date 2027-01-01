@@ -3800,6 +3800,19 @@ rill-doubt {
   flex: 1;
 }
 
+.orientation-notice p {
+  margin: 0;
+}
+
+.orientation-notice details {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.orientation-notice details > p {
+  margin-top: 0.5rem;
+}
+
 /* The stream -------------------------------------------------------------- */
 
 /* The water keeps to the first column and the words to the second. */

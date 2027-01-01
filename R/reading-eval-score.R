@@ -114,7 +114,8 @@ reading_eval_stories <- function(case) {
   stats::setNames(stories, vapply(stories, `[[`, "", "document_id"))
 }
 
-# The story text in the last request that has any, one string per Document.
+# The story text in the last request that has any, one string per Document. An
+# Orientation's are named by title, which is how the model knows them.
 reading_eval_sent_text <- function(kind, requests) {
   for (request in rev(requests)) {
     text <- if (identical(kind, "question")) {
@@ -155,8 +156,9 @@ reading_eval_sent_candidates <- function(messages) {
     )
     if (is.list(candidates) && length(candidates)) {
       return(stats::setNames(
-        vapply(candidates, `[[`, "", "markdown"),
-        vapply(candidates, `[[`, "", "document_id")
+        # The older stories in a long list come as titles.
+        vapply(candidates, \(candidate) candidate$markdown %||% "", ""),
+        vapply(candidates, `[[`, "", "title")
       ))
     }
   }
@@ -193,7 +195,15 @@ reading_eval_source <- function(case, run, sent) {
         "The run doesn't name the copy it answered from."
       }
     } else if (
-      !identical(unlist(run$pinned_inputs$candidate_document_ids), names(sent))
+      !identical(
+        vapply(
+          unlist(run$pinned_inputs$candidate_document_ids),
+          \(id) reading_eval_stories(case)[[id]]$title,
+          "",
+          USE.NAMES = FALSE
+        ),
+        names(sent)
+      )
     ) {
       "The run doesn't name the stories it looked at, in order."
     }

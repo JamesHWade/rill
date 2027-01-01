@@ -164,3 +164,20 @@ testthat::test_that("a transcript of a check can't call a model", {
     class = "rill_reading_eval_offline"
   )
 })
+
+testthat::test_that("the evaluator keeps a story that came without its text", {
+  story <- \(title, tier) {
+    list(
+      title = title,
+      dismissed = FALSE,
+      text_tier = tier,
+      markdown = "Some text."
+    )
+  }
+  supplied <- list(story("Newest", "full"), story("Oldest", "title"))
+  sent <- reading_eval_sent_candidates(list(list(
+    role = "tool",
+    content = canonical_json(rill_orientation_source_view(supplied))
+  )))
+  testthat::expect_identical(sent, c(Newest = "Some text.", Oldest = ""))
+})

@@ -2,6 +2,8 @@
 
 * Orientation's question is now a line or two above the picks instead of half a screen, and Rill keeps new ones to about twelve words. Each pick is more compact too, with its reading time and with **Read**, **From the passage** and **Not for me** in one row, so more of them fit on the screen.
 
+* Orientation now picks from up to 150 unread stories instead of the 36 newest, and each check starts fresh instead of holding on to its last picks. Because that sends your provider more titles, Rill asks for your permission once more before the next update.
+
 * Ask Rill no longer replaces sentences with “I couldn’t verify this statement”. It was rejecting correct sentences that had a “not” in them. You now see everything the model wrote, with a short note after a number or a quotation that isn’t in the story.
 
 * Ask Rill can now look beyond the open story. It searches your Library, your highlights and notes, and the web, opens links, and reads long stories to the end. Try “What else have I read about this?” A passage from another story opens that story at the right place.

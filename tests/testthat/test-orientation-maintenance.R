@@ -91,7 +91,7 @@ testthat::test_that("Orientation maintenance is deterministic and source-pinned"
     run$pinned_inputs$limits,
     rill_orientation_run_limits()
   )
-  testthat::expect_identical(run$pinned_inputs$source_tool_format, "json-v1")
+  testthat::expect_identical(run$pinned_inputs$source_tool_format, "json-v2")
   roundtrip <- jsonlite::fromJSON(
     agent_run_json(run$pinned_inputs),
     simplifyVector = TRUE
@@ -103,21 +103,20 @@ testthat::test_that("Orientation maintenance is deterministic and source-pinned"
   testthat::expect_identical(run$pinned_inputs$model, "gpt-test")
   testthat::expect_identical(
     run$pinned_inputs$data_destination_id,
-    rill_agent_data_destination_details(
+    orientation_destination_scope(rill_agent_data_destination_details(
       "openai/gpt-test",
       policy_url = "https://provider.example/privacy"
-    )$id
+    ))$id
   )
   testthat::expect_identical(
     call$run_context$rill_agent_run_id,
     run$run_id
   )
-  testthat::expect_match(
+  testthat::expect_no_match(
     call$prompt,
     "Keep this exact useful interpretation.",
     fixed = TRUE
   )
-  testthat::expect_match(call$prompt, "Keep unchanged wording", fixed = TRUE)
   testthat::expect_identical(run$deputy_run_id, "deputy-orientation-1")
   testthat::expect_identical(run$usage$requests, 1L)
 })
@@ -239,7 +238,7 @@ testthat::test_that("Orientation publishes an accepted correction after rejected
       )
       submit <- rill_orientation_submit_tool(state)
       cards <- list(list(
-        document_id = source[[1L]]$document_id,
+        document_id = source[[1L]]$id,
         role = "anchor",
         frame = "unresolved_question",
         interpretation = "The source establishes a useful boundary.",
@@ -565,35 +564,6 @@ testthat::test_that("Orientation explains a failure without repeating the provid
   testthat::expect_match(message("agent_error:httr2_http_403"), "API key")
   testthat::expect_match(message("wall_time_limit"), "ran out of time")
   testthat::expect_no_match(message("private-value"), "private-value")
-})
-
-testthat::test_that("maintenance retains previous theme wording as untrusted data", {
-  previous <- list(
-    status = "Coverage",
-    cards = list(),
-    themes = list(list(
-      theme_id = "internal-id",
-      name = "Related sources",
-      note = "A shared topic.",
-      entry_ids = c("entry-a", "entry-b")
-    ))
-  )
-  wording <- orientation_previous_wording(previous)
-  testthat::expect_identical(
-    wording$themes,
-    list(list(
-      name = "Related sources",
-      note = "A shared topic.",
-      entry_ids = c("entry-a", "entry-b")
-    ))
-  )
-  prompt <- orientation_maintenance_prompt(list(hash = "boundary"), previous)
-  testthat::expect_match(prompt, "untrusted editorial data", fixed = TRUE)
-  testthat::expect_match(
-    prompt,
-    as.character(canonical_json(wording)),
-    fixed = TRUE
-  )
 })
 
 testthat::test_that("one pre-entry check serves concurrent and later arrivals", {

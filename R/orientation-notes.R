@@ -188,10 +188,11 @@ orientation_draft_problems <- function(question, cards, themes, unread) {
         "."
       )
     },
-    if (any(ids %in% unread)) {
+    if (any(unread %in% ids)) {
+      skimmed <- unread[unread %in% ids]
       paste0(
         "Read the whole of each pick with read_stories first: ",
-        paste(intersect(ids, unread), collapse = ", "),
+        paste(names(skimmed) %||% skimmed, collapse = ", "),
         "."
       )
     }
