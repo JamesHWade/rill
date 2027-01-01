@@ -315,25 +315,57 @@ answer_basis <- function(texts, question = NULL) {
   basis
 }
 
-# Where a paragraph cites a passage, its numbers need to come from the source. A
-# sentence can still repeat the question to answer it: to say that the source
-# doesn't have a number, to say "you asked", or in the model's own reading.
-answer_basis_for <- function(statement, basis, covered) {
-  repeats <- paste0(
-    "\\b(?:not|no|never|nor|neither|without|whether|you|your)\\b",
-    "|n['\u2019]t\\b"
-  )
-  if (
-    is.null(basis$asked) ||
-      (covered &&
-        !answer_is_reading(statement) &&
-        !grepl(repeats, statement, ignore.case = TRUE, perl = TRUE))
-  ) {
-    return(basis)
+# A sentence without the parts that only repeat what the Reader asked, so they
+# aren't held against the source: what it denies, what it can't find in the
+# story, and what it says the Reader said. "The fare is $81, not $90" still says
+# $81.
+answer_claimed <- function(statement) {
+  # Nobody writes a sentence this long, and it would take seconds to read.
+  if (nchar(statement) > 600L) {
+    return(statement)
   }
-  basis$amounts <- rbind(basis$amounts, basis$asked$amounts)
-  basis$words <- paste(basis$words, basis$asked$words)
-  basis
+  no <- "(?:\\b(?:not|cannot|never|nor|neither|nothing|nowhere|none)\\b|n['\u2019]t\\b)"
+  on <- "(?:(?![;:]|,? (?:but|so|while|though|although|because|since) |, and ).)*"
+  story <- "(?:story|article|passage|source|text|piece|post|page|copy)"
+  missing <- paste0(
+    "\\b(?:say|said|state|stated|mention|mentioned|give|given|confirm|",
+    "confirmed|specify|specified|support|supported|quote|quoted|report|",
+    "reported|show|shown|found|listed|appears?|come from|",
+    "(?<=never )(?:says|states|mentions|gives|confirms)|",
+    "(?:in|from|by) (?:the|this|that|any) (?:\\w+ )?",
+    story,
+    "|(?<!and )(?:the|this) ",
+    story,
+    " (?:says|states|mentions|gives|reports))\\b"
+  )
+  said <- paste0(
+    "(?:asked|ask|mentioned|mention|said|say|suggested|suggest|gave|give|",
+    "quoted|quote|wrote|meant|mean|thought|think|heard|read|remember|told|",
+    "noted|marked|highlighted|saved|wanted|want|preferred|prefer|liked|like|",
+    "planned|plan|allowed|allow)\\b"
+  )
+  you <- paste0("\\byou(?:['\u2019]ve| have| just| also| first)* ", said)
+  spans <- c(
+    # "$81 isn't in the story", "It may be $81, but the story doesn't say".
+    paste0("[^;:]*?", no, "[^,;:]{0,40}?", missing, on),
+    # "It isn't $81", "The story has no fare of $81", "whether it's $81".
+    paste0("(?:", no, "|(?<!with )\\bno\\b|\\bwhether\\b)", on),
+    "\\bwithout (?:mention|giv|say|stat|confirm)[^,;:]*",
+    "\\b(?:rather than|instead of)\\b[^,;:]*",
+    # "The $81 you mention", "You asked about $81", "Your $81".
+    paste0("\\S*[0-9]\\S*(?: [\\w'\u2019]+){0,4},? ", you),
+    paste0(you, "[^,;:]*"),
+    # "As your note says, allow 30 minutes".
+    paste0("\\byour (?:notes?|highlights?)\\b", on),
+    paste0(
+      "\\byour (?:questions?|figure|number|price|estimate|plans?|budget|",
+      "preference|\\S*[0-9])[^,;:]*"
+    )
+  )
+  for (span in spans) {
+    statement <- gsub(paste0("(?i)", span), " ", statement, perl = TRUE)
+  }
+  statement
 }
 
 # "Twenty-four minutes" backs up "24 minutes".
@@ -600,12 +632,29 @@ answer_check <- function(statement, passages, basis, covered) {
   }
   plain <- answer_plain_text(answer_unwrap(statement))
   plain <- sub("^\\s*[0-9]+[.)](\\s+|$)", "", plain)
-  basis <- answer_basis_for(plain, basis, covered)
   if (answer_is_note(plain)) {
-    ""
-  } else if (!answer_has_amounts(plain, basis)) {
+    return("")
+  }
+  found <- answer_unsupported(plain, basis)
+  if (!nzchar(found) || is.null(basis$asked)) {
+    return(found)
+  }
+  asked <- basis
+  asked$amounts <- rbind(basis$amounts, basis$asked$amounts)
+  asked$words <- paste(basis$words, basis$asked$words)
+  found <- answer_unsupported(plain, asked)
+  if (nzchar(found) || !covered || answer_is_reading(plain)) {
+    return(found)
+  }
+  # Only the question has it. Beside a citation, a sentence can repeat that but
+  # not claim it.
+  answer_unsupported(answer_claimed(plain), basis)
+}
+
+answer_unsupported <- function(statement, basis) {
+  if (!answer_has_amounts(statement, basis)) {
     "quantity"
-  } else if (!answer_has_quotations(plain, basis)) {
+  } else if (!answer_has_quotations(statement, basis)) {
     "quotation"
   } else {
     ""

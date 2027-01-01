@@ -402,6 +402,12 @@ testthat::test_that("a number from the question isn't one from the story", {
       "The fare is $81. [^1]",
       "It repeats what \u201cthe old sign says\u201d. [^1]",
       "The fare is $81. The crossing takes 18 minutes. [^1]",
+      "The fare is $81 for your trip. [^1]",
+      "The fare is $81 with no discounts. [^1]",
+      "The fare is $81, not $90. [^1]",
+      "The fare is $81 and doesn't include parking. [^1]",
+      "As you asked, the fare is $81. [^1]",
+      "You'd pay $81. [^1]",
       "The fare is $82."
     ),
     doubted,
@@ -411,6 +417,21 @@ testthat::test_that("a number from the question isn't one from the story", {
     vapply(
       c(
         "The story doesn't say that the fare is $81. [^1]",
+        "The crossing takes 18 minutes, not $81. [^1]",
+        "It isn\u2019t $81. [^1]",
+        "The $81 fare isn't mentioned in the story. [^1]",
+        "An $81 fare, however, never appears. [^1]",
+        "It may be $81, but the story doesn't give a fare. [^1]",
+        "The story has no fare of $81. [^1]",
+        "Nothing in the story supports $81. [^1]",
+        "$81 is not a price the story gives. [^1]",
+        "The story doesn't say what \u201cthe old sign says\u201d. [^1]",
+        "You asked about $81; the crossing takes 18 minutes. [^1]",
+        "The $81 you mention isn't there. [^1]",
+        "Your $81 may be out of date. [^1]",
+        "You wanted to spend $81 at most. [^1]",
+        "As your note says, allow for $81. [^1]",
+        "It takes 18 minutes rather than costing $81. [^1]",
         "You asked about $81.",
         "You asked about $81. The crossing takes 18 minutes. [^1]",
         "My reading: $81 is steep. The crossing takes 18 minutes. [^1]",
@@ -421,6 +442,13 @@ testthat::test_that("a number from the question isn't one from the story", {
     ),
     FALSE
   )
+})
+
+testthat::test_that("a sentence too long to take apart excuses no number", {
+  long <- paste0("It isn't $81", strrep(", or not $81", 1000), ".")
+
+  expect_identical(answer_claimed(long), long)
+  expect_identical(answer_claimed("It isn't $81."), "It is ")
 })
 
 testthat::test_that("a gain isn't the source's loss", {
