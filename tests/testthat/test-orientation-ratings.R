@@ -257,7 +257,7 @@ testthat::test_that("only the open pick can be rated", {
     )
     testthat::expect_setequal(ratings(), c("pick helpful", "note not_helpful"))
 
-    # Changing them under My saved ratings shows in the open story.
+    # Changing them under Your ratings shows in the open story.
     records <- store_list_reader_feedback(store, config$actor_id)
     ids <- stats::setNames(
       names(records),

@@ -3066,7 +3066,7 @@
       "checksum": "583fed0c3681ecdf5cb2bbd3f38b6662"
     },
     "R/reader-feedback.R": {
-      "checksum": "a8fe2ed37a982fd2a7f20902e2761341"
+      "checksum": "feba14f85a2aafb0ba9846113220284a"
     },
     "R/reader-memory-ui.R": {
       "checksum": "30aaeef030997d8f24081430af128862"
@@ -3111,7 +3111,7 @@
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
     },
     "R/server-ask-rill.R": {
-      "checksum": "4f6dd8a8137d83545f819e9b365e8641"
+      "checksum": "4f2e678f824ed3d7d6f9601343aef4c7"
     },
     "R/server-feed-search.R": {
       "checksum": "291feed7b96e874db5973f44fa5ea760"
@@ -3135,13 +3135,13 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "041c86f237a099e9b791b92a88db5e0d"
+      "checksum": "695a06d277b4e80f1bf7e5f39b4dbccd"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "f081de268660c05c188a62ff268a29f0"
+      "checksum": "c311b0b679da92a2a76b3721d4f8c6c7"
     },
     "R/ui-data-destination.R": {
       "checksum": "35b2ef8f860c9c66241c7a7f71b8d433"
@@ -3174,13 +3174,13 @@
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "b8b715df7f8237e5bef6779a9342ec07"
+      "checksum": "014f4023ecbe56ce1588acc6ddbd64b0"
     },
     "R/ui-shell.R": {
-      "checksum": "f7fae9604cc5d8d2c3de5d490b309e3c"
+      "checksum": "85c95061e241f380f7d54931ecf72fdb"
     },
     "R/ui.R": {
-      "checksum": "d0da11a21abbb1e482472add39fd6ec5"
+      "checksum": "b4d0568fcd6d1f646624269b651eb05f"
     },
     "app.R": {
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
@@ -3195,13 +3195,16 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "c5ff3a0cb1f8703d3660cdfacfd93f85"
+      "checksum": "f2c2391fcb5d86603c50ff8697cd29a8"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
     },
     "inst/app/www/apple-touch-icon.png": {
       "checksum": "8489ac28be76af63a4b44e59f3c84e71"
+    },
+    "inst/app/www/ask-rill.js": {
+      "checksum": "f1ba7c6aef50facad7cd4fd6f55c2968"
     },
     "inst/app/www/comfort.js": {
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
@@ -3264,7 +3267,7 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "inst/app/www/styles.css": {
-      "checksum": "ad12c0248485a0cb02ca1a0038265a09"
+      "checksum": "569ed081ac494d8c89c3fa5d5ed139c0"
     },
     "inst/app/www/verdict.js": {
       "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"

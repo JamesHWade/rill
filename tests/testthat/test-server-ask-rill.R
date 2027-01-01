@@ -169,6 +169,38 @@ testthat::test_that("the Reader can leave a story and find its answer on return"
   })
 })
 
+testthat::test_that("a new conversation leaves the answer on its way alone", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask("What changed?")
+    fakes$latest()$say("Every")
+    session$setInputs(new_conversation = 1)
+    testthat::expect_null(panel$run())
+    testthat::expect_identical(chat$messages, character())
+    testthat::expect_identical(chat$open, 0L)
+    testthat::expect_match(chat$status, "Return to answer", fixed = TRUE)
+
+    fakes$latest()$say("thing.")
+    fakes$latest()$end()
+    wait_until(\() !is.null(panel$last_answer()), session)
+    testthat::expect_identical(
+      panel$last_answer()$response_text,
+      "Everything."
+    )
+    testthat::expect_null(panel$run())
+
+    # Without an answer on its way, it only starts over.
+    session$setInputs(new_conversation = 2)
+    testthat::expect_null(panel$run())
+  })
+})
+
 testthat::test_that("a second question waits its turn without being lost", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()

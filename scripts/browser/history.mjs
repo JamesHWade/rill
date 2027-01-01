@@ -67,7 +67,7 @@ async function navigation(width) {
   await activate(first);
   await checkTurns(turns);
   await history();
-  await activate(button('New conversation'));
+  await activate(page.locator('.shiny-chat-history-new'));
   await checkTurns([]);
   await page.close();
   console.log(width + ': history navigation passed');

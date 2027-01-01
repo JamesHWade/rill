@@ -128,7 +128,7 @@ testthat::test_that("what the Reader wrote is only ever text", {
   )
 })
 
-testthat::test_that("My saved ratings opens the same questions", {
+testthat::test_that("Your ratings opens the same questions", {
   store <- local_orientation_backend_store("memory", "reader")
   target <- orientation_test_verdict_target(store, "reader")
   orientation_verdict_save(store, "reader", target, stories = "some")

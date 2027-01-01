@@ -88,6 +88,7 @@ show_ask_rill_note <- function(text) {
 #   line breaks and spacing in the quote, but the words must be in the story.
 # * `quote_passage`, a list of `quote` and `draft`, puts the passage in the
 #   question box above whatever the Reader has written there.
+# * `new_conversation` starts over. An answer on its way still finishes.
 # * `reader_chat_cancel` and `stop_other_answer` stop the current answer.
 # * `retry_agent_run` repeats a question that ended without an answer.
 # * `questions_enable` and `questions_disable`, in Settings, and
@@ -187,6 +188,7 @@ ask_rill_server <- function(
         if (identical(current$status, "completed")) {
           last_answer(current)
           answer$update(answer_message(current, document_for(current)))
+          session$sendCustomMessage("rill-answer-ready", TRUE)
         } else if (nzchar(live$text)) {
           # A new question replaces the panel status, but this message stays.
           show(live$text, "Partial answer. Passages unchecked.")
@@ -258,6 +260,7 @@ ask_rill_server <- function(
     if (!is.null(panel$shown_document_id) && is.null(restored)) {
       clear_reader_chat(session)
     }
+    session$sendCustomMessage("rill-answer-ready", FALSE)
     panel$held <- NULL
     panel$shown_document_id <- document$document_id
     run(NULL)
@@ -349,13 +352,11 @@ ask_rill_server <- function(
     ignoreInit = TRUE,
     priority = 10
   )
-  # shinychat locks history navigation while a message is streaming.
-  # Close only this tab's message and keep watching the same Run.
+  # shinychat locks its own button while an answer arrives. Rill's closes only
+  # this tab's message, and the answer carries on.
   shiny::observeEvent(
-    input$background_answer,
+    input$new_conversation,
     {
-      live <- live_question()
-      shiny::req(!is.null(live), identical(live$run$run_id, run()$run_id))
       start_empty()
       clear_reader_chat(session)
       refresh_history()
@@ -447,8 +448,8 @@ ask_rill_server <- function(
       ids <- read_ledger(question_ids(store, reader_id, current$document_id))
       shiny::req(length(ids) > 0L, run()$run_id %in% ids)
       deletion(list(id = current$document_id, ids = ids))
-      shiny::showModal(shiny::modalDialog(
-        title = "Delete questions for this copy?",
+      dialog <- shiny::modalDialog(
+        title = "Delete questions about this copy?",
         shiny::tags$p(current$title),
         shiny::tags$p(sprintf(
           "Delete all questions and answers for this reading copy (%d attempts), including older ones outside the panel.",
@@ -465,6 +466,10 @@ ask_rill_server <- function(
             class = "btn-danger"
           )
         )
+      )
+      shiny::showModal(htmltools::tagAppendAttributes(
+        dialog,
+        `data-rill-return-focus` = "ask_rill_menu"
       ))
     },
     ignoreInit = TRUE
@@ -804,13 +809,14 @@ ask_rill_server <- function(
     shiny::tagList(
       question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
-      reader_agent_status_ui(run(), elsewhere(), activity()),
-      if (is.null(elsewhere()) && identical(run()$status, "running")) {
-        shiny::actionLink("background_answer", "Keep answering in background")
-      },
-      if (!is.null(run()) && agent_run_ended(run())) {
-        shiny::actionLink("delete_questions", "Delete questions for this copy")
-      }
+      reader_agent_status_ui(run(), elsewhere(), activity())
+    )
+  })
+  shiny::observe({
+    shiny::updateActionButton(
+      session,
+      "delete_questions",
+      disabled = is.null(run()) || !agent_run_ended(run())
     )
   })
   shiny::outputOptions(output, "reader_agent_status", suspendWhenHidden = FALSE)

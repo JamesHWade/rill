@@ -11,12 +11,45 @@ testthat::test_that("the Reader sees how much of a long story Rill can use", {
 })
 
 testthat::test_that("the greeting offers questions to start with", {
-  greeting <- xml2::read_html(commonmark::markdown_html(
-    as.character(ask_rill_greeting())
-  ))
+  greeting <- xml2::read_html(as.character(ask_rill_greeting()$content))
   testthat::expect_length(
-    xml2::xml_find_all(greeting, "//li/span[@class = 'suggestion submit']"),
+    xml2::xml_find_all(greeting, "//li/button[@class = 'suggestion submit']"),
     4L
+  )
+})
+
+testthat::test_that("the panel says where a question goes and what is sent", {
+  config <- list(agent_model = "openai")
+  html <- as.character(ask_rill_destination_ui(config))
+  testthat::expect_match(html, "Goes to OpenAI", fixed = TRUE)
+  testthat::expect_match(html, "the story\u2019s text, your highlights")
+  testthat::expect_no_match(html, "Reader Memory")
+  testthat::expect_match(html, "on the web")
+
+  config$agent_web <- FALSE
+  testthat::expect_no_match(
+    as.character(ask_rill_destination_ui(config)),
+    "web"
+  )
+
+  config$reader_memory_enabled <- TRUE
+  testthat::expect_match(
+    as.character(ask_rill_destination_ui(config)),
+    "your accepted Reader Memory, and what it looks up"
+  )
+})
+
+testthat::test_that("the menu keeps Delete off until there are questions", {
+  menu <- htmltools::tagQuery(ask_rill_menu_ui())
+  testthat::expect_identical(
+    menu$find("#delete_questions")$selectedTags()[[1L]]$attribs$disabled,
+    NA
+  )
+  testthat::expect_identical(
+    menu$find("#ask_rill_menu")$selectedTags()[[1L]]$attribs[[
+      "data-bs-auto-close"
+    ]],
+    "true"
   )
 })
 

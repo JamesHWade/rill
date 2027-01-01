@@ -2848,6 +2848,7 @@
       agentFocusPending = true;
     }
     setSurfaceCovered(main, coversMain);
+    if (expanded) document.getElementById("rill-app").removeAttribute("data-answer-ready");
     askRillReadingTelemetryPaused = coversMain;
     syncReadingTelemetryPaused();
     if (agentSidebarExpanded && !expanded) {

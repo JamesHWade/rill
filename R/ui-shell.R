@@ -44,13 +44,19 @@ rill_skip_links_ui <- function() {
 # A Bootstrap dropdown keeps its contents in the page, so Shiny inputs and
 # outputs inside it work before it first opens, and it closes on Escape or an
 # outside click.
-rill_menu <- function(trigger, ..., class = NULL, align = "end") {
+rill_menu <- function(
+  trigger,
+  ...,
+  class = NULL,
+  align = "end",
+  close = "outside"
+) {
   shiny::tags$div(
     class = "dropdown rill-menu",
     htmltools::tagAppendAttributes(
       trigger,
       `data-bs-toggle` = "dropdown",
-      `data-bs-auto-close` = "outside",
+      `data-bs-auto-close` = close,
       `data-bs-popper-config` = '{"strategy":"fixed"}',
       `aria-expanded` = "false"
     ),

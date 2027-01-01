@@ -602,10 +602,7 @@ testthat::test_that("the reader includes source-bounded Ask Rill chat", {
   testthat::expect_match(html, 'id="reader_agent_context"', fixed = TRUE)
   testthat::expect_match(
     html,
-    paste(
-      "Your questions, the story's text, your highlights and notes, and what",
-      "Rill looks up in your Library go to OpenAI"
-    ),
+    "<summary>Goes to OpenAI",
     fixed = TRUE
   )
 })
@@ -1212,6 +1209,7 @@ testthat::test_that("scripts and styles change address with their contents", {
     "queue.js",
     "ready.js",
     "search.js",
+    "ask-rill.js",
     "passage.js",
     "notes.js",
     "stream.js",
@@ -1555,7 +1553,7 @@ testthat::test_that("enabled memory is disclosed to the named model destination"
   html <- htmltools::renderTags(reader_pane_ui(config))$html
   testthat::expect_match(
     html,
-    "your accepted Reader Memory, and what Rill looks up in your Library go to",
+    "your accepted Reader Memory, and what it looks up in your Library.",
     fixed = TRUE
   )
   navigation <- htmltools::renderTags(navigation_sidebar_ui(config))$html

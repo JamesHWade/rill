@@ -864,11 +864,6 @@ reader_feedback_server <- function(
           run$run_id
         )
       },
-      shiny::actionLink(
-        "choose_feedback_response",
-        "Rate an earlier response"
-      ),
-      shiny::actionButton("review_feedback", "My saved ratings")
     )
   })
   shiny::observeEvent(input$rate_response, {
@@ -887,7 +882,7 @@ reader_feedback_server <- function(
     })
   })
   shiny::observeEvent(input$choose_feedback_response, {
-    feedback_return_focus <<- "choose_feedback_response"
+    feedback_return_focus <<- "ask_rill_menu"
     feedback_attempt(function() {
       runs <- feedback_question_runs(store, reader_id)
       labels <- vapply(
@@ -904,7 +899,7 @@ reader_feedback_server <- function(
       )
       ids <- vapply(runs, `[[`, character(1), "run_id")
       shiny::showModal(shiny::modalDialog(
-        title = "Rate an earlier response",
+        title = "Rate an earlier answer",
         easyClose = TRUE,
         if (length(runs)) {
           shiny::selectInput(
@@ -920,7 +915,7 @@ reader_feedback_server <- function(
           if (length(runs)) {
             shiny::actionButton(
               "open_feedback_response",
-              "Review this response"
+              "Review this answer"
             )
           }
         )
@@ -990,7 +985,7 @@ reader_feedback_server <- function(
     contentType = "application/json"
   )
   shiny::observeEvent(input$review_feedback, {
-    feedback_return_focus <<- "review_feedback"
+    feedback_return_focus <<- "ask_rill_menu"
     feedback_attempt(function() {
       records <- store_list_reader_feedback(store, reader_id)
       records <- feedback_saved_records(records)
@@ -999,7 +994,7 @@ reader_feedback_server <- function(
         selected <- names(records)[1L]
       }
       shiny::showModal(shiny::modalDialog(
-        title = "My saved ratings",
+        title = "Your ratings",
         size = "l",
         easyClose = TRUE,
         shiny::downloadButton("download_feedback", "Download my ratings"),

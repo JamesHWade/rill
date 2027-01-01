@@ -6,6 +6,8 @@
 
 * Save an answer from Ask Rill as a note in Obsidian, or in any folder on your computer. Set `RILL_NOTES_DIR`, then choose **Save as note** below an answer. You can edit it first. The note keeps the exact passages, with links back to them. To get a note on a whole conversation, ask Rill to write one.
 
+* The Ask Rill panel is tidier. Starting over, earlier conversations, your ratings and deleting questions now sit in one row at the top. You can start a new conversation while Rill is still answering. If an answer arrives while the panel is closed, the Ask Rill button gets a dot.
+
 * Ask Rill asks for your permission once more, because it can now send parts of other stories. To keep it off the web, set `RILL_AGENT_WEB=false`.
 
 * Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.
