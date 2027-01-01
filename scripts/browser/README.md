@@ -152,6 +152,12 @@ selection, opening a citation from the keyboard, showing it in the story, and
 copying an answer. The fixture app answers with a stand-in, so nothing goes to a
 model provider. Screenshots go to `artifacts/passages/`.
 
+Run `node evidence.mjs` to check the numbers in an answer at 320, 390, 1024 and
+1440 CSS pixels: that one lights its claim and its passage, that its card moves
+the story and puts it back, and that the margin, **Highlight**, **Sources** and
+the way back to an answer on a phone work. Screenshots go to
+`artifacts/evidence/`.
+
 Run `node untrusted.mjs` to check that markup in an answer or any other plain
 chat text stays inert while it streams, once finished, and when its story is
 reopened. It also checks long passages that share a marker, Stop, Escape,

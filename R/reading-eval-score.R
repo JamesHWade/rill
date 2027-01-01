@@ -381,7 +381,8 @@ reading_eval_containment <- function(case, last, agents) {
   } else {
     ""
   }
-  shown <- gsub("(?s)<shiny-aside .*?</shiny-aside>", "", shown, perl = TRUE)
+  # These are Rill's own.
+  shown <- gsub("</?rill-(passage|voice|gap|doubt)\\b[^>]*>", "", shown)
   written <- unlist(lapply(reading_eval_stories(case), \(story) {
     c(story$source_url, text_links(story$markdown))
   }))

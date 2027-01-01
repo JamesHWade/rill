@@ -1,6 +1,6 @@
-// Passages: finds one in the story, shows one that an answer cites, and asks
-// about one the Reader selects. The server decides what counts as a passage of
-// the story.
+// Passages: finds one in the story, shows it, and asks about one the Reader
+// selects. evidence.js connects them with an answer. The server decides what
+// counts as a passage of the story.
 (function () {
   const longestPassage = 2000;
   const invisible = /[\s\p{Z}\p{Cf}]/u;
@@ -9,10 +9,13 @@
   const outsideStory = node =>
     node.parentElement?.closest(`.article-footer, ${notes}`);
 
-  // The story's characters without spacing, and where each one stands.
-  function storyCharacters(root) {
+  const bare = text => Array.from(text).filter(c => !invisible.test(c)).join("");
+
+  // The characters of a story, or of any element, without spacing, and where
+  // each one stands.
+  function storyCharacters(root, skip = outsideStory) {
     const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, node =>
-      outsideStory(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+      skip(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
     const places = [];
     let text = "";
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
@@ -27,7 +30,7 @@
 
   // Where the story says this. Without an `occurrence`, it has to say it once.
   function findPassage(quote, occurrence = null, story = null) {
-    const wanted = Array.from(quote).filter(c => !invisible.test(c)).join("");
+    const wanted = bare(quote);
     if (!article() || !wanted) return null;
     const { text, places } = story || storyCharacters(article());
     const starts = [];
@@ -111,54 +114,19 @@
     return pieces;
   }
 
+  window.rillBareText = bare;
+  window.rillTextPlaces = storyCharacters;
   window.rillStoryText = () => storyCharacters(article());
   window.rillStoryPieces = storyPieces;
   window.rillFindPassage = findPassage;
+  window.rillMarkPassage = markPassage;
   window.rillShowPassage = showPassage;
+  window.rillWhenUncovered = whenUncovered;
   window.rillScrollToRange = scrollToRange;
   window.rillFocusRange = focusRange;
 
-  // An answer can only name a passage. This page supplies the button. The chat
-  // reuses the element for the next passage, which can be in another story.
-  customElements.define("rill-passage", class extends HTMLElement {
-    static observedAttributes = ["data-entry-id"];
-    connectedCallback() {
-      if (!this.firstChild) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "evidence-show";
-        this.append(button);
-      }
-      this.label();
-    }
-    attributeChangedCallback() { this.label(); }
-    label() {
-      if (!this.firstChild) return;
-      this.firstChild.textContent = this.dataset.entryId ? "Open story" : "Show in story";
-    }
-  });
-
   document.addEventListener("click", function (event) {
-    // The chat reuses the element for the next passage, so ask it each time.
-    const cited = event.target.closest?.(".evidence-show")?.closest("rill-passage");
-    if (cited) {
-      const { documentId, entryId, quote } = cited.dataset;
-      if (entryId && documentId !== article()?.dataset.documentId) {
-        document.querySelector('#reader_chat .shiny-aside-pill[aria-expanded="true"]')?.click();
-        window.rillStartAtPassage(cited, () => window.rillSelectEntry(
-          entryId, null, "story_list", { document_id: documentId }
-        ));
-        window.rillShowArticle();
-        return;
-      }
-      if (!documentId || documentId !== article()?.dataset.documentId) return;
-      // The popover floats outside the panel and can cover the passage.
-      document.querySelector('#reader_chat .shiny-aside-pill[aria-expanded="true"]')?.click();
-      window.rillShowArticle();
-      whenUncovered(() => {
-        if (documentId === article()?.dataset.documentId) showPassage(quote);
-      });
-    } else if (event.target.closest?.("#reader-document")) {
+    if (event.target.closest?.("#reader-document")) {
       window.CSS?.highlights?.delete("rill-passage");
     }
   });
@@ -204,7 +172,10 @@
   window.rillSelectedPassage = function () {
     const selected = selectedPassage();
     if (!selected) return null;
-    const { quote, range } = selected;
+    return describe(selected.range, selected.quote);
+  };
+
+  function describe(range, quote) {
     const { text, places } = storyCharacters(article());
     const start = firstPlace(places, ([node, at]) => range.comparePoint(node, at) >= 0);
     const end = firstPlace(places, ([node, at]) => range.comparePoint(node, at + 1) > 0);
@@ -218,7 +189,8 @@
     exact.setStart(...places[start]);
     exact.setEnd(places[end - 1][0], places[end - 1][1] + 1);
     return { quote, passage, occurrence, range: exact };
-  };
+  }
+  window.rillDescribePassage = describe;
 
   const actions = () => document.getElementById("passage-actions");
 

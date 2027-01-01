@@ -299,6 +299,14 @@ ask_rill_templates_ui <- function(config) {
           action("save_as_note", "Save as note", "journal-plus")
         },
         action("copy", "Copy", "copy"),
+        shiny::tags$button(
+          type = "button",
+          class = "answer-action",
+          popovertarget = "answer-sources",
+          hidden = NA,
+          bsicons::bs_icon("collection"),
+          shiny::tags$span("Sources")
+        ),
         icon_button(
           "More for this answer",
           "three-dots",
@@ -306,7 +314,7 @@ ask_rill_templates_ui <- function(config) {
         )
       )
     ),
-    # The chat clips whatever reaches outside a message, so the menu is here.
+    # The chat clips whatever reaches outside a message, so these are here.
     shiny::tags$div(
       id = "answer-menu",
       class = "ask-rill-menu",
@@ -317,6 +325,23 @@ ask_rill_templates_ui <- function(config) {
         "Rate this answer",
         "hand-thumbs-up",
         "dropdown-item"
+      )
+    ),
+    shiny::tags$div(
+      id = "answer-sources",
+      class = "ask-rill-menu",
+      popover = "auto",
+      `aria-label` = "Sources of this answer",
+      role = "group"
+    ),
+    shiny::tags$template(
+      id = "answer-source",
+      shiny::tags$button(
+        type = "button",
+        class = "answer-source",
+        shiny::tags$span(class = "answer-source-title"),
+        shiny::tags$span(class = "answer-source-place"),
+        shiny::tags$span(class = "answer-source-numbers")
       )
     ),
     shiny::tags$template(
@@ -361,6 +386,78 @@ ask_rill_quote_ui <- function() {
         "Is this right? Compare it with the rest of the story and with other sources."
       ),
       ask("Find more", "What else have I read about this?")
+    )
+  )
+}
+
+# One passage behind an answer. evidence.js fills it in and opens it beside the
+# number, or as a sheet on a phone.
+passage_card_ui <- function() {
+  action <- function(name, label, icon) {
+    shiny::tags$button(
+      type = "button",
+      class = "passage-action",
+      `data-card` = name,
+      hidden = NA,
+      icon,
+      shiny::tags$span(label)
+    )
+  }
+  note <- function(name, ...) {
+    shiny::tags$p(class = "passage-limits", `data-card` = name, ...)
+  }
+  shiny::tags$div(
+    id = "passage-card",
+    class = "passage-card",
+    popover = "manual",
+    role = "dialog",
+    `aria-labelledby` = "passage-card-label",
+    shiny::tags$header(
+      shiny::tags$span(
+        class = "passage-number",
+        `data-card` = "number",
+        `aria-hidden` = "true"
+      ),
+      shiny::tags$p(
+        id = "passage-card-label",
+        `data-card` = "label",
+        tabindex = "-1"
+      ),
+      icon_button("Previous passage", "chevron-left", `data-card` = "previous"),
+      icon_button("Next passage", "chevron-right", `data-card` = "next"),
+      icon_button("Close", "x-lg", `data-card` = "close")
+    ),
+    shiny::tags$blockquote(
+      shiny::tags$span(`data-card` = "before"),
+      shiny::tags$mark(`data-card` = "quote"),
+      shiny::tags$span(`data-card` = "after"),
+      .noWS = "inside"
+    ),
+    shiny::tags$p(class = "passage-title", `data-card` = "title"),
+    note("limits"),
+    note(
+      "lost",
+      hidden = NA,
+      "Rill can\u2019t point to these words in the story on screen."
+    ),
+    shiny::tags$footer(
+      action("show", "Show in story", bsicons::bs_icon("arrow-right")),
+      action("story", "Open story", bsicons::bs_icon("arrow-right")),
+      action("stay", "Read from here", bsicons::bs_icon("book")),
+      shiny::tags$a(
+        class = "passage-action",
+        `data-card` = "page",
+        target = "_blank",
+        rel = "noopener noreferrer",
+        hidden = NA,
+        bsicons::bs_icon("box-arrow-up-right"),
+        shiny::tags$span("Open page")
+      ),
+      action(
+        "highlight",
+        "Highlight",
+        shiny::tags$span(class = "highlight-swatch", `aria-hidden` = "true")
+      )
     )
   )
 }

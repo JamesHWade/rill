@@ -10,8 +10,9 @@ fixture. Each PostgreSQL run creates and drops a fresh test schema.
 With Chrome installed, run `npm ci --prefix scripts/browser` once, then
 `Rscript prototypes/conversation-history/test.R --browser`. This also opens
 the display client in headless Chrome on loopback. The test uses touch at
-390 pixels and the keyboard at 1440 pixels. It searches, opens both passages,
-switches Conversations, reloads and starts a new chat against each store.
+390 pixels and the keyboard at 1440 pixels. It searches, checks the passage
+behind each answer, switches Conversations, reloads and starts a new chat
+against each store.
 These checks exercise the shinychat widget in isolation.
 
 The working Deputy client never registers for history. A display client

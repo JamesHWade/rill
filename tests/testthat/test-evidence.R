@@ -387,8 +387,68 @@ testthat::test_that("a passage says which story or page it is from", {
 
   page <- shown(list(title = "Port", url = "https://port.example/"))
   testthat::expect_match(page, "Quoted from the web", fixed = TRUE)
-  testthat::expect_match(page, "Port &#40;port&#46;example&#41;</a>")
-  testthat::expect_no_match(page, "rill-passage")
+  page <- rill_element_data(page)
+  testthat::expect_identical(
+    page[c("kind", "title", "host", "url")],
+    list(
+      kind = "web",
+      title = "Port",
+      host = "port.example",
+      url = "https://port.example/"
+    )
+  )
+  testthat::expect_null(page[["document-id"]])
+})
+
+testthat::test_that("passages are numbered in the order an answer uses them", {
+  passages <- lapply(1:3, \(id) list(id = id, quote = letters[[id]]))
+  shown <- answer_markdown("One. [^3] Two. [^1] [^3] Three. [^9]", passages)
+  found <- regmatches(
+    shown,
+    gregexpr('data-number="[0-9]+"|data-quote="[a-z]"', shown)
+  )[[1L]]
+  testthat::expect_identical(
+    gsub('data-|"', "", found),
+    c("number=1", "quote=c", "number=2", "quote=a", "number=1", "quote=c")
+  )
+})
+
+testthat::test_that("what isn't from a passage is set apart once an answer is whole", {
+  text <- paste(
+    "*My reading:* it helps.",
+    "- **Background**: it is old.",
+    "My reading: so it seems. In my reading: not this.",
+    "It costs $6. *[Number not in the source]*",
+    sep = "\n\n"
+  )
+  shown <- answer_markdown(text, list(), show_gaps = TRUE)
+  testthat::expect_identical(
+    shown,
+    paste(
+      "<rill-voice>My reading:</rill-voice> it helps.",
+      "- <rill-voice>Background:</rill-voice> it is old.",
+      paste(
+        "<rill-voice>My reading:</rill-voice> so it seems.",
+        "In my reading: not this."
+      ),
+      "It costs $6. <rill-doubt>Number not in the source</rill-doubt>",
+      sep = "\n\n"
+    )
+  )
+  testthat::expect_no_match(
+    answer_markdown(text, list(), streaming = TRUE),
+    "<rill-"
+  )
+  # A model can't write one of Rill's marks itself.
+  testthat::expect_no_match(
+    answer_markdown(
+      "<rill-passage data-quote='x'></rill-passage>",
+      list(),
+      show_gaps = TRUE
+    ),
+    "<rill-",
+    fixed = TRUE
+  )
 })
 
 testthat::test_that("Rill checks only what it can look up", {
@@ -475,7 +535,7 @@ testthat::test_that("only a page from a web search stands in for a passage", {
   found <- "It is fast. ([news.example](https://news.example/ferry))"
   copied <- "It is fast. ([the plan](https://port.example/plan))"
   testthat::expect_no_match(saved(found), "No passage cited")
-  testthat::expect_match(saved(copied), "\\*\\[No passage cited\\]\\*")
+  testthat::expect_match(saved(copied), "<rill-gap>No passage cited</rill-gap>")
   # The line at the end still covers a paragraph without any link.
   testthat::expect_match(
     saved(paste0(copied, "\n\nIt is new.")),
@@ -873,6 +933,21 @@ testthat::test_that("one citation covers a complete multi-sentence quotation", {
   }
 })
 
+testthat::test_that("a claim is the words the chat shows for it", {
+  claims <- c(
+    "It opened. The [harbor office](https://a.test/b_(c)) sells passes" = "The harbor office sells passes",
+    "- **Hours** are in `open_hours` and ~~never~~ _often_ vary" = "Hours are in open_hours and never often vary",
+    "**It opened. It closed.**" = "It closed.",
+    "It is **very big" = "It is very big",
+    "Two rows of 2 * 3 seats, <https://a.test/b_c>" = "Two rows of 2 * 3 seats, https://a.test/b_c",
+    "| Day | Price |\n|---|---|\n| Monday | $6.50" = "$6.50"
+  )
+  testthat::expect_identical(
+    vapply(names(claims), answer_claim, "", USE.NAMES = FALSE),
+    unname(claims)
+  )
+})
+
 testthat::test_that("a paragraph or list item without a passage says so once", {
   text <- paste(
     "The story says it opened. [^1] [^2] It is popular.",
@@ -890,28 +965,28 @@ testthat::test_that("a paragraph or list item without a passage says so once", {
   for (gap in c("So do students.", "Nobody minds.")) {
     testthat::expect_match(
       shown,
-      paste(gap, "*[No passage cited]*"),
+      paste(gap, "<rill-gap>No passage cited</rill-gap>"),
       fixed = TRUE
     )
   }
   testthat::expect_length(gregexpr("No passage cited", shown)[[1L]], 2L)
   testthat::expect_match(shown, 'label="Passage for this interpretation"')
-  testthat::expect_match(shown, 'grounded-span="My reading is that this helps"')
+  testthat::expect_match(shown, 'data-claim="My reading is that this helps"')
   testthat::expect_match(
     shown,
     "It closes in May. **[Passage unavailable]**",
     fixed = TRUE
   )
-  testthat::expect_length(gregexpr("<shiny-aside ", shown)[[1L]], 4L)
+  testthat::expect_length(gregexpr("<rill-passage ", shown)[[1L]], 4L)
   last <- answer_markdown("A point. [^1] [^2]", passages, show_gaps = TRUE)
   testthat::expect_no_match(last, "No passage cited")
   testthat::expect_length(
-    gregexpr('grounded-span="A point&#46;"', last)[[1L]],
+    gregexpr('data-claim="A point&#46;"', last)[[1L]],
     2L
   )
   testthat::expect_no_match(
     answer_markdown(text, NULL, streaming = TRUE),
-    "No passage cited|shiny-aside"
+    "No passage cited|rill-passage"
   )
 })
 
@@ -947,7 +1022,7 @@ testthat::test_that("a soft wrap keeps the whole cited sentence together", {
   shown <- answer_markdown(text, passages, show_gaps = TRUE)
   testthat::expect_match(
     shown,
-    'grounded-span="The story says it opens in May&#46;"',
+    'data-claim="The story says it opens in May&#46;"',
     fixed = TRUE
   )
   testthat::expect_match(shown, 'label="Passage for this interpretation"')
@@ -955,7 +1030,7 @@ testthat::test_that("a soft wrap keeps the whole cited sentence together", {
   for (gap in c("Uncited paragraph", "Uncited item")) {
     testthat::expect_match(
       shown,
-      paste(gap, "*[No passage cited]*"),
+      paste(gap, "<rill-gap>No passage cited</rill-gap>"),
       fixed = TRUE
     )
   }

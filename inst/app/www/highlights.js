@@ -356,13 +356,14 @@
 
   // Changes -------------------------------------------------------------------
 
+  const covers = (one, range) =>
+    one.compareBoundaryPoints(Range.START_TO_START, range) <= 0 &&
+    one.compareBoundaryPoints(Range.END_TO_END, range) >= 0;
+
   // The highlight that already covers this range, if any.
   function covering(range) {
     return Array.from(ranges).find(([id, one]) =>
-      saved.some(mark => mark.id === id) &&
-      one.compareBoundaryPoints(Range.START_TO_START, range) <= 0 &&
-      one.compareBoundaryPoints(Range.END_TO_END, range) >= 0
-    )?.[0];
+      saved.some(mark => mark.id === id) && covers(one, range))?.[0];
   }
 
   // Highlights what the Reader selected, or opens a box for a note on it.
@@ -381,6 +382,19 @@
     else if (!within) highlight(mark);
     return true;
   };
+
+  // Highlights words that Rill quoted.
+  window.rillHighlightRange = function (range, quote) {
+    const words = source && window.rillDescribePassage(range, quote);
+    if (!words || window.rillRangeIsHighlighted(range)) return;
+    delete words.range;
+    window.rillShowNotes();
+    const { entryId, documentId } = story.dataset;
+    highlight({ ...words, id: newId(), entryId, documentId });
+  };
+  // One that's on its way to the server counts, too.
+  window.rillRangeIsHighlighted = range => marks().some(({ id, unmarked }) =>
+    !unmarked && ranges.has(id) && covers(ranges.get(id), range));
 
   const place = ({ id, documentId, passage, occurrence }) => ({
     highlight_id: id, document_id: documentId, passage, occurrence

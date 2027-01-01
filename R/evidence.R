@@ -1169,8 +1169,14 @@ answer_markdown <- function(
   text <- gsub("<(?=[A-Za-z/!?])", "<\u2060", text, perl = TRUE)
   text <- gsub("!(?=\\[)", "", text, perl = TRUE)
   text <- without_footnotes(without_provider_marks(text))
-  if (show_gaps && !streaming && length(passages)) {
-    return(answer_with_gaps(text, passages, document))
+  passages <- numbered_passages(text, passages)
+  if (show_gaps && !streaming) {
+    text <- if (length(passages)) {
+      answer_with_gaps(text, passages, document)
+    } else {
+      answer_markers(text, passages, document, show_gaps)
+    }
+    return(answer_marked_notes(answer_marked_voices(text)))
   }
   if (streaming) {
     # Rill checks links once the answer is whole. Until then they are words.
@@ -1187,11 +1193,54 @@ answer_markdown <- function(
   answer_markers(text, passages, document, show_gaps)
 }
 
+# A passage's number is its place in the answer, whatever the model called it.
+numbered_passages <- function(text, passages) {
+  found <- regmatches(text, gregexpr("\\[\\^[0-9]+\\]", text))[[1L]]
+  ids <- unique(gsub("[^0-9]", "", found))
+  known <- vapply(passages, \(passage) as.character(passage$id), "")
+  ids <- ids[ids %in% known]
+  Map(
+    function(passage, id) c(passage, list(number = match(id, ids))),
+    passages,
+    known,
+    USE.NAMES = FALSE
+  )
+}
+
+# What isn't from a passage looks different from what is: the model's own
+# reading, what it knew already, and what Rill couldn't back up.
+answer_marked_voices <- function(text) {
+  gsub(
+    paste0(
+      "(?im)^([ \t]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?)",
+      "(?:([*_]{1,3})(my reading|background)(?::\\2|\\2:)",
+      "|(my reading|background):)[ \t]*"
+    ),
+    "\\1<rill-voice>\\3\\4:</rill-voice> ",
+    text,
+    perl = TRUE
+  )
+}
+
+answer_marked_notes <- function(text) {
+  notes <- \(x) paste(x, collapse = "|")
+  text <- gsub(
+    paste0("\\*\\[(", notes(answer_doubts()), ")\\]\\*"),
+    "<rill-doubt>\\1</rill-doubt>",
+    text
+  )
+  gsub(
+    "\\*\\[(No passage cited)\\]\\*",
+    "<rill-gap>\\1</rill-gap>",
+    text
+  )
+}
+
 answer_markers <- function(text, passages, document, show_gaps) {
   markers <- gregexpr(" *\\[\\^[0-9]+\\]", text, perl = TRUE)
   ids <- gsub("[^0-9]", "", regmatches(text, markers)[[1L]])
   written <- regmatches(text, markers, invert = TRUE)[[1L]]
-  asides <- vapply(
+  marks <- vapply(
     seq_along(written),
     function(index) {
       passage <- Filter(
@@ -1199,11 +1248,10 @@ answer_markers <- function(text, passages, document, show_gaps) {
         passages
       )
       if (length(passage)) {
-        evidence_aside(
-          passage[[1L]]$quote,
+        evidence_mark(
+          passage[[1L]],
           answer_claim(paste(written[seq_len(index)], collapse = "")),
-          document,
-          passage[[1L]]$source
+          document
         )
       } else if (show_gaps && index <= length(ids)) {
         " **[Passage unavailable]**"
@@ -1213,74 +1261,68 @@ answer_markers <- function(text, passages, document, show_gaps) {
     },
     character(1)
   )
-  paste0(written, asides, collapse = "")
+  paste0(written, marks, collapse = "")
 }
 
-# The sentence a marker follows, as the chat shows it. shinychat highlights it
-# while the passage is open.
+# The sentence a marker follows, in the words the chat shows. The browser looks
+# for them there, so a link is its words and not its address.
 answer_claim <- function(text) {
   text <- trimws(text)
   parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
   line <- answer_unwrap(utils::tail(parts, 1L))
   line <- sub("^\\s*([-+*>#]+|[0-9]+[.)])\\s+", "", line, perl = TRUE)
-  trimws(gsub("[*_`]", "", line))
+  # In a table, the words in the marker's own cell.
+  line <- sub("^\\s*\\|.*\\|", "", line, perl = TRUE)
+  shown <- readable_text(commonmark::markdown_html(
+    trimws(line),
+    extensions = TRUE
+  ))
+  # Emphasis can start in an earlier sentence or end after the marker.
+  trimws(gsub(
+    "(?<!\\S)[*_`]+(?=\\S)|(?<=\\S)[*_`]+(?=\\W|$)",
+    "",
+    shown,
+    perl = TRUE
+  ))
 }
 
-# The chat treats an answer as untrusted and drops any button in it, so
-# passage.js puts the one that opens the passage inside <rill-passage>. `source`
-# is what the passage is from when that isn't the open story.
-evidence_aside <- function(quote, claim, document = NULL, source = NULL) {
-  attribute <- function(name, value) {
-    if (store_scalar_string(value)) {
-      paste0(" ", name, "=\"", evidence_encode(value), "\"")
-    }
-  }
-  label <- if (answer_is_reading(claim)) {
-    "Passage for this interpretation"
-  } else if (is.null(source)) {
-    "Quoted from the story"
+# The number in an answer that opens a passage. The chat drops buttons from what a
+# model writes, so evidence.js supplies them. It finds the claim in the answer and
+# the quotation in the story by their words.
+evidence_mark <- function(passage, claim, document = NULL) {
+  source <- passage$source
+  place <- if (is.null(source)) document else source
+  kind <- if (is.null(source)) {
+    "story"
   } else if (is.null(source$url)) {
-    "Quoted from another story"
+    "library"
   } else {
-    "Quoted from the web"
+    "web"
   }
-  about <- if (!is.null(source)) {
-    if (is.null(source$url)) {
-      evidence_encode(source$title)
+  rill_element(
+    "passage",
+    number = as.character(passage$number),
+    kind = kind,
+    label = if (answer_is_reading(claim)) {
+      "Passage for this interpretation"
     } else {
-      sprintf(
-        "<a%s>%s</a>",
-        attribute("href", source$url),
-        evidence_encode(paste0(
-          source$title,
-          " (",
-          link_preview_host(source$url),
-          ")"
-        ))
-      )
-    }
-  } else if (!is.null(document)) {
-    evidence_encode(paste(document$title, rill_document_limitations(document)))
-  }
-  place <- if (!is.null(source)) source else document
-  paste0(
-    "<shiny-aside display=\"compact\"",
-    attribute("label", label),
-    attribute("grounded-span", claim),
-    "><q>",
-    evidence_encode(quote),
-    "</q> ",
-    if (length(about)) paste0(about, " "),
-    if (is.null(source$url)) {
-      paste0(
-        "<rill-passage",
-        attribute("data-quote", quote),
-        attribute("data-document-id", place$document_id),
-        attribute("data-entry-id", source$entry_id),
-        "></rill-passage>"
+      switch(
+        kind,
+        story = "Quoted from the story",
+        library = "Quoted from another story",
+        web = "Quoted from the web"
       )
     },
-    "</shiny-aside>"
+    claim = claim,
+    quote = passage$quote,
+    title = place$title,
+    limits = if (identical(kind, "story") && !is.null(document)) {
+      rill_document_limitations(document)
+    },
+    `document-id` = if (!identical(kind, "web")) place$document_id,
+    `entry-id` = source$entry_id,
+    url = source$url,
+    host = if (identical(kind, "web")) link_preview_host(source$url)
   )
 }
 

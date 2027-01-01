@@ -91,8 +91,8 @@ assignInNamespace(
               "The harbor grid is full until spring."
             ))),
             ellmer::ContentText(paste(
-              "Another story says so. [^1]\n\nThe plan agrees. [^2]",
-              "See [the plan](https://harbor.example/plan).\n\nBackground:",
+              "Another story says so. [^1]\n\n[The plan](https://harbor.example/plan)",
+              "agrees. [^2]\n\nBackground:",
               "[more](https://evil.example/1?q=note) (https://evil.example/2)",
               "\"https://evil.example/3\" https&#58;//evil.example/4",
               "https\\://evil.example/5 www.evil.example/6",
@@ -106,6 +106,26 @@ assignInNamespace(
         agent$finish_reason <- "max_tokens"
         chunks <- list(
           ellmer::ContentText("The missing number is"),
+          coro::exhausted()
+        )
+      } else if (identical(question, "Main points")) {
+        sentences <- regmatches(story, gregexpr("[A-Z][^.]{60,}[.]", story))[[
+          1L
+        ]]
+        # A passage has to be in the story once.
+        sentences <- setdiff(sentences, sentences[duplicated(sentences)])
+        picked <- round(seq(1, length(sentences), length.out = 4L))
+        cited <- evidence$cite(sentences[picked])
+        chunks <- list(
+          ellmer::ContentToolResult(cited),
+          ellmer::ContentText(paste(
+            "The story opens with this. [^4] It ends somewhere else. [^3]",
+            "- One point comes from the middle. [^2]\n- So does another. [^1]",
+            "My reading: the two halves fit together. [^4]",
+            "*Background:* this is known from elsewhere.",
+            "Nobody has said what comes next.",
+            sep = "\n\n"
+          )),
           coro::exhausted()
         )
       } else if (identical(question, "Check the fare")) {

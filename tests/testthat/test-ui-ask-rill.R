@@ -184,3 +184,33 @@ testthat::test_that("only a Rill with a notes folder offers to save a note", {
     c("save_as_note", without)
   )
 })
+
+testthat::test_that("a passage opens in one card that evidence.js can fill in", {
+  card <- xml2::read_html(as.character(passage_card_ui()))
+  parts <- xml2::xml_attr(
+    xml2::xml_find_all(card, "//*[@data-card]"),
+    "data-card"
+  )
+  script <- readLines(
+    rill_package_file("app", "www", "evidence.js"),
+    warn = FALSE
+  )
+  used <- unlist(regmatches(script, gregexpr('part\\("[a-z]+"\\)', script)))
+  testthat::expect_setequal(
+    setdiff(gsub('part\\("|"\\)', "", used), parts),
+    character()
+  )
+  label <- xml2::xml_attr(
+    xml2::xml_find_first(card, "//*[@role='dialog']"),
+    "aria-labelledby"
+  )
+  testthat::expect_length(
+    xml2::xml_find_all(card, sprintf("//*[@id='%s']", label)),
+    1L
+  )
+  # Each action stays hidden until a passage can use it.
+  testthat::expect_length(
+    xml2::xml_find_all(card, "//footer/*[not(@hidden)]"),
+    0L
+  )
+})
