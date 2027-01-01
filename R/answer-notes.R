@@ -193,8 +193,14 @@ save_note <- function(folder, title, markdown) {
     abort_note_unwritten()
   }
   title <- note_title(title)
+  # On Windows, opening a new file follows a link to a file that's gone, so skip
+  # any name the folder lists.
+  taken <- tolower(list.files(folder, all.files = TRUE))
   for (number in seq_len(200L)) {
     name <- paste0(title, if (number > 1L) paste0(" ", number), ".md")
+    if (tolower(name) %in% taken) {
+      next
+    }
     path <- file.path(folder, name)
     # Some disks have no links.
     if (link_note(draft, path) || write_new_note(bytes, path)) {
@@ -204,9 +210,8 @@ save_note <- function(folder, title, markdown) {
   abort_note("There are too many notes with this name. Choose another one.")
 }
 
-# This and write_new_note() fail when anything has the name, even a link to a file
-# that's gone. So two saves can't share one, and a note can't end up outside its
-# folder.
+# This and write_new_note() fail when a file already has the name, so two saves
+# can't share one.
 link_note <- function(draft, path) {
   suppressWarnings(file.link(draft, path))
 }
@@ -252,7 +257,7 @@ notes_enabled <- function(config) {
 }
 
 notes_dir_label <- function(folder) {
-  home <- path.expand("~")
+  home <- chartr("\\", "/", path.expand("~"))
   if (startsWith(folder, paste0(home, "/"))) {
     folder <- paste0("~", substring(folder, nchar(home) + 1L))
   }

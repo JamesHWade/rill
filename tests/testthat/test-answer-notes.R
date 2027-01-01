@@ -4,7 +4,11 @@ testthat::test_that("only a Reader on their own computer can have a folder", {
   withr::local_envvar(RILL_NOTES_DIR = "~/notes/Rill/")
   testthat::expect_identical(
     notes_dir_config("tailscale"),
-    path.expand("~/notes/Rill")
+    chartr("\\", "/", path.expand("~/notes/Rill"))
+  )
+  testthat::expect_identical(
+    notes_dir_label(notes_dir_config("tailscale")),
+    "~/notes/Rill"
   )
   folder <- function(path, windows) {
     withr::local_envvar(RILL_NOTES_DIR = path)
@@ -219,6 +223,29 @@ testthat::test_that("a note never follows a link out of its folder", {
   )
   testthat::expect_identical(readLines(second), "Two")
   testthat::expect_identical(file.exists(outside), FALSE)
+
+  # Windows would follow the link, so Rill never tries its name.
+  tried <- character()
+  testthat::local_mocked_bindings(
+    write_new_note = function(bytes, path) {
+      tried <<- c(tried, basename(path))
+      TRUE
+    }
+  )
+  save_note(folder, "Tides", "Three\n")
+  testthat::expect_identical(tried[-1L], "Tides 4.md")
+})
+
+testthat::test_that("a file that appears just before a save is left alone", {
+  folder <- withr::local_tempdir()
+  mine <- file.path(folder, "Tides.md")
+  other <- file.path(folder, "other.md")
+  writeLines("Mine", mine)
+  writeLines("Other", other)
+
+  testthat::expect_identical(link_note(other, mine), FALSE)
+  testthat::expect_identical(write_new_note(charToRaw("Two\n"), mine), FALSE)
+  testthat::expect_identical(readLines(mine), "Mine")
 })
 
 testthat::test_that("a note that can't be written whole leaves nothing behind", {
