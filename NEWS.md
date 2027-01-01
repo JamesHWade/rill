@@ -8,7 +8,9 @@
 
 * Orientation now picks from up to 150 unread stories instead of the 36 newest, and each check starts fresh instead of holding on to its last picks. Because that sends your provider more titles, Rill asks for your permission once more before the next update.
 
-* Once you open or turn down a pick, Orientation keeps the others until you've finished them, ask for more, or leave them for 18 hours. New picks made in the meantime wait behind **Show the new picks**. Until you start, each check still replaces them.
+* Once you open or turn down a pick, Orientation keeps the others until you've finished them, ask for more, or leave them for 18 hours. New picks made in the meantime wait behind **Show the new picks**. Until you start, each check still replaces them, but never while you’re on the page.
+
+* The Orientation page stays still while you read it. When Rill draws it again, the pick you’re looking at stays where it is, and a passage you opened stays open.
 
 * Ask Rill no longer replaces sentences with “I couldn’t verify this statement”. It was rejecting correct sentences that had a “not” in them. You now see everything the model wrote, with a short note after a number or a quotation that isn’t in the story.
 

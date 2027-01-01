@@ -334,7 +334,8 @@ local_orientation_backend_store <- function(
       mode = "postgres",
       pool = database_pool,
       private_reader_id = reader_id,
-      live_runs = new.env(parent = emptyenv())
+      live_runs = new.env(parent = emptyenv()),
+      orientation_readers = new.env(parent = emptyenv())
     ),
     class = "rill_store"
   )
@@ -1103,8 +1104,9 @@ expect_orientation_waiting_contract <- function(store, reader_id) {
   seeded <- seed_orientation_backend(store, reader_id, candidate_limit = 2L)
   orientation <- \() store_get_orientation(store, reader_id)
   candidates <- orientation_candidates(store, reader_id)
-  # Look again, and open a pick before (`FALSE`) or while Rill looks.
-  look_again <- function(document, reading) {
+  # Look again, and open a pick before (`FALSE`) or while Rill looks, or not at
+  # all (`NA`).
+  look_again <- function(document, reading, asked = TRUE) {
     agent <- orientation_test_working_agent()
     open <- \() open_orientation_pick(store, reader_id, orientation(), 1L)
     if (isFALSE(reading)) {
@@ -1116,8 +1118,9 @@ expect_orientation_waiting_contract <- function(store, reader_id) {
       agent,
       reader_id = reader_id,
       candidate_limit = 12L,
-      retry_id = document$document_id,
-      requested = TRUE
+      retry_id = paste(document$document_id, reading, asked),
+      requested = TRUE,
+      asked = asked
     )
     if (isTRUE(reading)) {
       open()
@@ -1168,6 +1171,19 @@ expect_orientation_waiting_contract <- function(store, reader_id) {
     store_get_agent_run(store, reader_id, published$agent_run_id)$status,
     "completed"
   )
+
+  # Whoever is on the page keeps its picks, unless they asked for others.
+  orientation_set_in_use(store, reader_id, "another-session", TRUE)
+  kept <- orientation()$revision_id
+  published <- look_again(candidates[[4L]]$document, NA, asked = FALSE)
+  testthat::expect_identical(orientation()$revision_id, kept)
+  testthat::expect_identical(
+    orientation()$waiting$revision_id,
+    published$revision_id
+  )
+  published <- look_again(candidates[[3L]]$document, NA)
+  testthat::expect_identical(orientation()$revision_id, published$revision_id)
+  orientation_set_in_use(store, reader_id, "another-session", FALSE)
 
   # Whoever reads a pick and then asks for more gets more.
   published <- look_again(candidates[[4L]]$document, reading = FALSE)

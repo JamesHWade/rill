@@ -89,6 +89,22 @@ orientation_merged_dismissals <- function(dismissals, more) {
   )
 }
 
+# The sessions with a Reader on the Orientation page right now. New picks wait for
+# them too, wherever the check was started.
+orientation_set_in_use <- function(store, reader_id, session_id, in_use) {
+  readers <- store$orientation_readers
+  if (in_use) {
+    assign(session_id, reader_id, envir = readers)
+  } else {
+    rm(list = intersect(session_id, names(readers)), envir = readers)
+  }
+  invisible(in_use)
+}
+
+orientation_in_use <- function(store, reader_id) {
+  reader_id %in% unlist(as.list(store$orientation_readers))
+}
+
 # Put the waiting Orientation in place of the one the Reader has now. Returns
 # what they have then, or NULL when there was nothing to show.
 store_show_waiting_orientation <- function(
