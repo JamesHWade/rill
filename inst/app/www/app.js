@@ -1713,6 +1713,14 @@
     );
   };
 
+  // The stories already read leave the queue when the Reader refreshes it, except
+  // the one on screen. On a phone, the Library covers that one.
+  window.rillRefreshQueue = function () {
+    window.Shiny?.setInputValue("refresh_queue", {
+      reading: !compactReaderMode.matches
+    }, { priority: "event" });
+  };
+
   window.rillShowHighlights = function () {
     window.rillCancelQueueNavigation?.();
     if (document.getElementById("rill-highlights")) {
