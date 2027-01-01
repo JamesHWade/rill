@@ -1264,14 +1264,26 @@ answer_markers <- function(text, passages, document, show_gaps) {
   paste0(written, marks, collapse = "")
 }
 
-# The sentence a marker follows, as the chat shows it. shinychat highlights it
-# while the passage is open.
+# The sentence a marker follows, in the words the chat shows. The browser looks
+# for them there, so a link is its words and not its address.
 answer_claim <- function(text) {
   text <- trimws(text)
   parts <- regmatches(text, answer_boundaries(text), invert = TRUE)[[1L]]
   line <- answer_unwrap(utils::tail(parts, 1L))
   line <- sub("^\\s*([-+*>#]+|[0-9]+[.)])\\s+", "", line, perl = TRUE)
-  trimws(gsub("[*_`]", "", line))
+  # In a table, the words in the marker's own cell.
+  line <- sub("^\\s*\\|.*\\|", "", line, perl = TRUE)
+  shown <- readable_text(commonmark::markdown_html(
+    trimws(line),
+    extensions = TRUE
+  ))
+  # Emphasis can start in an earlier sentence or end after the marker.
+  trimws(gsub(
+    "(?<!\\S)[*_`]+(?=\\S)|(?<=\\S)[*_`]+(?=\\W|$)",
+    "",
+    shown,
+    perl = TRUE
+  ))
 }
 
 # The number in an answer that opens a passage. The chat drops buttons from what a

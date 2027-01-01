@@ -160,6 +160,11 @@ async function beside(width, scheme) {
 async function elsewhere(width, scheme) {
   const page = await visit(width, scheme, 'Welcome to Rill');
   await ask(page, 'What else', 'The plan agrees.');
+  await page.getByRole('button', {name: '2 sources'}).waitFor();
+  // A claim lights up whole when it has a link in it.
+  await numbers(page).last().hover();
+  assert.equal((await lit(page))[0], 'The plan agrees.');
+  await page.mouse.move(5, 5);
   assert.equal(await page.locator('rill-answer').first().getByText(/source/).isVisible(), false);
   await page.getByRole('button', {name: '2 sources'}).click();
   const sources = page.locator('#answer-sources');

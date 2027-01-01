@@ -91,8 +91,8 @@ assignInNamespace(
               "The harbor grid is full until spring."
             ))),
             ellmer::ContentText(paste(
-              "Another story says so. [^1]\n\nThe plan agrees. [^2]",
-              "See [the plan](https://harbor.example/plan).\n\nBackground:",
+              "Another story says so. [^1]\n\n[The plan](https://harbor.example/plan)",
+              "agrees. [^2]\n\nBackground:",
               "[more](https://evil.example/1?q=note) (https://evil.example/2)",
               "\"https://evil.example/3\" https&#58;//evil.example/4",
               "https\\://evil.example/5 www.evil.example/6",

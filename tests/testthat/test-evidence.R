@@ -933,6 +933,21 @@ testthat::test_that("one citation covers a complete multi-sentence quotation", {
   }
 })
 
+testthat::test_that("a claim is the words the chat shows for it", {
+  claims <- c(
+    "It opened. The [harbor office](https://a.test/b_(c)) sells passes" = "The harbor office sells passes",
+    "- **Hours** are in `open_hours` and ~~never~~ _often_ vary" = "Hours are in open_hours and never often vary",
+    "**It opened. It closed.**" = "It closed.",
+    "It is **very big" = "It is very big",
+    "Two rows of 2 * 3 seats, <https://a.test/b_c>" = "Two rows of 2 * 3 seats, https://a.test/b_c",
+    "| Day | Price |\n|---|---|\n| Monday | $6.50" = "$6.50"
+  )
+  testthat::expect_identical(
+    vapply(names(claims), answer_claim, "", USE.NAMES = FALSE),
+    unname(claims)
+  )
+})
+
 testthat::test_that("a paragraph or list item without a passage says so once", {
   text <- paste(
     "The story says it opened. [^1] [^2] It is popular.",
