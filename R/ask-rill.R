@@ -231,8 +231,8 @@ ask_rill <- function(
   }
   highlights <- question_highlights(store, reader_id, document, pinned)
   evidence <- answer_evidence(document)
-  evidence$hear(lapply(highlights, `[`, c("passage", "note")))
-  evidence$learn(text_links(question))
+  evidence$hear(lapply(highlights, `[[`, "passage"))
+  evidence$wrote(list(question, lapply(highlights, `[[`, "note")))
   research <- ask_rill_research(store, reader_id, config, document, evidence)
   agent <- tryCatch(
     agent_factory(
@@ -364,7 +364,7 @@ ask_rill <- function(
   }
   if (length(history)) {
     agent$set_turns(question_history_turns(history, document))
-    evidence$hear(lapply(history, \(run) run$pinned_inputs$question))
+    evidence$wrote(lapply(history, \(run) run$pinned_inputs$question))
     # Rill checked these before it saved them.
     evidence$learn(lapply(history, \(run) text_links(run$response_text)))
   }
@@ -462,10 +462,12 @@ stream_answer <- function(live, agent, question, evidence, research = NULL) {
 # address that came from there from one that came from nowhere.
 learn_from_chunk <- function(evidence, chunk) {
   if (inherits(chunk, "ellmer::ContentToolResult")) {
-    request <- chunk@request
-    if (!is.null(request) && !identical(request@name, "cite_passages")) {
+    name <- if (is.null(chunk@request)) "" else chunk@request@name
+    if (identical(name, "reader_memory")) {
+      evidence$wrote(chunk@value)
+    } else if (!name %in% c("", "cite_passages", "search_highlights")) {
+      # These two keep their own record of what they found.
       evidence$hear(chunk@value)
-      # A note or a search result can have an address worth opening.
       evidence$learn(text_links(unlist(chunk@value)))
     }
   } else if (inherits(chunk, "ellmer::ContentToolRequestSearch")) {

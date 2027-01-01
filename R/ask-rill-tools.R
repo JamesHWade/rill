@@ -106,7 +106,10 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
         source <- store_get_document_by_id(store, reader_id, one$document_id)
         if (!is.null(source)) {
           evidence$open(source, one$passage)
+        } else {
+          evidence$hear(one$passage)
         }
+        evidence$wrote(one$note)
         lines <- c(
           lines,
           paste0("  Passage: ", one$passage),

@@ -139,6 +139,7 @@ answer_evidence <- function(document) {
   saved$requested <- 0L
   saved$matched <- 0L
   saved$heard <- character()
+  saved$wrote <- character()
   saved$links <- character()
   saved$web <- FALSE
   story <- answer_source(document)
@@ -215,9 +216,18 @@ answer_evidence <- function(document) {
       paste0("Quotation ", seq_along(results), ": ", results, collapse = "\n")
     },
     open = open,
-    # Anything else the model was told, such as a note or a search result.
+    # Anything else the model was told, such as a search result.
     hear = function(texts) {
       saved$heard <- c(saved$heard, as.character(unlist(texts)))
+      invisible(NULL)
+    },
+    # The Reader's own words, such as a note or an earlier question. The model
+    # may open a link in them, but they don't say what a story says.
+    wrote = function(texts) {
+      texts <- as.character(unlist(texts))
+      texts <- texts[!is.na(texts)]
+      saved$wrote <- c(saved$wrote, texts)
+      saved$links <- unique(c(saved$links, text_links(texts)))
       invisible(NULL)
     },
     # An address the model may open or link to.
@@ -241,7 +251,7 @@ answer_evidence <- function(document) {
           ),
           saved$heard
         ),
-        question
+        c(question, saved$wrote)
       )
       basis$web <- saved$web
       basis
@@ -570,8 +580,8 @@ answer_doubts <- function() {
 }
 
 # The words and amounts an answer can draw on. `texts` are what the model was
-# shown, as the page shows it. What the Reader asked is kept apart, because a
-# number in a question isn't one that the story gives.
+# shown, as the page shows it. What the Reader asked or wrote is kept apart,
+# because a number in a question or a note isn't one that the story gives.
 answer_basis <- function(texts, question = NULL) {
   text <- paste(unlist(texts), collapse = "\n")
   basis <- list(
@@ -584,7 +594,7 @@ answer_basis <- function(texts, question = NULL) {
   basis
 }
 
-# A sentence without the parts that only repeat what the Reader asked, so they
+# A sentence without the parts that only repeat what the Reader wrote, so they
 # aren't held against the source: what it denies, what it can't find in the
 # story, and what it says the Reader said. "The fare is $81, not $90" still says
 # $81.
@@ -892,7 +902,7 @@ answer_has_quotations <- function(statement, basis) {
 # What is wrong with a statement, or "". A marker needs a passage. The rest goes
 # by what the model was shown, so it holds for sentences without a marker too.
 # A sentence is covered when its paragraph has a marker. The source can't settle
-# what a Reader's own note says.
+# what a Reader's own note says, or what a linked page does.
 answer_check <- function(statement, passages, basis, covered) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(gsub("[^0-9]", "", regmatches(statement, markers)[[1L]]))
@@ -918,7 +928,7 @@ answer_check <- function(statement, passages, basis, covered) {
   if (nzchar(found) || !covered || answer_is_reading(plain)) {
     return(found)
   }
-  # Only the question has it. Beside a citation, a sentence can repeat that but
+  # Only the Reader wrote it. Beside a citation, a sentence can repeat that but
   # not claim it.
   answer_unsupported(answer_claimed(plain), basis)
 }

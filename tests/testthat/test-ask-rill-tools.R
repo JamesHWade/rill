@@ -142,7 +142,7 @@ testthat::test_that("highlights come with their notes, and can be cited", {
     "mark",
     tides$document_id,
     "High tide is at noon.",
-    note = "Check in summer"
+    note = "Check in summer, 40 minutes early: https://tides.example/now"
   )
   found <- test$research$highlights("summer")
   testthat::expect_match(found, "Passage: High tide is at noon.", fixed = TRUE)
@@ -150,6 +150,18 @@ testthat::test_that("highlights come with their notes, and can be cited", {
   testthat::expect_identical(
     test$evidence$cite("High tide is at noon."),
     "Quotation 1: [^1]"
+  )
+  testthat::expect_identical(
+    test$evidence$knows("https://tides.example/now"),
+    TRUE
+  )
+  testthat::expect_match(
+    answer_checked_text(
+      "High tide lasts 40 minutes. [^1]",
+      test$evidence$passages(),
+      test$evidence$basis()
+    ),
+    "Number not in the source"
   )
   testthat::expect_match(test$research$highlights("zeppelin"), "No highlights")
 })

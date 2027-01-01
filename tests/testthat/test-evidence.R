@@ -234,6 +234,8 @@ testthat::test_that("an answer links only to addresses that Rill has seen", {
 
 testthat::test_that("an address in a note or a search result can be opened", {
   evidence <- answer_evidence(list(markdown = "The ferry is new."))
+  evidence$wrote(list("See https://pier.example/times.", NULL, NA))
+  testthat::expect_identical(evidence$knows("https://pier.example/times"), TRUE)
   result <- function(name) {
     ellmer::ContentToolResult(
       "Your note: compare https://port.example/fares.",
@@ -245,7 +247,7 @@ testthat::test_that("an address in a note or a search result can be opened", {
     evidence$knows("https://port.example/fares"),
     FALSE
   )
-  learn_from_chunk(evidence, result("my_highlights"))
+  learn_from_chunk(evidence, result("search_library"))
   testthat::expect_identical(evidence$knows("https://port.example/fares"), TRUE)
   testthat::expect_identical(evidence$searched(), FALSE)
 })
@@ -705,6 +707,34 @@ testthat::test_that("a sentence too long to take apart excuses no number", {
 
   expect_identical(answer_claimed(long), long)
   expect_identical(answer_claimed("It isn't $81."), "It is ")
+})
+
+testthat::test_that("a number in the Reader's note isn't one from the story", {
+  evidence <- answer_evidence(list(markdown = "The crossing takes 18 minutes."))
+  evidence$wrote("Allow 30 minutes.")
+  learn_from_chunk(
+    evidence,
+    ellmer::ContentToolResult(
+      "Prefers a crossing under 45 minutes.",
+      request = ellmer::ContentToolRequest("1", "reader_memory")
+    )
+  )
+  evidence$cite("The crossing takes 18 minutes.")
+  checked <- \(text) {
+    answer_checked_text(text, evidence$passages(), evidence$basis())
+  }
+  for (claim in c(
+    "The crossing takes 30 minutes. [^1]",
+    "The crossing takes 45 minutes. [^1]"
+  )) {
+    testthat::expect_match(checked(claim), "Number not in the source")
+  }
+  for (claim in c(
+    "Your note allows 30 minutes, and the crossing takes 18. [^1]",
+    "That is under the 45 minutes you prefer. It takes 18 minutes. [^1]"
+  )) {
+    testthat::expect_identical(checked(claim), claim)
+  }
 })
 
 testthat::test_that("a gain isn't the source's loss", {
