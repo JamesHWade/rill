@@ -15,6 +15,7 @@ files. The repository's `.env.example` shows a typical single-reader setup.
 |---|---|---|
 | `DATABASE_URL` | unset | PostgreSQL connection URL. Without it, Rill runs the demo and keeps changes in memory. Rill applies its migrations at startup. Hosted databases such as Neon need `sslmode=require`. |
 | `RILL_ACTOR_ID` | `reader` | The Reader who owns the Library. With sign-in enabled, the allowed subjects below sign in as this Reader. |
+| `RILL_USAGE_DIR` | unset | Private folder for the Personal OS usage report. Requires PostgreSQL and `local` or `tailscale` sign-in. The [installed Mac service](https://github.com/JamesHWade/rill/blob/main/docs/deployment/local.md#personal-os-usage-report) sets it by default. |
 
 ## Sign-in
 

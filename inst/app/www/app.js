@@ -211,6 +211,7 @@
     hasConnected = true;
     connectionState = "connected";
     syncReaderTimezone(true);
+    reportAppOpen();
     setAppBusy(true);
     if (restored) {
       setSystemStatus(
@@ -228,11 +229,46 @@
     }
   }
 
+  // Opening a story and bringing Rill to the front are different actions.
+  // A reconnect while the same page is visible is still the same open.
+  let openReported = false;
+  let visit = null;
+  let hiddenAt = null;
+  function reportAppOpen() {
+    if (document.visibilityState !== "visible") {
+      if (openReported) hiddenAt = Date.now();
+      openReported = false;
+      return;
+    }
+    if (openReported || !initialLoadComplete || connectionState !== "connected" ||
+        document.getElementById("rill-app")?.dataset.usage !== "on") return;
+    openReported = true;
+    if (!visit || (hiddenAt !== null && Date.now() - hiddenAt >= 300000)) {
+      visit = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, "0");
+    }
+    hiddenAt = null;
+    // A finished pick keeps its original position. Only the highlighted
+    // pick actually on screen can be credited with leading this visit.
+    const pick = document.querySelector("#rill-orientation .orientation-step.is-next");
+    const bounds = pick?.getBoundingClientRect();
+    const visible = bounds?.width && bounds.top < innerHeight && bounds.bottom > 0 &&
+      !pick.closest('[inert], [aria-hidden="true"]') &&
+      (!compactReaderMode.matches || compactSurface === "reader");
+    window.Shiny.setInputValue("app_opened", {
+      device: navigator.maxTouchPoints > 0 ? "phone" : "computer",
+      visit,
+      pick: visible ? pick.dataset.cardId : null,
+      id: eventId()
+    }, { priority: "event" });
+  }
+
   // Stories are what the Reader came for, so other panes can keep loading
   // without a notice over the page.
   function announceLibraryReady() {
     if (initialLoadComplete || connectionState !== "connected") return;
     initialLoadComplete = true;
+    // Shiny announces the story list before it paints the opening page.
+    window.requestAnimationFrame(reportAppOpen);
     setSystemStatus("ready", "Library ready", "Rill is ready for reading.", {
       hideAfter: 2400
     });
@@ -3274,6 +3310,7 @@
     if (!event.target.closest?.("#stream_after")) streamFocus = null;
   });
   document.addEventListener("visibilitychange", function () {
+    reportAppOpen();
     if (document.visibilityState === "visible") syncReaderTimezone();
     reportShownIssue();
     if (

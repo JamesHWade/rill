@@ -102,7 +102,8 @@ reader_queue_server <- function(
   refresh,
   record_event,
   session = shiny::getDefaultReactiveDomain(),
-  telemetry_enabled = FALSE
+  telemetry_enabled = FALSE,
+  report_save_failure = FALSE
 ) {
   input <- session$input
   receipts <- list()
@@ -206,6 +207,7 @@ reader_queue_server <- function(
         reply(completed[[request$id]], timing)
         return()
       }
+      changed <- NULL
       result <- tryCatch(
         {
           changed <- telemetry_span(
@@ -279,6 +281,13 @@ reader_queue_server <- function(
           )
         },
         error = function(error) {
+          if (
+            report_save_failure &&
+              is.null(changed) &&
+              request$action %in% c("save", "unsave")
+          ) {
+            record_event("save_failed", surface = "story_list")
+          }
           list(
             id = request$id,
             entry_id = request$entry_id,

@@ -2871,7 +2871,7 @@
       "checksum": "e903f08134b6715c3aa90e9ceeee3982"
     },
     "R/app.R": {
-      "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
+      "checksum": "8efe484964248eac140cafa5d843aced"
     },
     "R/article-preparation.R": {
       "checksum": "08cbca8fabcf8724cb464111a6f242e3"
@@ -2895,7 +2895,7 @@
       "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
     },
     "R/config.R": {
-      "checksum": "8b11b33bb8b6c69bce7ea501c1441836"
+      "checksum": "5d3c3426054a5d49be491da9ea283fa2"
     },
     "R/conversation-deletion.R": {
       "checksum": "78fe27e79fd98e7031d35a9af52b954b"
@@ -3054,7 +3054,7 @@
       "checksum": "6d27600e051129afda8e2905d8404446"
     },
     "R/queue-actions.R": {
-      "checksum": "ef80261b24dc5f4724abe6a27e5b0797"
+      "checksum": "ccc32fa4ecd0dd9154b193a7c8da18da"
     },
     "R/queue-preview.R": {
       "checksum": "5f4c81960cedbc993c162dd25de049ad"
@@ -3138,7 +3138,7 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "4c994c8b01493d573d91a94dac67b18a"
+      "checksum": "0aa83b4be105c4231ef4d4ffa4503e66"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3183,7 +3183,10 @@
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
     },
     "R/ui.R": {
-      "checksum": "d0d3aed6cc7ebe108b92a2ac29948e40"
+      "checksum": "3bc9642305ae47b5b32e5c8b44efcf07"
+    },
+    "R/usage.R": {
+      "checksum": "1ba3f0138bb941adaf3c29e3973558f5"
     },
     "app.R": {
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
@@ -3198,7 +3201,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "de406d12b1bb761203c74d35cb043dd1"
+      "checksum": "20c561121eaa40d37c37ee097a7f9348"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3303,7 +3306,7 @@
       "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
     },
     "inst/local/rill": {
-      "checksum": "cf62c707d29f2a900fc10ff7db50f121"
+      "checksum": "e66bc78a7b369f0369644ded52e83116"
     },
     "inst/newsletter/collison.md": {
       "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"

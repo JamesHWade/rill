@@ -77,6 +77,34 @@ testthat::test_that("queue actions acknowledge refreshed state and measure visib
   )
 })
 
+testthat::test_that("a refresh failure after a saved story is not a failed save", {
+  store <- rill_store(list(demo_mode = TRUE, actor_id = "queue-reader"))
+  recorded <- character()
+  shiny::testServer(
+    function(input, output, session) {
+      reader_queue_server(
+        store,
+        "queue-reader",
+        function(...) stop("Refresh failed"),
+        function(type, ...) recorded <<- c(recorded, type),
+        session,
+        report_save_failure = TRUE
+      )
+    },
+    {
+      session$flushReact()
+      session$setInputs(
+        queue_action = list(
+          id = "save",
+          entry_id = "sample-entry-2",
+          action = "save"
+        )
+      )
+      testthat::expect_identical(recorded, "save_changed")
+    }
+  )
+})
+
 testthat::test_that("queue actions and conditional undo agree across stores", {
   for (backend in c("memory", "postgres")) {
     store <- local_orientation_backend_store(backend, "queue-reader")

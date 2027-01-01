@@ -413,6 +413,7 @@ rill_config <- function() {
     app_env = Sys.getenv("RILL_ENV", unset = "development"),
     actor_id = actor_id,
     identity_mode = identity_mode,
+    usage_dir = Sys.getenv("RILL_USAGE_DIR"),
     tailscale_login = tailscale_login,
     oidc_client_id = oidc_client_id,
     oidc_issuer = oidc_issuer,

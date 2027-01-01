@@ -72,7 +72,9 @@ rill_app <- function() {
   previous_options <- rill_agent_limit_requests()
   stop_retention <- schedule_run_retention(store)
   stop_newsletters <- schedule_newsletters(store, config)
+  stop_usage <- start_usage_export(config)
   shiny::onStop(function() {
+    stop_usage()
     stop_retention()
     stop_newsletters()
     options(previous_options)
