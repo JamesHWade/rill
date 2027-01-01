@@ -1,6 +1,10 @@
 # Start from the repository root: Rscript scripts/browser/app.R
 Sys.unsetenv(c("DATABASE_URL", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"))
 Sys.setenv(RILL_IDENTITY_MODE = "local")
+# Notes go to a folder that disappears with the fixture, unless a check names one.
+if (!nzchar(Sys.getenv("RILL_NOTES_DIR"))) {
+  Sys.setenv(RILL_NOTES_DIR = file.path(tempdir(), "Notes"))
+}
 pkgload::load_all(helpers = FALSE)
 config <- rill_config()
 stopifnot(config$demo_mode)

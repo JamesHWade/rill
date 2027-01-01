@@ -42,6 +42,8 @@ and Orientation say when they go beyond it.
 - Ask Rill answers questions about the open story, or a passage you select in
   it, and links its answers to the exact words they rest on. When a question
   reaches past the story, it searches your Library, your highlights and the web.
+  You can [save an answer](docs/deployment/local.md#save-answers-as-notes) to
+  Obsidian or another folder of notes.
 - Orientation, when turned on, picks up to three unread stories and shows the
   passage behind each pick.
 - The newsletter, when turned on, writes one issue a week about the stories that

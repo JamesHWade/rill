@@ -46,12 +46,55 @@ passage_link_create <- function(store, reader_id, highlight_id) {
     abort_highlight_not_found()
   }
   h <- highlight_get(store, reader_id, highlight_id)
-  id <- rill_id("passage", reader_id, h$document_id, h$occurrence, h$passage)
+  id <- passage_link_save(
+    store,
+    reader_id,
+    h$document_id,
+    h$passage,
+    h$occurrence
+  )
+  passage_link_read(store, reader_id, id)
+}
+
+# The link to a passage that an answer quotes. Its place is a character of the
+# text that the page shows.
+passage_link_quote <- function(store, reader_id, document_id, quote) {
+  document <- store_get_document_by_id(store, reader_id, document_id)
+  if (is.null(document)) {
+    abort_highlight_not_found()
+  }
+  story <- highlight_story(document)
+  if (is.null(quote$start)) {
+    # Older answers kept only the words.
+    quote <- evidence_location(quote$quote, story$text)
+  }
+  found <- highlight_passage(
+    match(quote$start, story$at),
+    match(quote$end, story$at),
+    story
+  )
+  passage_link_save(
+    store,
+    reader_id,
+    document_id,
+    found$passage,
+    found$occurrence
+  )
+}
+
+passage_link_save <- function(
+  store,
+  reader_id,
+  document_id,
+  passage,
+  occurrence
+) {
+  id <- rill_id("passage", reader_id, document_id, occurrence, passage)
   record <- list(
     passage_id = id,
-    document_id = h$document_id,
-    passage = h$passage,
-    occurrence = h$occurrence
+    document_id = document_id,
+    passage = passage,
+    occurrence = occurrence
   )
   if (identical(store$mode, "postgres")) {
     DBI::dbExecute(
@@ -65,7 +108,7 @@ passage_link_create <- function(store, reader_id, highlight_id) {
   } else {
     store$memory$passage_links[[reader_id]][[id]] <- record
   }
-  passage_link_read(store, reader_id, id)
+  id
 }
 
 passage_link_read <- function(store, reader_id, id) {

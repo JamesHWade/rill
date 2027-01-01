@@ -262,6 +262,23 @@ async function elsewhere(width) {
   await pills.nth(1).focus();
   await page.keyboard.press('Enter');
 
+  // The answer becomes a note, once the Reader has seen it.
+  const save = page.getByRole('button', {name: 'Save as note'});
+  await save.click();
+  const dialog = page.locator('.modal.show');
+  await dialog.getByLabel('Title').waitFor();
+  assert.equal(await dialog.getByLabel('Title').inputValue(), 'Welcome to Rill');
+  assert.match(await dialog.getByLabel('Note', {exact: true}).inputValue(), /^Another story says so\. \[\^1\]/);
+  await quiet(page);
+  await audit(page);
+  await page.screenshot({path: new URL(`note-${width}.png`, output).pathname});
+  await dialog.getByLabel('Title').fill(`Harbor: a note at ${width}`);
+  await dialog.getByRole('button', {name: 'Save note'}).click();
+  await dialog.waitFor({state: 'hidden'});
+  await page.getByText(`Harbor - a note at ${width}`).waitFor();
+  await page.screenshot({path: new URL(`saved-${width}.png`, output).pathname});
+  await quiet(page);
+
   // Another story opens at the passage.
   await pills.nth(0).focus();
   await page.keyboard.press('Enter');

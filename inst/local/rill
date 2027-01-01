@@ -140,6 +140,8 @@ DEFUDDLE_BACKEND=$extractor
 # RILL_ORIENTATION_MODEL picks a different model from the same provider for it.
 # To find out why an answer went wrong, keep each step on this Mac for some days.
 # RILL_RUN_RECORDS_DAYS=14
+# To save answers as notes, name a folder, such as one in an Obsidian vault.
+# RILL_NOTES_DIR=~/notes/Rill
 SETTINGS
   )
   echo "Wrote settings to $config"

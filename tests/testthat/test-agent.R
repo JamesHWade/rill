@@ -438,3 +438,17 @@ testthat::test_that("a Deputy Agent is pinned to the selected Document", {
     )
   )
 })
+
+testthat::test_that("the agent writes a note only when it can be saved", {
+  document <- list(title = "The ferry", markdown = "The ferry is new.")
+  testthat::expect_no_match(
+    rill_agent_system_prompt(document),
+    "Save as note",
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    rill_agent_system_prompt(document, notes = TRUE),
+    "Save as note",
+    fixed = TRUE
+  )
+})

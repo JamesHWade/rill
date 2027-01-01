@@ -2865,7 +2865,10 @@
       "checksum": "ebfa346ad0a9677049e9b42292920528"
     },
     "R/agent.R": {
-      "checksum": "1b4f381ed749d8491678812ec60965a8"
+      "checksum": "f0502890095d0f8c95d1ba50bc3d468c"
+    },
+    "R/answer-notes.R": {
+      "checksum": "dd3f8f08cb277b258bc0d1815b90410e"
     },
     "R/app.R": {
       "checksum": "f5b8aef38bc7f15277211e78c7d41a79"
@@ -2877,7 +2880,7 @@
       "checksum": "aa436a4496cab72963686d175fee1cec"
     },
     "R/ask-rill.R": {
-      "checksum": "e2dc074c257de318ce1ac5a33a2f4975"
+      "checksum": "5c377ea730acec5cebfee976299f7619"
     },
     "R/capture-deletion.R": {
       "checksum": "f44de10c1dd5ffa1a98820c789a46d62"
@@ -2892,7 +2895,7 @@
       "checksum": "a5f4d28a8d1d55195b4958a991b351f8"
     },
     "R/config.R": {
-      "checksum": "3de91595084dc979d764b6c520dcd59f"
+      "checksum": "8b11b33bb8b6c69bce7ea501c1441836"
     },
     "R/conversation-deletion.R": {
       "checksum": "78fe27e79fd98e7031d35a9af52b954b"
@@ -2943,7 +2946,7 @@
       "checksum": "c14a8612cac22202bc6fb59ab25f41de"
     },
     "R/evidence.R": {
-      "checksum": "6db19f1d945e23958876baf737abdc57"
+      "checksum": "65311d502a9c18c5d1de6e4fab818328"
     },
     "R/feed-content.R": {
       "checksum": "fd541b728ee54ee2599da8288bd2ad4c"
@@ -3036,7 +3039,7 @@
       "checksum": "71853bd1888be8420fabb43860127c6f"
     },
     "R/passage-links.R": {
-      "checksum": "918872e8a781df9077a393bd3bec991b"
+      "checksum": "577417cd85fce3e5d423264e7ee1ef79"
     },
     "R/polling-health.R": {
       "checksum": "5f935c984c74ff799084f90895cb0aab"
@@ -3063,7 +3066,7 @@
       "checksum": "583fed0c3681ecdf5cb2bbd3f38b6662"
     },
     "R/reader-feedback.R": {
-      "checksum": "e0fefe8d6125770dfeedd9eb7fff107a"
+      "checksum": "a8fe2ed37a982fd2a7f20902e2761341"
     },
     "R/reader-memory-ui.R": {
       "checksum": "30aaeef030997d8f24081430af128862"
@@ -3132,7 +3135,7 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "cb2a7552e898b574f2b3a65aa6f62432"
+      "checksum": "041c86f237a099e9b791b92a88db5e0d"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3285,7 +3288,7 @@
       "checksum": "ca19ef41659cba68e6beba8b8877f1b2"
     },
     "inst/local/rill": {
-      "checksum": "c7c19b3ead5e98d50fe8012a455d32ca"
+      "checksum": "cf62c707d29f2a900fc10ff7db50f121"
     },
     "inst/newsletter/collison.md": {
       "checksum": "f14da71f9b9688cd2e39e130ec84ef9b"

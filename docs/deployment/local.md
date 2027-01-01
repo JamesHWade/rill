@@ -210,6 +210,23 @@ the other's unfinished questions.
   Anyone who has it and can reach Rill can add pages to your Library, but can't
   read it. The [Save to Rill extension](../../integrations/browser/) sends it.
 
+## Save answers as notes
+
+Rill can save an answer from Ask Rill as a Markdown file, with the passages it
+rests on. Choose a folder on this Mac, such as one in your Obsidian vault. Add it
+to `~/.rill/rill.env` and run `restart`:
+
+```sh
+RILL_NOTES_DIR=~/notes/Rill
+```
+
+Rill creates the folder if the one above it exists. **Save as note** then appears
+below each answer. You can edit the title and text before you save. Rill only adds
+new files there and never changes one.
+
+Each passage links back to its place in Rill. The links use `RILL_LINK_BASE_URL`,
+as [citations](#cite-a-passage) do.
+
 ## Cite a passage
 
 Open a yellow highlight and choose **Link to passage**. The link opens the

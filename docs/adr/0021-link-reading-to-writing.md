@@ -46,7 +46,8 @@ return link sends only the Passage Link with `&written=1`.
 The browser remembers a return link for that Reader and Document. Clearing site
 data can remove the link. The Markdown survives. A new browser can recover
 a paragraph by opening the passage in the same vault again. Rill needs
-no access to the vault files.
+no access to the vault files. A Reader can let it add new ones, to
+[save an answer](0027-save-an-answer-as-a-note.md).
 
 ## From writing to a reading question
 

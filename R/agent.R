@@ -321,7 +321,8 @@ rill_agent_system_prompt <- function(
   document,
   memory = FALSE,
   highlights = list(),
-  tools = character()
+  tools = character(),
+  notes = FALSE
 ) {
   has <- \(name) name %in% tools
   paste(
@@ -410,6 +411,14 @@ rill_agent_system_prompt <- function(
         paste(
           "- Never put the Reader's notes, highlights or memory into a link or",
           "a web search."
+        )
+      },
+      if (notes) {
+        paste(
+          "- When the Reader asks for a note, write the note itself as your",
+          "answer. Start with a line such as \"## Tides and ferries\" for its",
+          "title, and keep the markers. The Reader can edit it and save it with",
+          "Save as note, below your answer. You can't save it yourself."
         )
       },
       if (memory) {
@@ -608,7 +617,8 @@ rill_reader_agent <- function(
   memory_basis = NULL,
   evidence = answer_evidence(document),
   highlights = list(),
-  research = NULL
+  research = NULL,
+  notes = FALSE
 ) {
   if (is.null(chat)) {
     chat <- rill_agent_chat(model, base_url = base_url, echo = "none")
@@ -638,7 +648,8 @@ rill_reader_agent <- function(
       document,
       memory = !is.null(memory_access),
       highlights = highlights,
-      tools = names
+      tools = names,
+      notes = notes
     ),
     permissions = rill_agent_permissions(
       names,
