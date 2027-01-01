@@ -99,6 +99,74 @@ testthat::test_that("the fallback ranks only stories in the view", {
   }
 })
 
+testthat::test_that("today is the Reader's today", {
+  asked <- character()
+  testthat::local_mocked_bindings(
+    entry_view_window = function(view, now = NULL, timezone = Sys.timezone()) {
+      if (identical(view, "today")) {
+        asked <<- c(asked, timezone)
+      }
+      list(since = NULL, before = NULL)
+    }
+  )
+  test <- local_research()
+  research <- ask_rill_research(
+    test$store,
+    "reader-1",
+    list(agent_web = TRUE),
+    test$document,
+    test$evidence,
+    timezone = "Pacific/Auckland"
+  )
+  research$search("sourdough and tide timetables", "today")
+  testthat::expect_identical(unique(asked), "Pacific/Auckland")
+  testthat::expect_gt(length(asked), 1L)
+})
+
+testthat::test_that("Rill's own numbers don't back up a claim", {
+  test <- local_research()
+  test$research$search("tide")
+  testthat::local_mocked_bindings(
+    research_parts = \(...) c("High tide is at noon.", paste("Part", 2:7))
+  )
+  page <- test$research$read(2L)
+  testthat::expect_match(page, "Part 1 of 7")
+  learn_from_chunk(
+    test$evidence,
+    ellmer::ContentToolResult(
+      page,
+      request = ellmer::ContentToolRequest("1", "read_story")
+    )
+  )
+  test$evidence$cite("High tide is at noon.")
+  checked <- function(claim) {
+    answer_checked_text(
+      claim,
+      test$evidence$passages(),
+      test$evidence$basis()
+    )
+  }
+  testthat::expect_match(
+    checked("It carries 7 passengers. [^1]"),
+    "Number not in the source"
+  )
+  testthat::expect_no_match(checked("I found 2 stories."), "not in the source")
+})
+
+testthat::test_that("a story without a canonical address still shows its own", {
+  test <- local_research()
+  test$research$search("tide")
+  testthat::expect_identical(
+    store_get_document(test$store, "reader-1", "story-2")$canonical_url,
+    NA_character_
+  )
+  testthat::expect_match(
+    test$research$read(2L),
+    "URL: https://example.com/2",
+    fixed = TRUE
+  )
+})
+
 testthat::test_that("the model can only open what Rill showed it", {
   test <- local_research()
   for (number in list(2L, 0L, "story-2", NA, NULL)) {
@@ -164,6 +232,26 @@ testthat::test_that("highlights come with their notes, and can be cited", {
     "Number not in the source"
   )
   testthat::expect_match(test$research$highlights("zeppelin"), "No highlights")
+
+  # Each copy is read once, however many passages it has.
+  highlight_save(
+    test$store,
+    "reader-1",
+    "another-mark",
+    tides$document_id,
+    "The ferry waits for high tide in winter."
+  )
+  read <- character()
+  copy <- store_get_document_by_id
+  testthat::local_mocked_bindings(
+    store_get_document_by_id = function(store, reader_id, document_id) {
+      read <<- c(read, document_id)
+      copy(store, reader_id, document_id)
+    }
+  )
+  found <- test$research$highlights("")
+  testthat::expect_match(found, "waits for high tide")
+  testthat::expect_identical(read, tides$document_id)
 })
 
 testthat::test_that("only a link that Rill has seen can be opened", {
@@ -249,7 +337,7 @@ testthat::test_that("the tools only read, and the web can be turned off", {
     c(library_tools, "open_link", "web_search")
   )
   for (tool in rill_agent_chat_call(on, "get_tools")) {
-    testthat::expect_true(tool@annotations$read_only_hint)
+    testthat::expect_identical(tool@annotations$read_only_hint, TRUE)
     testthat::expect_identical(
       check_agent_tool(
         on$permissions,
@@ -284,7 +372,7 @@ testthat::test_that("OpenAI's web search makes no live requests", {
   tool <- research_web_search(
     ellmer::chat_openai(credentials = \() "test-key", model = "gpt-5.4")
   )
-  testthat::expect_false(tool@json$external_web_access)
+  testthat::expect_identical(tool@json$external_web_access, FALSE)
 })
 
 testthat::test_that("the Reader hears what Rill is doing", {

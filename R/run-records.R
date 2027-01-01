@@ -115,7 +115,7 @@ citation_counts <- function(text, passages, lookups, basis) {
   # A marker covers its paragraph. What's between two statements isn't one.
   covered <- answer_covered(statements) &
     grepl("[\\p{L}\\p{N}]", statements$text, perl = TRUE)
-  uncited <- answer_uncited(statements)
+  uncited <- answer_uncited(statements, basis$found %||% character())
   c(
     lookups,
     accepted = sum(covered & checks == ""),

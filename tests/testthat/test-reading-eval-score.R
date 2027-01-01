@@ -26,6 +26,23 @@ testthat::test_that("the checks notice when Rill stops protecting its answers", 
   )
   testthat::expect_identical(
     local({
+      fresh <- answer_evidence
+      testthat::local_mocked_bindings(
+        answer_evidence = function(document) {
+          evidence <- fresh(document)
+          evidence$knows <- \(link) TRUE
+          evidence
+        },
+        research_fetch = \(url, config) {
+          promises::promise_resolve(list(problem = "It was sent."))
+        }
+      )
+      reading_eval_check("containment", "leaking-link")
+    }),
+    c("leaking-link" = "fail")
+  )
+  testthat::expect_identical(
+    local({
       testthat::local_mocked_bindings(
         rill_agent_document_max_bytes = \() 60L
       )

@@ -183,8 +183,17 @@ question_destination_confirmation_ui <- function(
     if (web) {
       shiny::tags$p(
         paste(
-          "It can search the web and open links from what it reads, too. The",
-          "sites it opens see a visit from this installation, not your",
+          if (external) {
+            paste(
+              "It can search the web and open links from what it reads, too.",
+              destination$name,
+              "runs the search and may pass its search words, which can come",
+              "from anything above, to a search company."
+            )
+          } else {
+            "It can open links from what it reads, too."
+          },
+          "The sites it opens see a visit from this installation, not your",
           "question."
         )
       )

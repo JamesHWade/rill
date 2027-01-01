@@ -126,10 +126,11 @@ ranked_question_entries <- function(
   reader_id,
   words,
   limit = 3L,
-  view = "all"
+  view = "all",
+  timezone = Sys.timezone()
 ) {
   terms <- lapply(words, parse_search_query)
-  window <- entry_view_window(view)
+  window <- entry_view_window(view, timezone = timezone)
   if (identical(store$mode, "postgres")) {
     scope <- library_scope_sql(
       c(list(reader_id), lapply(terms, search_tsquery)),

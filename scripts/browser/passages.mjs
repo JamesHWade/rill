@@ -286,7 +286,9 @@ async function elsewhere(width) {
 
 try {
   for (const width of only || [320, 390, 900, 1440]) {
-    await Promise.all([passages(width), elsewhere(width)]);
+    // One Reader can have only one question at a time.
+    await passages(width);
+    await elsewhere(width);
     console.log(`${width}: passages passed`);
   }
   assert.deepEqual(errors, []);

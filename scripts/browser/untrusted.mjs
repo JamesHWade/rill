@@ -78,7 +78,7 @@ async function untrusted(width) {
   };
 
   // The greeting is Rill's own, and its suggestions still work as buttons.
-  assert.equal(await messages.getByRole('button', {name: /Use chat suggestion/}).count(), 3);
+  assert.equal(await messages.getByRole('button', {name: /Use chat suggestion/}).count(), 4);
 
   // Stop keeps what arrived, offers the question again, and returns focus.
   const reply = page.locator('.shiny-chat-message:not(.shiny-chat-user-message)').last();

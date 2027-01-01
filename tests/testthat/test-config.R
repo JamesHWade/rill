@@ -18,6 +18,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
     OPENAI_BASE_URL = NA,
     OLLAMA_BASE_URL = NA,
     RILL_AGENT_POLICY_URL = NA,
+    RILL_AGENT_WEB = NA,
     RILL_CAPTURE_TOKEN = NA,
     RILL_POLL_INTERVAL_MINUTES = NA,
     RILL_POLL_FAILURE_THRESHOLD = NA,
@@ -47,6 +48,7 @@ testthat::test_that("configuration defaults to the bundled demo", {
   testthat::expect_identical(config$agent_model, "openai/gpt-6.1-terra")
   testthat::expect_identical(config$agent_base_url, "")
   testthat::expect_identical(config$agent_policy_url, "")
+  testthat::expect_identical(config$agent_web, TRUE)
   testthat::expect_identical(config$capture_token, "")
   testthat::expect_identical(config$poll_interval_minutes, 60L)
   testthat::expect_identical(config$poll_failure_threshold, 5L)
@@ -70,6 +72,7 @@ testthat::test_that("configuration reads explicit environment settings", {
     RILL_AGENT_MODEL = "anthropic/claude-sonnet-4-5-20250929",
     RILL_AGENT_BASE_URL = "https://gateway.example/v1/",
     RILL_AGENT_POLICY_URL = "https://provider.example/terms",
+    RILL_AGENT_WEB = "false",
     RILL_CAPTURE_TOKEN = "capture-secret",
     RILL_POLL_INTERVAL_MINUTES = "15",
     RILL_POLL_FAILURE_THRESHOLD = "3",
@@ -97,6 +100,7 @@ testthat::test_that("configuration reads explicit environment settings", {
     "https://reader.example/"
   )
   testthat::expect_identical(config$app_env, "test")
+  testthat::expect_identical(config$agent_web, FALSE)
   testthat::expect_identical(config$demo_mode, FALSE)
   testthat::expect_identical(config$defuddle_backend, "local")
   testthat::expect_identical(

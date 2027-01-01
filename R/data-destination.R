@@ -313,7 +313,8 @@ set_orientation_enabled <- function(
 # Whether Rill may send this Reader's questions, with the story each is about:
 # "allowed", "unconfirmed", "off", or "unconfigured" when Rill can't say where
 # they would go or which policy applies there. A model inside the installation
-# needs no confirmation. Turning questions off holds for every destination.
+# needs no confirmation, unless it can open pages on the web. Turning questions
+# off holds for every destination.
 question_destination_state <- function(store, reader_id, config) {
   destination <- rill_agent_data_destination_details(
     config$agent_model,
@@ -339,7 +340,7 @@ question_destination_state <- function(store, reader_id, config) {
       "unconfigured"
     } else if (!is.null(record) && !isTRUE(record$enabled)) {
       "off"
-    } else if (internal || confirmed) {
+    } else if (confirmed || (internal && !web)) {
       "allowed"
     } else {
       "unconfirmed"

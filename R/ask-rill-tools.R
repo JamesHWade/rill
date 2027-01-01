@@ -13,9 +13,20 @@ research_link_limit <- function() {
   6L
 }
 
+research_link_refusal <- function() {
+  "Rill can open only a link from a story or page it has read,"
+}
+
 # The stories and pages one question has come across. The model names each by
 # its number, so it can only open what Rill showed it.
-ask_rill_research <- function(store, reader_id, config, document, evidence) {
+ask_rill_research <- function(
+  store,
+  reader_id,
+  config,
+  document,
+  evidence,
+  timezone = Sys.timezone()
+) {
   items <- list()
   add <- function(item) {
     key <- item$entry_id %||% item$url
@@ -71,7 +82,7 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
   search <- function(query = "", view = "all") {
     query <- trimws(query %||% "")
     view <- normalize_entry_view(view %||% "all")
-    found <- library_matches(store, reader_id, query, view)
+    found <- library_matches(store, reader_id, query, view, timezone = timezone)
     if (!nrow(found$rows)) {
       return(paste(
         "No stories found.",
@@ -83,7 +94,15 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
       function(index) {
         row <- as.list(found$rows[index, , drop = FALSE])
         at <- add(list(entry_id = row$entry_id, title = row$title))
-        research_line(at, row, found$snippets[[row$entry_id]])
+        snippet <- found$snippets[[row$entry_id]]
+        # Without the numbers Rill gives its results, which aren't facts.
+        evidence$hear(c(
+          row$title,
+          row$feed_title,
+          research_date(row$published_at),
+          paste(snippet, collapse = "")
+        ))
+        research_line(at, row, snippet)
       },
       ""
     )
@@ -96,6 +115,7 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
       stories <- search_highlighted_stories(stories, query)
     }
     lines <- character()
+    copies <- list()
     for (story in stories) {
       at <- add(list(entry_id = story$entry_id, title = story$title))
       lines <- c(
@@ -103,9 +123,12 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
         sprintf("[%d] \"%s\"", at, research_label(story$title))
       )
       for (one in story$highlights) {
-        source <- store_get_document_by_id(store, reader_id, one$document_id)
-        if (!is.null(source)) {
-          evidence$open(source, one$passage)
+        id <- one$document_id
+        if (!id %in% names(copies)) {
+          copies[id] <- list(store_get_document_by_id(store, reader_id, id))
+        }
+        if (!is.null(copies[[id]])) {
+          evidence$open(copies[[id]], one$passage)
         } else {
           evidence$hear(one$passage)
         }
@@ -133,8 +156,8 @@ ask_rill_research <- function(store, reader_id, config, document, evidence) {
     url <- trimws(as.character(url %||% ""))[1L]
     if (!evidence$knows(url)) {
       return(trimws(paste(
-        "Rill can open only a link from a story or page it has read, or one the",
-        "Reader wrote. Copy the address exactly.",
+        research_link_refusal(),
+        "or one the Reader wrote. Copy the address exactly.",
         if (evidence$searched()) {
           paste(
             "The web search already read the pages it found. Use what it said,",
@@ -225,7 +248,7 @@ research_text <- function(document, parts, part, number) {
     Author = document$author,
     Site = document$site,
     Published = document$published_at,
-    URL = rill_agent_safe_url(document$canonical_url %||% document$source_url),
+    URL = rill_agent_safe_url(document_addresses(document)[1L]),
     "Known limits of this copy" = document$limits %||%
       paste(rill_document_limitations(document), collapse = "; ")
   )
@@ -264,11 +287,15 @@ research_label <- function(text) {
   if (is.na(text) || !nzchar(text)) "Untitled" else substr(text, 1L, 200L)
 }
 
+research_date <- function(time) {
+  time <- parse_story_time(time)
+  if (!is.na(time)) format(time, "%Y-%m-%d")
+}
+
 research_line <- function(number, row, snippet = NULL) {
-  published <- parse_story_time(row$published_at)
   about <- c(
     if (store_scalar_string(row$feed_title)) research_label(row$feed_title),
-    if (!is.na(published)) format(published, "%Y-%m-%d"),
+    research_date(row$published_at),
     if (number == 1L) {
       "the open story"
     } else if (is.na(row$read_at)) {
@@ -291,13 +318,21 @@ research_line <- function(number, row, snippet = NULL) {
 
 # Stories with every word first. When few have them all, stories with some of
 # the words follow.
-library_matches <- function(store, reader_id, query, view, limit = 12L) {
+library_matches <- function(
+  store,
+  reader_id,
+  query,
+  view,
+  limit = 12L,
+  timezone = Sys.timezone()
+) {
   stories <- function(...) {
     store_list_entries(
       store,
       reader_id,
       view = view,
       limit = limit,
+      timezone = timezone,
       include_content = FALSE,
       ...
     )
@@ -310,7 +345,14 @@ library_matches <- function(store, reader_id, query, view, limit = 12L) {
   note <- NULL
   words <- search_keywords(query)
   if (length(terms) && nrow(rows) < 3L && length(words) > 1L) {
-    ranked <- ranked_question_entries(store, reader_id, words, limit, view)
+    ranked <- ranked_question_entries(
+      store,
+      reader_id,
+      words,
+      limit,
+      view,
+      timezone
+    )
     some <- stories(entry_ids = setdiff(ranked$entry_id, rows$entry_id))
     some <- some[order(match(some$entry_id, ranked$entry_id)), , drop = FALSE]
     if (nrow(some)) {

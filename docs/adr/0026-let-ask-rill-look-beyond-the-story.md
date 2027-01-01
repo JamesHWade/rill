@@ -27,7 +27,8 @@ Every passage is still looked up before an answer can use it, now in everything
 the agent read for that answer. A passage from another story names the story and
 opens it there. One from a web page links to the page. A web search returns no
 text that Rill can check, so what comes from it carries a link to a page the
-search found instead.
+search found instead. Any other link, such as one copied from a story, doesn't
+count as a source.
 
 The agent may also say what it knows by itself, such as what a term means. It has
 to start that with "Background:", the way its own Interpretation starts with "My
@@ -58,7 +59,12 @@ Turning off the web for an installation turns this off too.
 
 Ask Rill now sends more than the Reader agreed to before: parts of other stories,
 their reading state, and Highlights and Notes on them. Consent therefore covers a
-Data Destination and what may go there. Rill asks again once.
+Data Destination and what may go there. Rill asks again once. The dialog also says
+that the provider may pass its search words on.
+
+A model on the same computer as Rill still needs no consent when the web is off,
+because nothing leaves. With the web on, Rill asks: opening a page tells its site
+about the visit.
 
 ## Considered options
 
@@ -70,6 +76,10 @@ Data Destination and what may go there. Rill asks again once.
   whoever runs Rill can turn the web off.
 - **Ask before each search or link.** These only read, and a Reader who has to
   approve each step waits longer for less.
+- **Make the agent name the story each quotation is from.** When two stories have
+  the same sentence, Rill credits the open one, and the words are right either
+  way. A source to name is one more thing to get wrong, and a wrong one would cost
+  the Reader a good citation.
 - **Keep the agent from using what it knows.** It then refuses to say what an
   abbreviation means. A label tells the Reader more than a refusal.
 - **Let the agent star, save, or highlight.** The Reader does that with one key.

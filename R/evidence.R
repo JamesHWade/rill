@@ -161,8 +161,7 @@ answer_evidence <- function(document) {
       saved$links,
       document_links(shown),
       text_links(text),
-      document$canonical_url,
-      document$source_url
+      document_addresses(document)
     ))
     invisible(NULL)
   }
@@ -175,10 +174,13 @@ answer_evidence <- function(document) {
     }
     found <- "none"
     for (source in sources) {
-      found <- answer_locate(source, quote)
-      if (!identical(found, "none")) {
+      at <- answer_locate(source, quote)
+      if (is.list(at)) {
+        found <- at
         break
       }
+      # Twice in one story, the words can still be in another just once.
+      found <- if (identical(at, "many")) at else found
     }
     if (identical(found, "many")) {
       return(paste(
@@ -219,7 +221,10 @@ answer_evidence <- function(document) {
     open = open,
     # Anything else the model was told, such as a search result.
     hear = function(texts) {
-      saved$heard <- c(saved$heard, as.character(unlist(texts)))
+      texts <- as.character(unlist(texts))
+      texts <- texts[!is.na(texts)]
+      saved$heard <- c(saved$heard, texts)
+      saved$links <- unique(c(saved$links, text_links(texts)))
       invisible(NULL)
     },
     # The Reader's own words, such as a note or an earlier question. The model
@@ -252,7 +257,15 @@ answer_evidence <- function(document) {
         list(
           lapply(
             sources,
-            \(source) list(source$document[about], source$shown)
+            \(source) {
+              # "14:30" in a date says nothing about 30 minutes.
+              about <- sub(
+                "[T ][0-9]{2}:[0-9]{2}.*$",
+                "",
+                as.character(unlist(source$document[about]))
+              )
+              list(about, source$shown)
+            }
           ),
           saved$heard
         ),
@@ -284,13 +297,20 @@ document_links <- function(markdown) {
   unique(links[grepl("^https?://", links, ignore.case = TRUE)])
 }
 
-# The addresses in plain text, such as a question.
+# The addresses a copy came from, best first.
+document_addresses <- function(document) {
+  as.character(unlist(Filter(
+    store_scalar_string,
+    list(document$canonical_url, document$source_url)
+  )))
+}
+
+# The addresses in plain text, such as a question. One can have a pair of
+# parentheses in it, as on Wikipedia.
 text_links <- function(text) {
   text <- paste(unlist(text), collapse = "\n")
-  found <- regmatches(
-    text,
-    gregexpr("https?://[^\\s<>\"\\])]+", text, perl = TRUE)
-  )[[1L]]
+  address <- "https?://(?:[^\\s<>\"\\[\\]()]|\\([^\\s<>\"()]*\\))+"
+  found <- regmatches(text, gregexpr(address, text, perl = TRUE))[[1L]]
   unique(sub("[.,;:!?'*_]+$", "", found))
 }
 
@@ -496,7 +516,7 @@ answer_boundaries <- function(text) {
   # What Rill noted about a sentence stays with it too.
   note <- paste0(
     " \\*\\[(?:",
-    paste(answer_doubts(), collapse = "|"),
+    paste(c(answer_doubts(), "No passage cited"), collapse = "|"),
     ")\\]\\*"
   )
   gregexpr(
@@ -532,9 +552,18 @@ answer_is_background <- function(text) {
   grepl("^[\\s*_]*background[*_]*\\s*:", text, ignore.case = TRUE, perl = TRUE)
 }
 
-# A web search can only be cited with a link.
 answer_has_link <- function(text) {
   grepl("\\]\\(https?://", text, ignore.case = TRUE)
+}
+
+# Whether a saved answer links to a page that stands in for a passage. When Rill
+# saved it, a paragraph with only some other link got a label.
+answer_has_web_source <- function(text) {
+  statements <- answer_statements(text)
+  labeled <- grepl("*[No passage cited]*", statements$text, fixed = TRUE)
+  any(answer_has_link(statements$text[
+    !statements$block %in% statements$block[labeled]
+  ]))
 }
 
 # Whether each text links to one of the pages that a web search found. Rill
@@ -1010,6 +1039,12 @@ answer_checked_text <- function(text, passages, basis) {
   doubted <- !is.na(doubts)
   noted <- statements$text
   noted[doubted] <- answer_note(noted[doubted], doubts[doubted])
+  # The page can't tell where a link came from, so this has to happen here.
+  bare <- setdiff(
+    answer_uncited(statements, basis$found %||% character()),
+    answer_uncited(statements)
+  )
+  noted[bare] <- answer_note(noted[bare], "No passage cited")
   regmatches(text, statements$boundaries, invert = TRUE) <- list(noted)
   text
 }
@@ -1028,9 +1063,15 @@ answer_note <- function(text, note) {
 # The statements that end a paragraph or list item without any passage. One
 # marker covers its paragraph: the Reader can see which sentences have none, and
 # a label on each would bury the answer.
-answer_uncited <- function(statements) {
+answer_uncited <- function(statements, found = NULL) {
   text <- statements$text
-  marked <- grepl("\\[\\^[0-9]+\\]", text) | answer_has_link(text)
+  # What a web search found can only be cited with a link.
+  linked <- if (is.null(found)) {
+    answer_has_link(text)
+  } else {
+    answer_links_to(text, found)
+  }
+  marked <- grepl("\\[\\^[0-9]+\\]", text) | linked
   ends <- lapply(
     split(seq_along(text), statements$block),
     function(at) {
@@ -1328,7 +1369,7 @@ answer_message <- function(run, document = NULL) {
         show_gaps = TRUE
       )
     ),
-    if (!length(run$evidence) && !answer_has_link(run$response_text)) {
+    if (!length(run$evidence) && !answer_has_web_source(run$response_text)) {
       "\n\n*No passage cited.*"
     }
   )

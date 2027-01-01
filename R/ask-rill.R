@@ -200,7 +200,8 @@ ask_rill <- function(
   memory_access = NULL,
   orientation_selection = NULL,
   agent_factory = rill_reader_agent,
-  previous = latest_question(store, reader_id, document$document_id)
+  previous = latest_question(store, reader_id, document$document_id),
+  timezone = Sys.timezone()
 ) {
   run_id <- rill_id("agent-run", reader_id, request_key)
   existing <- store_get_agent_run(store, reader_id, run_id)
@@ -231,9 +232,19 @@ ask_rill <- function(
   }
   highlights <- question_highlights(store, reader_id, document, pinned)
   evidence <- answer_evidence(document)
-  evidence$hear(lapply(highlights, `[[`, "passage"))
+  # A marked passage can be past the part of a long story that the model gets.
+  for (one in highlights) {
+    evidence$open(document, one$passage)
+  }
   evidence$wrote(list(question, lapply(highlights, `[[`, "note")))
-  research <- ask_rill_research(store, reader_id, config, document, evidence)
+  research <- ask_rill_research(
+    store,
+    reader_id,
+    config,
+    document,
+    evidence,
+    timezone
+  )
   agent <- tryCatch(
     agent_factory(
       document = document,
@@ -365,8 +376,15 @@ ask_rill <- function(
   if (length(history)) {
     agent$set_turns(question_history_turns(history, document))
     evidence$wrote(lapply(history, \(run) run$pinned_inputs$question))
-    # Rill checked these before it saved them.
-    evidence$learn(lapply(history, \(run) text_links(run$response_text)))
+    # Under these rules, Rill took out any link it hadn't seen. An older answer
+    # can still have one that the model made up.
+    checked <- Filter(
+      \(run) {
+        identical(run$pinned_inputs$policy_version, question_policy_version())
+      },
+      history
+    )
+    evidence$learn(lapply(checked, \(run) text_links(run$response_text)))
   }
 
   live <- supervise_agent_run(
@@ -462,13 +480,11 @@ stream_answer <- function(live, agent, question, evidence, research = NULL) {
 # address that came from there from one that came from nowhere.
 learn_from_chunk <- function(evidence, chunk) {
   if (inherits(chunk, "ellmer::ContentToolResult")) {
+    # The other tools keep their own record of what they found. Their replies also
+    # have numbers that Rill made up, such as a story's place in a list.
     name <- if (is.null(chunk@request)) "" else chunk@request@name
     if (identical(name, "reader_memory")) {
       evidence$wrote(chunk@value)
-    } else if (!name %in% c("", "cite_passages", "search_highlights")) {
-      # These two keep their own record of what they found.
-      evidence$hear(chunk@value)
-      evidence$learn(text_links(unlist(chunk@value)))
     }
   } else if (inherits(chunk, "ellmer::ContentToolRequestSearch")) {
     evidence$learn(character(), web = TRUE)

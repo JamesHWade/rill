@@ -28,9 +28,10 @@ asks again; a newer model at the same endpoint doesn't count as a change.
 progress. Orientation and the newsletter are separate choices, described below,
 because they send stories without you asking.
 
-An Ollama server on the same machine counts as part of your installation, so
-Rill doesn't ask about it. Any other endpoint is external. If Rill can't
-determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
+An Ollama server on the same machine counts as part of your installation. Rill
+still asks about it once, because Ask Rill can open pages on the web. With
+`RILL_AGENT_WEB=false`, it doesn't ask. Any other endpoint is external. If Rill
+can't determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
 
 ## Use a ChatGPT plan
 

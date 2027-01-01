@@ -238,17 +238,22 @@ testthat::test_that("an address in a note or a search result can be opened", {
   testthat::expect_identical(evidence$knows("https://pier.example/times"), TRUE)
   result <- function(name) {
     ellmer::ContentToolResult(
-      "Your note: compare https://port.example/fares.",
+      "Compare https://port.example/fares.",
       request = ellmer::ContentToolRequest("1", name)
     )
   }
-  learn_from_chunk(evidence, result("cite_passages"))
+  # Each tool says what it found. Its reply also has Rill's own words.
+  for (tool in c("cite_passages", "search_library", "open_link")) {
+    learn_from_chunk(evidence, result(tool))
+  }
   testthat::expect_identical(
     evidence$knows("https://port.example/fares"),
     FALSE
   )
-  learn_from_chunk(evidence, result("search_library"))
+  learn_from_chunk(evidence, result("reader_memory"))
   testthat::expect_identical(evidence$knows("https://port.example/fares"), TRUE)
+  evidence$hear("A snippet with https://sea.example/now.")
+  testthat::expect_identical(evidence$knows("https://sea.example/now"), TRUE)
   testthat::expect_identical(evidence$searched(), FALSE)
 })
 
@@ -424,13 +429,76 @@ testthat::test_that("Rill checks only what it can look up", {
   testthat::expect_match(noted("It cost $97. [^1]"), "Number not in the source")
 })
 
+testthat::test_that("words that are twice in one story can be cited from another", {
+  evidence <- answer_evidence(list(
+    title = "One",
+    markdown = "High tide is at noon. Later: High tide is at noon."
+  ))
+  testthat::expect_match(
+    evidence$cite("High tide is at noon."),
+    "more than once"
+  )
+  two <- list(
+    title = "Two",
+    source_url = "https://example.com/two",
+    markdown = "High tide is at noon."
+  )
+  evidence$open(two, two$markdown)
+  testthat::expect_identical(
+    evidence$cite("High tide is at noon."),
+    "Quotation 1: [^1]"
+  )
+  testthat::expect_identical(evidence$passages()[[1L]]$source$title, "Two")
+})
+
+testthat::test_that("an address keeps its own parentheses", {
+  testthat::expect_identical(
+    text_links(paste(
+      "See https://example.com/a_(b), (https://example.com/c) and",
+      "[this](https://example.com/d_(e)?f=1)."
+    )),
+    c(
+      "https://example.com/a_(b)",
+      "https://example.com/c",
+      "https://example.com/d_(e)?f=1"
+    )
+  )
+})
+
+testthat::test_that("only a page from a web search stands in for a passage", {
+  basis <- answer_basis("It is new. See https://port.example/plan.")
+  basis$found <- "https://news.example/ferry"
+  saved <- function(text) {
+    run <- list(response_text = answer_checked_text(text, list(), basis))
+    answer_message(run)
+  }
+  found <- "It is fast. ([news.example](https://news.example/ferry))"
+  copied <- "It is fast. ([the plan](https://port.example/plan))"
+  testthat::expect_no_match(saved(found), "No passage cited")
+  testthat::expect_match(saved(copied), "\\*\\[No passage cited\\]\\*")
+  # The line at the end still covers a paragraph without any link.
+  testthat::expect_match(
+    saved(paste0(copied, "\n\nIt is new.")),
+    "\\*No passage cited\\.\\*$"
+  )
+  testthat::expect_no_match(
+    saved(paste0(found, "\n\nIt is new.")),
+    "\\*No passage cited\\.\\*$"
+  )
+  # Saving doesn't label a paragraph that the page will label itself.
+  testthat::expect_identical(
+    answer_checked_text("It is new.", list(), basis),
+    "It is new."
+  )
+})
+
 testthat::test_that("a link or a label is enough for a paragraph", {
   passages <- list(list(id = 1L, quote = "The ferry is new."))
   labeled <- function(text) {
     text <- paste0("It is new. [^1]\n\n", text)
     grepl("No passage cited", answer_with_gaps(text, passages, NULL))
   }
-  testthat::expect_true(labeled("It is fast."))
+  testthat::expect_identical(labeled("It is fast."), TRUE)
   testthat::expect_all_false(vapply(
     c(
       "It is fast. ([port.example](https://port.example))",

@@ -575,7 +575,10 @@ ask_rill_server <- function(
         retry_of = retry_of,
         previous = run(),
         memory_access = memory_access,
-        orientation_selection = orientation_selection()
+        orientation_selection = orientation_selection(),
+        timezone = normalize_reader_timezone(
+          shiny::isolate(input$reader_timezone)
+        )
       ),
       error = \(error) list(error = error)
     )

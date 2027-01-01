@@ -606,6 +606,67 @@ testthat::test_that("Retry requires every original exchange in order", {
   }
 })
 
+testthat::test_that("a marked passage past the end of a long copy can be cited", {
+  config <- ask_rill_test_config()
+  config$actor_id <- "reader-1"
+  fakes <- local_fake_reader_agents()
+  store <- highlight_test_store("memory")
+  allow_test_questions(store, config)
+  document <- store_get_document(store, "reader-1", "story-1")
+  highlight_save(
+    store,
+    "reader-1",
+    "mark",
+    document$document_id,
+    "Bring a coat"
+  )
+  testthat::local_mocked_bindings(rill_agent_document_max_bytes = \() 20L)
+  asked <- ask_rill(
+    store,
+    config,
+    "reader-1",
+    "session",
+    document,
+    "Why?",
+    "key"
+  )
+  evidence <- fakes$latest()$evidence
+  testthat::expect_identical(evidence$cite("Bring a coat"), "Quotation 1: [^1]")
+  fakes$latest()$fail()
+  wait_until(asked$live$ended)
+})
+
+testthat::test_that("a link in an older answer isn't trusted", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  allow_test_questions(store, config)
+  document <- store$memory$documents[[1L]]
+  fakes <- local_fake_reader_agents()
+  link <- "https://found.example/page"
+  ask <- function(key) {
+    ask_rill(store, config, config$actor_id, "session", document, "Why?", key)
+  }
+  knows <- function(version) {
+    force(version)
+    local({
+      testthat::local_mocked_bindings(question_policy_version = \() version)
+      first <- ask(paste("first", version))
+      fakes$latest()$evidence$learn(link, web = TRUE)
+      fakes$latest()$say(sprintf("See [this](%s).", link))
+      fakes$latest()$end()
+      wait_until(first$live$ended)
+    })
+    followup <- ask(paste("then", version))
+    known <- fakes$latest()$evidence$knows(link)
+    fakes$latest()$fail()
+    wait_until(followup$live$ended)
+    known
+  }
+  testthat::expect_identical(knows("ask-rill-v6"), FALSE)
+  testthat::expect_identical(knows(question_policy_version()), TRUE)
+})
+
 testthat::test_that("a question carries the open story's highlights", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()
