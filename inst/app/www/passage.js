@@ -118,15 +118,23 @@
   window.rillScrollToRange = scrollToRange;
   window.rillFocusRange = focusRange;
 
-  // An answer can only name a passage. This page supplies the button.
+  // An answer can only name a passage. This page supplies the button. The chat
+  // reuses the element for the next passage, which can be in another story.
   customElements.define("rill-passage", class extends HTMLElement {
+    static observedAttributes = ["data-entry-id"];
     connectedCallback() {
-      if (this.firstChild) return;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "evidence-show";
-      button.textContent = "Show in story";
-      this.append(button);
+      if (!this.firstChild) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "evidence-show";
+        this.append(button);
+      }
+      this.label();
+    }
+    attributeChangedCallback() { this.label(); }
+    label() {
+      if (!this.firstChild) return;
+      this.firstChild.textContent = this.dataset.entryId ? "Open story" : "Show in story";
     }
   });
 
@@ -134,7 +142,15 @@
     // The chat reuses the element for the next passage, so ask it each time.
     const cited = event.target.closest?.(".evidence-show")?.closest("rill-passage");
     if (cited) {
-      const { documentId, quote } = cited.dataset;
+      const { documentId, entryId, quote } = cited.dataset;
+      if (entryId && documentId !== article()?.dataset.documentId) {
+        document.querySelector('#reader_chat .shiny-aside-pill[aria-expanded="true"]')?.click();
+        window.rillStartAtPassage(cited, () => window.rillSelectEntry(
+          entryId, null, "story_list", { document_id: documentId }
+        ));
+        window.rillShowArticle();
+        return;
+      }
       if (!documentId || documentId !== article()?.dataset.documentId) return;
       // The popover floats outside the panel and can cover the passage.
       document.querySelector('#reader_chat .shiny-aside-pill[aria-expanded="true"]')?.click();

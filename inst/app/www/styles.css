@@ -2706,7 +2706,7 @@ div.story-list.shiny-html-output {
   gap: 8px;
 }
 
-.reader-agent-status-slot #delete_questions {
+.reader-agent-status-slot :is(#background_answer, #delete_questions) {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;

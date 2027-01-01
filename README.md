@@ -10,7 +10,7 @@ remembers what you have read, starred, and saved. Three optional features use a
 language model: Ask Rill answers questions about the story you are reading,
 Orientation suggests what to read next, and the newsletter writes about your
 week's stories. All three work from Rill's saved copy of each article. Ask Rill
-and Orientation say when they go beyond its text.
+and Orientation say when they go beyond it.
 
 ![The Rill reader: views and feeds on the left, unread stories grouped by day in the middle, and an article on the right with its toolbar above it.](man/figures/README-reader.png)
 
@@ -40,7 +40,8 @@ and Orientation say when they go beyond its text.
   your Library. You can also let the question guide Orientation or the
   newsletter. Each has its own sharing choice.
 - Ask Rill answers questions about the open story, or a passage you select in
-  it, and links its answers to the exact words they rest on.
+  it, and links its answers to the exact words they rest on. When a question
+  reaches past the story, it searches your Library, your highlights and the web.
 - Orientation, when turned on, picks up to three unread stories and shows the
   passage behind each pick.
 - The newsletter, when turned on, writes one issue a week about the stories that

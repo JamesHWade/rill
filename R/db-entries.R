@@ -47,22 +47,9 @@ store_list_entries <- function(
       )
       parameters <- c(parameters, as.list(entry_ids))
     }
-    if (!is.null(window$since)) {
-      parameters[[length(parameters) + 1L]] <- window$since
-      clauses <- c(
-        clauses,
-        paste0(entry_date_sql(), " >= $", length(parameters))
-      )
-    }
-    clauses <- c(
-      clauses,
-      switch(
-        view,
-        unread = library_unread_sql(),
-        starred = "s.starred",
-        saved = "s.saved"
-      )
-    )
+    within <- entry_view_sql(view, window$since, parameters)
+    clauses <- c(clauses, within$sql)
+    parameters <- within$parameters
     unread <- identical(view, "unread")
     query <- function(recent) {
       if (recent) {
@@ -112,19 +99,47 @@ store_list_entries <- function(
   if (!is.null(entry_ids)) {
     entries <- entries[entries$entry_id %in% entry_ids, , drop = FALSE]
   }
-  if (!is.null(window$since)) {
+  if (length(terms)) {
+    entries <- memory_search_entries(store, reader_id, entries, terms)
+  }
+  entries <- memory_view_entries(store, reader_id, entries, view, window$since)
+  if (!include_content) {
+    entries$feed_content <- NULL
+  }
+  entries <- entries[entry_sort_index(entries, sort), , drop = FALSE]
+  utils::head(entries, limit)
+}
+
+# The part of a view that depends on a story's date and state. `library_scope_sql()`
+# has the end of its dates.
+entry_view_sql <- function(view, since, parameters) {
+  clauses <- switch(
+    view,
+    unread = library_unread_sql(),
+    starred = "s.starred",
+    saved = "s.saved"
+  )
+  if (!is.null(since)) {
+    parameters[[length(parameters) + 1L]] <- since
+    clauses <- c(
+      clauses,
+      paste0(entry_date_sql(), " >= $", length(parameters))
+    )
+  }
+  list(sql = clauses, parameters = parameters)
+}
+
+memory_view_entries <- function(store, reader_id, entries, view, since) {
+  if (!is.null(since)) {
     entries <- entries[
       # As numbers, since comparing two time zones warns.
-      as.numeric(entry_effective_time(entries)) >= as.numeric(window$since),
+      as.numeric(entry_effective_time(entries)) >= as.numeric(since),
       ,
       drop = FALSE
     ]
   }
-  if (length(terms)) {
-    entries <- memory_search_entries(store, reader_id, entries, terms)
-  }
   entries <- memory_entry_details(store, reader_id, entries)
-  entries <- switch(
+  switch(
     view,
     unread = entries[
       memory_unread(store, reader_id, entries),
@@ -135,11 +150,6 @@ store_list_entries <- function(
     saved = entries[entries$saved, , drop = FALSE],
     entries
   )
-  if (!include_content) {
-    entries$feed_content <- NULL
-  }
-  entries <- entries[entry_sort_index(entries, sort), , drop = FALSE]
-  utils::head(entries, limit)
 }
 
 memory_entry_details <- function(store, reader_id, entries) {
@@ -380,6 +390,7 @@ store_get_entry_for_document_pin <- function(store, reader_id, document_id) {
         ),
         newsletter_pin_sql(),
         highlight_pin_sql(),
+        quoted_pin_sql(),
         ")))"
       ),
       params = list(reader_id, document_id)

@@ -64,6 +64,31 @@ expect_capture_deletion_contract <- function(backend) {
   fakes$latest()$say("Private answer")
   fakes$latest()$end()
   wait_until(asked$live$ended)
+  # One answer about another story quotes this page, and one doesn't.
+  other <- store_list_entries(store, reader, "all")
+  other <- other$entry_id[other$entry_id != entry_id][[1L]]
+  ask_about_other <- function(key, ...) {
+    asked <- ask_rill(
+      store,
+      test$config,
+      reader,
+      "session",
+      store_get_document(store, reader, other),
+      "What else?",
+      key
+    )
+    captured <- store_get_document(store, reader, entry_id)
+    fakes$latest()$evidence$open(captured, captured$markdown)
+    if (...length()) {
+      fakes$latest()$cite(...)
+    }
+    fakes$latest()$say("Something. [^1]")
+    fakes$latest()$end()
+    wait_until(asked$live$ended)
+    asked$live$run$run_id
+  }
+  quoting <- ask_about_other("quotes", "Source-grounded text")
+  kept <- ask_about_other("doesn't")
 
   testthat::expect_identical(
     plan(),
@@ -74,7 +99,7 @@ expect_capture_deletion_contract <- function(backend) {
       noted_ids = "mark",
       passage_ids = link$passage_id,
       stays = FALSE,
-      question_ids = asked$live$run$run_id
+      question_ids = sort(c(asked$live$run$run_id, quoting))
     )
   )
   store_delete_capture(store, reader, plan())
@@ -85,6 +110,11 @@ expect_capture_deletion_contract <- function(backend) {
   testthat::expect_identical(stored_entry_count(store, entry_id), 0L)
   testthat::expect_length(store_list_highlights(store, reader), 0L)
   testthat::expect_length(question_ids(store, reader, page$document_id), 0L)
+  testthat::expect_null(store_get_agent_run(store, reader, quoting))
+  testthat::expect_identical(
+    store_get_agent_run(store, reader, kept)$status,
+    "completed"
+  )
   testthat::expect_error(
     passage_link_read(store, reader, link$passage_id),
     class = "rill_highlight_not_found"

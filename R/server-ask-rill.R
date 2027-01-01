@@ -114,6 +114,7 @@ ask_rill_server <- function(
 ) {
   in_session <- \(callback) rill_session_callback(session, callback)
   run <- shiny::reactiveVal(NULL)
+  activity <- shiny::reactiveVal("")
   elsewhere <- shiny::reactiveVal(NULL)
   last_answer <- shiny::reactiveVal(NULL)
   panel <- new.env(parent = emptyenv())
@@ -176,6 +177,7 @@ ask_rill_server <- function(
     panel$close_answer <- answer$close
     panel$unwatch <- live$watch(
       on_text = in_session(show),
+      on_activity = in_session(activity),
       on_change = in_session(function(current) {
         run(current)
         if (!agent_run_ended(current)) {
@@ -196,6 +198,7 @@ ask_rill_server <- function(
       })
     )
     run(live$run)
+    activity(live$activity)
     show(live$text)
   }
 
@@ -522,7 +525,8 @@ ask_rill_server <- function(
     shiny::showModal(question_destination_confirmation_ui(
       state,
       memory = !is.null(memory_access),
-      from_settings = from_settings
+      from_settings = from_settings,
+      web = !identical(config$agent_web, FALSE)
     ))
   }
   # Another session may have changed the Reader's choice, so every question
@@ -571,7 +575,10 @@ ask_rill_server <- function(
         retry_of = retry_of,
         previous = run(),
         memory_access = memory_access,
-        orientation_selection = orientation_selection()
+        orientation_selection = orientation_selection(),
+        timezone = normalize_reader_timezone(
+          shiny::isolate(input$reader_timezone)
+        )
       ),
       error = \(error) list(error = error)
     )
@@ -797,7 +804,7 @@ ask_rill_server <- function(
     shiny::tagList(
       question_destination_note_ui(destination_state()),
       if (!is.null(current)) reader_agent_document_note_ui(current),
-      reader_agent_status_ui(run(), elsewhere()),
+      reader_agent_status_ui(run(), elsewhere(), activity()),
       if (is.null(elsewhere()) && identical(run()$status, "running")) {
         shiny::actionLink("background_answer", "Keep answering in background")
       },

@@ -22,7 +22,7 @@ testthat::test_that("a vitals log keeps each result with the run behind it", {
   task <- reading_eval_task(outcomes)
   testthat::expect_identical(
     task$metrics,
-    c(passed = 12, failed = 1, unknown = 0)
+    c(passed = 14, failed = 1, unknown = 0)
   )
 
   path <- task$log(dir = withr::local_tempdir())

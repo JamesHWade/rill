@@ -137,17 +137,19 @@ testthat::test_that("PostgreSQL keeps consent for questions apart", {
   expect_question_destination_contract(store, "reader-questions")
 })
 
-testthat::test_that("questions need no consent for a model on this machine", {
+testthat::test_that("questions stay on this machine without consent, except for the web", {
   store <- local_orientation_backend_store("memory", "reader-1")
-  state <- function(...) {
-    question_destination_state(
-      store,
-      "reader-1",
-      orientation_destination_test_config(...)
-    )
+  state <- function(..., web = FALSE) {
+    config <- orientation_destination_test_config(...)
+    config$agent_web <- web
+    question_destination_state(store, "reader-1", config)
   }
 
   testthat::expect_identical(state("ollama", policy_url = "")$status, "allowed")
+  testthat::expect_identical(
+    state("ollama", policy_url = "", web = TRUE)$status,
+    "unconfirmed"
+  )
   testthat::expect_identical(
     state("ollama", base_url = "http://models.example")$status,
     "unconfirmed"

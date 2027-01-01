@@ -103,7 +103,8 @@ rill_server <- function(
     # The page the open story came from, unless it was the queue or Orientation.
     selected_page <- shiny::reactiveVal(NULL)
     # Why the open copy isn't the story's current one: "newsletter" when an issue
-    # used it, or "highlight" when the Reader marked something in it.
+    # used it, "highlight" when the Reader marked something in it, or "answer" when
+    # Ask Rill quoted it.
     older_copy <- shiny::reactiveVal(NULL)
     selected_position <- shiny::reactiveVal(NA_integer_)
     selected_feed <- shiny::reactiveVal(NULL)
@@ -1609,7 +1610,10 @@ rill_server <- function(
         # need a lookup to identify the entry and possibly pin an older copy.
         citation <- identical(surface, "highlights") &&
           (!is.null(request$passage_id) || !is.null(request$highlight_id))
-        if (identical(surface, "newsletter") || citation) {
+        # An answer from Ask Rill names the copy that has its passage.
+        answer <- identical(surface, "story_list") &&
+          store_scalar_string(request$document_id)
+        if (identical(surface, "newsletter") || citation || answer) {
           selection <- attempt_reader_action(
             \() {
               if (identical(surface, "highlights")) {
@@ -1687,7 +1691,8 @@ rill_server <- function(
             switch(
               surface,
               newsletter = "newsletter",
-              highlights = "highlight"
+              highlights = "highlight",
+              story_list = "answer"
             )
           }
         )

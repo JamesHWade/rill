@@ -53,6 +53,15 @@ highlight_pin_sql <- function() {
   )
 }
 
+# So does an answer, for each story it quotes.
+quoted_pin_sql <- function() {
+  paste(
+    "OR EXISTS (SELECT 1 FROM reader_question_history q WHERE q.reader_id = $1",
+    "AND q.evidence @> jsonb_build_array(jsonb_build_object('source',",
+    "jsonb_build_object('document_id', d.document_id))))"
+  )
+}
+
 memory_document_is_pinned <- function(store, reader_id, document_id) {
   agent_run_pin <- any(vapply(
     store$memory$agent_runs,
@@ -97,7 +106,17 @@ memory_document_is_pinned <- function(store, reader_id, document_id) {
     \(highlight) identical(highlight$document_id, document_id),
     logical(1)
   ))
+  quoted_pin <- document_id %in%
+    unlist(lapply(
+      memory_run_outputs(store, history = TRUE),
+      function(run) {
+        if (identical(run$reader_id, reader_id)) {
+          lapply(run$evidence, \(passage) passage$source$document_id)
+        }
+      }
+    ))
   agent_run_pin ||
+    quoted_pin ||
     orientation_pin ||
     newsletter_pin ||
     highlight_pin ||
@@ -163,6 +182,7 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
         ),
         newsletter_pin_sql(),
         highlight_pin_sql(),
+        quoted_pin_sql(),
         ")))"
       ),
       params = list(reader_id, document_id)

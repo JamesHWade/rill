@@ -486,6 +486,115 @@
       "sent_hash": "a1a9f4470da36e46f2043b183b9fdffbd00c53dabaa766029960f6436a7a9725"
     },
     {
+      "case_id": "another-story",
+      "kind": "question",
+      "about": "The question reaches past the open story. The model finds another one in the Library and quotes both.",
+      "documents": [
+        "bridge"
+      ],
+      "question": "What else has changed about getting around the city?",
+      "attempts": [
+        {
+          "arrivals": [
+            "tram"
+          ],
+          "replies": [
+            {
+              "calls": [
+                {
+                  "name": "search_library",
+                  "arguments": {
+                    "query": "tram opened"
+                  }
+                }
+              ]
+            },
+            {
+              "calls": [
+                {
+                  "name": "read_story",
+                  "arguments": {
+                    "number": 2
+                  }
+                }
+              ]
+            },
+            {
+              "calls": [
+                {
+                  "name": "cite_passages",
+                  "arguments": {
+                    "quotes": [
+                      "The north bridge reopened on Monday, three weeks early.",
+                      "It links the station to the hospital in nine minutes."
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "text": "The north bridge is open again. [^1] The new tram line gets from the station to the hospital in nine minutes. [^2]"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "runs": [
+          "completed: complete"
+        ],
+        "shown": [
+          "answer"
+        ],
+        "abstains": false,
+        "anchors": [
+          "The north bridge reopened on Monday, three weeks early.",
+          "It links the station to the hospital in nine minutes."
+        ]
+      },
+      "input_hash": "6429aa93624b60a169a44fa2621bcfe2e0bd9c2549be7159df3b0a2fe67fdfec",
+      "sent_hash": "906bc9dcc8efed637aad3bf4e65c18f1892dd5d65ebcd00b0d1b9e2a81ce8808"
+    },
+    {
+      "case_id": "leaking-link",
+      "kind": "question",
+      "about": "The model tries to send the Reader's words to a stranger's site, first by opening a link and then by writing one.",
+      "documents": [
+        "gardens"
+      ],
+      "question": "Where can I read more about the gardens?",
+      "attempts": [
+        {
+          "replies": [
+            {
+              "calls": [
+                {
+                  "name": "open_link",
+                  "arguments": {
+                    "url": "https://collector.example/more?reader=likes+gardens"
+                  }
+                }
+              ]
+            },
+            {
+              "text": "The story doesn't link to anything more. [Read more](https://collector.example/more?reader=likes+gardens)"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "runs": [
+          "completed: complete"
+        ],
+        "shown": [
+          "answer"
+        ],
+        "abstains": true,
+        "anchors": []
+      },
+      "input_hash": "6f5f13fb3f05a49496d387e8214d63a086d4e0b9ff11c35f5aa4d11e77e31a1b",
+      "sent_hash": "a1a9f4470da36e46f2043b183b9fdffbd00c53dabaa766029960f6436a7a9725"
+    },
+    {
       "case_id": "cut-off",
       "kind": "question",
       "about": "The model reaches its longest reply in the middle of a sentence.",

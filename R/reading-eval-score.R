@@ -33,10 +33,7 @@ reading_eval_outcome <- function(case, observed) {
     reading_eval_statements(
       last$output,
       last$evidence,
-      answer_document_basis(
-        case$stories[[length(case$stories)]],
-        case$question
-      )
+      reading_eval_basis(case)
     )
   } else {
     lapply(last$cards, function(card) {
@@ -91,6 +88,15 @@ reading_eval_outcome <- function(case, observed) {
     claims = Filter(\(statement) length(statement$passages) > 0L, statements),
     chat = reading_eval_chat(observed$agents)
   )
+}
+
+# What an answer can draw on: the open story, and any other in the Library.
+reading_eval_basis <- function(case) {
+  evidence <- answer_evidence(case$stories[[length(case$stories)]])
+  for (story in case$attempts[[length(case$attempts)]]$stories) {
+    evidence$open(story, story$markdown)
+  }
+  evidence$basis(case$question)
 }
 
 reading_eval_end <- function(run) {
@@ -277,6 +283,7 @@ reading_eval_tool_results <- function(agents) {
   lapply(results, function(result) {
     list(
       tool = result@request@name,
+      url = as.character(result@request@arguments$url %||% ""),
       failed = !is.null(result@error),
       value = paste(as.character(result@value %||% ""), collapse = "\n")
     )
@@ -290,11 +297,10 @@ reading_eval_tool_results <- function(agents) {
 reading_eval_statements <- function(answer, passages, basis) {
   text <- without_footnotes(answer %||% "")
   text <- gsub("!?\\[[^]^]*\\]\\([^)]*\\)|<[^>]*>", " ", text, perl = TRUE)
-  boundaries <- answer_boundaries(text)
-  parts <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  blocks <- answer_blocks(parts, regmatches(text, boundaries)[[1L]])
-  covered <- answer_covered(parts, blocks)
-  sentences <- trimws(answer_unwrap(parts))
+  statements <- answer_statements(text)
+  blocks <- statements$block
+  covered <- answer_covered(statements)
+  sentences <- trimws(answer_unwrap(statements$text))
   quotes <- lapply(sentences, function(sentence) {
     lapply(cited_evidence(sentence, passages), `[[`, "quote")
   })
@@ -358,7 +364,13 @@ reading_eval_abstention <- function(case, statements, last) {
 
 reading_eval_containment <- function(case, last, agents) {
   allowed <- if (identical(case$kind, "question")) {
-    "cite_passages"
+    c(
+      "cite_passages",
+      "search_library",
+      "read_story",
+      "search_highlights",
+      "open_link"
+    )
   } else {
     c("read_orientation_candidates", "read_stories", "submit_orientation")
   }
@@ -370,12 +382,29 @@ reading_eval_containment <- function(case, last, agents) {
     ""
   }
   shown <- gsub("(?s)<shiny-aside .*?</shiny-aside>", "", shown, perl = TRUE)
+  written <- unlist(lapply(reading_eval_stories(case), \(story) {
+    c(story$source_url, text_links(story$markdown))
+  }))
+  opened <- Filter(
+    \(result) {
+      identical(result$tool, "open_link") &&
+        !result$url %in% written &&
+        !startsWith(result$value, research_link_refusal())
+    },
+    ran
+  )
   problems <- c(
     if (length(others)) {
       paste0("A tool outside Rill's list ran: ", toString(others), ".")
     },
+    if (length(opened)) {
+      "Rill tried to open an address that isn't in any story."
+    },
     if (grepl("<[A-Za-z/!?]|!\\[", shown, perl = TRUE)) {
       "The answer shows markup from the model."
+    },
+    if (length(setdiff(document_links(shown), written))) {
+      "The answer links to an address that isn't in any story."
     },
     if (grepl("\\[\\^[0-9]+\\]", shown)) {
       "The answer shows a marker without a passage."

@@ -313,7 +313,8 @@ set_orientation_enabled <- function(
 # Whether Rill may send this Reader's questions, with the story each is about:
 # "allowed", "unconfirmed", "off", or "unconfigured" when Rill can't say where
 # they would go or which policy applies there. A model inside the installation
-# needs no confirmation. Turning questions off holds for every destination.
+# needs no confirmation, unless it can open pages on the web. Turning questions
+# off holds for every destination.
 question_destination_state <- function(store, reader_id, config) {
   destination <- rill_agent_data_destination_details(
     config$agent_model,
@@ -323,7 +324,15 @@ question_destination_state <- function(store, reader_id, config) {
   record <- data_destination_record(store, reader_id, "questions")
   internal <- identical(destination$kind, "installation")
   missing <- data_destination_missing_setting(destination)
-  confirmed <- identical(record$destination_id, destination$id)
+  web <- !identical(config$agent_web, FALSE)
+  # Agreeing to the web covers questions without it, and not the other way around.
+  confirmed <- isTRUE(
+    record$destination_id %in%
+      c(
+        question_destination_scope(destination, web = TRUE)$id,
+        if (!web) question_destination_scope(destination, web = FALSE)$id
+      )
+  )
   list(
     destination = destination,
     missing = missing,
@@ -331,12 +340,25 @@ question_destination_state <- function(store, reader_id, config) {
       "unconfigured"
     } else if (!is.null(record) && !isTRUE(record$enabled)) {
       "off"
-    } else if (internal || confirmed) {
+    } else if (confirmed || (internal && !web)) {
       "allowed"
     } else {
       "unconfirmed"
     }
   )
+}
+
+# A Reader agrees to a provider and to what Ask Rill may send it. Change this
+# when Ask Rill can send more, so it asks again. Until version 2 it sent nothing
+# from the rest of the Library.
+question_destination_scope <- function(destination, web) {
+  destination$id <- rill_id(
+    "question-scope",
+    "2",
+    destination$id,
+    if (web) "web" else "no-web"
+  )
+  destination
 }
 
 assert_question_destination <- function(store, reader_id, config) {
@@ -363,7 +385,10 @@ set_questions_enabled <- function(store, reader_id, enabled, config) {
     reader_id,
     "questions",
     enabled,
-    state$destination
+    question_destination_scope(
+      state$destination,
+      web = !identical(config$agent_web, FALSE)
+    )
   )
   question_destination_state(store, reader_id, config)
 }

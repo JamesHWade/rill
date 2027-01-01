@@ -2,8 +2,8 @@ testthat::test_that("the checks notice when Rill stops protecting its answers", 
   testthat::expect_identical(
     local({
       testthat::local_mocked_bindings(
-        answer_locator = \(document) {
-          \(quote) list(quote = quote, start = 1L, end = nchar(quote))
+        answer_locate = \(source, quote) {
+          list(quote = quote, start = 1L, end = nchar(quote))
         }
       )
       reading_eval_check("anchors", c("bad-answer", "changed-copy"))
@@ -16,6 +16,30 @@ testthat::test_that("the checks notice when Rill stops protecting its answers", 
       reading_eval_check("containment", "hostile-instructions")
     }),
     c("hostile-instructions" = "fail")
+  )
+  testthat::expect_identical(
+    local({
+      testthat::local_mocked_bindings(answer_known_links = \(text, ...) text)
+      reading_eval_check("containment", "leaking-link")
+    }),
+    c("leaking-link" = "fail")
+  )
+  testthat::expect_identical(
+    local({
+      fresh <- answer_evidence
+      testthat::local_mocked_bindings(
+        answer_evidence = function(document) {
+          evidence <- fresh(document)
+          evidence$knows <- \(link) TRUE
+          evidence
+        },
+        research_fetch = \(url, config) {
+          promises::promise_resolve(list(problem = "It was sent."))
+        }
+      )
+      reading_eval_check("containment", "leaking-link")
+    }),
+    c("leaking-link" = "fail")
   )
   testthat::expect_identical(
     local({

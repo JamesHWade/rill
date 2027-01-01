@@ -5,7 +5,7 @@ testthat::test_that("the Reader sees how much of a long story Rill can use", {
   document$markdown <- strrep("A long story. ", 12000L)
   testthat::expect_match(
     as.character(reader_agent_document_note_ui(document)),
-    "Rill answers from its first 71%.",
+    "Rill starts with its first 71%, and reads on",
     fixed = TRUE
   )
 })
@@ -16,7 +16,22 @@ testthat::test_that("the greeting offers questions to start with", {
   ))
   testthat::expect_length(
     xml2::xml_find_all(greeting, "//li/span[@class = 'suggestion submit']"),
-    3L
+    4L
+  )
+})
+
+testthat::test_that("the status says what Rill is looking up", {
+  running <- list(status = "running")
+  testthat::expect_match(
+    as.character(reader_agent_status_ui(
+      running,
+      activity = "Searching your Library\u2026"
+    )),
+    "Searching your Library\u2026"
+  )
+  testthat::expect_match(
+    as.character(reader_agent_status_ui(running)),
+    "Answering\u2026"
   )
 })
 

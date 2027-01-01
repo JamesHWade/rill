@@ -645,7 +645,12 @@ feedback_output_ui <- function(output) {
       shiny::tagList(
         shiny::tags$p(shiny::tags$strong("Source evidence")),
         lapply(output$evidence, function(passage) {
-          shiny::tags$blockquote(paste0("[", passage$id, "] ", passage$quote))
+          shiny::tags$blockquote(
+            paste0("[", passage$id, "] ", passage$quote),
+            if (!is.null(passage$source)) {
+              shiny::tags$footer(passage$source$title)
+            }
+          )
         })
       )
     },

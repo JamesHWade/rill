@@ -436,6 +436,7 @@ rill_config <- function() {
     ),
     agent_base_url = agent_base_url,
     agent_policy_url = agent_policy_url,
+    agent_web = env_flag("RILL_AGENT_WEB", TRUE),
     defuddle_api_key = trimws(Sys.getenv("DEFUDDLE_API_KEY", unset = "")),
     defuddle_base_url = Sys.getenv(
       "DEFUDDLE_BASE_URL",

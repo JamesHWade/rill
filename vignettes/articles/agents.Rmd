@@ -28,9 +28,10 @@ asks again; a newer model at the same endpoint doesn't count as a change.
 progress. Orientation and the newsletter are separate choices, described below,
 because they send stories without you asking.
 
-An Ollama server on the same machine counts as part of your installation, so
-Rill doesn't ask about it. Any other endpoint is external. If Rill can't
-determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
+An Ollama server on the same machine counts as part of your installation. Rill
+still asks about it once, because Ask Rill can open pages on the web. With
+`RILL_AGENT_WEB=false`, it doesn't ask. Any other endpoint is external. If Rill
+can't determine the endpoint for a provider, set `RILL_AGENT_BASE_URL`.
 
 ## Use a ChatGPT plan
 
@@ -88,10 +89,21 @@ Open a story and choose **Ask Rill**. The panel beside the story sends your
 question, the story's stored copy, and any
 [highlights and notes](highlights.html) you made in it to the provider, and the
 footer names where it goes. Rill sends the first 120,000 bytes of the copy, about
-20,000 English words, and says so in the panel when a story is longer. The agent
-is told to back its answer with passages from the story, never with your notes,
-to keep the story's claims apart from its own reading, and to say when the story
-doesn't answer the question.
+20,000 English words. The agent can read on from there when it needs to.
+
+When a question reaches past the story, the agent can look further. Ask what else
+you've read about something, what you noted about it, or what has happened since.
+It can:
+
+- search your Library and read the stories it finds
+- search your highlights and notes
+- open links from what it reads, or an address you give it
+- search the web, with a model from OpenAI or Anthropic
+
+The panel shows what it's looking at. The agent only reads: it can't change your
+Library or mark a story as read.
+
+Whoever runs Rill can keep Ask Rill off the web with `RILL_AGENT_WEB=false`.
 
 To ask about one part of a story, select it. **Explain** asks what the passage
 means, and **Ask about this** puts it in the question box for you to add your
@@ -99,13 +111,25 @@ own question. The passage has to be in the story, and can be up to 2,000
 characters long.
 
 A number such as [1] in an answer opens the passage behind it, and **Show in
-story** finds that passage in the article. Rill looks up every passage in its
-copy of the story before the answer can use it, so the words you see are the
-story's own. Rill can't check that a passage supports the point made from it.
-That part is yours to judge. An answer without any passage says so.
+story** finds that passage in the article. If the passage is from another story,
+its title is there too, and **Open story** takes you to it. Rill looks up every
+passage before the answer can use it, so the words you see are the source's own.
+Rill can't check that a passage supports the point made from it. That part is
+yours to judge.
 
-Each question runs with fixed limits: at most 8 model requests, 16 tool calls,
-200,000 tokens, US$2 of estimated cost, and five minutes. The cost limit
+Not everything in an answer has a passage:
+
+- **My reading** starts what the agent makes of the sources.
+- **Background** starts what the model knows by itself, such as what a term
+  means. Rill can't check it.
+- A point from a web search has a link instead. Links work only when Rill has
+  seen the address in a story, a page or a search result.
+- **No passage cited** follows a paragraph that should have one and doesn't.
+- **Number not in the source** and **Quotation not in the source** follow
+  something the agent got wrong, or worked out by itself.
+
+Each question runs with fixed limits: at most 14 model requests, 30 tool calls,
+800,000 tokens, US$2 of estimated cost, and five minutes. The cost limit
 applies only when ellmer knows the model's price, which it doesn't for local
 models. You can stop a response while it streams and retry one that failed.
 

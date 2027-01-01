@@ -120,14 +120,16 @@ agent_run_outcome <- function(stop_reason, intent, finished) {
 # * `finish()` records how the agent ended.
 # * `settle(write)` records an ending that `write()` stores and returns.
 # * `say(text)` replaces the text so far.
+# * `do(activity)` says what the agent is doing. NULL changes nothing.
 # * `ended()` is TRUE once an ending is chosen, and `cancelled()` once the
 #   Reader asked for one.
-# * `watch(on_text, on_change)` follows the run, and returns a function that
-#   stops following it. Leaving never affects the run.
+# * `watch(on_text, on_change, on_activity)` follows the run, and returns a
+#   function that stops following it. Leaving never affects the run.
 supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
   live <- new.env(parent = emptyenv())
   live$run <- run
   live$text <- ""
+  live$activity <- ""
   intent <- NULL
   settled <- FALSE
   timers <- list()
@@ -151,10 +153,18 @@ supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
     }
   }
 
-  live$watch <- function(on_text = \(text) NULL, on_change = \(run) NULL) {
+  live$watch <- function(
+    on_text = \(text) NULL,
+    on_change = \(run) NULL,
+    on_activity = \(activity) NULL
+  ) {
     watcher_count <<- watcher_count + 1L
     id <- as.character(watcher_count)
-    watchers[[id]] <<- list(text = on_text, change = on_change)
+    watchers[[id]] <<- list(
+      text = on_text,
+      change = on_change,
+      activity = on_activity
+    )
     function() watchers[[id]] <<- NULL
   }
 
@@ -162,6 +172,14 @@ supervise_agent_run <- function(store, run, interrupt, wall_time_seconds) {
     if (!settled) {
       live$text <- text
       tell("text", text)
+    }
+    invisible(NULL)
+  }
+
+  live$do <- function(activity) {
+    if (!settled && !is.null(activity) && activity != live$activity) {
+      live$activity <- activity
+      tell("activity", activity)
     }
     invisible(NULL)
   }

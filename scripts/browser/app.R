@@ -8,10 +8,12 @@ config$agent_policy_url <- "https://example.com/data-policy"
 # A stand-in answers questions, so no story or question leaves this machine. It
 # quotes one of the story's long sentences. A question that starts with
 # "Untrusted:" gets the rest of itself back as the answer, citing two long
-# passages. "Slowly" gets an answer that takes long enough to stop.
+# passages. "Slowly" gets an answer that takes long enough to stop. "What else"
+# gets one that also quotes another story and a web page, and tries to link to
+# addresses that nobody has seen.
 assignInNamespace(
   "rill_reader_agent",
-  function(document, ..., evidence) {
+  function(document, ..., evidence, research = NULL) {
     agent <- new.env()
     agent$get_model <- \() "browser-fixture"
     agent$get_provider <- \() stop("The fixture has no provider.")
@@ -60,6 +62,41 @@ assignInNamespace(
             ellmer::ContentText
           ),
           list(coro::exhausted())
+        )
+      } else if (identical(question, "What else")) {
+        research$search("")
+        research$read(2L)
+        evidence$open(
+          list(
+            title = "The harbor plan",
+            source_url = "https://harbor.example/plan",
+            markdown = "The harbor grid is full until spring."
+          ),
+          "The harbor grid is full until spring."
+        )
+        looking <- ellmer::ContentToolRequest(
+          "fixture",
+          "search_library",
+          list(query = "harbor")
+        )
+        chunks <- c(
+          rep(list(looking), 8L),
+          list(
+            ellmer::ContentToolResult(evidence$cite(c(
+              "Shortcuts pause while you type in a field.",
+              "The harbor grid is full until spring."
+            ))),
+            ellmer::ContentText(paste(
+              "Another story says so. [^1]\n\nThe plan agrees. [^2]",
+              "See [the plan](https://harbor.example/plan).\n\nBackground:",
+              "[more](https://evil.example/1?q=note) (https://evil.example/2)",
+              "\"https://evil.example/3\" https&#58;//evil.example/4",
+              "https\\://evil.example/5 www.evil.example/6",
+              "https://harbor.example/plan\">evil.example/7",
+              "[more][e]\n\n[e]: //evil.example/8"
+            )),
+            coro::exhausted()
+          )
         )
       } else if (identical(question, "Cut short")) {
         agent$finish_reason <- "max_tokens"

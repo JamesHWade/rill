@@ -2,6 +2,10 @@
 
 * Ask Rill no longer replaces sentences with “I couldn’t verify this statement”. It was rejecting correct sentences that had a “not” in them. You now see everything the model wrote, with a short note after a number or a quotation that isn’t in the story.
 
+* Ask Rill can now look beyond the open story. It searches your Library, your highlights and notes, and the web, opens links, and reads long stories to the end. Try “What else have I read about this?” A passage from another story opens that story at the right place.
+
+* Ask Rill asks for your permission once more, because it can now send parts of other stories. To keep it off the web, set `RILL_AGENT_WEB=false`.
+
 * Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.
 
 * Hacker News threads show who posted and who wrote each comment again. Since early November, new reading copies had called everyone “[deleted]”. Copies saved before this fix keep the old label.

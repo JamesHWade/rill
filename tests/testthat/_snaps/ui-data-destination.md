@@ -7,7 +7,7 @@
       OpenAI
       ·
       Asks before the first question
-      When you ask, sends your question and the story to OpenAI at api.openai.com, outside this installation.
+      When you ask, sends your question, the story and anything Rill looks up in your Library to OpenAI at api.openai.com, outside this installation.
       Endpoint
       https://api.openai.com/v1
       Your agreement with the provider decides whether it keeps or trains on that text.
@@ -20,7 +20,9 @@
       
       Send questions to OpenAI?
       When you ask about a story, Rill sends OpenAI at api.openai.com your question, the story's text, your highlights and notes on it, and what you and Rill have already said about that story.
-      Rill sends nothing until you ask. It doesn't send the rest of your Library or your reading history.
+      If your question reaches past the story, Rill can also search your Library. It then sends what it finds: parts of other stories, whether you've read, starred or saved them, and your highlights and notes.
+      It can search the web and open links from what it reads, too. OpenAI runs the search and may pass its search words, which can come from anything above, to a search company. The sites it opens see a visit from this installation, not your question.
+      Rill sends nothing until you ask.
       OpenAI runs outside this Rill installation, so Rill can't control whether it keeps or trains on this text. Your agreement with OpenAI does.
       Read the provider's data policy (opens in a new tab)
       Not now
@@ -33,7 +35,7 @@
       OpenAI
       ·
       Questions on
-      When you ask, sends your question and the story to OpenAI at api.openai.com, outside this installation.
+      When you ask, sends your question, the story and anything Rill looks up in your Library to OpenAI at api.openai.com, outside this installation.
       Endpoint
       https://api.openai.com/v1
       Your agreement with the provider decides whether it keeps or trains on that text.
@@ -47,7 +49,7 @@
       OpenAI
       ·
       Questions off
-      When you ask, sends your question and the story to OpenAI at api.openai.com, outside this installation.
+      When you ask, sends your question, the story and anything Rill looks up in your Library to OpenAI at api.openai.com, outside this installation.
       Endpoint
       https://api.openai.com/v1
       Your agreement with the provider decides whether it keeps or trains on that text.

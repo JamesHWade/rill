@@ -603,8 +603,8 @@ testthat::test_that("the reader includes source-bounded Ask Rill chat", {
   testthat::expect_match(
     html,
     paste(
-      "Your questions, the story's text, and your highlights and notes on it",
-      "go to OpenAI"
+      "Your questions, the story's text, your highlights and notes, and what",
+      "Rill looks up in your Library go to OpenAI"
     ),
     fixed = TRUE
   )
@@ -711,7 +711,7 @@ testthat::test_that("Reading keeps source actions and provenance explicit", {
   testthat::expect_match(document_html, document$document_id, fixed = TRUE)
   testthat::expect_match(
     context_html,
-    "Answers use",
+    "Answers start from",
     fixed = TRUE
   )
   testthat::expect_match(context_html, document$title, fixed = TRUE)
@@ -1555,7 +1555,7 @@ testthat::test_that("enabled memory is disclosed to the named model destination"
   html <- htmltools::renderTags(reader_pane_ui(config))$html
   testthat::expect_match(
     html,
-    "your accepted Reader Memory go to",
+    "your accepted Reader Memory, and what Rill looks up in your Library go to",
     fixed = TRUE
   )
   navigation <- htmltools::renderTags(navigation_sidebar_ui(config))$html

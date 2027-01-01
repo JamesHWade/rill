@@ -91,10 +91,32 @@ expect_question_destination_contract <- function(store, reader_id) {
     "unconfirmed"
   )
   testthat::expect_identical(status("other-reader"), "unconfirmed")
+
+  # The web is a part of what a Reader agrees to.
+  offline <- config
+  offline$agent_web <- FALSE
+  state <- \(config) question_destination_state(store, reader_id, config)$status
+  testthat::expect_identical(state(offline), "allowed")
+  set_questions_enabled(store, reader_id, TRUE, offline)
+  testthat::expect_identical(state(offline), "allowed")
+  testthat::expect_identical(state(config), "unconfirmed")
+  set_questions_enabled(store, reader_id, TRUE, config)
+  testthat::expect_identical(state(config), "allowed")
+
   testthat::expect_identical(
     orientation_destination_state(store, reader_id, config)$enabled,
     FALSE
   )
+
+  # Consent from when Ask Rill sent only the open story.
+  save_destination_choice(
+    store,
+    reader_id,
+    "questions",
+    TRUE,
+    question_destination_state(store, reader_id, config)$destination
+  )
+  testthat::expect_identical(status(), "unconfirmed")
 
   set_questions_enabled(store, reader_id, FALSE, config)
   testthat::expect_identical(status(), "off")

@@ -83,64 +83,134 @@ evidence_quote_max_characters <- function() {
   600L
 }
 
-# A quote must occur exactly once in the whole copy and be within the text
-# sent to the agent. Truncating Markdown can change what the last block shows.
-answer_locator <- function(document) {
-  source <- rill_agent_document_text(document$markdown)
-  story <- evidence_text(document$markdown)
-  folded <- evidence_fold(story)
-  supplied <- if (source$share < 1) evidence_text(source$text) else story
-  function(quote) {
-    location <- evidence_location(quote, story, folded, unique_only = TRUE)
-    if (
-      is.null(location) ||
-        !identical(
-          substr(supplied, location$start, location$end),
-          location$quote
-        )
-    ) {
-      return(NULL)
-    }
-    location
+# One text an answer can quote: the open story, another story, or a web page.
+# `shown` keeps the pieces of it that the model was sent.
+answer_source <- function(document) {
+  source <- new.env(parent = emptyenv())
+  source$document <- document
+  source$shown <- character()
+  delayedAssign("text", evidence_text(document$markdown), assign.env = source)
+  delayedAssign("folded", evidence_fold(source$text), assign.env = source)
+  source
+}
+
+# Where a source has a quotation. "none" is also the answer for words the model
+# was never sent, and "many" for words that could mean several places.
+answer_locate <- function(source, quote) {
+  at <- evidence_location(quote, source$text, source$folded)
+  if (is.null(at)) {
+    return("none")
+  }
+  words <- evidence_fold(at$quote)$text
+  if (
+    !any(vapply(
+      source$shown,
+      \(shown) grepl(words, evidence_fold(shown)$text, fixed = TRUE),
+      NA
+    ))
+  ) {
+    return("none")
+  }
+  evidence_location(
+    quote,
+    source$text,
+    source$folded,
+    unique_only = TRUE
+  ) %||%
+    "many"
+}
+
+# What the Reader sees about a passage that isn't from the open story. A web
+# page has an address, and a story in the Library can be opened there.
+answer_source_details <- function(document) {
+  if (store_scalar_string(document$document_id)) {
+    fields <- c("title", "entry_id", "document_id")
+    document[intersect(fields, names(document))]
+  } else {
+    list(title = document$title, url = document$source_url)
   }
 }
 
-# What an answer about one copy can draw on: the text the model was sent, what
-# Rill says about the copy, and the Reader's own question.
-answer_document_basis <- function(document, question = NULL) {
-  answer_basis(
-    list(
-      document[c("title", "author", "site", "published_at", "captured_at")],
-      evidence_text(rill_agent_document_text(document$markdown)$text)
-    ),
-    question
-  )
-}
-
+# Everything one answer can rest on. It starts with the open story, and grows as
+# the model reads. Numbers and quotations are looked up in all of it.
 answer_evidence <- function(document) {
-  locate <- answer_locator(document)
   saved <- new.env(parent = emptyenv())
   saved$passages <- list()
   saved$requested <- 0L
   saved$matched <- 0L
+  saved$heard <- character()
+  saved$wrote <- character()
+  saved$links <- character()
+  saved$web <- FALSE
+  saved$found <- character()
+  story <- answer_source(document)
+  sources <- list(story)
+
+  open <- function(document, shown) {
+    key <- \(document) document$document_id %||% document$source_url
+    keys <- vapply(sources, \(source) key(source$document) %||% "", "")
+    at <- match(key(document) %||% "", keys)
+    if (is.na(at)) {
+      sources[[length(sources) + 1L]] <<- answer_source(document)
+      at <- length(sources)
+    }
+    source <- sources[[at]]
+    text <- evidence_text(shown)
+    source$shown <- unique(c(source$shown, text))
+    saved$links <- unique(c(
+      saved$links,
+      document_links(shown),
+      text_links(text),
+      document_addresses(document)
+    ))
+    invisible(NULL)
+  }
+  open(document, rill_agent_document_text(document$markdown)$text)
+
   cite_one <- function(quote) {
     saved$requested <- saved$requested + 1L
     if (nchar(quote) > evidence_quote_max_characters()) {
       return("Too long. Quote one or two sentences.")
     }
-    passage <- locate(quote)
-    if (is.null(passage)) {
+    found <- "none"
+    for (source in sources) {
+      at <- answer_locate(source, quote)
+      if (is.list(at)) {
+        found <- at
+        break
+      }
+      # Twice in one story, the words can still be in another just once.
+      found <- if (identical(at, "many")) at else found
+    }
+    if (identical(found, "many")) {
       return(paste(
-        "Not in the story, or in it more than once. Copy one unbroken passage",
-        "exactly, with enough words around it to be the only match."
+        "There more than once. Copy enough words around it to be the only",
+        "match."
       ))
     }
-    saved$matched <- saved$matched + 1L
-    id <- match(passage$quote, vapply(saved$passages, `[[`, "", "quote"))
-    if (is.na(id)) {
-      id <- length(saved$passages) + 1L
-      saved$passages[[id]] <- c(list(id = id), passage)
+    if (identical(found, "none")) {
+      return(trimws(paste(
+        "Not in anything you have read. Copy one unbroken passage exactly, or",
+        "leave the marker out.",
+        if (saved$web) {
+          paste(
+            "What a web search found can't be quoted here. Put a link to the",
+            "page after the point instead."
+          )
+        }
+      )))
     }
+    saved$matched <- saved$matched + 1L
+    if (!identical(source, story)) {
+      found$source <- answer_source_details(source$document)
+    }
+    same <- vapply(
+      saved$passages,
+      \(one) identical(one[names(one) != "id"], found),
+      NA
+    )
+    id <- if (any(same)) which(same)[[1L]] else length(saved$passages) + 1L
+    saved$passages[[id]] <- c(list(id = id), found)
     paste0("[^", id, "]")
   }
   list(
@@ -148,10 +218,218 @@ answer_evidence <- function(document) {
       results <- vapply(as.character(requested), cite_one, character(1))
       paste0("Quotation ", seq_along(results), ": ", results, collapse = "\n")
     },
+    open = open,
+    # Anything else the model was told, such as a search result.
+    hear = function(texts) {
+      texts <- as.character(unlist(texts))
+      texts <- texts[!is.na(texts)]
+      saved$heard <- c(saved$heard, texts)
+      saved$links <- unique(c(saved$links, text_links(texts)))
+      invisible(NULL)
+    },
+    # The Reader's own words, such as a note or an earlier question. The model
+    # may open a link in them, but they don't say what a story says.
+    wrote = function(texts) {
+      texts <- as.character(unlist(texts))
+      texts <- texts[!is.na(texts)]
+      saved$wrote <- c(saved$wrote, texts)
+      saved$links <- unique(c(saved$links, text_links(texts)))
+      invisible(NULL)
+    },
+    # An address the model may open or link to.
+    learn = function(links, web = FALSE) {
+      links <- as.character(unlist(links))
+      saved$links <- unique(c(saved$links, links))
+      if (web) {
+        saved$web <- TRUE
+        saved$found <- unique(c(saved$found, links))
+      }
+      invisible(NULL)
+    },
+    knows = \(link) link_key(link) %in% link_key(saved$links),
+    searched = \() saved$web,
+    links = \() saved$links,
     passages = \() saved$passages,
     lookups = \() c(requested = saved$requested, matched = saved$matched),
-    basis = \(question = NULL) answer_document_basis(document, question)
+    basis = function(question = NULL) {
+      about <- c("title", "author", "site", "published_at", "captured_at")
+      basis <- answer_basis(
+        list(
+          lapply(
+            sources,
+            \(source) {
+              # "14:30" in a date says nothing about 30 minutes.
+              about <- sub(
+                "[T ][0-9]{2}:[0-9]{2}.*$",
+                "",
+                as.character(unlist(source$document[about]))
+              )
+              list(about, source$shown)
+            }
+          ),
+          saved$heard
+        ),
+        c(question, saved$wrote)
+      )
+      basis$found <- saved$found
+      basis
+    }
   )
+}
+
+# What an answer about one copy alone can draw on.
+answer_document_basis <- function(document, question = NULL) {
+  answer_evidence(document)$basis(question)
+}
+
+# Links -----------------------------------------------------------------------
+
+# The addresses in some Markdown, as the page would link to them.
+document_links <- function(markdown) {
+  html <- as.character(render_document(list(markdown = markdown)))
+  if (!grepl("<a ", html, fixed = TRUE)) {
+    return(character())
+  }
+  links <- xml2::xml_attr(
+    xml2::xml_find_all(xml2::read_html(html, encoding = "UTF-8"), "//a"),
+    "href"
+  )
+  unique(links[grepl("^https?://", links, ignore.case = TRUE)])
+}
+
+# The addresses a copy came from, best first.
+document_addresses <- function(document) {
+  as.character(unlist(Filter(
+    store_scalar_string,
+    list(document$canonical_url, document$source_url)
+  )))
+}
+
+# The addresses in plain text, such as a question. One can have a pair of
+# parentheses in it, as on Wikipedia.
+text_links <- function(text) {
+  text <- paste(unlist(text), collapse = "\n")
+  address <- "https?://(?:[^\\s<>\"\\[\\]()]|\\([^\\s<>\"()]*\\))+"
+  found <- regmatches(text, gregexpr(address, text, perl = TRUE))[[1L]]
+  unique(sub("[.,;:!?'*_]+$", "", found))
+}
+
+# The same page, whatever its fragment or a search engine's tag says.
+link_key <- function(url) {
+  url <- sub("#.*$", "", trimws(as.character(url)))
+  url <- sub("([?&])utm_source=(openai|chatgpt\\.com)(&|$)", "\\1", url)
+  sub("[?&/]+$", "", url)
+}
+
+# A story can talk a model into a link that carries the Reader's own words to a
+# stranger's site. So a link in an answer works only when Rill has seen the
+# address. Any other becomes plain text.
+answer_known_links <- function(text, known) {
+  known <- as.character(known)
+  is_known <- \(url) link_key(url) %in% link_key(known)
+  # What follows a "#" can carry words as well.
+  clean <- function(url) {
+    if (!url %in% known) {
+      url <- sub("#.*$", "", url)
+    }
+    clean_link(url)
+  }
+  replace <- function(text, pattern, with) {
+    found <- gregexpr(pattern, text, perl = TRUE)
+    links <- regmatches(text, found)[[1L]]
+    regmatches(text, found) <- list(vapply(links, with, "", USE.NAMES = FALSE))
+    text
+  }
+  # A link that stays is set aside, so what looks for loose addresses can't take
+  # it apart, and nothing else can pass for one.
+  kept <- character()
+  keep <- function(link) {
+    kept[[length(kept) + 1L]] <<- link
+    paste0("\ue000", length(kept), "\ue001")
+  }
+  text <- answer_plain_addresses(gsub("[\ue000\ue001]", "", text))
+  inline <- paste0(
+    "\\[((?:[^\\[\\]]|\\[[^\\[\\]]*\\])*)\\]",
+    "\\(\\s*<?((?:[^\\s()<>]|\\([^\\s()]*\\))*)>?[^)]*\\)"
+  )
+  text <- replace(text, inline, function(link) {
+    url <- sub(inline, "\\2", link, perl = TRUE)
+    label <- sub(inline, "\\1", link, perl = TRUE)
+    if (is_known(url)) {
+      # The label can hold an address too.
+      paste0("[", label, keep(paste0("](", clean(url), ")")))
+    } else {
+      label
+    }
+  })
+  # A definition such as "[1]: https://..." makes a link out of "[text][1]".
+  text <- replace(
+    text,
+    "(?m)^[ \t>]*\\[[^\\]^][^\\]]*\\]:\\s*\\S+.*$",
+    function(line) {
+      links <- text_links(line)
+      if (length(links) && all(is_known(links))) line else ""
+    }
+  )
+  # A browser takes everything up to the next space as part of a loose address.
+  loose <- "(?i)(?<![\\w:/])(?:https?://|www\\.|//(?=[\\w-]+\\.))[^ \t\r\n<\ue000]+"
+  text <- replace(text, loose, function(run) {
+    url <- sub("[.,;:!?'\"*_`]+$", "", run)
+    if (!is_known(url)) {
+      url <- sub(
+        "[.,;:!?'*_]+$",
+        "",
+        sub("(?s)[>\"`\\])].*$", "", run, perl = TRUE)
+      )
+    }
+    rest <- substr(run, nchar(url) + 1L, nchar(run))
+    if (!is_known(url)) {
+      # An invisible character keeps the browser from making a link of it.
+      paste0(sub("(//|\\.)", "\u2060\\1", url), rest)
+    } else if (grepl("^[.,;:!?'\"*_`)]*$", rest)) {
+      paste0(clean(url), rest)
+    } else {
+      paste0("[", url, "](", clean(url), ")", rest)
+    }
+  })
+  replace(
+    text,
+    "\ue000[0-9]+\ue001",
+    \(mark) kept[[as.integer(gsub("[^0-9]", "", mark))]]
+  )
+}
+
+# Markdown has other ways to write the characters of an address, such as
+# "&#58;" or a backslash and a colon.
+answer_plain_addresses <- function(text) {
+  codes <- gregexpr("(?i)&#(?:x[0-9a-f]{1,6}|[0-9]{1,7});", text, perl = TRUE)
+  regmatches(text, codes) <- lapply(regmatches(text, codes), function(codes) {
+    vapply(
+      codes,
+      function(code) {
+        value <- gsub("[&#;]", "", code)
+        hex <- grepl("^x", value, ignore.case = TRUE)
+        plain <- strtoi(
+          sub("^x", "", value, ignore.case = TRUE),
+          10L + 6L * hex
+        )
+        plain <- if (isTRUE(plain %in% 33:126)) intToUtf8(plain) else ""
+        if (grepl("^[A-Za-z0-9:/.]$", plain)) plain else code
+      },
+      "",
+      USE.NAMES = FALSE
+    )
+  })
+  text <- gsub("&colon;", ":", text, fixed = TRUE)
+  text <- gsub("&sol;", "/", text, fixed = TRUE)
+  text <- gsub("&period;", ".", text, fixed = TRUE)
+  text <- gsub("\\\\([:/])", "\\1", text)
+  gsub("(?i)\\b(www)\\\\\\.", "\\1.", text, perl = TRUE)
+}
+
+clean_link <- function(url) {
+  url <- sub("([?&])utm_source=(openai|chatgpt\\.com)(&|$)", "\\1", url)
+  sub("[?&]+$", "", url)
 }
 
 cite_passages_tool <- function(evidence) {
@@ -164,13 +442,13 @@ cite_passages_tool <- function(evidence) {
       destructive_hint = FALSE
     ),
     description = paste(
-      "Look up unique quotations in the supplied text. Include enough",
-      "surrounding words to distinguish repeated text. Each match gets a marker,",
-      "such as [^1], to put after the point it supports."
+      "Look up quotations in the story, or in anything else you have read with",
+      "Rill's tools. Each match gets a marker, such as [^1], to put after the",
+      "point it supports."
     ),
     arguments = list(
       quotes = ellmer::type_array(ellmer::type_string(
-        "One or two sentences of the story, copied word for word."
+        "One or two sentences, copied word for word."
       ))
     )
   )
@@ -194,6 +472,17 @@ answer_known_markers <- function(text, passages) {
     \(found) ifelse(gsub("[^0-9]", "", found) %in% given, found, "")
   )
   text
+}
+
+# A model that can search the web may fall back on its provider's own citation
+# codes, which mean nothing here.
+without_provider_marks <- function(text) {
+  gsub(
+    " *(?:\ue200[^\ue201\\n]*\ue201?|\\bcite(?:\ue202?turn\\w+)+)",
+    "",
+    text,
+    perl = TRUE
+  )
 }
 
 # Some models also list their footnotes at the end.
@@ -227,7 +516,7 @@ answer_boundaries <- function(text) {
   # What Rill noted about a sentence stays with it too.
   note <- paste0(
     " \\*\\[(?:",
-    paste(answer_doubts(), collapse = "|"),
+    paste(c(answer_doubts(), "No passage cited"), collapse = "|"),
     ")\\]\\*"
   )
   gregexpr(
@@ -258,6 +547,33 @@ answer_is_reading <- function(text) {
   grepl("^my reading\\b", text, ignore.case = TRUE)
 }
 
+# What the model knows by itself, and says so.
+answer_is_background <- function(text) {
+  grepl("^[\\s*_]*background[*_]*\\s*:", text, ignore.case = TRUE, perl = TRUE)
+}
+
+answer_has_link <- function(text) {
+  grepl("\\]\\(https?://", text, ignore.case = TRUE)
+}
+
+# Whether a saved answer links to a page that stands in for a passage. When Rill
+# saved it, a paragraph with only some other link got a label.
+answer_has_web_source <- function(text) {
+  statements <- answer_statements(text)
+  labeled <- grepl("*[No passage cited]*", statements$text, fixed = TRUE)
+  any(answer_has_link(statements$text[
+    !statements$block %in% statements$block[labeled]
+  ]))
+}
+
+# Whether each text links to one of the pages that a web search found. Rill
+# never sees what the search read there, so it can't check what the text says.
+answer_links_to <- function(text, found) {
+  address <- "\\]\\(\\s*<?\\K(?:[^\\s()<>]|\\([^\\s()]*\\))+"
+  links <- regmatches(text, gregexpr(address, text, perl = TRUE))
+  vapply(links, \(one) any(link_key(one) %in% link_key(found)), NA)
+}
+
 # What the Reader did isn't in the story, so no passage can back it.
 answer_is_note <- function(text) {
   grepl(
@@ -267,8 +583,9 @@ answer_is_note <- function(text) {
   )
 }
 
-# The second pattern is what Rill used to put in place of a sentence it
-# rejected. Answers saved then still have it.
+# A statement about what a copy lacks, or about where Rill looked. "I couldn't
+# verify this statement" is what Rill used to put in place of a sentence it
+# rejected, and answers saved then still have it.
 answer_is_gap <- function(text) {
   grepl(
     paste0(
@@ -276,8 +593,12 @@ answer_is_gap <- function(text) {
       "(story|article|post|piece|text|copy|excerpt)\\b.*",
       "\\b(doesn['\u2019]t|does not|didn['\u2019]t|never) ",
       "(say|tell|mention|give|include|specify|provide|answer|explain|state|",
-      "report|show)\\b",
-      "|^I couldn't verify this statement\\b"
+      "report|show|link|name|discuss|cover)\\b",
+      "|^(the|this|both|my|its)\\b.{0,60}\\b(copy|copies|excerpt|excerpts)\\b.*",
+      "\\b(may|might|could|is|are|was|only|cut|stops|ends)\\b",
+      "|^(but |so |sorry, )?I (can['\u2019]?t|cannot|couldn['\u2019]t|didn['\u2019]t|",
+      "looked|searched|found (no|nothing)|checked)\\b",
+      "|^No (story|stories|other story|highlights?)\\b"
     ),
     text,
     ignore.case = TRUE,
@@ -301,8 +622,8 @@ answer_doubts <- function() {
 }
 
 # The words and amounts an answer can draw on. `texts` are what the model was
-# shown, as the page shows it. What the Reader asked is kept apart, because a
-# number in a question isn't one that the story gives.
+# shown, as the page shows it. What the Reader asked or wrote is kept apart,
+# because a number in a question or a note isn't one that the story gives.
 answer_basis <- function(texts, question = NULL) {
   text <- paste(unlist(texts), collapse = "\n")
   basis <- list(
@@ -315,7 +636,7 @@ answer_basis <- function(texts, question = NULL) {
   basis
 }
 
-# A sentence without the parts that only repeat what the Reader asked, so they
+# A sentence without the parts that only repeat what the Reader wrote, so they
 # aren't held against the source: what it denies, what it can't find in the
 # story, and what it says the Reader said. "The fare is $81, not $90" still says
 # $81.
@@ -623,16 +944,19 @@ answer_has_quotations <- function(statement, basis) {
 # What is wrong with a statement, or "". A marker needs a passage. The rest goes
 # by what the model was shown, so it holds for sentences without a marker too.
 # A sentence is covered when its paragraph has a marker. The source can't settle
-# what a Reader's own note says.
+# what a Reader's own note says, or what a page from a web search does.
 answer_check <- function(statement, passages, basis, covered) {
   markers <- gregexpr("\\[\\^[0-9]+\\]", statement, perl = TRUE)
   ids <- unique(gsub("[^0-9]", "", regmatches(statement, markers)[[1L]]))
   if (!all(ids %in% vapply(passages, \(x) as.character(x$id), ""))) {
     return("marker")
   }
+  if (!length(ids) && answer_links_to(statement, basis$found)) {
+    return("")
+  }
   plain <- answer_plain_text(answer_unwrap(statement))
-  plain <- sub("^\\s*[0-9]+[.)](\\s+|$)", "", plain)
-  if (answer_is_note(plain)) {
+  plain <- sub(answer_list_mark(), "", plain, perl = TRUE)
+  if (answer_is_note(plain) || (!length(ids) && answer_is_background(plain))) {
     return("")
   }
   found <- answer_unsupported(plain, basis)
@@ -646,7 +970,7 @@ answer_check <- function(statement, passages, basis, covered) {
   if (nzchar(found) || !covered || answer_is_reading(plain)) {
     return(found)
   }
-  # Only the question has it. Beside a citation, a sentence can repeat that but
+  # Only the Reader wrote it. Beside a citation, a sentence can repeat that but
   # not claim it.
   answer_unsupported(answer_claimed(plain), basis)
 }
@@ -661,29 +985,67 @@ answer_unsupported <- function(statement, basis) {
   }
 }
 
-answer_checks <- function(statements, between, passages, basis) {
-  mapply(
+answer_list_mark <- function() {
+  "^\\s*(?:[-*+]|[0-9]+[.)]|#+|>)(?:\\s+|$)"
+}
+
+# An answer in statements, with the paragraph or list item each belongs to.
+answer_statements <- function(text) {
+  boundaries <- answer_boundaries(text)
+  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
+  between <- regmatches(text, boundaries)[[1L]]
+  starts <- grepl("\n[ \t]*\\r?\n", between, perl = TRUE) |
+    (grepl("\n", between, fixed = TRUE) &
+      grepl(answer_list_mark(), statements[-1L], perl = TRUE))
+  list(
+    text = statements,
+    boundaries = boundaries,
+    block = cumsum(c(TRUE, starts))
+  )
+}
+
+# The statements whose paragraph or list item cites a passage.
+answer_covered <- function(statements) {
+  marked <- grepl("\\[\\^[0-9]+\\]", statements$text)
+  statements$block %in% statements$block[marked]
+}
+
+answer_checks <- function(statements, passages, basis) {
+  checks <- mapply(
     answer_check,
-    statements,
-    covered = answer_covered(statements, answer_blocks(statements, between)),
+    statements$text,
+    covered = answer_covered(statements),
     MoreArgs = list(passages = passages, basis = basis),
     USE.NAMES = FALSE
   )
+  # "Background:" covers the paragraph it starts.
+  first <- statements$text[match(statements$block, statements$block)]
+  first <- sub(answer_list_mark(), "", first, perl = TRUE)
+  linked <- answer_links_to(statements$text, basis$found)
+  searched <- statements$block %in% statements$block[linked]
+  checks[
+    (answer_is_background(first) | searched) &
+      !grepl("\\[\\^[0-9]+\\]", statements$text)
+  ] <- ""
+  checks
 }
 
 # The answer as Rill keeps it: every sentence the model wrote, with a note after
 # each one that has a number or a quotation the source lacks.
 answer_checked_text <- function(text, passages, basis) {
   text <- without_footnotes(text)
-  boundaries <- answer_boundaries(text)
-  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
-  between <- regmatches(text, boundaries)[[1L]]
-  doubts <- answer_doubts()[
-    answer_checks(statements, between, passages, basis)
-  ]
+  statements <- answer_statements(text)
+  doubts <- answer_doubts()[answer_checks(statements, passages, basis)]
   doubted <- !is.na(doubts)
-  statements[doubted] <- answer_note(statements[doubted], doubts[doubted])
-  regmatches(text, boundaries, invert = TRUE) <- list(statements)
+  noted <- statements$text
+  noted[doubted] <- answer_note(noted[doubted], doubts[doubted])
+  # The page can't tell where a link came from, so this has to happen here.
+  bare <- setdiff(
+    answer_uncited(statements, basis$found %||% character()),
+    answer_uncited(statements)
+  )
+  noted[bare] <- answer_note(noted[bare], "No passage cited")
+  regmatches(text, statements$boundaries, invert = TRUE) <- list(noted)
   text
 }
 
@@ -698,39 +1060,27 @@ answer_note <- function(text, note) {
   )
 }
 
-answer_list_start <- function() {
-  "^\\s*(?:[-*+]|[0-9]+[.)]|#+|>)(?:\\s|$)"
-}
-
-# Which paragraph or list item each statement is in. `between` is the text that
-# separates one statement from the next.
-answer_blocks <- function(statements, between) {
-  starts <- grepl("\n[ \t]*\\r?\n", between, perl = TRUE) |
-    (grepl("\n", between, fixed = TRUE) &
-      grepl(answer_list_start(), statements[-1L], perl = TRUE))
-  cumsum(c(TRUE, starts))
-}
-
-# The statements whose paragraph or list item cites a passage.
-answer_covered <- function(statements, blocks) {
-  blocks %in% blocks[grepl("\\[\\^[0-9]+\\]", statements)]
-}
-
 # The statements that end a paragraph or list item without any passage. One
 # marker covers its paragraph: the Reader can see which sentences have none, and
 # a label on each would bury the answer.
-answer_uncited <- function(statements, between) {
-  listed <- answer_list_start()
-  blocks <- answer_blocks(statements, between)
-  covered <- answer_covered(statements, blocks)
+answer_uncited <- function(statements, found = NULL) {
+  text <- statements$text
+  # What a web search found can only be cited with a link.
+  linked <- if (is.null(found)) {
+    answer_has_link(text)
+  } else {
+    answer_links_to(text, found)
+  }
+  marked <- grepl("\\[\\^[0-9]+\\]", text) | linked
   ends <- lapply(
-    split(seq_along(statements), blocks),
+    split(seq_along(text), statements$block),
     function(at) {
-      block <- paste(statements[at], collapse = " ")
-      written <- trimws(sub(listed, "", answer_unwrap(block), perl = TRUE))
+      block <- paste(text[at], collapse = " ")
+      written <- answer_unwrap(block)
+      written <- trimws(sub(answer_list_mark(), "", written, perl = TRUE))
       plain <- trimws(gsub("[*_#]+", "", written))
       if (
-        any(covered[at]) ||
+        any(marked[at]) ||
           !grepl("[\\p{L}\\p{N}]", plain, perl = TRUE) ||
           # Headings, and lines that introduce what follows.
           grepl("^\\s*#", block) ||
@@ -739,12 +1089,13 @@ answer_uncited <- function(statements, between) {
           # Tables and code have no place for a label.
           grepl("^\\s*(\\||```)", block) ||
           answer_is_reading(plain) ||
+          answer_is_background(plain) ||
           answer_is_note(plain) ||
           answer_is_gap(plain)
       ) {
         return(NULL)
       }
-      utils::tail(at[grepl("\\S", statements[at])], 1L)
+      utils::tail(at[grepl("\\S", text[at])], 1L)
     }
   )
   as.integer(unlist(ends))
@@ -753,10 +1104,11 @@ answer_uncited <- function(statements, between) {
 # In a mixed answer the footer for a wholly uncited reply isn't enough.
 # This identifies missing markers, not whether the prose follows from a quote.
 answer_with_gaps <- function(text, passages, document, plain_text = FALSE) {
-  boundaries <- answer_boundaries(text)
-  statements <- regmatches(text, boundaries, invert = TRUE)[[1L]]
+  parts <- answer_statements(text)
+  boundaries <- parts$boundaries
+  statements <- parts$text
   marked <- grepl("\\[\\^[0-9]+\\]", statements)
-  uncited <- answer_uncited(statements, regmatches(text, boundaries)[[1L]])
+  uncited <- answer_uncited(parts)
   statements[uncited] <- answer_note(statements[uncited], "No passage cited")
   if (plain_text) {
     regmatches(text, boundaries, invert = TRUE) <- list(statements)
@@ -802,13 +1154,21 @@ answer_markdown <- function(
   # server, or that pass for a passage Rill checked.
   text <- gsub("<(?=[A-Za-z/!?])", "<\u2060", text, perl = TRUE)
   text <- gsub("!(?=\\[)", "", text, perl = TRUE)
-  text <- without_footnotes(text)
+  text <- without_footnotes(without_provider_marks(text))
   if (show_gaps && !streaming && length(passages)) {
     return(answer_with_gaps(text, passages, document))
   }
   if (streaming) {
-    # Hold back what could be the start of a marker.
-    text <- sub("\\s*(\\[(\\^[0-9]*)?)?$", "", text, perl = TRUE)
+    # Rill checks links once the answer is whole. Until then they are words.
+    text <- answer_known_links(text, character())
+    # Hold back what could be the start of a marker or a link.
+    text <- sub(
+      "\\s*\\[(\\^[0-9]*|[^\\]\\n^][^\\]\\n]*(\\](\\([^)\\n]*)?)?)?$",
+      "",
+      text,
+      perl = TRUE
+    )
+    text <- sub("\\s+$", "", text)
   }
   answer_markers(text, passages, document, show_gaps)
 }
@@ -828,7 +1188,8 @@ answer_markers <- function(text, passages, document, show_gaps) {
         evidence_aside(
           passage[[1L]]$quote,
           answer_claim(paste(written[seq_len(index)], collapse = "")),
-          document
+          document,
+          passage[[1L]]$source
         )
       } else if (show_gaps && index <= length(ids)) {
         " **[Passage unavailable]**"
@@ -852,37 +1213,60 @@ answer_claim <- function(text) {
 }
 
 # The chat treats an answer as untrusted and drops any button in it, so
-# passage.js puts the one that opens the passage inside <rill-passage>.
-evidence_aside <- function(quote, claim, document = NULL) {
-  quote <- evidence_encode(quote)
-  paste0(
-    "<shiny-aside display=\"compact\" label=\"",
-    if (answer_is_reading(claim)) {
-      "Passage for this interpretation"
+# passage.js puts the one that opens the passage inside <rill-passage>. `source`
+# is what the passage is from when that isn't the open story.
+evidence_aside <- function(quote, claim, document = NULL, source = NULL) {
+  attribute <- function(name, value) {
+    if (store_scalar_string(value)) {
+      paste0(" ", name, "=\"", evidence_encode(value), "\"")
+    }
+  }
+  label <- if (answer_is_reading(claim)) {
+    "Passage for this interpretation"
+  } else if (is.null(source)) {
+    "Quoted from the story"
+  } else if (is.null(source$url)) {
+    "Quoted from another story"
+  } else {
+    "Quoted from the web"
+  }
+  about <- if (!is.null(source)) {
+    if (is.null(source$url)) {
+      evidence_encode(source$title)
     } else {
-      "Quoted from the story"
-    },
-    "\"",
-    " grounded-span=\"",
-    evidence_encode(claim),
-    "\"><q>",
-    quote,
+      sprintf(
+        "<a%s>%s</a>",
+        attribute("href", source$url),
+        evidence_encode(paste0(
+          source$title,
+          " (",
+          link_preview_host(source$url),
+          ")"
+        ))
+      )
+    }
+  } else if (!is.null(document)) {
+    evidence_encode(paste(document$title, rill_document_limitations(document)))
+  }
+  place <- if (!is.null(source)) source else document
+  paste0(
+    "<shiny-aside display=\"compact\"",
+    attribute("label", label),
+    attribute("grounded-span", claim),
+    "><q>",
+    evidence_encode(quote),
     "</q> ",
-    if (!is.null(document)) {
+    if (length(about)) paste0(about, " "),
+    if (is.null(source$url)) {
       paste0(
-        evidence_encode(paste(
-          document$title,
-          rill_document_limitations(document)
-        )),
-        " "
+        "<rill-passage",
+        attribute("data-quote", quote),
+        attribute("data-document-id", place$document_id),
+        attribute("data-entry-id", source$entry_id),
+        "></rill-passage>"
       )
     },
-    "<rill-passage data-quote=\"",
-    quote,
-    if (!is.null(document)) {
-      paste0("\" data-document-id=\"", evidence_encode(document$document_id))
-    },
-    "\"></rill-passage></shiny-aside>"
+    "</shiny-aside>"
   )
 }
 
@@ -910,7 +1294,8 @@ answer_copy_matches <- function(pinned, document) {
 }
 
 # Only restore markers against an authorized copy. Older answers have no
-# positions, so the same uniqueness and prompt-boundary checks still apply.
+# positions, so their passages also have to be in what the model was sent. A
+# passage from anywhere else was checked when the answer was saved.
 verified_passages <- function(run, document) {
   if (
     !length(run$evidence) ||
@@ -920,18 +1305,24 @@ verified_passages <- function(run, document) {
   ) {
     return(list())
   }
-  locate <- answer_locator(document)
+  story <- answer_source(document)
+  sent <- evidence_text(rill_agent_document_text(document$markdown)$text)
   Filter(
     function(passage) {
       if (!store_scalar_string(passage$quote)) {
         return(FALSE)
       }
-      location <- locate(passage$quote)
+      if (!is.null(passage$source)) {
+        return(store_scalar_string(passage$source$title))
+      }
       legacy <- !isTRUE(run$has_positions) &&
         is.null(passage$start) &&
         is.null(passage$end) &&
         !identical(run$pinned_inputs$policy_version, question_policy_version())
-      identical(location$quote, passage$quote) &&
+      story$shown <- if (legacy) sent else story$text
+      location <- answer_locate(story, passage$quote)
+      is.list(location) &&
+        identical(location$quote, passage$quote) &&
         (legacy ||
           (identical(location$start, passage$start) &&
             identical(location$end, passage$end)))
@@ -978,7 +1369,9 @@ answer_message <- function(run, document = NULL) {
         show_gaps = TRUE
       )
     ),
-    if (!length(run$evidence)) "\n\n*No passage cited.*"
+    if (!length(run$evidence) && !answer_has_web_source(run$response_text)) {
+      "\n\n*No passage cited.*"
+    }
   )
 }
 

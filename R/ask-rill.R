@@ -135,7 +135,7 @@ question_run_reopens <- function(run, now = Sys.time(), window = 10 * 60) {
 }
 
 question_policy_version <- function() {
-  "ask-rill-v6"
+  "ask-rill-v7"
 }
 
 # Retry repeats the same question under the same conditions. When those have
@@ -200,7 +200,8 @@ ask_rill <- function(
   memory_access = NULL,
   orientation_selection = NULL,
   agent_factory = rill_reader_agent,
-  previous = latest_question(store, reader_id, document$document_id)
+  previous = latest_question(store, reader_id, document$document_id),
+  timezone = Sys.timezone()
 ) {
   run_id <- rill_id("agent-run", reader_id, request_key)
   existing <- store_get_agent_run(store, reader_id, run_id)
@@ -231,6 +232,19 @@ ask_rill <- function(
   }
   highlights <- question_highlights(store, reader_id, document, pinned)
   evidence <- answer_evidence(document)
+  # A marked passage can be past the part of a long story that the model gets.
+  for (one in highlights) {
+    evidence$open(document, one$passage)
+  }
+  evidence$wrote(list(question, lapply(highlights, `[[`, "note")))
+  research <- ask_rill_research(
+    store,
+    reader_id,
+    config,
+    document,
+    evidence,
+    timezone
+  )
   agent <- tryCatch(
     agent_factory(
       document = document,
@@ -241,7 +255,8 @@ ask_rill <- function(
       memory_access = memory_access,
       memory_basis = memory_basis,
       evidence = evidence,
-      highlights = highlights
+      highlights = highlights,
+      research = research
     ),
     error = \(error) error
   )
@@ -303,8 +318,9 @@ ask_rill <- function(
         document_record_hash = document$record_hash,
         orientation_selection = orientation_selection,
         research_scope = list(
-          kind = "selected_document",
-          document_ids = document$document_id
+          kind = "library",
+          document_ids = document$document_id,
+          web = research$web
         )
       ),
       runtime,
@@ -359,6 +375,16 @@ ask_rill <- function(
   }
   if (length(history)) {
     agent$set_turns(question_history_turns(history, document))
+    evidence$wrote(lapply(history, \(run) run$pinned_inputs$question))
+    # Under these rules, Rill took out any link it hadn't seen. An older answer
+    # can still have one that the model made up.
+    checked <- Filter(
+      \(run) {
+        identical(run$pinned_inputs$policy_version, question_policy_version())
+      },
+      history
+    )
+    evidence$learn(lapply(checked, \(run) text_links(run$response_text)))
   }
 
   live <- supervise_agent_run(
@@ -369,7 +395,10 @@ ask_rill <- function(
   )
   keep_run_record(live, agent, config$run_records, evidence)
   # The browser shows that Rill is on it before the provider holds up R.
-  later::later(\() stream_answer(live, agent, question, evidence), 0)
+  later::later(
+    \() stream_answer(live, agent, question, evidence, research),
+    0
+  )
   list(
     run = run,
     live = live,
@@ -377,7 +406,7 @@ ask_rill <- function(
   )
 }
 
-stream_answer <- function(live, agent, question, evidence) {
+stream_answer <- function(live, agent, question, evidence, research = NULL) {
   if (live$ended()) {
     return(invisible(NULL))
   }
@@ -390,7 +419,12 @@ stream_answer <- function(live, agent, question, evidence) {
       live$say(fallback$draft)
     }
     ending <- answer_ending(result, error, live$text)
-    response <- answer_known_markers(live$text, live$evidence)
+    response <- answer_known_markers(
+      without_provider_marks(live$text),
+      live$evidence
+    )
+    # A link that Rill takes out can't stand in for a source below.
+    response <- answer_known_links(response, evidence$links())
     if (ending$finished && identical(ending$reason, "complete")) {
       response <- answer_checked_text(
         response,
@@ -426,6 +460,8 @@ stream_answer <- function(live, agent, question, evidence) {
       if (coro::is_exhausted(chunk)) {
         break
       }
+      learn_from_chunk(evidence, chunk)
+      live$do(research_activity(chunk, research))
       if (inherits(chunk, "ellmer::ContentToolResult")) {
         live$evidence <- evidence$passages()
         # Some models write the whole answer before they look anything up.
@@ -440,10 +476,54 @@ stream_answer <- function(live, agent, question, evidence) {
   invisible(NULL)
 }
 
+# What a tool or a web search told the model, so Rill can tell a number or an
+# address that came from there from one that came from nowhere.
+learn_from_chunk <- function(evidence, chunk) {
+  if (inherits(chunk, "ellmer::ContentToolResult")) {
+    # The other tools keep their own record of what they found. Their replies also
+    # have numbers that Rill made up, such as a story's place in a list.
+    name <- if (is.null(chunk@request)) "" else chunk@request@name
+    if (identical(name, "reader_memory")) {
+      evidence$wrote(chunk@value)
+    }
+  } else if (inherits(chunk, "ellmer::ContentToolRequestSearch")) {
+    evidence$learn(character(), web = TRUE)
+  } else if (inherits(chunk, "ellmer::ContentToolResponseSearch")) {
+    found <- Filter(
+      \(source) inherits(source, "ellmer::WebSource"),
+      chunk@sources
+    )
+    evidence$learn(lapply(found, \(source) source@url), web = TRUE)
+  } else if (inherits(chunk, "ellmer::ContentCitation")) {
+    evidence$learn(citation_link(chunk)$url, web = TRUE)
+  }
+}
+
+citation_link <- function(chunk) {
+  source <- chunk@source
+  if (
+    inherits(source, "ellmer::WebSource") &&
+      grepl("^https?://", source@url %||% "", ignore.case = TRUE)
+  ) {
+    list(url = clean_link(source@url), title = source@title)
+  }
+}
+
 # What the model says before it calls a tool isn't part of its answer.
 answer_text_with <- function(text, chunk) {
   if (inherits(chunk, "ellmer::ContentToolResult")) {
     ""
+  } else if (inherits(chunk, "ellmer::ContentCitation")) {
+    # Some providers send the address apart from the words it belongs to.
+    link <- citation_link(chunk)
+    last <- utils::tail(strsplit(text, "\n\\s*\n")[[1L]], 1L)
+    if (
+      is.null(link) || any(link_key(text_links(last)) == link_key(link$url))
+    ) {
+      text
+    } else {
+      paste0(text, " ([", link_preview_host(link$url), "](", link$url, "))")
+    }
   } else if (inherits(chunk, "ellmer::ContentText")) {
     paste0(text, chunk@text)
   } else if (is.character(chunk) && length(chunk) == 1L) {

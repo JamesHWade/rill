@@ -43,24 +43,37 @@ check_question_request <- function(store, reader_id, run_id, previous = NULL) {
 
 # Confirm the full set, including older and unsuccessful attempts outside the
 # panel's display limit. A subset is used only by the indexed history adapter.
-question_ids <- function(store, reader_id, document_id) {
+# With `quoting`, also those about another story whose answers quote this copy.
+question_ids <- function(store, reader_id, document_id, quoting = FALSE) {
   if (identical(store$mode, "postgres")) {
     return(
       DBI::dbGetQuery(
         store$pool,
         paste(
           "SELECT run_id FROM reader_question_history WHERE reader_id = $1",
-          "AND pinned_inputs->>'document_id' = $2 ORDER BY run_id"
+          "AND (pinned_inputs->>'document_id' = $2",
+          if (quoting) {
+            paste(
+              "OR evidence @> jsonb_build_array(jsonb_build_object('source',",
+              "jsonb_build_object('document_id', $2::text)))"
+            )
+          },
+          ") ORDER BY run_id"
         ),
         params = list(reader_id, document_id)
       )$run_id
     )
   }
+  quoted <- function(run) {
+    quoting &&
+      document_id %in%
+        unlist(lapply(run$evidence, \(passage) passage$source$document_id))
+  }
   runs <- Filter(
     function(run) {
       identical(run$reader_id, reader_id) &&
         identical(run$kind, "question") &&
-        identical(run$pinned_inputs$document_id, document_id)
+        (identical(run$pinned_inputs$document_id, document_id) || quoted(run))
     },
     memory_run_outputs(store, history = TRUE)
   )

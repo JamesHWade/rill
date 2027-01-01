@@ -21,7 +21,9 @@ These go with the Capture:
 - the Highlights and Notes made in them
 - the passage links to them, so a citation in the Reader's own notes stops opening
 - the questions asked about them, with the answers, because an answer quotes its
-  Document and can't be checked without it
+  Document and can't be checked without it. Since
+  [ADR 0026](0026-let-ask-rill-look-beyond-the-story.md), this includes answers
+  about other stories that quote them.
 - the Feed Entry and its reading state, when only the Capture brought it in
 
 A story that came from a Feed stays, with its stars and reading state.
