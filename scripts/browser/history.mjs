@@ -18,7 +18,8 @@ async function navigation(width) {
   const first = button(/^Ferry details/);
   const second = button(/^How long is the crossing/);
   const log = page.getByRole('log');
-  const citations = log.getByRole('button', {name: /Quoted from the story/});
+  // Only the chat is here. Rill's scripts turn these into numbers.
+  const citations = log.locator('rill-passage');
   const history = async () => {
     await activate(button('Conversation history'));
     await first.waitFor();
@@ -26,9 +27,9 @@ async function navigation(width) {
   };
   const turns = [
     'How long is the crossing?',
-    'The story says the crossing takes 18 minutes. [1]',
+    'The story says the crossing takes 18 minutes.',
     'How many passengers?',
-    'The story says the boat carries 120 people. [1]'
+    'The story says the boat carries 120 people.'
   ];
   const checkTurns = async expected => {
     await page.waitForFunction(count =>
@@ -45,17 +46,17 @@ async function navigation(width) {
   await second.waitFor({state: 'hidden'});
   await activate(first);
   await checkTurns(turns);
-  for (const citation of [citations.last(), citations.first()]) {
-    await activate(citation);
-    const aside = page.getByRole('dialog', {name: /Quoted from the story/});
-    assert.equal(await aside.locator('q').innerText(),
-      'The boat carries 120 people and crosses the bay in 18 minutes.');
-    assert.match(await aside.innerText(), /Alder Bay gets an electric ferry/);
-    assert.match(await aside.innerText(), /Automatic extraction/);
-    const id = await aside.locator('rill-passage').getAttribute('data-document-id');
-    assert.equal(id, documentId);
-    await page.keyboard.press('Escape');
-    await aside.waitFor({state: 'hidden'});
+  for (const [name, value] of [
+    ['quote', 'The boat carries 120 people and crosses the bay in 18 minutes.'],
+    ['document-id', documentId]
+  ]) {
+    assert.deepEqual(
+      await citations.evaluateAll((all, name) => all.map(x => x.getAttribute('data-' + name)), name),
+      [value, value]
+    );
+  }
+  for (const limits of await citations.evaluateAll(all => all.map(x => x.dataset.limits))) {
+    assert.match(limits, /Automatic extraction/);
   }
 
   await history();

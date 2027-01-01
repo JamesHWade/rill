@@ -66,24 +66,32 @@ async function passages(width) {
   await answer.getByText('This answer is a fixture.').waitFor();
   assert.match(await page.locator('.shiny-chat-user-message').innerText(),
     new RegExp(`${passage.slice(0, 20)}[^]*What does this passage mean`));
-  const citation = answer.locator('.shiny-aside-pill').first();
-  await answer.getByText('[No passage cited]', {exact: true}).first().waitFor();
+  const citation = answer.locator('rill-passage button').first();
+  await answer.getByText('No passage cited', {exact: true}).first().waitFor();
   await citation.focus();
   await page.keyboard.press('Enter');
-  const show = page.getByRole('button', {name: 'Show in story'});
-  await show.waitFor();
+  const card = page.getByRole('dialog', {name: 'Quoted from the story'});
+  await card.waitFor();
   await page.screenshot({path: new URL(`citation-${width}.png`, output).pathname});
   await audit(page);
 
-  // Show in story marks the exact words, where the Reader can see them.
+  // The story marks the exact words, where the Reader can see them, unless it's
+  // another copy.
   const cited = await page.locator('rill-passage').getAttribute('data-quote');
   const copy = await page.locator('#reader-document').getAttribute('data-document-id');
   assert.ok(copy);
   assert.equal(await page.locator('rill-passage').getAttribute('data-document-id'), copy);
+  const show = card.getByRole('button', {name: touch ? 'Show in story' : 'Read from here'});
+  await show.waitFor();
   await page.locator('#reader-document').evaluate(node => node.dataset.documentId = 'replacement');
-  await show.click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await card.waitFor();
   assert.equal(await page.evaluate(() => CSS.highlights.has('rill-passage')), false);
+  assert.ok(await show.isHidden());
+  await page.keyboard.press('Escape');
   await page.locator('#reader-document').evaluate((node, id) => node.dataset.documentId = id, copy);
+  await page.keyboard.press('Enter');
   await show.click();
   await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
   await page.waitForFunction(() => document.activeElement.closest('#reader-document'));
@@ -127,7 +135,7 @@ async function passages(width) {
   assert.match(await asked.innerText(), /Is that all\?$/);
   // Shiny can be idle between chunks. Wait for the final, verified citation
   // before starting a new selection while the composer regains focus.
-  await answer.locator('.shiny-aside-pill').nth(1).waitFor();
+  await answer.locator('rill-passage').nth(1).waitFor();
   await quiet(page);
 
   // Edit puts a question back with its passage, and leaves the answer alone.
@@ -158,28 +166,27 @@ async function passages(width) {
   await quiet(page);
 
   // Each answer keeps its own actions, with the newest like the rest.
-  const copyButton = answer.getByRole('button', {name: 'Copy', exact: true});
-  await copyButton.first().click();
-  await page.getByRole('button', {name: 'Copied'}).waitFor();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.equal(copied, 'The story says so near its end.\n\nThis answer is a fixture. [No passage cited]');
+  const copyOf = async button => {
+    await button.click();
+    await button.getByText('Copied').waitFor();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  const copyButton = answer.locator('[data-answer-action="copy"]');
+  assert.equal(await copyOf(copyButton.first()), 'The story says so near its end.\n\nThis answer is a fixture. [No passage cited]');
 
   // The model can cite a genuine passage for an invented price. The sentence
   // stays, with a note after it.
   await page.locator(composer).fill('Check the fare');
   await page.keyboard.press('Enter');
-  await answer.getByText('[Number not in the source]', {exact: true}).waitFor();
+  await answer.getByText('Number not in the source', {exact: true}).waitFor();
   // The note arrives before shinychat finishes the stream and
   // restores the composer. Wait for that handoff before testing Copy.
   await page.waitForFunction(selector =>
     document.activeElement === document.querySelector(selector), composer);
   await quiet(page);
   assert.match(await answer.innerText(), /83009/);
-  assert.equal(await answer.locator('.shiny-aside-pill').count(), 4);
-  await copyButton.last().click();
-  await page.getByRole('button', {name: 'Copied'}).waitFor();
-  const noted = await page.evaluate(() => navigator.clipboard.readText());
-  assert.equal(noted, 'The story says the fare is $83009. [Number not in the source]');
+  assert.equal(await answer.locator('rill-passage').count(), 4);
+  assert.equal(await copyOf(copyButton.last()), 'The story says the fare is $83009. [Number not in the source]');
 
   await page.locator(composer).fill('Cut short');
   await page.keyboard.press('Enter');
@@ -187,10 +194,7 @@ async function passages(width) {
   await page.waitForFunction(selector =>
     document.activeElement === document.querySelector(selector), composer);
   await quiet(page);
-  await copyButton.last().click();
-  await page.getByRole('button', {name: 'Copied'}).waitFor();
-  const partial = await page.evaluate(() => navigator.clipboard.readText());
-  assert.equal(partial, 'Partial answer\n\nThe missing number is');
+  assert.equal(await copyOf(copyButton.last()), 'Partial answer\n\nThe missing number is');
 
   // Closing Ask Rill puts the keyboard back in the story, and A does too.
   const reading = () => page.waitForFunction(() =>
@@ -269,7 +273,7 @@ async function elsewhere(width) {
   await progress.getByText('Searching your Library for “harbor”…').waitFor();
   await page.screenshot({path: new URL(`looking-${width}.png`, output).pathname});
   const answer = page.locator('.shiny-chat-messages');
-  const pills = answer.locator('.shiny-aside-pill');
+  const pills = answer.locator('rill-passage button');
   await pills.nth(1).waitFor();
   await page.waitForFunction(selector =>
     document.activeElement === document.querySelector(selector), composer);
@@ -284,14 +288,14 @@ async function elsewhere(width) {
   // A web page has a link, and no button that would look for it in Rill.
   await pills.nth(1).focus();
   await page.keyboard.press('Enter');
-  await page.getByText('Quoted from the web').waitFor();
-  const source = page.getByRole('link', {name: 'The harbor plan (harbor.example)'});
+  const web = page.getByRole('dialog', {name: 'Quoted from the web'});
+  await web.getByText('The harbor plan (harbor.example)').waitFor();
+  const source = web.getByRole('link', {name: 'Open page'});
   assert.equal(await source.getAttribute('href'), 'https://harbor.example/plan');
-  assert.equal(await page.locator('.evidence-show:visible').count(), 0);
+  assert.equal(await web.getByRole('button', {name: /story/i}).count(), 0);
   await audit(page);
   await page.screenshot({path: new URL(`web-${width}.png`, output).pathname});
-  await pills.nth(1).focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
 
   // The answer becomes a note, once the Reader has seen it.
   const save = page.getByRole('button', {name: 'Save as note'});
@@ -313,9 +317,9 @@ async function elsewhere(width) {
   // Another story opens at the passage.
   await pills.nth(0).focus();
   await page.keyboard.press('Enter');
-  await page.getByText('Quoted from another story').waitFor();
+  await page.getByRole('dialog', {name: 'Quoted from another story'}).waitFor();
   const open = page.getByRole('button', {name: 'Open story'});
-  const passage = page.locator('rill-passage:visible');
+  const passage = answer.locator('rill-passage').first();
   const [cited, target] = [await passage.getAttribute('data-quote'),
     await passage.getAttribute('data-document-id')];
   assert.notEqual(target, opened);

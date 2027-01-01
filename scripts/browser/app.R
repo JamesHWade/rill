@@ -108,6 +108,26 @@ assignInNamespace(
           ellmer::ContentText("The missing number is"),
           coro::exhausted()
         )
+      } else if (identical(question, "Main points")) {
+        sentences <- regmatches(story, gregexpr("[A-Z][^.]{60,}[.]", story))[[
+          1L
+        ]]
+        # A passage has to be in the story once.
+        sentences <- setdiff(sentences, sentences[duplicated(sentences)])
+        picked <- round(seq(1, length(sentences), length.out = 4L))
+        cited <- evidence$cite(sentences[picked])
+        chunks <- list(
+          ellmer::ContentToolResult(cited),
+          ellmer::ContentText(paste(
+            "The story opens with this. [^4] It ends somewhere else. [^3]",
+            "- One point comes from the middle. [^2]\n- So does another. [^1]",
+            "My reading: the two halves fit together. [^4]",
+            "*Background:* this is known from elsewhere.",
+            "Nobody has said what comes next.",
+            sep = "\n\n"
+          )),
+          coro::exhausted()
+        )
       } else if (identical(question, "Check the fare")) {
         chunks <- list(
           ellmer::ContentToolResult(evidence$cite(substr(story, 1L, 180L))),

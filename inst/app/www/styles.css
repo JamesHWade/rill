@@ -3127,7 +3127,7 @@ rill-progress p {
   height: 2rem;
 }
 
-#answer-menu {
+:is(#answer-menu, #answer-sources) {
   position: fixed;
   inset: auto;
   min-width: 12rem;
@@ -3256,7 +3256,7 @@ rill-outcome > .btn {
 
 /* Passages ---------------------------------------------------------------- */
 
-/* A citation opens above Ask Rill, which may itself be above the article. */
+/* The chat's own cards open above Ask Rill, which may be above the article. */
 [data-floating-ui-portal] {
   position: relative;
   z-index: 1050;
@@ -3270,6 +3270,10 @@ rill-outcome > .btn {
 ::highlight(rill-note) {
   background-color: var(--bank);
   text-decoration: underline 2px var(--water);
+}
+
+::highlight(rill-claim) {
+  background-color: var(--water);
 }
 
 ::highlight(rill-note-active),
@@ -3339,21 +3343,318 @@ rill-outcome > .btn {
   background: var(--notice-action);
 }
 
-.evidence-show {
-  display: block;
-  margin-top: 8px;
-  padding: 0;
-  border: 0;
-  color: var(--green);
-  background: none;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* The number of a passage, in an answer and in the margin of its story. */
+.passage-number {
+  position: relative;
+  display: inline-flex;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--green-deep);
+  background: color-mix(in srgb, var(--water) 65%, var(--paper));
+  font-family: var(--ui-font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  user-select: none;
 }
 
-/* shinychat fades the passage count until it is too faint to read. */
-.shiny-aside-popover .shiny-aside-popover__nav {
+/* A number stays on the line of the words before it. */
+rill-passage {
+  white-space: nowrap;
+}
+
+rill-passage .passage-number {
+  margin-inline-start: 3px;
+  vertical-align: 0.1em;
+}
+
+/* One from outside the open story is an outline. */
+:where(rill-passage:not([data-kind="story"])) .passage-number {
+  border-color: var(--current);
+  background: transparent;
+}
+
+/* Easier to press than it looks. */
+button.passage-number::after {
+  position: absolute;
+  inset: -6px -3px;
+  content: "";
+}
+
+button.passage-number:hover,
+.is-lit > .passage-number,
+.passage-number.is-lit {
+  border-color: var(--green);
+  color: var(--on-primary);
+  background: var(--green);
+}
+
+.passage-margin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.passage-margin .passage-number {
+  position: absolute;
+  transform: translateY(-50%);
+}
+
+/* A passage up close */
+
+.passage-card {
+  position: fixed;
+  inset: auto;
+  max-height: min(28rem, 100dvh - 16px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+}
+
+.passage-card:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+.passage-card > header {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 6px 6px 6px 14px;
+  align-items: center;
+  gap: 2px;
+}
+
+.passage-card > header > p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 0 0 8px;
   color: var(--muted);
-  opacity: 1;
+}
+
+.passage-card > header > p:focus {
+  outline: none;
+}
+
+.passage-card .icon-button {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+}
+
+.passage-card [hidden] {
+  display: none !important;
+}
+
+.passage-card > blockquote {
+  flex: 0 1 auto;
+  min-height: 1.6em;
+  margin: 2px 14px 10px;
+  padding: 0 0 0 12px;
+  overflow-y: auto;
+  border-left: 3px solid var(--water);
+  color: var(--muted);
+  font-family: var(--reading-font);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.passage-card mark {
+  padding: 0;
+  color: var(--ink);
+  background: none;
+}
+
+/* The words around a quotation set it apart only when they show. */
+.passage-card [data-card="before"]:not(:empty) + mark,
+.passage-card mark:has(+ [data-card="after"]:not(:empty)) {
+  background: var(--water);
+}
+
+.passage-title,
+.passage-limits {
+  flex: 0 0 auto;
+  margin: 0 14px 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.passage-title {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+:is(.passage-title, .passage-limits):empty {
+  display: none;
+}
+
+.passage-card > footer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  padding: 4px 8px 8px;
+  gap: 2px;
+}
+
+.passage-card > footer:not(:has(> :not([hidden]))) {
+  padding-top: 0;
+}
+
+.passage-action {
+  display: inline-flex;
+  min-height: 2rem;
+  padding: 4px 8px;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--green-deep);
+  background: none;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.passage-action:is(:hover, :focus-visible) {
+  color: var(--green-deep);
+  background: var(--green-soft);
+}
+
+.passage-action:disabled {
+  color: var(--muted);
+  background: none;
+}
+
+.passage-action .highlight-swatch {
+  border: 1px solid var(--mark-strong);
+  background: var(--mark);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .passage-card:popover-open {
+    animation: passage-in 200ms var(--drift);
+  }
+
+  .back-to-answer {
+    animation: rill-appear 240ms ease-out;
+  }
+}
+
+@keyframes passage-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--from, 6px);
+  }
+}
+
+/* The stories and pages behind an answer */
+
+#answer-sources {
+  width: min(20rem, 100vw - 16px);
+  max-height: min(24rem, 100dvh - 16px);
+  overflow-y: auto;
+}
+
+.answer-source {
+  display: grid;
+  width: 100%;
+  padding: 8px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: none;
+  text-align: start;
+}
+
+.answer-source:is(:hover, :focus-visible) {
+  background: var(--green-soft);
+}
+
+.answer-source-title {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.answer-source-place {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  grid-column: 1;
+}
+
+.answer-source-numbers {
+  color: var(--green-deep);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* What an answer says that isn't from a passage */
+
+rill-voice {
+  color: var(--muted);
+  font-size: 0.875em;
+  font-weight: 700;
+}
+
+.shiny-chat-message p:has(> rill-voice:first-child) {
+  padding-inline-start: 12px;
+  border-inline-start: 3px dotted var(--quote-border);
+}
+
+:is(rill-gap, rill-doubt) {
+  color: var(--muted);
+  font-size: 0.8125em;
+  white-space: nowrap;
+}
+
+:is(rill-gap, rill-doubt)::before {
+  content: "\00b7\00a0";
+}
+
+rill-doubt {
+  color: var(--warning);
+}
+
+/* On a phone, the story has its passage and the answer is a step away. */
+.back-to-answer {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(var(--tab-bar, 0px) + 12px);
+  left: 50%;
+  display: inline-flex;
+  min-height: 2.75rem;
+  padding: 6px 18px 6px 14px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--notice-ink);
+  background: var(--notice-background);
+  box-shadow: var(--shadow);
+  font-size: 0.9375rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.back-to-answer[hidden] {
+  display: none;
 }
 
 /* Orientation ------------------------------------------------------------- */
@@ -5915,8 +6216,42 @@ button.highlight-row-passage:hover span {
   .choice-option,
   .answer-action,
   .ask-rill-quick,
+  .passage-action,
+  .answer-source,
   :is(.reader-agent-run-actions, rill-outcome) .btn {
     min-height: 2.75rem;
+  }
+
+  /* A passage comes up from the bottom, in reach of a thumb. */
+  .passage-card {
+    --from: 30%;
+
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 75dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .passage-card::backdrop {
+    background: rgba(15, 25, 23, 0.35);
+  }
+
+  .passage-card > header {
+    padding-block: 8px 2px;
+  }
+
+  .passage-card .icon-button,
+  .answer-actions .icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* Far enough apart for a finger, as the lines of an answer allow. */
+  button.passage-number::after {
+    inset: -12px -6px;
   }
 
   .orientation-evidence summary,

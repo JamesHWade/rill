@@ -49,7 +49,22 @@ reader_pane_ui <- function(config) {
         shiny::uiOutput("story_notes", container = shiny::tags$div),
         shiny::uiOutput("story_highlights", container = shiny::tags$div),
         passage_actions_ui(),
-        highlight_actions_ui()
+        highlight_actions_ui(),
+        # The numbers of an answer, beside the words it quotes.
+        shiny::tags$div(
+          id = "passage-margin",
+          class = "passage-margin",
+          `aria-hidden` = "true"
+        )
+      ),
+      shiny::tags$button(
+        id = "back-to-answer",
+        class = "back-to-answer",
+        type = "button",
+        hidden = NA,
+        onclick = "rillBackToAnswer(this)",
+        bsicons::bs_icon("arrow-left"),
+        "Back to the answer"
       ),
       queue_end_ui(),
       reader_note_template_ui(),
@@ -74,6 +89,7 @@ reader_pane_ui <- function(config) {
         footer = ask_rill_destination_ui(config)
       ),
       ask_rill_templates_ui(config),
+      passage_card_ui(),
       id = "reader_agent_sidebar",
       class = "reader-agent-sidebar",
       width = "380px",

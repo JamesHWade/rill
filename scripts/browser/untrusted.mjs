@@ -87,7 +87,7 @@ async function untrusted(width) {
   await reply.getByText(/Part 2\./).waitFor();
   await reply.locator('rill-progress').getByText('Writing a draft. Passages unchecked.').waitFor();
   assert.equal(await reply.locator('rill-answer').count(), 0);
-  assert.equal(await reply.locator('.shiny-aside-pill').count(), 0);
+  assert.equal(await reply.locator('rill-passage').count(), 0);
   await stop.click();
   await page.getByText('You stopped this answer.').waitFor();
   await page.waitForFunction(composer =>
@@ -120,16 +120,16 @@ async function untrusted(width) {
   await safe('streaming answer');
   const checkAnswer = async stage => {
     await reply.getByText('The answer ends here.').waitFor();
-    await reply.locator('.shiny-aside-group').waitFor();
+    await reply.locator('rill-passage').nth(1).waitFor();
     assert.doesNotMatch(await reply.innerText(), /^Draft\b|Passages unchecked/);
     await safe(stage);
-    assert.equal(await reply.locator('img, rill-passage, .evidence-show').count(), 0, stage);
+    assert.equal(await reply.locator('img, .evidence-show, [data-quote="forged"]').count(), 0, stage);
     for (const text of ['<script>', '<iframe', '<button', '<rill-passage', '<shiny-tool-result', 'After.']) {
       assert.ok((await reply.innerText()).replaceAll('\u2060', '').includes(text), `${stage} shows ${text}`);
     }
-    // Looking passages up leaves no tool activity, and both share one marker.
+    // Looking passages up leaves no tool activity, and each has its number.
     assert.equal(await messages.locator('[class*="shiny-tool"]').count(), 0, stage);
-    assert.equal(await reply.locator('.shiny-aside-group').count(), 1, stage);
+    assert.deepEqual(await reply.locator('rill-passage button').allInnerTexts(), ['1', '2'], stage);
   };
   await checkAnswer('finished answer');
   await open(1);
@@ -137,28 +137,27 @@ async function untrusted(width) {
   await open(0);
   await checkAnswer('reopened answer');
 
-  // Long passages fit, and the button Rill adds is the only one.
+  // Long passages fit.
   if (touch && await page.locator('#reader_agent_sidebar').isHidden()) await page.locator('.reader-agent-trigger').click();
-  await reply.locator('.shiny-aside-pill').focus();
+  await reply.locator('rill-passage button').first().focus();
   await page.keyboard.press('Enter');
-  const show = page.getByRole('button', {name: 'Show in story'});
-  await show.waitFor();
-  const quote = () => page.locator('rill-passage').getAttribute('data-quote');
+  const card = page.getByRole('dialog', {name: 'Quoted from the story'});
+  await card.waitFor();
+  const quote = () => card.locator('mark').innerText();
   const first = await quote();
   assert.ok(first.length > 500);
-  const box = await page.locator('q:visible').first().boundingBox();
-  assert.ok(box.x >= 0 && box.x + box.width <= width, `The passage fits at ${width}px`);
+  const box = await card.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= page.viewportSize().height,
+    `The passage fits at ${width}px`);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.screenshot({path: new URL(`evidence-${width}.png`, output).pathname});
   await audit(page);
 
-  // The next passage has its own button, which opens that passage.
-  await page.getByRole('button', {name: 'Next source'}).click();
-  await page.waitForFunction(first =>
-    document.querySelector('rill-passage').dataset.quote !== first, first);
+  // The next passage is a step away.
+  await card.getByRole('button', {name: 'Next passage'}).click();
   const second = await quote();
-  assert.equal(await show.count(), 1);
-  await show.click();
+  assert.notEqual(second, first);
+  await card.getByRole('button', {name: touch ? 'Show in story' : 'Read from here'}).click();
   await page.waitForFunction(() => CSS.highlights.has('rill-passage'));
   assert.equal(await page.evaluate(() =>
     [...CSS.highlights.get('rill-passage')][0].toString().replace(/\s+/g, '')), second.replace(/\s+/g, ''));

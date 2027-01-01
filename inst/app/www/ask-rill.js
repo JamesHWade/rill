@@ -58,8 +58,47 @@
   customElements.define("rill-answer", class extends HTMLElement {
     connectedCallback() {
       if (!this.firstChild) this.append(copyOf("answer-actions"));
+      this.countSources();
+    }
+    // An answer from the open story alone has nothing to list. evidence.js counts
+    // again when the passages of an answer change.
+    countSources() {
+      const button = this.querySelector('[popovertarget="answer-sources"]');
+      const sources = sourcesOf(this);
+      button.hidden = sources.every(({ kind }) => kind === "story");
+      button.querySelector("span").textContent =
+        sources.length === 1 ? "1 source" : `${sources.length} sources`;
     }
   });
+
+  // The stories and pages that an answer quotes, in the order it does.
+  function sourcesOf(answer) {
+    const sources = new Map();
+    window.rillPassagesIn(answer.closest(".shiny-chat-message")).forEach(mark => {
+      const { kind, documentId, url, title, host, number } = mark.dataset;
+      const key = documentId || url;
+      if (!sources.has(key)) sources.set(key, { kind, title, host, mark, numbers: [] });
+      const { numbers } = sources.get(key);
+      if (!numbers.includes(number)) numbers.push(number);
+    });
+    return Array.from(sources.values());
+  }
+
+  function listSources(list, answer) {
+    list.replaceChildren(...sourcesOf(answer).map(({ kind, title, host, mark, numbers }) => {
+      const row = copyOf("answer-source").firstElementChild;
+      const [name, place, where] = row.children;
+      name.textContent = title || host;
+      place.textContent = kind === "web" ? host : kind === "library" ? "Your Library" : "This story";
+      where.textContent = numbers.join(", ");
+      where.setAttribute("aria-label", `Passages ${numbers.join(", ")}`);
+      row.addEventListener("click", () => {
+        list.hidePopover();
+        window.rillShowPassageCard(mark);
+      });
+      return row;
+    }));
+  }
 
   // Why a question has no whole answer.
   customElements.define("rill-outcome", class extends HTMLElement {
@@ -98,6 +137,7 @@
   }
 
   // A card that the chat can't clip, under the button that opened it or above it.
+  const answerCards = "#answer-menu, #answer-sources";
   let opener = null;
 
   function placeCard(card) {
@@ -125,19 +165,31 @@
     else send(action, answer.dataset.runId);
   });
 
-  document.addEventListener("toggle", function (event) {
-    if (event.newState === "open" && event.target.id === "answer-menu") placeCard(event.target);
+  // It has no size until it's open, so it shows once it's in place. Tab can go
+  // into it at once.
+  document.addEventListener("beforetoggle", function (event) {
+    const card = event.target;
+    if (event.newState !== "open" || !card.matches(answerCards)) return;
+    card.style.opacity = "0";
+    if (card.id === "answer-sources") listSources(card, opener.closest("rill-answer"));
   }, true);
 
-  // The menu follows its answer, and closes when that has scrolled away.
+  document.addEventListener("toggle", function (event) {
+    if (event.newState !== "open" || !event.target.matches(answerCards)) return;
+    placeCard(event.target);
+    event.target.style.opacity = "";
+  }, true);
+
+  // The card follows its answer, and closes when that has scrolled away.
   document.addEventListener("scroll", function (event) {
     if (!event.target.matches?.(".shiny-chat-messages")) return;
-    const menu = document.getElementById("answer-menu");
-    if (!menu?.matches(":popover-open")) return;
+    const card = Array.from(document.querySelectorAll(answerCards))
+      .find(one => one.matches(":popover-open"));
+    if (!card) return;
     const view = event.target.getBoundingClientRect();
     const from = opener.getBoundingClientRect();
-    if (from.bottom < view.top || from.top > view.bottom) menu.hidePopover();
-    else placeCard(menu);
+    if (from.bottom < view.top || from.top > view.bottom) card.hidePopover();
+    else placeCard(card);
   }, true);
 
   // The passage a question is about -------------------------------------------

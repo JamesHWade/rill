@@ -29,7 +29,7 @@ async function check(width) {
   const first = button(/^First question/);
   const second = button(/^Second question/);
   const finished = async () => {
-    await log.locator('.shiny-aside-pill').waitFor();
+    await log.locator('rill-passage button').waitFor();
     await page.waitForFunction(() => document.activeElement?.matches('#reader_chat [contenteditable]'));
   };
   try {
@@ -73,12 +73,12 @@ async function check(width) {
     await activate(stop);
     await stop.waitFor({state: 'hidden'});
     assert.doesNotMatch(await log.innerText(), /First question|Slowly|Part 1\./);
-    assert.equal(await log.locator('.shiny-aside-pill').count(), 1);
+    assert.equal(await log.locator('rill-passage button').count(), 1);
     await history();
     await activate(first);
     await log.locator('rill-outcome').getByRole('button', {name: 'Ask again'}).waitFor();
     assert.doesNotMatch(await log.innerText(), /Second question|Part 1\./);
-    assert.equal(await log.locator('.shiny-aside-pill').count(), 1);
+    assert.equal(await log.locator('rill-passage button').count(), 1);
     console.log(width + ': switching, search, Stop and reopen passed');
   } catch (e) {
     console.error((await page.locator('#reader_agent_sidebar').ariaSnapshot()).slice(-1700));

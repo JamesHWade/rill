@@ -2946,7 +2946,7 @@
       "checksum": "c14a8612cac22202bc6fb59ab25f41de"
     },
     "R/evidence.R": {
-      "checksum": "0cbf54cf831a00477876c9600ff3a1f3"
+      "checksum": "221da1db686b43eafde61fd62c26f168"
     },
     "R/feed-content.R": {
       "checksum": "fd541b728ee54ee2599da8288bd2ad4c"
@@ -3084,7 +3084,7 @@
       "checksum": "e3bd00caffc62b1cd079d3af0a5ea1b2"
     },
     "R/reading-eval-score.R": {
-      "checksum": "1fdf01ac8b6dc4b17848363515c64a0d"
+      "checksum": "34fa07781d28a30a7524d09d61e1adb1"
     },
     "R/reading-eval.R": {
       "checksum": "0c5ba0f379a6226131889dcf1793e52e"
@@ -3141,7 +3141,7 @@
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
     },
     "R/ui-ask-rill.R": {
-      "checksum": "9ce6a5bfd1c94e17925458acd1cc494f"
+      "checksum": "6385b3369384901e7f2ac64b98b120e0"
     },
     "R/ui-data-destination.R": {
       "checksum": "35b2ef8f860c9c66241c7a7f71b8d433"
@@ -3174,13 +3174,13 @@
       "checksum": "590613254a5a3890af3a1988588515b1"
     },
     "R/ui-reader.R": {
-      "checksum": "f8b6cb144e38092dc8219aa210edc26c"
+      "checksum": "b1686389ee76d6a45ace4d6bfea140c6"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
     },
     "R/ui.R": {
-      "checksum": "b4d0568fcd6d1f646624269b651eb05f"
+      "checksum": "c15b823e5a42d06c3f014ba173ea3dd3"
     },
     "app.R": {
       "checksum": "64f113371bef2cc057b97c74ed7ba22a"
@@ -3204,16 +3204,19 @@
       "checksum": "8489ac28be76af63a4b44e59f3c84e71"
     },
     "inst/app/www/ask-rill.js": {
-      "checksum": "ef298f2d8298d485c57e89d32a8aaed6"
+      "checksum": "5f807abdf287f54beb9f634e90b40d04"
     },
     "inst/app/www/comfort.js": {
       "checksum": "52c70c0ac90031ee38622075bc014e1f"
+    },
+    "inst/app/www/evidence.js": {
+      "checksum": "dcfcdd32ea3b490874c83eb8d9019c57"
     },
     "inst/app/www/favicon-32.png": {
       "checksum": "4acdde78ba90422daad419c1740f2b2a"
     },
     "inst/app/www/highlights.js": {
-      "checksum": "882f97db59742973dc9f46369c260cb9"
+      "checksum": "fe71634b31834fc0d0c3783b93e39c60"
     },
     "inst/app/www/icon-1024.png": {
       "checksum": "bb9ac54b9338c131f8d26ae1d1e4e2bd"
@@ -3240,7 +3243,7 @@
       "checksum": "249618065d202cf5d24be765a8c18e4c"
     },
     "inst/app/www/passage.js": {
-      "checksum": "94a57433920f8e00c8fe46c26e229185"
+      "checksum": "a25ef8ae62ebc56043166223d48d09cf"
     },
     "inst/app/www/queue.js": {
       "checksum": "9b27e63560a175413a4dde47be38702e"
@@ -3267,7 +3270,7 @@
       "checksum": "ff4693fb7bf3ce9293cf993e8b03a9da"
     },
     "inst/app/www/styles.css": {
-      "checksum": "d3076993595a3e1fb89844ea94a14cea"
+      "checksum": "d073f90b2b5dbc19fc75f5a645c40e8e"
     },
     "inst/app/www/verdict.js": {
       "checksum": "7a2f89fd58cb392ea1ce29bdba1f0de6"

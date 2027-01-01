@@ -12,6 +12,10 @@
 
 * Select words in a story and choose **Ask about this** to pin them above the question box. Ask your own question, or choose **Explain it**, **Check it** or **Find more**. The pencil on an earlier question now works: it puts the question back in the box, with its passage, so you can change it and ask again.
 
+* Each passage behind an Ask Rill answer now has a number. Point at one to light up the claim and the words it rests on, or choose it to read the quotation while the story moves to that place. Close it and the story goes back. The same numbers stand in the story's margin. On a phone, **Show in story** leaves a button that returns you to the answer.
+
+* Ask Rill answers now set apart what isn't from a source: Rill's own reading, its background knowledge, and anything without a passage. An answer that draws on other stories or web pages lists them under **Sources**.
+
 * Ask Rill asks for your permission once more, because it can now send parts of other stories. To keep it off the web, set `RILL_AGENT_WEB=false`.
 
 * Rill's Home Screen icon now turns dark when you choose the Dark icon look on an iPhone or iPad. Its creams are slightly deeper so iOS can tell the otter from the background. If you've already added Rill, remove it and add it again to get the new icon.
