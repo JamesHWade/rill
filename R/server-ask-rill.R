@@ -773,12 +773,11 @@ ask_rill_server <- function(
     {
       request <- as.list(input$reuse_question)
       shiny::req(store_scalar_string(request$question))
-      if (store_scalar_string(request$quote)) {
-        passage <- selected_passage(request$quote, open_document())
-        if (!is.null(passage)) {
-          show_quoted_passage(session, passage)
-        }
+      # Without a passage of its own, it would go out about the one in the box.
+      passage <- if (store_scalar_string(request$quote)) {
+        selected_passage(request$quote, open_document())
       }
+      show_quoted_passage(session, passage)
       return_reader_question(session, request$question)
     },
     ignoreInit = TRUE

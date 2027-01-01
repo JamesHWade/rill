@@ -657,6 +657,9 @@ testthat::test_that("an earlier question can be changed or asked again", {
     )
     testthat::expect_identical(chat$returned, "Is that all?")
     testthat::expect_identical(chat$quoted, "Rill is a feed reader.")
+    session$setInputs(reuse_question = list(question = "And then?", quote = ""))
+    testthat::expect_identical(chat$returned, "And then?")
+    testthat::expect_null(chat$quoted)
 
     session$setInputs(ask_again = first$run_id)
     testthat::expect_identical(
