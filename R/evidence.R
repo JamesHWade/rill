@@ -108,11 +108,13 @@ answer_locator <- function(document) {
 # What an answer about one copy can draw on: the text the model was sent, what
 # Rill says about the copy, and the Reader's own question.
 answer_document_basis <- function(document, question = NULL) {
-  answer_basis(list(
-    document[c("title", "author", "site", "published_at", "captured_at")],
-    evidence_text(rill_agent_document_text(document$markdown)$text),
+  answer_basis(
+    list(
+      document[c("title", "author", "site", "published_at", "captured_at")],
+      evidence_text(rill_agent_document_text(document$markdown)$text)
+    ),
     question
-  ))
+  )
 }
 
 answer_evidence <- function(document) {
@@ -299,13 +301,33 @@ answer_doubts <- function() {
 }
 
 # The words and amounts an answer can draw on. `texts` are what the model was
-# shown, as the page shows it.
-answer_basis <- function(texts) {
+# shown, as the page shows it. What the Reader asked is kept apart, because a
+# number in a question isn't one that the story gives.
+answer_basis <- function(texts, question = NULL) {
   text <- paste(unlist(texts), collapse = "\n")
-  list(
+  basis <- list(
     amounts = answer_amounts(answer_number_words(text)),
     words = tolower(evidence_fold(text)$text)
   )
+  if (length(unlist(question))) {
+    basis$asked <- answer_basis(question)
+  }
+  basis
+}
+
+# A sentence that cites a passage needs its numbers from the source, unless it
+# says that the source doesn't have them.
+answer_basis_for <- function(statement, basis, cited) {
+  denies <- "\\b(?:not|no|never|nor|neither|without|whether)\\b|n['\u2019]t\\b"
+  if (
+    is.null(basis$asked) ||
+      (cited && !grepl(denies, statement, ignore.case = TRUE, perl = TRUE))
+  ) {
+    return(basis)
+  }
+  basis$amounts <- rbind(basis$amounts, basis$asked$amounts)
+  basis$words <- paste(basis$words, basis$asked$words)
+  basis
 }
 
 # "Twenty-four minutes" backs up "24 minutes".
@@ -348,8 +370,8 @@ answer_number_words <- function(text) {
 # currency when that is a common one. `scaled` is a second reading of a number
 # whose "million" is elsewhere, as in "$1.2 to $1.5 million". `plain` is TRUE for
 # a small count such as the 3 in "3 main points", which says nothing about the
-# story. `falls` is TRUE near a word such as "fell" or "loss", which can stand in
-# for a minus sign.
+# story. `negative` is TRUE after a minus sign, or the word. `falls` is TRUE near
+# a word such as "fell" or "loss", which can stand in for one.
 answer_amounts <- function(text) {
   units <- strsplit(
     paste(
@@ -383,7 +405,8 @@ answer_amounts <- function(text) {
   text <- gsub("(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", "", text, perl = TRUE)
   gap <- "[-\u2010\u2011\\s\\p{Zs}]*"
   pattern <- paste0(
-    "((?<![^\\s(\\[|])[-\u2010\u2011\u2013\u2212](?=\\p{Sc}?[0-9])|)",
+    "((?:(?<![^\\s(\\[|])[-\u2010\u2011\u2013\u2212]|\\b(?:minus|negative)\\s+)",
+    "(?=\\p{Sc}?[0-9])|)",
     "(\\p{Sc}?)([0-9]+(?:\\.[0-9]+)*)",
     "(?:",
     gap,
@@ -464,14 +487,15 @@ answer_later_scale <- function(text, at, scale, unit) {
     "s?\\b"
   )
   stated <- regmatches(text, regexpr(table, text, perl = TRUE))
-  later <- rep(
-    if (length(stated)) sub(table, "\\1", stated, perl = TRUE) else "",
-    length(unit)
-  )
+  # "500 people" says what it counts, so it isn't from a table of millions.
+  money <- unit %in% c("", "dollar", "euro", "pound", "yen")
+  later <- rep("", length(unit))
+  if (length(stated)) {
+    later[money] <- sub(table, "\\1", stated, perl = TRUE)
+  }
   if (length(unit) < 2L) {
     return(later)
   }
-  money <- unit %in% c("", "dollar", "euro", "pound", "yen")
   between <- substring(
     text,
     utils::head(at + attr(at, "match.length"), -1L),
@@ -508,7 +532,8 @@ answer_near_fall <- function(text, at) {
 
 # A number is wrong when the source never has it, or only has it with other
 # units: a ferry's 120 passengers aren't a 120-minute crossing, or $120. Nor is
-# $120 million. The same goes for a gain of 18% that the source has as -18%.
+# $120 million. The same goes for 18% when the source has -18%, unless the side
+# without the minus sign says that something fell.
 answer_has_amounts <- function(statement, basis) {
   claimed <- answer_amounts(statement)
   known <- vapply(
@@ -520,8 +545,11 @@ answer_has_amounts <- function(statement, basis) {
           readings |
           basis$amounts$scaled %in% readings) &
           (basis$amounts$negative == claimed$negative[[index]] |
-            basis$amounts$falls |
-            claimed$falls[[index]])
+            ifelse(
+              basis$amounts$negative,
+              claimed$falls[[index]],
+              basis$amounts$falls
+            ))
       ]
       unit <- claimed$unit[[index]]
       if (!length(units)) {
@@ -565,6 +593,7 @@ answer_check <- function(statement, passages, basis) {
   }
   plain <- answer_plain_text(answer_unwrap(statement))
   plain <- sub("^\\s*[0-9]+[.)](\\s+|$)", "", plain)
+  basis <- answer_basis_for(plain, basis, cited = length(ids) > 0L)
   if (answer_is_note(plain)) {
     ""
   } else if (!answer_has_amounts(plain, basis)) {

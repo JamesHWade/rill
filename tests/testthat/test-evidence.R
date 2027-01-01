@@ -351,7 +351,11 @@ testthat::test_that("an amount keeps its thousands and millions", {
     c("The bridge cost $120.", "The bridge cost $120 million."),
     c("It sold for $4.5 billion.", "It sold for $4.5m."),
     c("It carried 40 thousand people.", "It carried 40 people."),
-    c("It raised $30 to $40 million.", "It raised $30 to $40 billion.")
+    c("It raised $30 to $40 million.", "It raised $30 to $40 billion."),
+    c(
+      "It carries 500 million people.",
+      "Sales (in millions): $120. It carries 500 people."
+    )
   )
   right <- list(
     c("It raised $2.4 billion.", "It raised $2.4bn."),
@@ -384,19 +388,58 @@ testthat::test_that("a Reader's note can have numbers the story lacks", {
   )
 })
 
+testthat::test_that("a number from the question isn't one from the story", {
+  basis <- answer_basis(
+    "The crossing takes 18 minutes.",
+    question = "Is the fare $81, as \u201cthe old sign says\u201d?"
+  )
+  passages <- list(list(id = 1L, quote = "The crossing takes 18 minutes."))
+  doubted <- function(claim) {
+    !identical(answer_checked_text(claim, passages, basis), claim)
+  }
+  testthat::expect_all_true(vapply(
+    c(
+      "The fare is $81. [^1]",
+      "It repeats what \u201cthe old sign says\u201d. [^1]",
+      "The fare is $82."
+    ),
+    doubted,
+    NA
+  ))
+  testthat::expect_all_equal(
+    vapply(
+      c(
+        "The story doesn't say that the fare is $81. [^1]",
+        "You asked about $81.",
+        "The crossing takes 18 minutes. [^1]"
+      ),
+      doubted,
+      NA
+    ),
+    FALSE
+  )
+})
+
 testthat::test_that("a gain isn't the source's loss", {
   basis <- answer_basis(paste0(
     "Margin: -18%. Refunds came to \u2212$40. ",
     strrep("The harbor is quiet in winter. ", 5L),
     "Sales fell 12%. ",
     strrep("The harbor is quiet in winter. ", 5L),
-    "Visits rose 30% between 2024-2025."
+    "Visits rose 30% between 2024-2025. ",
+    strrep("The harbor is quiet in winter. ", 5L),
+    "Growth was minus 7%."
   ))
   doubted <- function(claim) {
     !identical(answer_checked_text(claim, list(), basis), claim)
   }
   testthat::expect_all_true(vapply(
-    c("The margin was 18%.", "Refunds came to $40.", "Visits changed by -30%."),
+    c(
+      "The margin was 18%.",
+      "Refunds came to $40.",
+      "Visits changed by -30%.",
+      "Growth was 7%."
+    ),
     doubted,
     NA
   ))
@@ -407,6 +450,8 @@ testthat::test_that("a gain isn't the source's loss", {
         "The margin was \u221218 percent.",
         "The margin fell to minus 18%.",
         "Sales changed by -12%.",
+        "Growth was -7%.",
+        "Output shrank 7%.",
         "Visits rose 30% in 2025."
       ),
       doubted,

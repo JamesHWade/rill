@@ -2835,7 +2835,7 @@
   },
   "files": {
     "R/run-records.R": {
-      "checksum": "c30106705fa837559c2410efd7d6f5aa"
+      "checksum": "71eee8ce7c0d0971d263a9d7151a5891"
     },
     "R/run-scans.R": {
       "checksum": "0bc19ffdb065e38391d5c618f3d4c2cc"
@@ -3213,7 +3213,7 @@
       "checksum": "6103f727568167abe748efcabf4ac8d2"
     },
     "R/evidence.R": {
-      "checksum": "b570a5b1d59c990c8269082bf96c6646"
+      "checksum": "49dcaf773f9fc815d56698a15ac37cdb"
     },
     "inst/sql/021_answer_evidence.sql": {
       "checksum": "8b244ade5f78b732c306c1f4564e0dfa"

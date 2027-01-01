@@ -132,6 +132,16 @@ testthat::test_that("the record counts what passed, what is uncited and what is 
     fixed = TRUE
   )
   testthat::expect_no_match(report, "Private|Rill|reader|columns")
+
+  # A statement that is uncited and also wrong counts once.
+  counts <- citation_counts(
+    "There are 97 columns.\n\nNobody minds.",
+    list(),
+    c(requested = 0L, matched = 0L),
+    answer_basis("Rill has three columns.")
+  )
+  testthat::expect_identical(counts[["missing"]], 1L)
+  testthat::expect_identical(counts[["quantity"]], 1L)
 })
 
 testthat::test_that("replay uses the supplied story and requires matching lookups", {

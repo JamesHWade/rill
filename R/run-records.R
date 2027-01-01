@@ -107,7 +107,7 @@ complete_question <- function(run) {
 }
 
 # Counts have fixed names. Neither the model's words nor its marker IDs belong
-# in the summary. A statement with several citations still counts only once.
+# in the summary. Each statement counts once, whatever it cites or lacks.
 citation_counts <- function(text, passages, lookups, basis) {
   text <- without_footnotes(text)
   boundaries <- answer_boundaries(text)
@@ -118,7 +118,7 @@ citation_counts <- function(text, passages, lookups, basis) {
   c(
     lookups,
     accepted = sum(marked & checks == ""),
-    missing = length(uncited),
+    missing = sum(checks[uncited] == ""),
     marker = sum(checks == "marker"),
     quantity = sum(checks == "quantity"),
     quotation = sum(checks == "quotation")
