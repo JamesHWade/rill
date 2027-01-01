@@ -360,11 +360,85 @@ async function draftsAndWidths() {
   await page.close();
 }
 
+// Ask Rill is about one story. Opening another one closes it, wherever that is.
+async function anotherStory() {
+  const title = page => page.locator('#reader-document').getAttribute('data-title');
+  const another = (page, before) => page.waitForFunction(before => {
+    const now = document.getElementById('reader-document')?.dataset.title;
+    return now && now !== before;
+  }, before);
+  const ask = async page => {
+    await page.locator('.reader-agent-trigger').click();
+    await focused(page, '#reader-agent-title');
+    assert.equal((await panes(page)).ask, true);
+  };
+  const closed = {library: true, stories: true, ask: false};
+
+  const page = await open({width: 1440, height: 900});
+  await openStory(page);
+  await ask(page);
+  assert.equal((await panes(page)).library, false);
+  let before = await title(page);
+  await page.locator('.story-card').nth(1).click();
+  await another(page, before);
+  assert.deepEqual(openPanes(await panes(page)), closed);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.reader-agent-trigger')), false,
+    'Focus stays with the story that was opened');
+
+  // The same story again, or a question about it, leaves the panel alone.
+  await ask(page);
+  await page.locator('.story-card').nth(1).click();
+  await page.waitForTimeout(300);
+  assert.equal((await panes(page)).ask, true);
+  before = await title(page);
+  await page.locator('#reader-agent-title').focus();
+  await page.keyboard.press('j');
+  await another(page, before);
+  assert.deepEqual(openPanes(await panes(page)), closed);
+  await focused(page, '.reader-agent-trigger');
+  await page.close();
+
+  // A pick keeps its panel while the Reader looks at the others.
+  const picks = await open({width: 1440, height: 900});
+  const back = async () => {
+    await picks.locator('.path-return').click();
+    await picks.locator('#rill-orientation .stream.is-drawn').waitFor();
+  };
+  await picks.evaluate(() => window.rillShowOrientation());
+  await picks.locator('.is-next .orientation-open').click();
+  await picks.waitForSelector('#reader-document');
+  const first = await title(picks);
+  await ask(picks);
+  await back();
+  await picks.locator('.orientation-read').filter({hasText: first}).click();
+  await picks.waitForSelector('#reader-document');
+  assert.equal(await title(picks), first);
+  assert.equal((await panes(picks)).ask, true);
+  await back();
+  await picks.locator('.is-next .orientation-open').click();
+  await picks.waitForSelector('#reader-document');
+  assert.notEqual(await title(picks), first);
+  assert.equal((await panes(picks)).ask, false);
+  await focused(picks, '.article-header h1');
+
+  // Under a story, the next pick closes it too.
+  before = await title(picks);
+  await ask(picks);
+  await picks.locator('#stream-after .is-next .orientation-open').click();
+  await another(picks, before);
+  assert.equal((await panes(picks)).ask, false);
+  await focused(picks, '.article-header h1');
+  await picks.waitForTimeout(300);
+  await focused(picks, '.article-header h1');
+  await picks.close();
+}
+
 try {
-  await Promise.all([wide(), medium(), breakpoints(), draftsAndWidths()]);
+  await Promise.all([wide(), medium(), breakpoints(), draftsAndWidths(), anotherStory()]);
   for (const width of [320, 390, 1024, 1440]) await skipLinks(width);
   assert.deepEqual(errors, []);
-  console.log('Panes, breakpoints, reading place, Library drawer, skip links, drafts, widths, scalable text and narrow reflow passed');
+  console.log('Panes, breakpoints, reading place, another story, Library drawer, skip links, drafts, widths, scalable text and narrow reflow passed');
 } finally {
   await browser.close();
 }

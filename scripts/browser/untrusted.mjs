@@ -135,10 +135,12 @@ async function untrusted(width) {
   await open(1);
   await page.waitForFunction(() => !document.querySelector('.shiny-chat-user-message'));
   await open(0);
+  // Ask Rill closed with the story.
+  await page.locator('#reader_agent_sidebar').waitFor({state: 'hidden'});
+  await page.locator('.reader-agent-trigger').click();
   await checkAnswer('reopened answer');
 
   // Long passages fit.
-  if (touch && await page.locator('#reader_agent_sidebar').isHidden()) await page.locator('.reader-agent-trigger').click();
   await reply.locator('rill-passage button').first().focus();
   await page.keyboard.press('Enter');
   const card = page.getByRole('dialog', {name: 'Quoted from the story'});
