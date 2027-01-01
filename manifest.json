@@ -3024,10 +3024,10 @@
       "checksum": "7cf3851baa6fb1594158872f3ff04c3c"
     },
     "R/orientation-hold.R": {
-      "checksum": "6c545a3fc31e1bc28ee008bd892d4111"
+      "checksum": "e54e61feedd852d715473126ba62321a"
     },
     "R/orientation-maintenance.R": {
-      "checksum": "770144d7c69407684cd3616d286b7af8"
+      "checksum": "f3f4f33f002efa515eed5c9d01742bf0"
     },
     "R/orientation-notes.R": {
       "checksum": "cc61b61345b309fa8634d056e7c87396"
@@ -3273,7 +3273,7 @@
       "checksum": "3ac236c94a17fd83c1e09138943edad9"
     },
     "inst/app/www/steady.js": {
-      "checksum": "7b24562ab1bed48c49c03429a10d1ebf"
+      "checksum": "7621e6d08dc636d4567f5b6ef6440097"
     },
     "inst/app/www/stream.js": {
       "checksum": "1aca3a4b88349b113ea2a80594387471"

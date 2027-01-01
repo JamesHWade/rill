@@ -11,12 +11,13 @@ const phone = {viewport: {width: 390, height: 700}, hasTouch: true, isMobile: tr
 const stream = '#rill-orientation';
 const after = '#stream-after';
 
-async function open(options) {
+async function open(options, prepare = () => {}) {
   const context = await browser.newContext({reducedMotion: 'reduce', ...options});
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.errors = [];
   page.on('pageerror', error => page.errors.push(error.message));
+  await prepare(page);
   await page.goto(url);
   await page.locator(`${stream} .stream.is-drawn`).waitFor();
   return page;
@@ -111,23 +112,22 @@ async function underStory() {
   await done(page);
 }
 
-// The server learns when someone is on the page, and when they aren't any more.
-async function inUse() {
-  const context = await browser.newContext({reducedMotion: 'reduce', ...wide});
-  const page = await context.newPage();
-  page.errors = [];
-  page.on('pageerror', error => page.errors.push(error.message));
-  await page.clock.install();
-  await page.goto(url);
-  await page.locator(`${stream} .stream.is-drawn`).waitFor();
+// What the server hears about someone being on the page.
+async function listen(page) {
   await page.evaluate(() => {
     window.told = [];
     window.jQuery(document).on('shiny:inputchanged', event => {
       if (event.name === 'orientation_in_use') window.told.push(event.value);
     });
   });
-  const told = (...values) => page.waitForFunction(
+  return (...values) => page.waitForFunction(
     values => JSON.stringify(window.told) === values, JSON.stringify(values));
+}
+
+// It learns when someone is there, and when they aren't any more.
+async function inUse() {
+  const page = await open(wide, page => page.clock.install());
+  const told = await listen(page);
   await page.mouse.move(40, 300);
   await told();
   await page.mouse.move(800, 300);
@@ -150,6 +150,23 @@ async function inUse() {
   await done(page);
 }
 
+// On a phone, the page is still there behind the Library.
+async function behindLibrary() {
+  const page = await open(phone);
+  const told = await listen(page);
+  await page.locator('.is-next .orientation-passage').tap();
+  await told(true);
+  await page.locator('.compact-navigation').getByRole('button', {name: 'Library'}).tap();
+  await told(true, false);
+  await page.keyboard.press('Shift');
+  await page.waitForTimeout(200);
+  await told(true, false);
+  await page.locator('.compact-navigation').getByRole('button', {name: 'Orientation'}).tap();
+  await page.locator('.is-next .orientation-passage').tap();
+  await told(true, false, true);
+  await done(page);
+}
+
 const checks = {
   'a new line, at the top': () => newLine(wide),
   'a new line, scrolled': () => newLine(wide, '.orientation-step:nth-of-type(2)'),
@@ -159,7 +176,8 @@ const checks = {
   'what was opened': opened,
   'other picks': otherPicks,
   'under a story': underStory,
-  'someone on the page': inUse
+  'someone on the page': inUse,
+  'someone in the Library on a phone': behindLibrary
 };
 try {
   const failed = [];

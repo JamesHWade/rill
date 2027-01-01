@@ -156,14 +156,16 @@ testthat::test_that("new picks wait until nobody is on the page", {
     session$setInputs(orientation_in_use = FALSE)
     testthat::expect_identical(revision(), orientation$revision_id)
     orientation_set_in_use(store, "reader-1", "phone", FALSE)
-    bump_refresh()
     session$flushReact()
     testthat::expect_identical(revision(), "newer")
     testthat::expect_identical(checks, 2L)
 
     session$setInputs(orientation_in_use = TRUE)
   })
-  testthat::expect_identical(orientation_in_use(store, "reader-1"), FALSE)
+  testthat::expect_identical(
+    shiny::isolate(orientation_in_use(store, "reader-1")),
+    FALSE
+  )
 })
 
 testthat::test_that("opening a pick is timed to the fraction of a second", {

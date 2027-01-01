@@ -16,6 +16,9 @@
   const pane = () => document.querySelector(".reader-scroll");
   const streamIn = output => output?.querySelector(streams);
   const page = () => document.querySelector("#reader_header > #rill-orientation");
+  // On a phone, the page stays behind the stories and the Library.
+  const shell = () => document.getElementById("rill-app");
+  const covered = () => (shell().dataset.compactSurface || "reader") !== "reader";
   const nameOf = part => part.dataset.cardId || part.id || part.classList[0];
   const placeOf = part => part.getBoundingClientRect().top - pane().getBoundingClientRect().top;
   const partsOf = stream => Array.from(stream.querySelectorAll(landmarks))
@@ -95,8 +98,8 @@
   function tell() {
     window.clearTimeout(leaving);
     const left = lastSeen + away - Date.now();
-    const now = left > 0 && document.visibilityState === "visible" &&
-      Boolean(page()?.querySelector(".orientation-step") && page().getClientRects().length);
+    const now = left > 0 && document.visibilityState === "visible" && !covered() &&
+      Boolean(page()?.querySelector(".orientation-step"));
     if (now) leaving = window.setTimeout(tell, left);
     if (now === inUse || !window.Shiny?.setInputValue) return;
     inUse = now;
@@ -104,7 +107,7 @@
   }
 
   function seen(event) {
-    if (!page() || !(event.type === "keydown" || pane()?.contains(event.target))) return;
+    if (!page() || covered() || !(event.type === "keydown" || pane()?.contains(event.target))) return;
     lastSeen = Date.now();
     if (!inUse) tell();
   }
@@ -124,6 +127,9 @@
       tell();
     });
     outputs.filter(Boolean).forEach(output => redrawn.observe(output, { childList: true }));
+    new MutationObserver(tell).observe(shell(), {
+      attributes: true, attributeFilter: ["data-compact-surface"]
+    });
     ["pointermove", "pointerdown", "wheel", "touchstart", "touchmove", "keydown"].forEach(type =>
       document.addEventListener(type, seen, { capture: true, passive: true }));
     document.addEventListener("visibilitychange", tell);

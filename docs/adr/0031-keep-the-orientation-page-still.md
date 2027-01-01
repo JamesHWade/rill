@@ -21,10 +21,12 @@ Nothing on the page now moves unless the Reader asks for it:
 - Other picks start from the top of the page.
 
 Someone is on the page when it's on screen, its tab is showing, and they have moved
-the pointer, scrolled, touched it, or pressed a key in the last two minutes. It
+the pointer, scrolled, touched it, or pressed a key in the last two minutes. On a
+phone, the page isn't on screen while the stories or the Library cover it. It
 counts for every session of the Reader in this process, so a browser left open on
-a desk doesn't change the picks on a phone. Rill keeps this in memory only, and it
-says nothing about what the Reader likes.
+a desk doesn't change the picks on a phone. When the last of them leaves the page or
+closes Rill, the others catch up. Rill keeps this in memory only, and it says
+nothing about what the Reader likes.
 
 ## Considered options
 
