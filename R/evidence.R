@@ -344,16 +344,16 @@ answer_number_words <- function(text) {
   text
 }
 
-# Each number in some text, with the unit after it when that is a common one.
-# `plain` is TRUE for a small count such as the 3 in "3 main points", which says
-# nothing about the story. `falls` is TRUE near a word such as "fell" or "loss",
-# which can stand in for a minus sign.
+# Each number in some text, with its unit or currency when that is a common one,
+# and a `scale` such as "million". `plain` is TRUE for a small count such as the
+# 3 in "3 main points", which says nothing about the story. `falls` is TRUE near
+# a word such as "fell" or "loss", which can stand in for a minus sign.
 answer_amounts <- function(text) {
   units <- strsplit(
     paste(
       "second minute hour day week month year person passenger seat mile",
       "kilometer meter centimeter millimeter gram kilogram liter pound dollar",
-      "cent percent million billion trillion"
+      "euro yen cent percent"
     ),
     " ",
     fixed = TRUE
@@ -367,15 +367,29 @@ answer_amounts <- function(text) {
     kg = "kilogram",
     cm = "centimeter",
     mm = "millimeter",
-    `%` = "percent"
+    usd = "dollar",
+    eur = "euro",
+    gbp = "pound",
+    `%` = "percent",
+    `$` = "dollar",
+    "\u20ac" = "euro",
+    "\u00a3" = "pound",
+    "\u00a5" = "yen"
   )
+  words <- c(units, grep("^[a-z]+$", names(aliases), value = TRUE))
   text <- tolower(gsub("[*_`]", "", text))
   text <- gsub("(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", "", text, perl = TRUE)
+  gap <- "[-\u2010\u2011\\s\\p{Zs}]*"
   pattern <- paste0(
     "((?<![^\\s(\\[|])[-\u2010\u2011\u2013\u2212](?=\\p{Sc}?[0-9])|)",
     "(\\p{Sc}?)([0-9]+(?:\\.[0-9]+)*)",
-    "(?:[-\u2010\u2011\\s\\p{Zs}]*(%|(?:",
-    paste(c(units, setdiff(names(aliases), "%")), collapse = "|"),
+    "(?:",
+    gap,
+    "(million|billion|trillion)\\b)?",
+    "(?:",
+    gap,
+    "(%|\\p{Sc}(?![0-9])|(?:",
+    paste(words, collapse = "|"),
     ")(?=s?\\b)))?"
   )
   at <- gregexpr(pattern, text, perl = TRUE)
@@ -384,18 +398,21 @@ answer_amounts <- function(text) {
   number <- part("\\3")
   decimal <- grepl("^[0-9]+\\.[0-9]+$", number)
   number[decimal] <- sub("\\.?0+$", "", number[decimal])
-  unit <- part("\\4")
+  currency <- part("\\2")
+  unit <- ifelse(nzchar(currency), currency, part("\\5"))
   short <- unit %in% names(aliases)
   unit[short] <- aliases[unit[short]]
+  scale <- part("\\4")
   negative <- nzchar(part("\\1"))
   data.frame(
     number = number,
     unit = unit,
+    scale = scale,
     negative = negative,
     falls = if (length(found)) answer_near_fall(text, at[[1L]]) else logical(),
     plain = !negative &
-      !nzchar(part("\\2")) &
       !nzchar(unit) &
+      !nzchar(scale) &
       grepl("^([0-9]|10)$", number)
   )
 }
@@ -416,15 +433,17 @@ answer_near_fall <- function(text, at) {
 }
 
 # A number is wrong when the source never has it, or only has it with other
-# units: a ferry's 120 passengers aren't a 120-minute crossing. The same goes for
-# a gain of 18% that the source has as -18%.
+# units: a ferry's 120 passengers aren't a 120-minute crossing, or $120. The same
+# goes for a gain of 18% that the source has as -18%.
 answer_has_amounts <- function(statement, basis) {
   claimed <- answer_amounts(statement)
   known <- vapply(
     seq_len(nrow(claimed)),
     function(index) {
+      scale <- claimed$scale[[index]]
       units <- basis$amounts$unit[
         basis$amounts$number == claimed$number[[index]] &
+          (!nzchar(scale) | basis$amounts$scale %in% c("", scale)) &
           (basis$amounts$negative == claimed$negative[[index]] |
             basis$amounts$falls |
             claimed$falls[[index]])

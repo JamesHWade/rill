@@ -302,6 +302,43 @@ testthat::test_that("a number with another unit isn't the source's number", {
   )
 })
 
+testthat::test_that("a price isn't another currency or another measure", {
+  basis <- answer_basis(paste(
+    "Tickets cost $120. The work would cost 2.4 million dollars.",
+    "A pass is 30\u20ac, and a coffee \u00a34. Some 3 million people ride."
+  ))
+  doubted <- function(claim) {
+    !identical(answer_checked_text(claim, list(), basis), claim)
+  }
+  testthat::expect_all_true(vapply(
+    c(
+      "Tickets cost \u00a3120.",
+      "The crossing takes 120 minutes.",
+      "The work would cost \u20ac2.4 million.",
+      "The work would cost $2.4 billion.",
+      "A pass is $30.",
+      "It cost $3 million."
+    ),
+    doubted,
+    NA
+  ))
+  testthat::expect_all_equal(
+    vapply(
+      c(
+        "Tickets cost 120 dollars.",
+        "Tickets cost US$120.00.",
+        "Tickets cost 120 USD.",
+        "The work would cost $2.4 million.",
+        "A pass is 30 euros, and a coffee is 4 pounds.",
+        "About 3 million people ride."
+      ),
+      doubted,
+      NA
+    ),
+    FALSE
+  )
+})
+
 testthat::test_that("a gain isn't the source's loss", {
   basis <- answer_basis(paste0(
     "Margin: -18%. Refunds came to \u2212$40. ",
