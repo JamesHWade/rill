@@ -606,6 +606,12 @@ body:has(#shiny-disconnected-overlay) .rill-system-status {
   text-align: left;
 }
 
+/* The row sets the name's width. Safari measures the icon smaller than its slot,
+   and a name with two words would wrap. */
+.library-views .radio label > span {
+  flex: 1;
+}
+
 .library-views .nav-choice {
   display: flex;
   align-items: center;

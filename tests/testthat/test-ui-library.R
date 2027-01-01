@@ -21,3 +21,8 @@ testthat::test_that("Manage feeds lists problems first and preserves Subscriptio
     c("Choose a feed" = "")
   )
 })
+
+testthat::test_that("the calendar views don't show a day or month of their own", {
+  icons <- vapply(library_view_choices()$names, as.character, character(1))
+  testthat::expect_no_match(icons, "bi-calendar\\d?-(date|day|month)")
+})

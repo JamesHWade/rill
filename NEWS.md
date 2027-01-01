@@ -132,6 +132,8 @@
 
 * Ask Rill lets you delete all questions and answers for one reading copy after confirmation. Saved ratings keep their own copies (#124).
 
+* On an iPad, an iPhone, and in Safari, **All stories**, **This week**, and **This month** stay on one line in the Library. The icons beside **Today** and **This month** no longer say "Fri" and "Aug" all year.
+
 * Ask Rill keeps the partial answer label when you copy or reopen a reply that hit the model’s length limit. Follow-up questions leave that unfinished exchange out (#122, #124).
 
 * Ask Rill adds a short note after a sentence with a number or a direct quotation that isn’t in the source. This includes a number the source uses for something else, such as a ferry’s passenger count given as its crossing time (#122).
