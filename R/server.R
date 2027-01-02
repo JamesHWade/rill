@@ -642,6 +642,8 @@ rill_server <- function(
       ignoreInit = TRUE
     )
 
+    sent_link_form_server(input, session, store, actor_id, links)
+
     shiny::observeEvent(
       input$retry_link,
       {

@@ -3143,8 +3143,11 @@
     "R/server-reading-question.R": {
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
+    "R/server-sent-links.R": {
+      "checksum": "c298d1df65332f4ab5e7ef178e72ad5b"
+    },
     "R/server.R": {
-      "checksum": "08879c57db844401f3a9f78e49245a6c"
+      "checksum": "d5ef0ce1f9aa5f7ada3846a087987d9f"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3165,7 +3168,7 @@
       "checksum": "8562251b19af45e760e114b43f66a543"
     },
     "R/ui-library.R": {
-      "checksum": "d801f979a32a5179d59982e8cacb939f"
+      "checksum": "3bece7ea27dd43287aae296e00d5f86a"
     },
     "R/ui-newsletter.R": {
       "checksum": "1e8fe311bd75436c98aa3273dac56c82"
@@ -3186,7 +3189,7 @@
       "checksum": "c3272b0bfa1f75b2d805cb2a2b327ee3"
     },
     "R/ui-sent-links.R": {
-      "checksum": "92ab01338e051e11ccf4c8ecb31069c6"
+      "checksum": "61611d7b53cca39a196f65be4bac64d5"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
@@ -3210,7 +3213,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "e3402fdeada419f5777eb075a9b7aa5b"
+      "checksum": "5c25115a5a24846cb97efa35fe49192c"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"
@@ -3291,7 +3294,7 @@
       "checksum": "1aca3a4b88349b113ea2a80594387471"
     },
     "inst/app/www/styles.css": {
-      "checksum": "1421a40dbce51a0b7708d59c967a9026"
+      "checksum": "5f4de2dc946d3c570c0ab3d88a333e9b"
     },
     "inst/app/www/verdict.js": {
       "checksum": "261f96c5c0fcf7021c9c70976eeaacec"

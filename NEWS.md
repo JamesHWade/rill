@@ -2,6 +2,8 @@
 
 * Send Rill a link and it keeps the link at once, then gets the text by itself. If it can't, because the site wants you to sign in or the link is a PDF, the link stays in your Library and says why. You can open the original, try again, or save the page from your browser into the same story. Any device that has your capture token can send links to `/api/v1/links`.
 
+* Paste the address of a page under **Save a link** in **Manage feeds** to read it in Rill. It joins your Library at once, and its text follows a few seconds later.
+
 * A malformed capture request, or odd metadata in a page you preview, can no longer make Rill open an address or a file.
 
 * The Mac service now records when you open Rill and what you do in the Personal OS usage report. Story titles, links, searches and passages stay out of the report.

@@ -438,7 +438,37 @@ feed_tools_ui <- function(
           `aria-live` = "polite"
         )
       ),
-      shiny::tags$div(
+      sent_link_form_ui()
+    ),
+    shiny::tags$div(
+      id = "feed_suggestions",
+      class = "shiny-html-output",
+      suggestions
+    ),
+    shiny::tags$div(id = "feed_review", class = "shiny-html-output", review),
+    bslib::layout_columns(
+      col_widths = c(6, 6),
+      fill = FALSE,
+      class = "feed-tool-section",
+      shiny::tags$section(
+        shiny::tags$h3("Check for new stories"),
+        shiny::uiOutput("feed_refresh_status"),
+        shiny::tags$div(
+          class = "feed-tool-actions",
+          bslib::input_task_button(
+            "refresh_library",
+            "Refresh all feeds",
+            auto_reset = FALSE
+          ),
+          bslib::input_task_button(
+            "retry_failed_feeds",
+            "Retry failed feeds",
+            type = "default",
+            auto_reset = FALSE
+          )
+        )
+      ),
+      shiny::tags$section(
         class = "opml-tools",
         shiny::tags$h3("Import and export"),
         shiny::tags$div(
@@ -469,31 +499,6 @@ feed_tools_ui <- function(
             "Exports keep every Group a feed belongs to. Other readers may",
             "keep only one per feed."
           )
-        )
-      )
-    ),
-    shiny::tags$div(
-      id = "feed_suggestions",
-      class = "shiny-html-output",
-      suggestions
-    ),
-    shiny::tags$div(id = "feed_review", class = "shiny-html-output", review),
-    shiny::tags$section(
-      class = "feed-tool-section",
-      shiny::tags$h3("Check for new stories"),
-      shiny::uiOutput("feed_refresh_status"),
-      shiny::tags$div(
-        class = "feed-tool-actions",
-        bslib::input_task_button(
-          "refresh_library",
-          "Refresh all feeds",
-          auto_reset = FALSE
-        ),
-        bslib::input_task_button(
-          "retry_failed_feeds",
-          "Retry failed feeds",
-          type = "default",
-          auto_reset = FALSE
         )
       )
     ),

@@ -127,6 +127,11 @@ Run `node add-feed.mjs` to check that looking for a Feed can be stopped, survive
 closing the dialog, offers a choice, and never holds up another session.
 Screenshots go to `artifacts/add-feed/`.
 
+Run `node save-link.mjs` to save links from Manage feeds at phone and desktop
+widths: a refused address, a link that turns into its story while it's open, one
+that the Library has already, and one that stays without text.
+Screenshots go to `artifacts/save-link/`.
+
 Run `node orientation-motion.mjs` to check that Orientation's animations end by
 themselves, never hold up focus or text, and don't run with reduced motion.
 

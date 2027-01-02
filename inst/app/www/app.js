@@ -2383,12 +2383,13 @@
     event.preventDefault();
   }
 
-  function submitFeedAddress(event) {
-    if (event.key !== "Enter" || event.isComposing || event.target.id !== "new_feed_url") return;
+  function submitAddress(event) {
+    const button = { new_feed_url: "add_feed", new_link_url: "save_link" }[event.target.id];
+    if (!button || event.key !== "Enter" || event.isComposing) return;
     event.preventDefault();
     // Shiny waits for a pause in typing unless the field says it has changed.
     event.target.dispatchEvent(new Event("change", { bubbles: true }));
-    document.getElementById("add_feed")?.click();
+    document.getElementById(button)?.click();
   }
 
   function handleShortcut(event) {
@@ -3286,7 +3287,7 @@
   // the menu is closed. Rill has to see the key first.
   window.addEventListener("keydown", handleAskRillEscape, true);
   document.addEventListener("keydown", handleShortcut);
-  document.addEventListener("keydown", submitFeedAddress);
+  document.addEventListener("keydown", submitAddress);
   document.addEventListener("click", handleSkipLink);
   // `toggle` doesn't bubble. The server reads the open Groups when it
   // re-renders the Library, so expanded Groups survive count updates.
