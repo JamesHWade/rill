@@ -51,7 +51,7 @@ rill_app <- function() {
     rill_package_file("app", "www")
   )
 
-  links <- sent_link_fetcher(store, config)
+  links <- sent_link_fetcher(store)
   app <- shiny::shinyApp(
     ui = rill_ui(config),
     server = identity_server_handler(

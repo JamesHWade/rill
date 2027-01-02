@@ -170,8 +170,7 @@ receive_link <- function(store, links, payload, reader_id) {
       } else {
         "Already in your Library"
       },
-      entry_id = sent$entry_id,
-      title = sent$title
+      entry_id = sent$entry_id
     )
   )
 }

@@ -512,8 +512,9 @@ capture_request_body <- function(request) {
     )
   }
 
+  # fromJSON() would open text that looks like an address or a file.
   tryCatch(
-    jsonlite::fromJSON(body, simplifyVector = FALSE),
+    jsonlite::parse_json(body),
     error = function(error) {
       capture_abort("The request body is not valid JSON.")
     }
@@ -548,7 +549,7 @@ capture_http_handler <- function(
   base_handler,
   store,
   config,
-  links = sent_link_fetcher(store, config)
+  links = sent_link_fetcher(store)
 ) {
   force(base_handler)
   force(config)

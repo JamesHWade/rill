@@ -2,7 +2,7 @@ testthat::test_that("a link without text says why and whether to try again", {
   url <- "https://example.net/essay"
   outcome <- function(respond) {
     local_sent_link_pages(respond)
-    result <- fetch_sent_link(url, list())
+    result <- fetch_sent_link(url)
     paste(result$reason, if (result$again) "again" else "stop")
   }
   status <- \(code) outcome(\(url) sent_link_response(status = code))
@@ -45,7 +45,7 @@ testthat::test_that("a name that can't be looked up isn't a private address", {
   )
 
   testthat::expect_identical(
-    fetch_sent_link("https://example.net/essay", list()),
+    fetch_sent_link("https://example.net/essay"),
     sent_link_failure("unreachable", again = TRUE)
   )
 })
@@ -55,7 +55,7 @@ testthat::test_that("a page that wants a sign-in isn't kept as the article", {
   local_sent_link_pages(\(url) page)
   read <- function(...) {
     page <<- sent_link_response(...)
-    fetch_sent_link("https://example.net/essay", list())
+    fetch_sent_link("https://example.net/essay")
   }
 
   for (title in c("Sign in to Example", "Log in", "Just a moment...")) {
@@ -76,7 +76,7 @@ testthat::test_that("a page without an article still gives its title", {
   local_sent_link_pages(\(url) page)
   read <- function(...) {
     page <<- sent_link_response(text = "Too short.", ...)
-    fetch_sent_link("https://example.net/essay", list())
+    fetch_sent_link("https://example.net/essay")
   }
 
   testthat::expect_identical(
@@ -101,7 +101,7 @@ testthat::test_that("a page's own address counts, but not for another site", {
       url = url,
       head = paste0("<link rel='Canonical' href='", href, "'>")
     )
-    fetch_sent_link(url, list())$copy$canonical_url
+    fetch_sent_link(url)$copy$canonical_url
   }
 
   testthat::expect_identical(
@@ -118,35 +118,53 @@ testthat::test_that("a page's own address counts, but not for another site", {
   testthat::expect_null(canonical("not an address at all:"))
 })
 
-testthat::test_that("a worker reads a page with only its address and settings", {
-  given <- NULL
+testthat::test_that("a link's address isn't given to the hosted extractor", {
+  withr::local_envvar(DEFUDDLE_BACKEND = "hosted")
+  backend <- NULL
   testthat::local_mocked_bindings(
-    launch_sent_link_worker = function(url, settings, package_path) {
-      given <<- list(url = url, settings = settings)
+    link_preview_fetch_raw = function(url, mode) {
+      sent_link_response(
+        url = url,
+        text = strrep("A page that only its address opens. ", 20L)
+      )
+    },
+    fetch_defuddled_markdown_hosted = function(...) {
+      backend <<- c(backend, "hosted")
+      stop("Unreachable.")
+    },
+    run_bundled_defuddle = function(...) {
+      backend <<- c(backend, "local")
+      stop("There's no Node.js here.")
     }
   )
-  start_sent_link_job(
-    list(url = "https://example.net/essay", reader_id = "reader"),
-    list(
-      defuddle_backend = "local",
-      database_url = "private",
-      capture_token = "private"
-    )
-  )
+  result <- fetch_sent_link("https://example.net/share?key=private")
 
-  testthat::expect_identical(
-    given,
-    list(
-      url = "https://example.net/essay",
-      settings = list(defuddle_backend = "local")
-    )
+  testthat::expect_identical(backend, "local")
+  testthat::expect_match(result$copy$markdown, "only its address opens")
+})
+
+testthat::test_that("a page can't make Rill open an address or a file", {
+  planted <- withr::local_tempfile(
+    lines = '{"headline": "Planted"}',
+    fileext = ".json"
   )
+  local_sent_link_pages(function(url) {
+    sent_link_response(
+      title = "",
+      text = "Too short.",
+      head = paste0(
+        "<script type='application/ld+json'>",
+        planted,
+        "</script>"
+      )
+    )
+  })
+  testthat::expect_null(fetch_sent_link("https://example.net/essay")$title)
 })
 
 testthat::test_that("a real worker answers for a link", {
   process <- launch_sent_link_worker(
     "http://127.0.0.1/",
-    list(defuddle_backend = "local"),
     getNamespaceInfo(asNamespace("rill"), "path")
   )
   process$wait(60000)
@@ -155,6 +173,61 @@ testthat::test_that("a real worker answers for a link", {
     process$get_result(),
     sent_link_failure("private")
   )
+})
+
+testthat::test_that("a check for a browser is a block, whatever its status", {
+  page <- NULL
+  local_sent_link_pages(\(url) page)
+  read <- function(...) {
+    page <<- sent_link_response(...)
+    page$headers <<- list("cf-mitigated" = headed)
+    fetch_sent_link("https://example.net/essay")
+  }
+  headed <- NULL
+  for (status in c(403L, 429L, 503L)) {
+    testthat::expect_identical(
+      read(title = "Just a moment...", status = status),
+      sent_link_failure("blocked")
+    )
+  }
+  testthat::expect_identical(
+    read(title = "Service unavailable", status = 503L),
+    sent_link_failure("busy", again = TRUE)
+  )
+  headed <- "challenge"
+  testthat::expect_identical(
+    read(title = "example.net", status = 503L),
+    sent_link_failure("blocked")
+  )
+})
+
+testthat::test_that("a failure says where the link led", {
+  led <- function(final_url, ...) {
+    local_sent_link_pages(\(url) sent_link_response(url = final_url, ...))
+    fetch_sent_link("https://sho.rt/a")$url
+  }
+  page <- "https://example.net/essay?id=7"
+
+  testthat::expect_identical(led(page, status = 403L), page)
+  testthat::expect_identical(led(page, status = 503L), page)
+  testthat::expect_identical(led(page, type = "application/pdf"), page)
+  testthat::expect_identical(led(page, text = "Too short."), page)
+  testthat::expect_identical(
+    led("https://example.net/error-bars-explained", status = 403L),
+    "https://example.net/error-bars-explained"
+  )
+  # A link that led nowhere else, or to a page that other links end at too.
+  for (shared in c(
+    "https://sho.rt/a#top",
+    "https://example.net/",
+    "https://example.net/login?next=essay",
+    "https://accounts.example.net/v3",
+    "https://example.net/error.html"
+  )) {
+    testthat::expect_null(led(shared, status = 403L))
+  }
+  testthat::expect_null(led(page, status = 404L))
+  testthat::expect_null(led(page, status = 403L, title = "Log in"))
 })
 
 testthat::test_that("a link becomes its story, or says why it can't", {
@@ -167,7 +240,7 @@ testthat::test_that("a link becomes its story, or says why it can't", {
         sent_link_response(url = url)
       }
     })
-    links <- sent_link_fetcher(store, list())
+    links <- sent_link_fetcher(store)
     essay <- send_link(store, "reader", "https://example.net/essay")$entry_id
     gone <- send_link(store, "reader", "https://example.net/gone")$entry_id
     testthat::expect_identical(links$request("reader", essay), TRUE)
@@ -188,11 +261,16 @@ testthat::test_that("a link becomes its story, or says why it can't", {
     left <- store_get_sent_link(store, "reader", gone)
     testthat::expect_identical(left$reason, "missing")
     testthat::expect_identical(sent_link_state(left), "stopped")
+    changes <- shiny::isolate(links$changed("reader"))
     testthat::expect_identical(
-      shiny::isolate(links$changed("reader"))$entry_id,
-      gone
+      vapply(changes, `[[`, "", "entry_id"),
+      c(essay, gone, essay, essay, gone)
     )
-    testthat::expect_null(shiny::isolate(links$changed("other")))
+    testthat::expect_length(
+      shiny::isolate(links$changed("reader", since = changes[[4L]]$number)),
+      1L
+    )
+    testthat::expect_length(shiny::isolate(links$changed("other")), 0L)
 
     testthat::expect_identical(links$request("reader", gone), FALSE)
     testthat::expect_identical(
@@ -216,16 +294,56 @@ testthat::test_that("a link to a story the Reader has says where it went", {
         head = "<link rel='canonical' href='https://example.com/notes/one'>"
       )
     })
-    links <- sent_link_fetcher(store, list())
+    links <- sent_link_fetcher(store)
     short <- send_link(store, "reader", "https://short.example/1")$entry_id
     links$request("reader", short)
 
     finish_sent_links(links)
 
-    change <- shiny::isolate(links$changed("reader"))
+    change <- utils::tail(shiny::isolate(links$changed("reader")), 1L)[[1L]]
     testthat::expect_identical(change$entry_id, short)
     testthat::expect_identical(change$now_at, known)
     testthat::expect_null(store_get_sent_link(store, "reader", short))
+  }
+})
+
+testthat::test_that("a link Rill can't read still leads to a story it has", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    known <- capture_document(store, capture_test_payload(), "reader")$entry_id
+    local_sent_link_pages(
+      \(url) {
+        sent_link_response(url = "https://example.com/notes/one", status = 403L)
+      }
+    )
+    links <- sent_link_fetcher(store)
+    short <- send_link(store, "reader", "https://short.example/1")$entry_id
+    links$request("reader", short)
+    finish_sent_links(links)
+
+    change <- utils::tail(shiny::isolate(links$changed("reader")), 1L)[[1L]]
+    testthat::expect_identical(change$now_at, known)
+    testthat::expect_identical(stored_entry_count(store, short), 0L)
+  }
+})
+
+testthat::test_that("a link deleted while it waits isn't fetched", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    fetched <- character()
+    local_sent_link_pages(function(url) {
+      fetched <<- c(fetched, url)
+      sent_link_response(url = url)
+    })
+    links <- sent_link_fetcher(store)
+    addresses <- paste0("https://example.net/", c("one", "two"))
+    sent <- lapply(addresses, \(url) send_link(store, "reader", url)$entry_id)
+    lapply(sent, \(entry_id) links$request("reader", entry_id))
+    plan <- capture_deletion(store, "reader", sent[[1L]])
+    store_delete_capture(store, "reader", plan)
+    finish_sent_links(links)
+
+    testthat::expect_identical(fetched, addresses[[2L]])
   }
 })
 
@@ -235,7 +353,7 @@ testthat::test_that("a link that can't be saved is tried again later", {
   testthat::local_mocked_bindings(
     store_fill_sent_link = function(...) stop("The database is away.")
   )
-  links <- sent_link_fetcher(store, list())
+  links <- sent_link_fetcher(store)
   essay <- send_link(store, "reader", "https://example.net/essay")$entry_id
   links$request("reader", essay)
 
@@ -263,15 +381,15 @@ testthat::test_that("the hourly check reads links that are due", {
     }
 
     testthat::expect_identical(
-      fetch_due_sent_links(store, list(), budget = 0),
+      fetch_due_sent_links(store, budget = 0),
       list(read = 0L, failed = 0L)
     )
     testthat::expect_identical(
-      fetch_due_sent_links(store, list()),
+      fetch_due_sent_links(store),
       list(read = 3L, failed = 1L)
     )
     testthat::expect_identical(
-      fetch_due_sent_links(store, list()),
+      fetch_due_sent_links(store),
       list(read = 0L, failed = 0L)
     )
     testthat::expect_length(

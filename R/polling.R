@@ -55,7 +55,7 @@ poll_feeds <- function() {
     return(invisible(result))
   }
   report_feed_poll_failures(result)
-  result$links <- fetch_due_sent_links(store, config)
+  result$links <- fetch_due_sent_links(store)
   if (result$links$read + result$links$failed > 0L) {
     cli::cli_inform(c(
       "i" = "Saved links: {result$links$read} read; {result$links$failed} without text."

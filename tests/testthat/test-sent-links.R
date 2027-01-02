@@ -682,7 +682,12 @@ testthat::test_that("a device that sends a link gets an answer it can show", {
     first <- send(list(url = "https://example.net/essay", title = "An essay"))
     testthat::expect_identical(first$status, 201L)
     testthat::expect_identical(first$body$message, "Saved to Rill")
-    testthat::expect_identical(first$body$title, "An essay")
+    # Whoever holds the token can't read the Library, titles included.
+    testthat::expect_named(first$body, c("status", "message", "entry_id"))
+    testthat::expect_identical(
+      store_get_entry(store, "reader", first$body$entry_id)$title,
+      "An essay"
+    )
     testthat::expect_identical(asked, c("reader", first$body$entry_id))
 
     again <- send(list(url = "https://example.net/essay"))

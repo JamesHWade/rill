@@ -612,8 +612,9 @@ link_preview_json_ld <- function(doc) {
     if (!nzchar(raw) || nchar(raw, type = "bytes") > 100L * 1024L) {
       next
     }
+    # fromJSON() would open text that looks like an address or a file.
     parsed <- tryCatch(
-      jsonlite::fromJSON(raw, simplifyVector = FALSE),
+      jsonlite::parse_json(raw),
       error = \(error) NULL
     )
     if (!is.list(parsed)) {

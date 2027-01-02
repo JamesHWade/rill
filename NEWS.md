@@ -2,6 +2,8 @@
 
 * Send Rill a link and it keeps the link at once, then gets the text by itself. If it can't, because the site wants you to sign in or the link is a PDF, the link stays in your Library and says why. You can open the original, try again, or save the page from your browser into the same story. Any device that has your capture token can send links to `/api/v1/links`.
 
+* A malformed capture request, or odd metadata in a page you preview, can no longer make Rill open an address or a file.
+
 * The Mac service now records when you open Rill and what you do in the Personal OS usage report. Story titles, links, searches and passages stay out of the report.
 
 * Orientation's question is now a line or two above the picks instead of half a screen, and Rill keeps new ones to about twelve words. Each pick is more compact too, with its reading time and with **Read**, **From the passage** and **Not for me** in one row, so more of them fit on the screen.

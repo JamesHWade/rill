@@ -49,7 +49,7 @@ or only the opening. Those stories stay readable from the feed copy, and
 **Original** opens the publisher's page.
 
 Only public article URLs from your subscriptions are sent for extraction,
-never captured pages or anything about your reading. Rill keeps YouTube and
+never captured pages, links you send to Rill, or anything about your reading. Rill keeps YouTube and
 Vimeo embeds, using their privacy-enhanced players in a sandbox, and removes
 other embedded frames and scripts.
 
@@ -96,6 +96,11 @@ doesn't answer, Rill tries again with the hourly feed check, up to five times.
 
 Rill adds nothing if the page is already in your Library, even when a short link
 leads there. Addresses on your own network are refused.
+
+An address you send can be private, such as a sharing link, so Rill reads these
+pages itself and never gives the address to the hosted Defuddle API. It uses the
+copy of Defuddle that ships with Rill, or a simpler reader of its own if neither
+Node.js nor Deno is installed.
 
 When `RILL_CAPTURE_TOKEN` is set, any device that can reach Rill can send a link
 to `POST /api/v1/links`:

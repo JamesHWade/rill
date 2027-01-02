@@ -1,9 +1,14 @@
 # Gets the text of Sent Links (ADR 0033). A worker process reads the page and is
-# given only its address and the extraction settings. The process that claimed
-# the link saves what came back.
+# given only its address. The process that claimed the link saves what came back.
 
-sent_link_failure <- function(reason, again = FALSE, title = NULL) {
-  list(reason = reason, again = again, title = title)
+# `url` is where the link led, when that says more than the link.
+sent_link_failure <- function(
+  reason,
+  again = FALSE,
+  title = NULL,
+  url = NULL
+) {
+  list(reason = reason, again = again, title = title, url = url)
 }
 
 # What a page that wants the Reader to sign in, or to prove they're a person,
@@ -14,9 +19,46 @@ sent_link_gate <- function(title) {
       grepl("^(log|sign)[ -]?in\\b", title, ignore.case = TRUE))
 }
 
+# Whether a site answered with such a page in place of an error.
+gated_response <- function(raw) {
+  if (identical(tolower(raw$headers[["cf-mitigated"]] %||% ""), "challenge")) {
+    return(TRUE)
+  }
+  title <- tryCatch(
+    link_preview_extract_meta(
+      read_markup(decode_markup(raw$content, raw$content_type), as_html = TRUE),
+      raw$url
+    )$title,
+    error = \(error) NULL
+  )
+  sent_link_gate(title)
+}
+
+is_front_page <- \(url) grepl("^https?://[^/?#]+/?$", url)
+
+# Where a link led. Many links can end at the same sign-in or error page, so
+# those don't count.
+sent_link_destination <- function(url, final_url) {
+  bare <- \(url) sub("#.*$", "", url)
+  final_url <- bare(final_url %||% url)
+  shared <- paste0(
+    "[/.](log[-_]?in|sign[-_]?in|sso|oauth2?|auth|accounts?|consent|captcha|",
+    "challenge|errors?|denied|blocked|unavailable)(?=[/.]|$)"
+  )
+  address <- sub("[?].*$", "", final_url)
+  if (
+    identical(final_url, bare(url)) ||
+      is_front_page(address) ||
+      grepl(shared, address, ignore.case = TRUE, perl = TRUE)
+  ) {
+    return(NULL)
+  }
+  final_url
+}
+
 # Reads the page a link leads to. Gives its `copy`, or the `reason` there's no
 # text and whether trying `again` may help.
-fetch_sent_link <- function(url, config) {
+fetch_sent_link <- function(url) {
   raw <- tryCatch(
     link_preview_fetch_raw(url, mode = "modal"),
     error = function(error) error
@@ -32,21 +74,32 @@ fetch_sent_link <- function(url, config) {
     return(sent_link_failure("unreachable", again = TRUE))
   }
   status <- raw$status_code
+  failure <- function(...) {
+    sent_link_failure(..., url = sent_link_destination(url, raw$url))
+  }
   if (status %in% c(404L, 410L)) {
     return(sent_link_failure("missing"))
   }
-  if (status %in% c(408L, 425L, 429L) || (status >= 500L && status < 600L)) {
-    return(sent_link_failure("busy", again = TRUE))
-  }
   if (status < 200L || status >= 300L) {
-    return(sent_link_failure("blocked"))
+    if (gated_response(raw)) {
+      return(sent_link_failure("blocked"))
+    }
+    busy <- status %in% c(408L, 425L, 429L) || (status >= 500L && status < 600L)
+    return(if (busy) failure("busy", again = TRUE) else failure("blocked"))
   }
   if (!link_preview_content_kind(raw$content_type) %in% c("html", "text")) {
-    return(sent_link_failure("file"))
+    return(failure("file"))
   }
 
+  # A Reader can send a private sharing address, so only this installation reads
+  # the page. The hosted extractor would need the address.
   page <- tryCatch(
-    link_preview_build_from_response(raw, url, "modal", config),
+    link_preview_build_from_response(
+      raw,
+      url,
+      "modal",
+      list(defuddle_backend = "local")
+    ),
     error = \(error) NULL
   )
   title <- page$payload$title
@@ -63,7 +116,7 @@ fetch_sent_link <- function(url, config) {
   if (names_only_site(title, page$payload)) {
     title <- NULL
   }
-  sent_link_failure(
+  failure(
     if (isTRUE(raw$truncated)) "too_long" else "no_article",
     title = title
   )
@@ -96,20 +149,19 @@ page_canonical_url <- function(html, url) {
     error = \(error) NULL
   )
   site <- \(url) sub("^www[.]", "", link_preview_host(url))
-  front_page <- \(url) grepl("^https?://[^/?#]+/?$", url)
   if (
     is.null(canonical) ||
       !identical(site(canonical), site(url)) ||
-      front_page(canonical)
+      is_front_page(canonical)
   ) {
     return(NULL)
   }
   canonical
 }
 
-launch_sent_link_worker <- function(url, settings, package_path) {
+launch_sent_link_worker <- function(url, package_path) {
   callr::r_bg(
-    function(url, settings, package_path) {
+    function(url, package_path) {
       if (file.exists(file.path(package_path, "R", "sent-link-fetch.R"))) {
         pkgload::load_all(
           package_path,
@@ -120,21 +172,17 @@ launch_sent_link_worker <- function(url, settings, package_path) {
       } else {
         loadNamespace("rill", lib.loc = dirname(package_path))
       }
-      get("fetch_sent_link", asNamespace("rill"))(url, settings)
+      get("fetch_sent_link", asNamespace("rill"))(url)
     },
-    args = list(url, settings, package_path),
+    args = list(url, package_path),
     supervise = TRUE,
     user_profile = FALSE
   )
 }
 
-start_sent_link_job <- function(link, config) {
+start_sent_link_job <- function(link) {
   process <- launch_sent_link_worker(
     link$url,
-    config[intersect(
-      names(config),
-      c("defuddle_backend", "defuddle_base_url", "defuddle_api_key")
-    )],
     getNamespaceInfo(asNamespace("rill"), "path")
   )
   list(link = link, process = process, started_at = Sys.time())
@@ -160,17 +208,21 @@ poll_sent_link_job <- function(job, timeout = 60) {
   })
 }
 
-# Saves what a worker found. Gives the story's entry ID and the reason it has no
-# text, if it doesn't.
+# Saves what a worker found. Gives the entry ID of the story that the link is now,
+# and the reason it has no text, if it doesn't.
 finish_sent_link <- function(store, link, result) {
   fail <- function(result) {
-    store_fail_sent_link(
+    left <- store_fail_sent_link(
       store,
       link,
       result$reason,
       again = result$again,
-      title = result$title
+      title = result$title,
+      url = result$url
     )
+    if (isTRUE(left$merged)) {
+      return(list(entry_id = left$entry_id))
+    }
     telemetry_log("info", "link.no_text", list("link.reason" = result$reason))
     list(entry_id = link$entry_id, reason = result$reason)
   }
@@ -195,7 +247,7 @@ finish_sent_link <- function(store, link, result) {
 # Reads several links at once. `finished(link, result)` runs as each one ends. A
 # link that can't be saved keeps its claim, which runs out, so a later check
 # tries it again.
-sent_link_workers <- function(store, config, finished, capacity = 2L) {
+sent_link_workers <- function(store, finished, capacity = 2L) {
   workers <- new.env(parent = emptyenv())
   workers$jobs <- list()
   workers$slots <- \() capacity - length(workers$jobs)
@@ -214,8 +266,10 @@ sent_link_workers <- function(store, config, finished, capacity = 2L) {
   }
   workers$start <- function(link) {
     attempt(link, function() {
-      job <- start_sent_link_job(link, config)
-      workers$jobs <- c(workers$jobs, list(job))
+      # The Reader may have deleted a link that waited.
+      if (holds_sent_link(store, link)) {
+        workers$jobs <- c(workers$jobs, list(start_sent_link_job(link)))
+      }
       NULL
     })
   }
@@ -241,23 +295,30 @@ sent_link_workers <- function(store, config, finished, capacity = 2L) {
 # Fetches links while the app runs, whichever session or device sent them, so
 # closing a page doesn't stop one. `changed()` lets every open page of the
 # Reader's hear about it.
-sent_link_fetcher <- function(store, config) {
+sent_link_fetcher <- function(store) {
   state <- new.env(parent = emptyenv())
   state$queue <- list()
   state$scheduled <- FALSE
   state$closed <- FALSE
   state$changes <- 0L
   changes <- shiny::reactiveValues()
-  # `now_at` is the story that has the page, when it was in the Library already.
+  # Several links can change before a page looks, so each change is kept for a
+  # while. `now_at` is the story that has the link's page, when that's another.
   announce <- function(reader_id, entry_id, now_at = entry_id) {
     state$changes <- state$changes + 1L
-    changes[[reader_id]] <- list(
-      entry_id = entry_id,
-      now_at = now_at,
-      change = state$changes
+    changes[[reader_id]] <- utils::tail(
+      c(
+        shiny::isolate(changes[[reader_id]]),
+        list(list(
+          number = state$changes,
+          entry_id = entry_id,
+          now_at = now_at
+        ))
+      ),
+      50L
     )
   }
-  workers <- sent_link_workers(store, config, function(link, result) {
+  workers <- sent_link_workers(store, function(link, result) {
     announce(link$reader_id, link$entry_id, result$entry_id)
   })
   schedule <- function(delay = 0.25) {
@@ -309,7 +370,10 @@ sent_link_fetcher <- function(store, config) {
       announce(reader_id, entry_id)
       !is.null(link)
     },
-    changed = \(reader_id) changes[[reader_id]],
+    # What changed after change number `since`.
+    changed = function(reader_id, since = 0L) {
+      Filter(\(change) change$number > since, changes[[reader_id]])
+    },
     poll = poll,
     idle = \() !length(state$queue) && !length(workers$jobs),
     close = function() {
@@ -322,10 +386,10 @@ sent_link_fetcher <- function(store, config) {
 }
 
 # The hourly check tries links that failed for now, or that a restart cut off.
-fetch_due_sent_links <- function(store, config, limit = 50L, budget = 300) {
+fetch_due_sent_links <- function(store, limit = 50L, budget = 300) {
   counts <- new.env(parent = emptyenv())
   counts$read <- counts$failed <- 0L
-  workers <- sent_link_workers(store, config, function(link, result) {
+  workers <- sent_link_workers(store, function(link, result) {
     if (is.null(result$reason)) {
       counts$read <- counts$read + 1L
     } else {

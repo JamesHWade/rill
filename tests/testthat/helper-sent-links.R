@@ -76,12 +76,12 @@ local_sent_link_pages <- function(respond, env = parent.frame()) {
   testthat::local_mocked_bindings(
     link_preview_fetch_raw = function(url, mode) respond(url),
     link_preview_defuddle_html = function(...) NULL,
-    launch_sent_link_worker = function(url, settings, package_path) {
+    launch_sent_link_worker = function(url, package_path) {
       list(
         is_alive = \() FALSE,
         wait = \(timeout) NULL,
         kill = \() NULL,
-        get_result = \() fetch_sent_link(url, settings)
+        get_result = \() fetch_sent_link(url)
       )
     },
     .env = env

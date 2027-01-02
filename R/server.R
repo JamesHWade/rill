@@ -25,7 +25,7 @@ rill_server <- function(
   store,
   preview_fetch = queue_preview_fetch_async,
   link_preview_fetch = link_preview_fetch_async,
-  links = sent_link_fetcher(store, config)
+  links = sent_link_fetcher(store)
 ) {
   force(config)
   force(store)
@@ -597,22 +597,32 @@ rill_server <- function(
     )
 
     # A link sent from any device, or from this page, shows up without a reload.
+    heard_links <- 0L
+    hear_links <- function() {
+      news <- links$changed(actor_id, since = heard_links)
+      if (length(news)) {
+        heard_links <<- news[[length(news)]]$number
+      }
+      news
+    }
+    shiny::isolate(hear_links())
     shiny::observeEvent(
       links$changed(actor_id),
       {
-        change <- links$changed(actor_id)
-        moved <- !identical(change$now_at, change$entry_id)
-        if (identical(change$entry_id, selected_id())) {
-          if (moved) {
+        for (change in hear_links()) {
+          if (
+            identical(change$entry_id, selected_id()) &&
+              !identical(change$now_at, change$entry_id)
+          ) {
             session$sendCustomMessage(
               "rill-open-story",
               list(id = change$now_at, instead_of = change$entry_id)
             )
-          } else {
-            link_tick(link_tick() + 1L)
           }
+          bump_entry_refresh(change$now_at)
         }
-        bump_entry_refresh(change$now_at)
+        # Looks for the open link's text. It changes nothing for other stories.
+        link_tick(link_tick() + 1L)
       },
       ignoreInit = TRUE
     )
