@@ -29,7 +29,7 @@ Rill opens the link without your browser's sign-in. If the site turns it away, t
 
 The extension can read a page only after you choose it on that page. For a link, it sends only the address. It sends pages and links only to the Rill address you connected. It has no analytics and asks no other service for help.
 
-Anyone with the token can add pages to your Library but can't read it. If it gets out, set a new one, restart Rill and connect again.
+Anyone with the token can add pages to your Library and find out whether an address is already in it, but can't read it. If it gets out, set a new one, restart Rill and connect again.
 
 ## Update
 
