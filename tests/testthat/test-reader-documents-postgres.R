@@ -463,6 +463,12 @@ testthat::test_that("the legacy reading-copy head migrates only to its Reader", 
     list(mode = "postgres", pool = connection),
     class = "rill_store"
   )
+  # Today's Library rules also read this table.
+  DBI::dbExecute(
+    connection,
+    Find(\(file) file$migration_id == "032_sent_links", migrations)$sql,
+    immediate = TRUE
+  )
   replayed <- capture_document(migrated_store, payload, "legacy-reader")
   testthat::expect_identical(replayed$created, FALSE)
 })

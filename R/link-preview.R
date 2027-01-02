@@ -925,14 +925,19 @@ link_preview_copy <- function(
 }
 
 # `document_id` is the story that has the link. A page that's in the Library by
-# now stays as it is. NULL means Rill no longer has the text.
+# now stays as it is, unless it's a link without text. NULL means Rill no longer
+# has the text.
 link_preview_add <- function(store, reader_id, url, copy, document_id) {
   url <- sub("#.*$", "", url)
   final_url <- sub("#.*$", "", copy$url %||% url)
+  sent <- NULL
   for (address in unique(c(url, final_url))) {
     entry <- link_preview_find_library_entry(store, reader_id, address)
     if (!is.null(entry)) {
-      return(list(entry_id = entry$entry_id, created = FALSE))
+      if (is.null(store_get_sent_link(store, reader_id, entry$entry_id))) {
+        return(list(entry_id = entry$entry_id, created = FALSE))
+      }
+      sent <- sent %||% entry
     }
   }
   if (is.null(copy)) {
@@ -966,7 +971,8 @@ link_preview_add <- function(store, reader_id, url, copy, document_id) {
     capture,
     reader_id,
     acquisition_method = "link_capture",
-    surface = "link_preview"
+    surface = "link_preview",
+    entry = sent
   )
 }
 
@@ -1910,7 +1916,11 @@ link_preview_server <- function(
         reader_id,
         authorized$url
       )
-      if (!is.null(library_entry)) {
+      # Rill has nothing to show for a link without text, so it looks at the page.
+      if (
+        !is.null(library_entry) &&
+          is.null(store_get_sent_link(store, reader_id, library_entry$entry_id))
+      ) {
         payload <- link_preview_from_library(
           store,
           reader_id,

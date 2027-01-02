@@ -65,6 +65,11 @@ ask_rill_research <- function(
     }
     found <- copy(at)
     if (is.null(found)) {
+      if (
+        !is.null(store_get_sent_link(store, reader_id, items[[at]]$entry_id))
+      ) {
+        return("The Reader saved this link, but Rill doesn't have its text.")
+      }
       return("That story isn't in the Reader's Library any more.")
     }
     parts <- research_parts(found$markdown)

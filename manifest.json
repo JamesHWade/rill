@@ -2874,19 +2874,19 @@
       "checksum": "8efe484964248eac140cafa5d843aced"
     },
     "R/article-preparation.R": {
-      "checksum": "08cbca8fabcf8724cb464111a6f242e3"
+      "checksum": "555f008acecf82f71b2184d408001c58"
     },
     "R/ask-rill-tools.R": {
-      "checksum": "3c96e44ec3fda9362e2ea0bc99aafb99"
+      "checksum": "4d2e14cc04a364504371b6e14627ccaf"
     },
     "R/ask-rill.R": {
       "checksum": "5c377ea730acec5cebfee976299f7619"
     },
     "R/capture-deletion.R": {
-      "checksum": "f44de10c1dd5ffa1a98820c789a46d62"
+      "checksum": "a17cb52abd17178aaba14d2630d3c25c"
     },
     "R/capture.R": {
-      "checksum": "0469ca9950280ce3e384556c6f6771da"
+      "checksum": "5b862bccd81a384f5a8e26e0f2e41ae7"
     },
     "R/chatgpt-chat.R": {
       "checksum": "862d13f1fcc617e5b1481fa3670300b3"
@@ -2910,7 +2910,7 @@
       "checksum": "cd5ad909913fa47a8fefc44344e8531c"
     },
     "R/db-documents.R": {
-      "checksum": "2a2b496860b80df9157c8579b7265478"
+      "checksum": "da3a3497bdb3c7e68b38af2152e1b659"
     },
     "R/db-entries.R": {
       "checksum": "ec7482fae843ca5b5c8474fc3017e598"
@@ -2922,7 +2922,7 @@
       "checksum": "0b5d13272645ea5b95620520c4eb611f"
     },
     "R/db-library.R": {
-      "checksum": "f01cf5613be44f82347f7eacf6f276cc"
+      "checksum": "cf28fc93ede10a44734f359535f2f3ef"
     },
     "R/db-migrations.R": {
       "checksum": "44b1469a985d7e5bc82bb479a86063d6"
@@ -2931,7 +2931,7 @@
       "checksum": "cd47ac876408f5f71f9fe40ae889a68b"
     },
     "R/db.R": {
-      "checksum": "4991d62b189e40e71f4ed3caf5da9765"
+      "checksum": "7454b1c226d8cadbe4e4407d3d8415b0"
     },
     "R/defuddle.R": {
       "checksum": "71a8bec9182f71f1220b68f720c26fa3"
@@ -2997,7 +2997,7 @@
       "checksum": "2930d325dbd43ad5d572eda8604bff15"
     },
     "R/link-preview.R": {
-      "checksum": "7bc533e69f8b05bc5647335f92b954e7"
+      "checksum": "a564917123e351096f3d5cf89959c5da"
     },
     "R/newsletter-check.R": {
       "checksum": "0583b576f6d5465744cc2ff953fe94d3"
@@ -3112,6 +3112,9 @@
     },
     "R/search.R": {
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
+    },
+    "R/sent-links.R": {
+      "checksum": "460ece097a3624ec90823242af342de5"
     },
     "R/server-ask-rill.R": {
       "checksum": "74bf84cdaa9102463b83d7a981d21116"
@@ -3427,6 +3430,9 @@
     },
     "inst/sql/031_link_captures.sql": {
       "checksum": "7d6f5e5e2e407f5b439e0dcd9efb4043"
+    },
+    "inst/sql/032_sent_links.sql": {
+      "checksum": "023c4af357254543ffffe5c3098f5bf2"
     }
   },
   "users": null

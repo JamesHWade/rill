@@ -150,6 +150,7 @@ rill_store <- function(config) {
       payload = character(),
       stringsAsFactors = FALSE
     )
+    memory$sent_links <- list()
     memory$feed_poll_runs <- data.frame(
       run_id = character(),
       started_at = character(),

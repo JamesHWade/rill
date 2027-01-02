@@ -1,0 +1,422 @@
+# A Sent Link is a story whose text Rill doesn't have yet (ADR 0033). It has a
+# Feed Entry under Local captures and a row in `sent_links`, but no Document.
+# The row goes when a Document of the Reader's arrives, whoever brought it.
+
+sent_link_attempts <- 5L
+
+# Long enough for the slowest fetch. After that, another process may try.
+sent_link_lease <- 300
+
+# A little under an hour, so each hourly check tries again.
+sent_link_pause <- 45 * 60
+
+# What an address can lose and still name the same page. The browser extension
+# has the same list.
+tracking_parameter <- paste0(
+  "^(utm_\\w+|mc_[ce]id|fbclid|gclid|gbraid|wbraid|dclid|msclkid|igshid)",
+  "(=|$)"
+)
+
+without_tracking <- function(url) {
+  address <- sub("\\?.*$", "", url)
+  if (identical(address, url)) {
+    return(url)
+  }
+  query <- strsplit(substring(url, nchar(address) + 2L), "&", fixed = TRUE)
+  query <- grep(
+    tracking_parameter,
+    query[[1L]],
+    ignore.case = TRUE,
+    invert = TRUE,
+    value = TRUE
+  )
+  paste0(
+    address,
+    if (length(query)) paste0("?", paste(query, collapse = "&"))
+  )
+}
+
+# What to call a page that Rill hasn't read.
+sent_link_title <- function(url) {
+  paste0(link_preview_host(url), link_preview_path_hint(url))
+}
+
+in_store_transaction <- function(store, work) {
+  if (!identical(store$mode, "postgres") || !inherits(store$pool, "Pool")) {
+    return(work(store))
+  }
+  pool::poolWithTransaction(store$pool, function(connection) {
+    work(structure(
+      list(mode = "postgres", pool = connection),
+      class = "rill_store"
+    ))
+  })
+}
+
+find_linked_entry <- function(store, reader_id, url) {
+  for (address in unique(c(url, without_tracking(url)))) {
+    entry <- link_preview_find_library_entry(store, reader_id, address)
+    if (!is.null(entry)) {
+      return(entry)
+    }
+  }
+  NULL
+}
+
+# Keeps a link, unless its page is in the Library already. `title` is what the
+# sender called it, until Rill reads the page.
+send_link <- function(
+  store,
+  reader_id,
+  url,
+  title = NULL,
+  sent_from = "link_endpoint",
+  now = utc_now()
+) {
+  url <- sub("#.*$", "", capture_public_url(url, "url"))
+  known <- find_linked_entry(store, reader_id, url)
+  if (!is.null(known)) {
+    return(list(
+      created = FALSE,
+      entry_id = known$entry_id,
+      title = known$title
+    ))
+  }
+
+  page_url <- without_tracking(url)
+  title <- trimws(gsub("[[:space:]]+", " ", title %||% ""))
+  feed <- capture_feed()
+  entry <- capture_entry(
+    list(
+      source_url = url,
+      canonical_url = page_url,
+      title = if (nzchar(title)) {
+        substr(title, 1L, 1000L)
+      } else {
+        sent_link_title(page_url)
+      },
+      author = NA_character_,
+      published_at = NA_character_,
+      markdown = ""
+    ),
+    feed,
+    reader_id,
+    now
+  )
+  entry$summary <- NA_character_
+  store_upsert_feed(store, feed)
+  store_subscribe_feed(store, reader_id, feed$feed_id, folder = feed$folder)
+  created <- in_store_transaction(store, function(tx) {
+    store_upsert_entries(tx, entry)
+    store_insert_sent_link(tx, reader_id, entry$entry_id, url, sent_from, now)
+  })
+  if (created) {
+    store_record_event(
+      store,
+      list(
+        event_id = rill_id("link-event", reader_id, entry$entry_id, now),
+        reader_id = reader_id,
+        entry_id = entry$entry_id,
+        session_id = rill_id("link-session", reader_id, entry$entry_id, now),
+        event_type = "link_sent",
+        happened_at = now,
+        surface = sent_from,
+        position = NA_integer_,
+        payload = list()
+      )
+    )
+  }
+  list(created = created, entry_id = entry$entry_id, title = entry$title)
+}
+
+sent_link_key <- function(reader_id, entry_id) {
+  paste(reader_id, entry_id, sep = "\r")
+}
+
+# The same link can arrive from two devices at once. Only one of them adds it.
+store_insert_sent_link <- function(
+  store,
+  reader_id,
+  entry_id,
+  url,
+  sent_from,
+  now
+) {
+  if (identical(store$mode, "postgres")) {
+    return(
+      DBI::dbExecute(
+        store$pool,
+        paste(
+          "INSERT INTO sent_links",
+          "(reader_id, entry_id, url, sent_from, sent_at, next_attempt_at)",
+          "VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT DO NOTHING"
+        ),
+        params = list(reader_id, entry_id, url, sent_from, now)
+      ) ==
+        1L
+    )
+  }
+  key <- sent_link_key(reader_id, entry_id)
+  if (!is.null(store$memory$sent_links[[key]])) {
+    return(FALSE)
+  }
+  store$memory$sent_links[[key]] <- list(
+    reader_id = reader_id,
+    entry_id = entry_id,
+    url = url,
+    sent_from = sent_from,
+    sent_at = now,
+    attempts = 0L,
+    next_attempt_at = now,
+    token = NA_character_,
+    reason = NA_character_
+  )
+  TRUE
+}
+
+store_get_sent_link <- function(store, reader_id, entry_id) {
+  if (identical(store$mode, "postgres")) {
+    rows <- DBI::dbGetQuery(
+      store$pool,
+      "SELECT * FROM sent_links WHERE reader_id = $1 AND entry_id = $2",
+      params = list(reader_id, entry_id)
+    )
+    return(if (nrow(rows)) as.list(rows[1L, , drop = FALSE]))
+  }
+  store$memory$sent_links[[sent_link_key(reader_id, entry_id)]]
+}
+
+sent_link_time <- function(value) {
+  as.POSIXct(value, tz = "UTC")
+}
+
+# `fetching` while a process has it, `waiting` when Rill will try by itself, and
+# `stopped` when only the Reader can ask again.
+sent_link_state <- function(link, now = Sys.time()) {
+  due <- sent_link_time(link$next_attempt_at)
+  if (is.na(due)) {
+    "stopped"
+  } else if (!is.na(link$token) && due > now) {
+    "fetching"
+  } else if (link$attempts >= sent_link_attempts) {
+    "stopped"
+  } else {
+    "waiting"
+  }
+}
+
+# Links that Rill may fetch now, oldest first.
+store_due_sent_links <- function(store, limit = 50L, now = Sys.time()) {
+  if (identical(store$mode, "postgres")) {
+    rows <- DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "SELECT l.reader_id, l.entry_id FROM sent_links l",
+        "JOIN readers r ON r.reader_id = l.reader_id",
+        "WHERE r.status = 'active' AND l.next_attempt_at <= $1",
+        "AND l.attempts < $2 ORDER BY l.sent_at, l.entry_id LIMIT $3"
+      ),
+      params = list(now, sent_link_attempts, limit)
+    )
+    return(lapply(seq_len(nrow(rows)), \(row) as.list(rows[row, ])))
+  }
+  readers <- store$memory$readers
+  active <- readers$reader_id[readers$status == "active"]
+  due <- Filter(
+    function(link) {
+      link$reader_id %in%
+        active &&
+        link$attempts < sent_link_attempts &&
+        isTRUE(sent_link_time(link$next_attempt_at) <= now)
+    },
+    unname(store$memory$sent_links)
+  )
+  due <- due[order(vapply(due, `[[`, character(1), "sent_at"))]
+  lapply(utils::head(due, limit), `[`, c("reader_id", "entry_id"))
+}
+
+# Takes a link for one process to fetch, or NULL when another has it or it isn't
+# due. `retry` is the Reader asking, which starts the count again.
+store_claim_sent_link <- function(
+  store,
+  reader_id,
+  entry_id,
+  retry = FALSE,
+  now = Sys.time()
+) {
+  token <- rill_id("sent-link", reader_id, entry_id, utc_now(), stats::runif(1))
+  until <- now + sent_link_lease
+  if (identical(store$mode, "postgres")) {
+    rows <- DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "UPDATE sent_links SET token = $3, next_attempt_at = $4,",
+        "attempts = CASE WHEN $6 THEN 1 ELSE attempts + 1 END",
+        "WHERE reader_id = $1 AND entry_id = $2 AND",
+        "(($6 AND token IS NULL) OR",
+        "(next_attempt_at <= $5 AND ($6 OR attempts < $7)))",
+        "RETURNING *"
+      ),
+      params = list(
+        reader_id,
+        entry_id,
+        token,
+        until,
+        now,
+        retry,
+        sent_link_attempts
+      )
+    )
+    return(if (nrow(rows)) as.list(rows[1L, , drop = FALSE]))
+  }
+  link <- store_get_sent_link(store, reader_id, entry_id)
+  due <- isTRUE(sent_link_time(link$next_attempt_at) <= now)
+  if (
+    is.null(link) ||
+      !((retry && is.na(link$token)) ||
+        (due && (retry || link$attempts < sent_link_attempts)))
+  ) {
+    return(NULL)
+  }
+  link$token <- token
+  link$next_attempt_at <- format(until, tz = "UTC", usetz = TRUE)
+  link$attempts <- if (retry) 1L else link$attempts + 1L
+  store$memory$sent_links[[sent_link_key(reader_id, entry_id)]] <- link
+  link
+}
+
+# Records why there's no text. `again` is whether the failure may pass. `title`
+# is what the page calls itself, if Rill got that far.
+store_fail_sent_link <- function(
+  store,
+  link,
+  reason,
+  again = FALSE,
+  title = NULL,
+  now = Sys.time()
+) {
+  next_at <- if (again && link$attempts < sent_link_attempts) {
+    now + sent_link_pause
+  } else {
+    as.POSIXct(NA)
+  }
+  in_store_transaction(store, function(tx) {
+    if (identical(tx$mode, "postgres")) {
+      changed <- DBI::dbExecute(
+        tx$pool,
+        paste(
+          "UPDATE sent_links SET token = NULL, reason = $4,",
+          "next_attempt_at = $5",
+          "WHERE reader_id = $1 AND entry_id = $2 AND token = $3"
+        ),
+        params = list(
+          link$reader_id,
+          link$entry_id,
+          link$token,
+          reason,
+          next_at
+        )
+      ) ==
+        1L
+    } else {
+      key <- sent_link_key(link$reader_id, link$entry_id)
+      current <- tx$memory$sent_links[[key]]
+      changed <- identical(current$token, link$token)
+      if (changed) {
+        current$token <- NA_character_
+        current$reason <- reason
+        current$next_attempt_at <- format(next_at, tz = "UTC", usetz = TRUE)
+        tx$memory$sent_links[[key]] <- current
+      }
+    }
+    if (changed && store_scalar_string(title)) {
+      store_retitle_entry(tx, link$entry_id, substr(title, 1L, 1000L))
+    }
+    changed
+  })
+}
+
+store_retitle_entry <- function(store, entry_id, title) {
+  if (identical(store$mode, "postgres")) {
+    DBI::dbExecute(
+      store$pool,
+      "UPDATE entries SET title = $2 WHERE entry_id = $1",
+      params = list(entry_id, title)
+    )
+  } else {
+    row <- store$memory$entries$entry_id == entry_id
+    store$memory$entries$title[row] <- title
+  }
+  invisible(entry_id)
+}
+
+# Saves the page that Rill fetched for a link. `capture` is a normalized capture
+# of the address the link led to. Gives the story that has the page now, or NULL
+# when the link was deleted or filled in the meantime.
+store_fill_sent_link <- function(store, link, capture, now = utc_now()) {
+  current <- store_get_sent_link(store, link$reader_id, link$entry_id)
+  if (is.null(current) || !identical(current$token, link$token)) {
+    return(NULL)
+  }
+  entry <- store_get_entry(store, link$reader_id, link$entry_id)
+  for (address in unique(c(capture$source_url, capture$canonical_url))) {
+    known <- find_linked_entry(store, link$reader_id, address)
+    if (!is.null(known) && !identical(known$entry_id, link$entry_id)) {
+      for (flag in c("starred", "saved")) {
+        if (isTRUE(entry[[flag]])) {
+          store_set_entry_flag(
+            store,
+            link$reader_id,
+            known$entry_id,
+            flag,
+            TRUE
+          )
+        }
+      }
+      store_delete_sent_link(store, link$reader_id, link$entry_id)
+      return(list(entry_id = known$entry_id, merged = TRUE))
+    }
+  }
+  capture$link_url <- link$url
+  saved <- save_capture(
+    store,
+    capture,
+    link$reader_id,
+    received_at = now,
+    acquisition_method = "link_capture",
+    surface = link$sent_from,
+    entry = entry
+  )
+  list(
+    entry_id = saved$entry_id,
+    document_id = saved$document_id,
+    merged = FALSE
+  )
+}
+
+# Part of saving a Document, so a story never has both.
+store_clear_sent_link <- function(store, reader_id, entry_id) {
+  if (identical(store$mode, "postgres")) {
+    DBI::dbExecute(
+      store$pool,
+      "DELETE FROM sent_links WHERE reader_id = $1 AND entry_id = $2",
+      params = list(reader_id, entry_id)
+    )
+  } else {
+    store$memory$sent_links[[sent_link_key(reader_id, entry_id)]] <- NULL
+  }
+  invisible(entry_id)
+}
+
+# Removes a link and the story that only the link brought.
+store_delete_sent_link <- function(store, reader_id, entry_id) {
+  in_store_transaction(store, function(tx) {
+    store_clear_sent_link(tx, reader_id, entry_id)
+    if (identical(tx$mode, "postgres")) {
+      postgres_delete_captured_entry(tx, reader_id, entry_id)
+    } else {
+      memory_delete_captured_entry(tx, entry_id)
+    }
+  })
+  invisible(entry_id)
+}

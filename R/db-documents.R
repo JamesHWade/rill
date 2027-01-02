@@ -560,6 +560,11 @@ store_save_document <- function(store, document) {
           document$document_id,
           selected_at = document$received_at
         )
+        store_clear_sent_link(
+          transaction_store,
+          document$reader_id,
+          document$entry_id
+        )
       }
       identical(inserted, 1L)
     })
@@ -584,6 +589,7 @@ store_save_document <- function(store, document) {
       document$document_id,
       selected_at = document$received_at
     )
+    store_clear_sent_link(store, document$reader_id, document$entry_id)
   }
   invisible(list(created = TRUE, document = document))
 }

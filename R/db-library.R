@@ -48,7 +48,8 @@ library_kept_sql <- function(reader = "$1") {
   )
 }
 
-# A Reader keeps their own Captures after archiving a Feed (ADR 0007).
+# A Reader keeps their own Captures after archiving a Feed (ADR 0007), and the
+# links they sent that have no text yet (ADR 0033).
 library_visible_sql <- function(reader = "$1") {
   paste0(
     "(",
@@ -63,10 +64,13 @@ library_visible_sql <- function(reader = "$1") {
 
 library_captured_sql <- function(reader = "$1") {
   paste0(
-    "EXISTS (SELECT 1 FROM documents own WHERE own.entry_id = e.entry_id",
+    "(EXISTS (SELECT 1 FROM documents own WHERE own.entry_id = e.entry_id",
     " AND own.reader_id = ",
     reader,
-    ")"
+    ") OR EXISTS (SELECT 1 FROM sent_links link",
+    " WHERE link.entry_id = e.entry_id AND link.reader_id = ",
+    reader,
+    "))"
   )
 }
 
@@ -335,8 +339,8 @@ memory_kept_entry_ids <- function(store, reader_id) {
 memory_captured_entry_ids <- function(store, reader_id) {
   vapply(
     Filter(
-      \(document) identical(document$reader_id, reader_id),
-      store$memory$documents
+      \(record) identical(record$reader_id, reader_id),
+      c(store$memory$documents, store$memory$sent_links)
     ),
     `[[`,
     character(1),

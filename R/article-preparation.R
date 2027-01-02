@@ -1,5 +1,6 @@
 # Reading never waits for acquisition. The current session holds this immutable
-# copy until the Reader explicitly loads a newer one or opens another story.
+# copy until the Reader explicitly loads a newer one or opens another story. NULL
+# is a link the Reader sent that has no text yet.
 reading_document <- function(store, reader_id, entry) {
   span <- telemetry_local_span("article.reading_copy")
   current <- telemetry_span(
@@ -28,6 +29,11 @@ reading_document <- function(store, reader_id, entry) {
       },
       error = function(error) current
     ))
+  }
+  # No Feed has a copy of a link the Reader sent, and a shared one would tell
+  # other Readers about it (ADR 0033).
+  if (identical(entry$feed_id, capture_feed()$feed_id)) {
+    return(NULL)
   }
   fallback <- telemetry_span(
     "article.feed_copy",

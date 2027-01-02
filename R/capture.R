@@ -225,14 +225,16 @@ capture_document <- function(
 }
 
 # `capture$link_url` is the address a Reader followed, when it led somewhere
-# else. The story is found by either one.
+# else. The story is found by either one. `entry` is the story to save the page
+# to, when the caller knows it.
 save_capture <- function(
   store,
   capture,
   actor_id,
   received_at = utc_now(),
   acquisition_method = "browser_capture",
-  surface = "capture_endpoint"
+  surface = "capture_endpoint",
+  entry = NULL
 ) {
   document_id <- rill_id(
     "document",
@@ -254,14 +256,23 @@ save_capture <- function(
     saved <- store_save_document(store, document)
     entry_id <- existing$entry_id
   } else {
-    entry <- store_find_entry_by_url(
-      store,
-      actor_id,
-      capture$source_url,
-      capture$canonical_url
-    )
+    entry <- entry %||%
+      store_find_entry_by_url(
+        store,
+        actor_id,
+        capture$source_url,
+        capture$canonical_url
+      )
     feed <- capture_feed()
     own <- capture_entry(capture, feed, actor_id, received_at)
+    # A link the Reader sent keeps its place, and the address they sent.
+    if (
+      !is.null(entry) &&
+        !is.null(store_get_sent_link(store, actor_id, entry$entry_id))
+    ) {
+      kept <- c("entry_id", "external_id", "url")
+      own[kept] <- entry[kept]
+    }
     if (is.null(entry)) {
       store_upsert_feed(store, feed)
       store_subscribe_feed(
