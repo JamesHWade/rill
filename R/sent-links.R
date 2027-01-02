@@ -95,6 +95,10 @@ send_link <- function(
   }
   page_url <- without_tracking(url)
   title <- trimws(gsub("[[:space:]]+", " ", title %||% ""))
+  # Some apps share an address as its own title.
+  if (grepl("^[a-z]+://[^ ]*$", title, ignore.case = TRUE)) {
+    title <- ""
+  }
   feed <- capture_feed()
   entry <- capture_entry(
     list(
@@ -149,13 +153,20 @@ send_link <- function(
   })
 }
 
-# Answers a device that sent a link, without waiting for the page. `message` is
-# for showing as it is, which is all that an iPhone Shortcut has to do.
+# Answers a device that sent a link, without waiting for the page. `message`, or
+# the `error` when Rill refuses, is for showing as it is. That's all an iPhone
+# Shortcut has to do.
 receive_link <- function(store, links, payload, reader_id) {
   if (!is.list(payload) || is.null(names(payload))) {
     capture_abort("The request body must be a JSON object.")
   }
-  url <- capture_string(payload, "url", required = TRUE, max_chars = 4096L)
+  url <- trimws(capture_string(payload, "url", max_chars = 4096L))
+  if (is.na(url) || !nzchar(url)) {
+    capture_abort("There's no link to save.")
+  }
+  if (is.null(tryCatch(validate_public_http_url(url), error = \(error) NULL))) {
+    capture_abort("Rill can save only public web addresses.")
+  }
   title <- capture_string(payload, "title")
   sent <- send_link(store, reader_id, url, title = if (!is.na(title)) title)
   if (sent$created) {

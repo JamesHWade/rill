@@ -31,6 +31,8 @@ and Orientation say when they go beyond it.
   that need a login can be captured in your own browser and sent to Rill.
 - Previews links in a story without leaving it, and adds the ones worth keeping
   to your Library.
+- Saves links from an [iPhone's share sheet](integrations/iphone/), from
+  [Chrome](integrations/browser/), or pasted into the app, then gets their text.
 - Highlights passages in a story, keeps your notes on them, and lists them all on
   one page.
 - [Link to a passage](docs/deployment/local.md#cite-a-passage) in an exact
@@ -127,7 +129,7 @@ lists every setting.
 - [Ask Rill and Orientation](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/agents.Rmd):
   what the model features do and what they send to your provider.
 - [Reading copies](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/reading-copies.Rmd):
-  how Rill prepares full articles and accepts pages captured in your browser.
+  how Rill prepares full articles and accepts links and pages you send it.
 - [Running Rill for others](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/hosting.Rmd):
   sign-in, scheduled polling, admitting readers, and telemetry.
 
