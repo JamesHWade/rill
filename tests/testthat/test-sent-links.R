@@ -723,8 +723,9 @@ testthat::test_that("a device that sends a link gets an answer it can show", {
     testthat::expect_length(asked, 2L)
 
     untitled <- "https://example.net/untitled"
+    sent <- send(list(url = untitled, title = untitled))
     testthat::expect_identical(
-      send(list(url = untitled, title = untitled))$body$title,
+      store_get_entry(store, "reader", sent$body$entry_id)$title,
       "example.net/untitled"
     )
   }
