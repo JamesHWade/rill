@@ -319,6 +319,7 @@ testthat::test_that("a link becomes its story, or says why it can't", {
       links$request("reader", gone, retry = TRUE),
       TRUE
     )
+    links$close()
   }
 })
 
