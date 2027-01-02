@@ -9,6 +9,7 @@ sent_link_reasons <- c(
   no_article = "Rill couldn't find an article on the page.",
   too_long = "The page is longer than Rill can fetch.",
   private = "The link leads to an address that isn't public.",
+  port = "Its address names a port, and Rill opens only the usual ones.",
   busy = "The site was too busy to answer.",
   unreachable = "Rill couldn't reach the site."
 )
@@ -18,6 +19,7 @@ sent_link_browser_reasons <- c(
   "blocked",
   "no_article",
   "too_long",
+  "port",
   "busy",
   "unreachable"
 )

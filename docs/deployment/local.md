@@ -226,8 +226,9 @@ the other's unfinished questions.
   phone, remove it from your Tailscale machines page.
 - Browser captures and links sent to Rill use `RILL_CAPTURE_TOKEN` instead of
   your Tailscale account. Anyone who has it and can reach Rill can add pages to
-  your Library and find out whether an address is already in it, but can't read
-  it. The [Save to Rill extension](../../integrations/browser/) sends it.
+  your Library, make Rill fetch a public page, and find out whether an address is
+  in your Library, but can't read it. The
+  [Save to Rill extension](../../integrations/browser/) sends it.
 
 ## Save answers as notes
 

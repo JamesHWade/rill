@@ -50,6 +50,24 @@ testthat::test_that("a name that can't be looked up isn't a private address", {
   )
 })
 
+testthat::test_that("a port that Rill doesn't open isn't a private address", {
+  testthat::local_mocked_bindings(resolve_host = \(host) "93.184.215.14")
+
+  testthat::expect_identical(
+    fetch_sent_link("https://example.net:8443/essay"),
+    sent_link_failure("port")
+  )
+  testthat::expect_match(
+    sent_link_status(list(
+      reason = "port",
+      token = NA_character_,
+      attempts = 1L,
+      next_attempt_at = as.POSIXct(NA)
+    ))$hint,
+    "open it in Chrome"
+  )
+})
+
 testthat::test_that("a page that wants a sign-in isn't kept as the article", {
   page <- NULL
   local_sent_link_pages(\(url) page)
@@ -111,6 +129,13 @@ testthat::test_that("a page's own address counts, but not for another site", {
   testthat::expect_identical(
     canonical("/essay"),
     "https://www.example.net/essay"
+  )
+  testthat::expect_identical(
+    canonical("https://example.net/essay#part-two"),
+    "https://example.net/essay"
+  )
+  testthat::expect_null(
+    canonical(paste0("https://example.net/", strrep("a", 4096L)))
   )
   testthat::expect_null(canonical("https://other.example/essay"))
   testthat::expect_null(canonical("https://example.net/"))
@@ -209,17 +234,21 @@ testthat::test_that("a failure says where the link led", {
   page <- "https://example.net/essay?id=7"
 
   testthat::expect_identical(led(page, status = 403L), page)
-  testthat::expect_identical(led(page, status = 503L), page)
   testthat::expect_identical(led(page, type = "application/pdf"), page)
   testthat::expect_identical(led(page, text = "Too short."), page)
   testthat::expect_identical(
     led("https://example.net/error-bars-explained", status = 403L),
     "https://example.net/error-bars-explained"
   )
+  testthat::expect_identical(
+    led("https://example.net/?p=731", status = 403L),
+    "https://example.net/?p=731"
+  )
   # A link that led nowhere else, or to a page that other links end at too.
   for (shared in c(
     "https://sho.rt/a#top",
     "https://example.net/",
+    "https://example.net/?utm_source=sho.rt",
     "https://example.net/login?next=essay",
     "https://accounts.example.net/v3",
     "https://example.net/error.html"
@@ -227,6 +256,7 @@ testthat::test_that("a failure says where the link led", {
     testthat::expect_null(led(shared, status = 403L))
   }
   testthat::expect_null(led(page, status = 404L))
+  testthat::expect_null(led(page, status = 503L))
   testthat::expect_null(led(page, status = 403L, title = "Log in"))
 })
 
@@ -345,6 +375,60 @@ testthat::test_that("a link deleted while it waits isn't fetched", {
 
     testthat::expect_identical(fetched, addresses[[2L]])
   }
+})
+
+testthat::test_that("a page too long to keep isn't tried again", {
+  store <- sent_link_test_store("memory")
+  local_sent_link_pages(\(url) sent_link_response(url = url))
+  links <- sent_link_fetcher(store)
+  essay <- send_link(store, "reader", "https://example.net/essay")$entry_id
+  links$request("reader", essay)
+  testthat::with_mocked_bindings(
+    finish_sent_links(links),
+    store_fill_sent_link = function(...) {
+      cli::cli_abort("Too much.", class = "rill_capture_too_large")
+    }
+  )
+  link <- store_get_sent_link(store, "reader", essay)
+  testthat::expect_identical(link$reason, "too_long")
+  testthat::expect_identical(sent_link_state(link), "stopped")
+})
+
+testthat::test_that("a link that waits long for its turn is still fetched", {
+  store <- sent_link_test_store("memory")
+  local_sent_link_pages(\(url) sent_link_response(url = url))
+  links <- sent_link_fetcher(store)
+  essay <- send_link(store, "reader", "https://example.net/essay")$entry_id
+  links$request("reader", essay)
+  key <- sent_link_key("reader", essay)
+  store$memory$sent_links[[key]]$next_attempt_at <- "2027-01-01 00:00:00 UTC"
+  finish_sent_links(links)
+  testthat::expect_match(
+    store_get_document(store, "reader", essay)$markdown,
+    "Because it does."
+  )
+})
+
+testthat::test_that("a worker that can't be asked ends as a failed try", {
+  job <- list(
+    process = list(is_alive = \() stop("The process is gone.")),
+    started_at = Sys.time()
+  )
+  testthat::expect_identical(
+    poll_sent_link_job(job),
+    sent_link_failure("unreachable", again = TRUE)
+  )
+})
+
+testthat::test_that("a request says when the database didn't answer", {
+  store <- sent_link_test_store("memory")
+  links <- sent_link_fetcher(store)
+  essay <- send_link(store, "reader", "https://example.net/essay")$entry_id
+  testthat::with_mocked_bindings(
+    testthat::expect_identical(links$request("reader", essay), NA),
+    store_claim_sent_link = function(...) stop("The database is away.")
+  )
+  testthat::expect_identical(links$idle(), TRUE)
 })
 
 testthat::test_that("a link that can't be saved is tried again later", {

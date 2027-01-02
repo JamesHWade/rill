@@ -48,12 +48,18 @@ sent_link_destination <- function(url, final_url) {
   address <- sub("[?].*$", "", final_url)
   if (
     identical(final_url, bare(url)) ||
-      is_front_page(address) ||
+      is_front_page(without_tracking(final_url)) ||
       grepl(shared, address, ignore.case = TRUE, perl = TRUE)
   ) {
     return(NULL)
   }
   final_url
+}
+
+# Whether an address names a port that Rill doesn't fetch from.
+names_other_port <- function(url) {
+  port <- httr2::url_parse(url)$port
+  !is.null(port) && !port %in% c("80", "443")
 }
 
 # Reads the page a link leads to. Gives its `copy`, or the `reason` there's no
@@ -64,7 +70,7 @@ fetch_sent_link <- function(url) {
     error = function(error) error
   )
   if (inherits(raw, "rill_url_invalid")) {
-    return(sent_link_failure("private"))
+    return(sent_link_failure(if (names_other_port(url)) "port" else "private"))
   }
   # A site that sends the same browser in circles wants a cookie first.
   if (inherits(raw, "rill_redirect_limit")) {
@@ -84,8 +90,12 @@ fetch_sent_link <- function(url) {
     if (gated_response(raw)) {
       return(sent_link_failure("blocked"))
     }
-    busy <- status %in% c(408L, 425L, 429L) || (status >= 500L && status < 600L)
-    return(if (busy) failure("busy", again = TRUE) else failure("blocked"))
+    # A busy site can send every link to one page, so where this one led says
+    # nothing yet.
+    if (status %in% c(408L, 425L, 429L) || (status >= 500L && status < 600L)) {
+      return(sent_link_failure("busy", again = TRUE))
+    }
+    return(failure("blocked"))
   }
   if (!link_preview_content_kind(raw$content_type) %in% c("html", "text")) {
     return(failure("file"))
@@ -145,12 +155,13 @@ page_canonical_url <- function(html, url) {
     return(NULL)
   }
   canonical <- tryCatch(
-    validate_public_http_url(public_absolute_url(href, url)),
+    sub("#.*$", "", validate_public_http_url(public_absolute_url(href, url))),
     error = \(error) NULL
   )
   site <- \(url) sub("^www[.]", "", link_preview_host(url))
   if (
     is.null(canonical) ||
+      nchar(canonical) > 4096L ||
       !identical(site(canonical), site(url)) ||
       is_front_page(canonical)
   ) {
@@ -190,22 +201,26 @@ start_sent_link_job <- function(link) {
 
 # NULL while the worker is still reading.
 poll_sent_link_job <- function(job, timeout = 60) {
-  if (job$process$is_alive()) {
-    elapsed <- as.numeric(difftime(Sys.time(), job$started_at, units = "secs"))
-    if (elapsed < timeout) {
-      return(NULL)
+  tryCatch(
+    {
+      if (!job$process$is_alive()) {
+        job$process$get_result()
+      } else if (
+        difftime(Sys.time(), job$started_at, units = "secs") >= timeout
+      ) {
+        job$process$kill()
+        sent_link_failure("unreachable", again = TRUE)
+      }
+    },
+    error = function(error) {
+      telemetry_log(
+        "warn",
+        "link.worker_failed",
+        list("error.type" = class(error)[[1L]])
+      )
+      sent_link_failure("unreachable", again = TRUE)
     }
-    job$process$kill()
-    return(sent_link_failure("unreachable", again = TRUE))
-  }
-  tryCatch(job$process$get_result(), error = function(error) {
-    telemetry_log(
-      "warn",
-      "link.worker_failed",
-      list("error.type" = class(error)[[1L]])
-    )
-    sent_link_failure("unreachable", again = TRUE)
-  })
+  )
 }
 
 # Saves what a worker found. Gives the entry ID of the story that the link is now,
@@ -239,6 +254,7 @@ finish_sent_link <- function(store, link, result) {
       )
       list(entry_id = filled$entry_id %||% link$entry_id)
     },
+    rill_capture_too_large = \(error) fail(sent_link_failure("too_long")),
     rill_capture_invalid = unusable,
     rill_document_invalid = unusable
   )
@@ -266,8 +282,9 @@ sent_link_workers <- function(store, finished, capacity = 2L) {
   }
   workers$start <- function(link) {
     attempt(link, function() {
-      # The Reader may have deleted a link that waited.
-      if (holds_sent_link(store, link)) {
+      # The Reader may have deleted a link that waited, and a long wait uses up
+      # its lease.
+      if (store_renew_sent_link(store, link)) {
         workers$jobs <- c(workers$jobs, list(start_sent_link_job(link)))
       }
       NULL
@@ -337,10 +354,7 @@ sent_link_fetcher <- function(store) {
     while (length(state$queue) && workers$slots() > 0L) {
       link <- state$queue[[1L]]
       state$queue <- state$queue[-1L]
-      # Another process may take a link that waited too long.
-      if (sent_link_time(link$next_attempt_at) > Sys.time() + 60) {
-        workers$start(link)
-      }
+      workers$start(link)
     }
     if (length(state$queue) || length(workers$jobs)) {
       schedule()
@@ -349,26 +363,27 @@ sent_link_fetcher <- function(store) {
   }
   list(
     # Claims the link now, so that it says it's being fetched, and starts once
-    # the caller has answered.
+    # the caller has answered. FALSE when it's being fetched already, and NA when
+    # the database didn't answer. The hourly check can still fetch it then.
     request = function(reader_id, entry_id, retry = FALSE) {
       link <- tryCatch(
         store_claim_sent_link(store, reader_id, entry_id, retry = retry),
         error = function(error) {
-          # The link is saved. The hourly check can still fetch it.
           telemetry_log(
             "warn",
             "link.claim_failed",
             list("error.type" = class(error)[[1L]])
           )
-          NULL
+          NA
         }
       )
-      if (!is.null(link)) {
-        state$queue <- c(state$queue, list(link))
-        schedule(0)
-      }
       announce(reader_id, entry_id)
-      !is.null(link)
+      if (!is.list(link)) {
+        return(if (is.null(link)) FALSE else NA)
+      }
+      state$queue <- c(state$queue, list(link))
+      schedule(0)
+      TRUE
     },
     # What changed after change number `since`.
     changed = function(reader_id, since = 0L) {

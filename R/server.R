@@ -646,7 +646,12 @@ rill_server <- function(
       input$retry_link,
       {
         shiny::req(selected_link())
-        links$request(actor_id, selected_id(), retry = TRUE)
+        if (is.na(links$request(actor_id, selected_id(), retry = TRUE))) {
+          shiny::showNotification(
+            "Rill couldn't try again just now. Wait a moment, then try again.",
+            type = "error"
+          )
+        }
       },
       ignoreInit = TRUE
     )

@@ -3114,7 +3114,7 @@
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
     },
     "R/sent-link-fetch.R": {
-      "checksum": "569009225eed2c169ac0bcbcf8e57760"
+      "checksum": "35939f7b7de8792501ab3dfede0e4c2b"
     },
     "R/sent-links.R": {
       "checksum": "8fc2cedc1a2f9ea2622b2a7d154cfba9"
@@ -3144,7 +3144,7 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "d874ce5d11ba8317a9cd1fd5239b3349"
+      "checksum": "08879c57db844401f3a9f78e49245a6c"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3186,7 +3186,7 @@
       "checksum": "c3272b0bfa1f75b2d805cb2a2b327ee3"
     },
     "R/ui-sent-links.R": {
-      "checksum": "4af3eb721411ef87a73044b4e9528438"
+      "checksum": "92ab01338e051e11ccf4c8ecb31069c6"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
