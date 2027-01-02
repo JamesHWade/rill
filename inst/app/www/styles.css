@@ -2008,6 +2008,30 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
   margin-right: 12px;
 }
 
+.link-without-text {
+  border-bottom: 0;
+}
+
+.link-status {
+  margin: 1.5rem 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.link-hint {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 1.25rem;
+}
+
 .reader-document {
   padding: 1.75rem 0 4rem;
   color: var(--reader-copy);

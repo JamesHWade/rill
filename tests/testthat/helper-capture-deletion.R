@@ -99,6 +99,7 @@ expect_capture_deletion_contract <- function(backend) {
       noted_ids = "mark",
       passage_ids = link$passage_id,
       stays = FALSE,
+      sent_link = FALSE,
       question_ids = sort(c(asked$live$run$run_id, quoting))
     )
   )

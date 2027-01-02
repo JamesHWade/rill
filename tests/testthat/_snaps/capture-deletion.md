@@ -34,4 +34,13 @@
       You can't undo this.
       Cancel
       Delete copy
+    Code
+      said(document_ids = character(), sent_link = TRUE)
+    Output
+      Delete this link?
+      <Tides>
+      It leaves your Library.
+      You can't undo this.
+      Cancel
+      Delete link
 
