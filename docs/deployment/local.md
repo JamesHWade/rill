@@ -228,7 +228,8 @@ the other's unfinished questions.
   your Tailscale account. Anyone who has it and can reach Rill can add pages to
   your Library, make Rill fetch a public page, and find out whether an address is
   in your Library, but can't read it. The
-  [Save to Rill extension](../../integrations/browser/) sends it.
+  [Chrome extension](../../integrations/browser/) and the
+  [iPhone shortcut](../../integrations/iphone/) send it.
 
 ## Save answers as notes
 

@@ -696,16 +696,37 @@ testthat::test_that("a device that sends a link gets an answer it can show", {
     testthat::expect_identical(again$body$entry_id, first$body$entry_id)
     testthat::expect_length(asked, 2L)
 
+    refused <- \(payload, ...) {
+      answer <- send(payload, ...)
+      paste(answer$status, answer$body$error)
+    }
     testthat::expect_identical(
       c(
-        send(list(url = "http://192.168.1.1/admin"))$status,
-        send(list(title = "No address"))$status,
+        refused(list(url = "http://192.168.1.1/admin")),
+        refused(list(url = "", title = "Only text")),
+        refused(list(title = "No address"))
+      ),
+      c(
+        "422 Rill can save only public web addresses.",
+        "422 There's no link to save.",
+        "422 There's no link to save."
+      )
+    )
+    testthat::expect_identical(
+      c(
         send("[1]")$status,
         send(list(url = "https://example.net/2"), token = "wrong")$status,
         send("url=https://example.net/2", content_type = "text/plain")$status
       ),
-      c(422L, 422L, 422L, 401L, 415L)
+      c(422L, 401L, 415L)
     )
     testthat::expect_length(asked, 2L)
+
+    untitled <- "https://example.net/untitled"
+    sent <- send(list(url = untitled, title = untitled))
+    testthat::expect_identical(
+      store_get_entry(store, "reader", sent$body$entry_id)$title,
+      "example.net/untitled"
+    )
   }
 })

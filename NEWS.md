@@ -6,6 +6,8 @@
 
 * The Save to Rill extension for Chrome can now save a link without opening it. Right-click the link and choose **Save link to Rill**. Reload the extension at `chrome://extensions` to get it.
 
+* Save pages and links from an iPhone's share sheet with the new [Save to Rill shortcut](https://github.com/JamesHWade/rill/tree/main/integrations/iphone). It needs your capture token and an address the iPhone can reach, such as your Mac's Tailscale address.
+
 * A malformed capture request, or odd metadata in a page you preview, can no longer make Rill open an address or a file.
 
 * The Mac service now records when you open Rill and what you do in the Personal OS usage report. Story titles, links, searches and passages stay out of the report.

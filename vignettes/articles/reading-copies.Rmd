@@ -98,12 +98,15 @@ Rill adds nothing if the page is already in your Library. A short link to such a
 page is listed until Rill has followed it, and then gives way to the story you
 have. Addresses on your own network are refused.
 
-There are two ways to send one:
+There are three ways to send one:
 
 - In Rill, choose **Manage feeds** and paste the address under **Save a link**.
 - In Chrome, right-click a link and choose **Save link to Rill**. This needs the
   [Save to Rill](https://github.com/JamesHWade/rill/tree/main/integrations/browser)
   extension.
+- On an iPhone, share a page or a link and choose **Save to Rill**. This needs the
+  [Save to Rill](https://github.com/JamesHWade/rill/tree/main/integrations/iphone)
+  shortcut.
 
 An address you send can be private, such as a sharing link, so Rill reads these
 pages itself and never gives the address to the hosted Defuddle API. It uses the
