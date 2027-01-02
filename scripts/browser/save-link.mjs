@@ -60,7 +60,7 @@ async function saveLinks(width, height, colorScheme) {
   // The link is there before its text, and its screen turns into the story.
   await save(`journal${width}.example/ledger`);
   await notice('Saved to Rill').waitFor();
-  assert.equal(await address.inputValue(), '');
+  await page.waitForFunction(() => document.querySelector('#new_link_url').value === '');
   assert.equal(await address.getAttribute('aria-invalid'), null);
   await read(/ledger/);
   await page.locator('#reader-document').getByText('The ledger records').first().waitFor();
