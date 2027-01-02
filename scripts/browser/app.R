@@ -212,7 +212,7 @@ assignInNamespace(
 # "example.com/saved-before" is, after long enough to open the link.
 assignInNamespace(
   "launch_sent_link_worker",
-  function(url, settings, package_path) {
+  function(url, package_path) {
     host <- link_preview_host(url)
     found <- if (startsWith(host, "members")) {
       sent_link_failure("blocked")

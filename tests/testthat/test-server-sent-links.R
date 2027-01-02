@@ -31,7 +31,7 @@ testthat::test_that("a pasted link joins the Library and is fetched", {
   config <- rill_config()
   store <- rill_store(config)
   local_sent_link_pages(\(url) sent_link_response(url = url))
-  links <- sent_link_fetcher(store, config)
+  links <- sent_link_fetcher(store)
   validity <- NULL
   notice <- NULL
   later::with_temp_loop(shiny::testServer(
