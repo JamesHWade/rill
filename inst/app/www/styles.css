@@ -2756,49 +2756,128 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
   display: block;
 }
 
-/* The chat keeps its history button and drawer inside itself. Without a position
-   of its own, both belong to the whole panel: the button lands in the gap in the
-   header, and the drawer covers the header too. */
 .reader-agent-sidebar > .sidebar-content {
   position: relative;
 }
 
-.reader-agent-sidebar shiny-chat-container {
-  --_chat-inline-controls-inset: 0px !important;
-
-  position: static !important;
-}
-
-.reader-agent-history {
-  flex: 0 0 auto;
-  width: 2rem;
-}
-
-.reader-agent-sidebar .shiny-chat-history-trigger {
-  top: calc((var(--header-height) - 2rem) / 2);
-  right: calc(27px + 3 * 2rem);
-  left: auto;
-  width: 2rem;
-  height: 2rem;
-  border: 0;
-  border-radius: 6px;
-  color: var(--muted);
-  background: none;
-  box-shadow: none;
-}
-
-.reader-agent-sidebar
-  .shiny-chat-history-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+.reader-agent-history[aria-expanded="true"] {
   color: var(--green-deep);
   background: var(--green-soft);
 }
 
-.reader-agent-sidebar .shiny-chat-history {
-  --shiny-chat-history-bg: var(--paper);
-  --shiny-chat-history-border-color: var(--line);
-  --shiny-chat-history-accent: var(--green);
-
+/* The list stands where the chat was. The chat keeps its place behind it. */
+.ask-rill-conversations {
+  position: absolute;
   z-index: 6;
+  inset: var(--header-height) 0 0;
+  padding: 16px 8px;
+  overflow-y: auto;
+  background: var(--paper);
+}
+
+.ask-rill-conversations:focus-visible {
+  outline: none;
+}
+
+.sidebar-content:has(> .ask-rill-conversations:not([hidden]))
+  > :is(.reader-agent-status-slot, shiny-chat-container) {
+  visibility: hidden;
+}
+
+.ask-rill-conversations > h3 {
+  margin: 0 8px 8px;
+  font-family: var(--reading-font);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.ask-rill-conversations > input {
+  width: calc(100% - 16px);
+  margin: 4px 8px 12px;
+}
+
+.conversations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conversations-empty {
+  margin: 0 8px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+
+.conversation {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.conversation:is(:hover, :focus-within) {
+  background: var(--green-soft);
+}
+
+.conversation-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--ink);
+  background: none;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.conversation-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.conversation-open[aria-current] > .conversation-title {
+  color: var(--green-deep);
+  font-weight: 600;
+}
+
+.conversation-open > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.conversation > .icon-button {
+  flex: 0 0 auto;
+}
+
+/* Renaming or deleting takes over the row. */
+.conversation:has(> .conversation-edit) > button {
+  display: none;
+}
+
+.conversation-edit {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 3.5rem;
+  padding: 6px 8px;
+  align-items: center;
+  gap: 8px;
+}
+
+.conversation-edit > :is(input, span) {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.9375rem;
+}
+
+.conversation-confirm {
+  color: var(--danger);
 }
 
 .ask-rill-menu {
@@ -2961,8 +3040,24 @@ body:has(.reader-agent-trigger[aria-expanded="true"]) .shiny-notification:has(.a
 }
 
 .reader-agent-sidebar .shiny-chat-user-message {
+  position: relative;
   max-width: 88%;
   color: var(--ink);
+}
+
+/* Beside the question, so it takes no room of its own. */
+.reuse-question {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  translate: 0 -50%;
+}
+
+@media (hover: hover) {
+  .shiny-chat-user-message:not(:hover, :focus-within) > .reuse-question,
+  .conversation:not(:hover, :focus-within) > .icon-button {
+    opacity: 0;
+  }
 }
 
 .reader-agent-sidebar .shiny-chat-input .tiptap {
@@ -6520,15 +6615,15 @@ button.highlight-row-passage:hover span {
   }
 
   .reader-agent-heading .icon-button,
-  .reader-agent-history,
-  .reader-agent-sidebar .shiny-chat-history-trigger {
+  .conversation > .icon-button,
+  .reuse-question {
     width: 2.75rem;
     height: 2.75rem;
   }
 
-  .reader-agent-sidebar .shiny-chat-history-trigger {
-    top: calc((var(--header-height) - 2.75rem) / 2);
-    right: calc(4px + 2 * 2.75rem);
+  .conversation-edit > .btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 
   .reader-agent-context {

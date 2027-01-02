@@ -114,6 +114,25 @@ testthat::test_that("a submission that arrives twice is asked once", {
   })
 })
 
+testthat::test_that("a question arrives as text, or in a list from a later shinychat", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- ask_rill_test_config()
+  store <- rill_store(config)
+  fakes <- local_fake_reader_agents()
+  chat <- local_reader_chat()
+
+  shiny::testServer(ask_rill_test_app(store, config), {
+    open(store$memory$documents[[1L]])
+    ask(list())
+    testthat::expect_length(fakes$agents, 0L)
+    ask(list(" What \"changed\"?\nAnd why? "))
+    testthat::expect_identical(
+      panel$run()$pinned_inputs$question,
+      "What \"changed\"?\nAnd why?"
+    )
+  })
+})
+
 testthat::test_that("the Reader can leave a story and find its answer on return", {
   withr::local_envvar(DATABASE_URL = "")
   config <- ask_rill_test_config()

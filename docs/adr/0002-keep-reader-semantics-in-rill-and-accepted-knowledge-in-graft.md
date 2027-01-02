@@ -21,8 +21,9 @@ original native graph plan and snapshot integration.
 - Rill depends directly on Graft through one Rill-owned knowledge module rather
   than a speculative provider-neutral interface.
 - Documents, Reading History, Session Context, Orientation, and unaccepted
-  proposals remain in Rill. Deputy owns execution records, and shinychat owns
-  reader-visible Conversation presentation and durable history.
+  proposals remain in Rill. Deputy owns execution records, and shinychat
+  draws the messages of a Conversation. Rill keeps its history
+  ([ADR 0032](0032-keep-and-show-conversations-in-rill.md)).
 - Rill tests against the exact Graft revision recorded in `DESCRIPTION`. A
   reviewed dependency update must pass the real-object PostgreSQL tests.
 - The first vertical slice uses Graft artifacts, selections, and decisions in

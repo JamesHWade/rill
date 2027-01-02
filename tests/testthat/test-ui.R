@@ -592,6 +592,9 @@ testthat::test_that("the reader includes source-bounded Ask Rill chat", {
 
   testthat::expect_match(html, 'id="reader_chat"', fixed = TRUE)
   testthat::expect_match(html, "enable-cancel", fixed = TRUE)
+  # shinychat 0.6 would wait for its own history before it sends a question.
+  testthat::expect_no_match(html, "data-shinychat-history", fixed = TRUE)
+  testthat::expect_match(html, 'id="conversations"', fixed = TRUE)
   testthat::expect_match(html, 'id="reader_agent_status"', fixed = TRUE)
   testthat::expect_match(html, 'data-open-mobile="closed"', fixed = TRUE)
   testthat::expect_match(html, "Ask about this story", fixed = TRUE)

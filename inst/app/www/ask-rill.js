@@ -15,9 +15,104 @@
 
   window.rillNewConversation = function (button) {
     send("new_conversation", Math.random());
+    showConversations(false, false);
     // On a phone, the keyboard would cover the questions to start with.
     if (window.matchMedia("(hover: hover)").matches) window.rillOpenAskRill(button, true);
   };
+
+  // Past conversations ------------------------------------------------------
+
+  const conversations = () => document.getElementById("ask-rill-conversations");
+
+  // The list takes the chat's place, and the stylesheet hides what's behind it.
+  function showConversations(open, returnFocus = true) {
+    const list = conversations();
+    if (!list || list.hidden === !open) return;
+    const button = document.querySelector(".reader-agent-history");
+    list.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    send("conversations_open", open);
+    if (open) {
+      const search = list.querySelector("input[type=search]");
+      search.value = "";
+      search.hidden = true;
+      list.focus({ preventScroll: true });
+    } else if (returnFocus) {
+      button.focus({ preventScroll: true });
+    }
+  }
+
+  window.rillTogglePastConversations = () => showConversations(conversations().hidden);
+  window.rillHidePastConversations = () => showConversations(false, false);
+
+  function searchConversations() {
+    const search = conversations().querySelector("input[type=search]");
+    const rows = conversations().querySelectorAll(".conversation");
+    // Once it's there, it stays until the list closes, or what it hid would be lost.
+    if (rows.length > 6) search.hidden = false;
+    const words = search.value.trim().toLowerCase();
+    rows.forEach(row => {
+      const title = row.querySelector(".conversation-title").textContent.toLowerCase();
+      row.hidden = !title.includes(words);
+    });
+  }
+
+  // A form in the row, until the Reader decides.
+  function editConversation(row, form, button) {
+    stopEditing();
+    const edit = copyOf(form).firstElementChild;
+    row.append(edit);
+    edit.opener = button;
+    const name = edit.querySelector("input");
+    if (name) name.value = row.querySelector(".conversation-title").textContent;
+    (name || edit.querySelector(".conversation-cancel")).focus();
+    name?.select();
+  }
+
+  function stopEditing(returnFocus = false) {
+    const edit = conversations().querySelector(".conversation-edit");
+    edit?.remove();
+    if (returnFocus) edit?.opener.focus();
+  }
+
+  document.addEventListener("submit", function (event) {
+    const edit = event.target.closest(".conversation-edit");
+    if (!edit) return;
+    event.preventDefault();
+    const id = edit.closest(".conversation").dataset.id;
+    const name = edit.querySelector("input");
+    if (!name) send("delete_conversation", id);
+    else if (name.value.trim()) send("rename_conversation", { id, title: name.value });
+    else return;
+    stopEditing();
+    conversations().focus({ preventScroll: true });
+  });
+
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest?.(".conversation button");
+    if (!button) return;
+    const row = button.closest(".conversation");
+    if (button.matches(".conversation-open")) {
+      send("open_conversation", row.dataset.id);
+      showConversations(false);
+    } else if (button.matches(".conversation-rename, .conversation-delete")) {
+      editConversation(row, button.classList[button.classList.length - 1], button);
+    } else if (button.matches(".conversation-cancel")) {
+      stopEditing(true);
+    }
+  });
+
+  // Escape leaves what was opened last: the form, and then the list.
+  document.addEventListener("keydown", function (event) {
+    if (
+      event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
+      !conversations() || conversations().hidden ||
+      !event.target.closest?.("#reader_agent_sidebar")
+    ) return;
+    event.preventDefault();
+    if (conversations().querySelector(".conversation-edit")) stopEditing(true);
+    else showConversations(false);
+  });
 
   // In an answer ------------------------------------------------------------
 
@@ -238,10 +333,7 @@
     if (!target) return;
     if (target.matches("#reader_chat .shiny-chat-btn-send")) {
       sendWithQuote(event);
-    } else if (target.matches("#reader_chat .shiny-chat-edit-btn")) {
-      // The chat's own editor would rewrite a question that Rill has answered.
-      event.preventDefault();
-      event.stopImmediatePropagation();
+    } else if (target.matches(".reuse-question")) {
       reuseQuestion(target.closest(".shiny-chat-user-message"));
     } else if (target.matches(".ask-rill-quick")) {
       askAboutQuote(target.dataset.question);
@@ -250,6 +342,13 @@
       composer().focus();
     }
   }, true);
+
+  // The chat draws the questions, and Rill adds a pencil to each.
+  function addPencils() {
+    document.querySelectorAll(
+      "#reader_chat .shiny-chat-user-message:not(:has(> .reuse-question))"
+    ).forEach(question => question.append(copyOf("reuse-question")));
+  }
 
   // Puts an earlier question back in the box, to change and ask again. Rill knows
   // what the Reader wrote from the run of the reply, which comes next.
@@ -269,6 +368,12 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    const chat = document.getElementById("reader_chat");
+    if (chat) new MutationObserver(addPencils).observe(chat, { childList: true, subtree: true });
+    conversations()?.addEventListener("input", searchConversations);
+    // Rill draws the list again after a change, without what was searched for.
+    const list = document.getElementById("conversations");
+    if (list) new MutationObserver(searchConversations).observe(list, { childList: true });
     window.Shiny?.addCustomMessageHandler("rill-answer-ready", function (ready) {
       app().toggleAttribute("data-answer-ready", ready && !isOpen());
     });
