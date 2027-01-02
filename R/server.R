@@ -584,6 +584,16 @@ rill_server <- function(
     # Whatever needs the story's text waits until there is some.
     selected_document <- shiny::reactive(shiny::req(selected_copy()))
 
+    # The story that has an open link's page, when the link gave way to it. The
+    # browser opens that story, so nothing looks for the link again.
+    link_moved_to <- function(entry_id) {
+      for (change in rev(shiny::isolate(links$changed(actor_id)))) {
+        if (identical(change$entry_id, entry_id)) {
+          return(if (!identical(change$now_at, entry_id)) change$now_at)
+        }
+      }
+      NULL
+    }
     selected_link <- sent_link_watch(
       session,
       store,
@@ -591,8 +601,10 @@ rill_server <- function(
       selected_id,
       selected_copy,
       arrived = function(entry_id) {
-        link_tick(shiny::isolate(link_tick()) + 1L)
-        bump_entry_refresh(entry_id)
+        if (is.null(link_moved_to(entry_id))) {
+          link_tick(shiny::isolate(link_tick()) + 1L)
+          bump_entry_refresh(entry_id)
+        }
       }
     )
 
@@ -609,20 +621,23 @@ rill_server <- function(
     shiny::observeEvent(
       links$changed(actor_id),
       {
+        open <- selected_id()
         for (change in hear_links()) {
+          bump_entry_refresh(
+            link_moved_to(change$entry_id) %||% change$now_at
+          )
           if (
-            identical(change$entry_id, selected_id()) &&
-              !identical(change$now_at, change$entry_id)
+            identical(change$entry_id, open) && !identical(change$now_at, open)
           ) {
             session$sendCustomMessage(
               "rill-open-story",
-              list(id = change$now_at, instead_of = change$entry_id)
+              list(id = change$now_at, instead_of = open)
             )
           }
-          bump_entry_refresh(change$now_at)
         }
-        # Looks for the open link's text. It changes nothing for other stories.
-        link_tick(link_tick() + 1L)
+        if (is.null(link_moved_to(open))) {
+          link_tick(link_tick() + 1L)
+        }
       },
       ignoreInit = TRUE
     )

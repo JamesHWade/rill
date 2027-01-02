@@ -232,6 +232,10 @@ testthat::test_that("an open link gives way to the story that has its page", {
         opened,
         list(list(id = known$entry_id, instead_of = short$entry_id))
       )
+      # Until the browser opens that story, the link stays on the screen.
+      session$elapse(2100)
+      testthat::expect_identical(selected_id(), short$entry_id)
+      testthat::expect_match(output$reader_header$html, "getting the text")
     }
   ))
 })
