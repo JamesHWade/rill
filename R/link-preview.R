@@ -941,10 +941,15 @@ link_preview_add <- function(store, reader_id, url, copy, document_id) {
     for (address in unique(c(url, final_url))) {
       entry <- find_linked_entry(tx, reader_id, address)
       if (!is.null(entry)) {
-        if (is.null(store_get_sent_link(tx, reader_id, entry$entry_id))) {
+        link <- store_get_sent_link(tx, reader_id, entry$entry_id)
+        if (is.null(link)) {
+          # The link at the first address gives way to its page's story.
+          if (!is.null(sent)) {
+            merge_sent_link(tx, sent, entry$entry_id)
+          }
           return(list(entry_id = entry$entry_id, created = FALSE))
         }
-        sent <- sent %||% entry
+        sent <- sent %||% link
       }
     }
     if (is.null(copy)) {
@@ -979,7 +984,9 @@ link_preview_add <- function(store, reader_id, url, copy, document_id) {
       reader_id,
       acquisition_method = "link_capture",
       surface = "link_preview",
-      entry = sent
+      entry = if (!is.null(sent)) {
+        store_get_entry(tx, reader_id, sent$entry_id)
+      }
     )
   })
 }

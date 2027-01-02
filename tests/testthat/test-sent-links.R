@@ -606,6 +606,31 @@ testthat::test_that("adding a previewed page fills in its link", {
   testthat::expect_null(store_get_sent_link(store, "reader", sent$entry_id))
 })
 
+testthat::test_that("a link gives way when its preview ends in a known story", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    story <- store_list_entries(store, "reader", view = "all")[1L, ]
+    url <- "https://sho.rt/b"
+    sent <- send_link(store, "reader", url)
+    store_set_entry_flag(store, "reader", sent$entry_id, "saved", TRUE)
+    copy <- link_preview_copy(
+      list(url = story$url, title = story$title),
+      "Because it does."
+    )
+    added <- link_preview_add(store, "reader", url, copy, "from")
+
+    testthat::expect_identical(
+      added,
+      list(entry_id = story$entry_id, created = FALSE)
+    )
+    testthat::expect_identical(stored_entry_count(store, sent$entry_id), 0L)
+    testthat::expect_identical(
+      store_get_entry(store, "reader", story$entry_id)$saved,
+      TRUE
+    )
+  }
+})
+
 testthat::test_that("Add to Library leaves a copy that Chrome saves first", {
   store <- sent_link_test_store("postgres")
   url <- "https://example.net/essay"
