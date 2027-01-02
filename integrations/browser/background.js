@@ -70,6 +70,8 @@ async function post(address, token, payload, path = capturePath) {
 // How the save went, on the toolbar button until the Reader leaves the page.
 // Pointing at the button gives the words. The tab may already be closed.
 async function mark(tabId, text, color, title = "") {
+  // Without a tab, Chrome would mark the button in all of them.
+  if (!(tabId >= 0)) return;
   await chrome.action.setBadgeText({ tabId, text }).catch(() => {});
   await chrome.action.setTitle({ tabId, title: title || "Save to Rill" }).catch(() => {});
   if (color) await chrome.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
