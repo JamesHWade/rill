@@ -108,8 +108,8 @@ sent_link_body_ui <- function(entry, selection_surface, open_id = NULL) {
   )
 }
 
-# Tells the open page when something about its link changes, such as its text
-# arriving. `link()` is the link as last seen.
+# Gives the open page its link as last seen. `arrived()` runs when there's news
+# of the story itself: its text, a better title, or that it was deleted.
 sent_link_watch <- function(
   session,
   store,
@@ -152,7 +152,12 @@ sent_link_watch <- function(
     # Most pages take a few seconds. After a failure, the next try is far off.
     soon <- is.na(link$reason) || identical(sent_link_state(link), "fetching")
     shiny::invalidateLater(if (soon) 2000 else 30000, session)
+    last <- shiny::isolate(seen())
     seen(link)
+    # A failed try can still tell what the page is called.
+    if (identical(last$entry_id, id) && !identical(last, link)) {
+      arrived(id)
+    }
   })
   seen
 }

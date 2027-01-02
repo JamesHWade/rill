@@ -65,6 +65,31 @@ testthat::test_that("an open link turns into its story when the text arrives", {
   })
 })
 
+testthat::test_that("an open link takes the title that its page turns out to have", {
+  withr::local_envvar(DATABASE_URL = "")
+  config <- rill_config()
+  store <- rill_store(config)
+  reader <- config$actor_id
+  sent <- send_link(store, reader, "https://example.net/essay")
+  shiny::testServer(rill_server(config, store), {
+    session$setInputs(view = "all")
+    session$setInputs(select_entry = list(id = sent$entry_id))
+    testthat::expect_match(output$reader_header$html, "example.net/essay</h1>")
+
+    # The hourly check, which runs in another process.
+    link <- store_claim_sent_link(
+      store,
+      reader,
+      sent$entry_id,
+      now = Sys.time() + 1
+    )
+    store_fail_sent_link(store, link, "no_article", title = "A harbor film")
+    session$elapse(2100)
+    testthat::expect_match(output$reader_header$html, "find an article")
+    testthat::expect_match(output$reader_header$html, "A harbor film</h1>")
+  })
+})
+
 testthat::test_that("text that arrives before the first look still shows", {
   seen <- NULL
   store <- sent_link_test_store("memory")
