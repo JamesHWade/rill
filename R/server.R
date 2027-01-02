@@ -24,10 +24,12 @@ rill_server <- function(
   config,
   store,
   preview_fetch = queue_preview_fetch_async,
-  link_preview_fetch = link_preview_fetch_async
+  link_preview_fetch = link_preview_fetch_async,
+  links = sent_link_fetcher(store)
 ) {
   force(config)
   force(store)
+  force(links)
 
   function(input, output, session, reader_id = config$actor_id) {
     actor_id <- reader_id
@@ -582,6 +584,16 @@ rill_server <- function(
     # Whatever needs the story's text waits until there is some.
     selected_document <- shiny::reactive(shiny::req(selected_copy()))
 
+    # The story that has an open link's page, when the link gave way to it. The
+    # browser opens that story, so nothing looks for the link again.
+    link_moved_to <- function(entry_id) {
+      for (change in rev(shiny::isolate(links$changed(actor_id)))) {
+        if (identical(change$entry_id, entry_id)) {
+          return(if (!identical(change$now_at, entry_id)) change$now_at)
+        }
+      }
+      NULL
+    }
     selected_link <- sent_link_watch(
       session,
       store,
@@ -589,9 +601,59 @@ rill_server <- function(
       selected_id,
       selected_copy,
       arrived = function(entry_id) {
-        link_tick(shiny::isolate(link_tick()) + 1L)
-        bump_entry_refresh(entry_id)
+        if (is.null(link_moved_to(entry_id))) {
+          link_tick(shiny::isolate(link_tick()) + 1L)
+          bump_entry_refresh(entry_id)
+        }
       }
+    )
+
+    # A link sent from any device, or from this page, shows up without a reload.
+    heard_links <- 0L
+    hear_links <- function() {
+      news <- links$changed(actor_id, since = heard_links)
+      if (length(news)) {
+        heard_links <<- news[[length(news)]]$number
+      }
+      news
+    }
+    shiny::isolate(hear_links())
+    shiny::observeEvent(
+      links$changed(actor_id),
+      {
+        open <- selected_id()
+        for (change in hear_links()) {
+          bump_entry_refresh(
+            link_moved_to(change$entry_id) %||% change$now_at
+          )
+          if (
+            identical(change$entry_id, open) && !identical(change$now_at, open)
+          ) {
+            session$sendCustomMessage(
+              "rill-open-story",
+              list(id = change$now_at, instead_of = open)
+            )
+          }
+        }
+        if (is.null(link_moved_to(open))) {
+          link_tick(link_tick() + 1L)
+        }
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$retry_link,
+      {
+        shiny::req(selected_link())
+        if (is.na(links$request(actor_id, selected_id(), retry = TRUE))) {
+          shiny::showNotification(
+            "Rill couldn't try again just now. Wait a moment, then try again.",
+            type = "error"
+          )
+        }
+      },
+      ignoreInit = TRUE
     )
 
     if (!is.null(memory_access)) {

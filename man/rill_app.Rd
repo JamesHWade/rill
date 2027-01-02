@@ -29,7 +29,7 @@ or use \code{chatgpt} after you sign in with \code{\link[=chatgpt_login]{chatgpt
 for sign-in inside the app, or \code{oidc_proxy} behind an OpenID Connect
 proxy.
 \item \code{RILL_CAPTURE_TOKEN}: turns on \code{POST /api/v1/captures} for pages captured
-in a browser.
+in a browser, and \code{POST /api/v1/links} for links.
 }
 
 The

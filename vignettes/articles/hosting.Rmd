@@ -56,7 +56,8 @@ run if another poll is still going, records the result for every feed, and
 backs off feeds that keep failing, from one hour up to one day. A feed whose
 site says it is gone for good (HTTP 410) isn't checked again. It exits with
 an error when `RILL_POLL_FAILURE_THRESHOLD` feeds fail (5 by default). After
-polling, it prepares up to 100 recent full articles.
+polling, it tries links that Rill couldn't read yet, then prepares up to 100
+recent full articles.
 
 Schedule `Rscript scripts/poll.R` to run it. The repository's **Poll feeds**
 GitHub Actions workflow runs it hourly once you set the repository variable

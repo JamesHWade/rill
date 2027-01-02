@@ -10,9 +10,10 @@
 #' days. Feeds that keep failing are retried less often, from hourly up to
 #' daily; a manual refresh in the app still checks them straight away. A feed
 #' whose site says it is gone for good (HTTP 410) isn't checked again unless
-#' you refresh that feed yourself. After polling, Rill prepares up to 100
-#' missing article copies from the past seven days, for at most ten minutes,
-#' even when feeds failed.
+#' you refresh that feed yourself. After polling, Rill tries the links you sent
+#' that it couldn't read yet. Then it prepares up to 100 missing article copies
+#' from the past seven days, for at most ten minutes. It does both even when
+#' feeds failed.
 #'
 #' Two environment variables control polling:
 #'
@@ -54,6 +55,12 @@ poll_feeds <- function() {
     return(invisible(result))
   }
   report_feed_poll_failures(result)
+  result$links <- fetch_due_sent_links(store)
+  if (result$links$read + result$links$failed > 0L) {
+    cli::cli_inform(c(
+      "i" = "Saved links: {result$links$read} read; {result$links$failed} without text."
+    ))
+  }
   result$preparation <- prepare_recent_articles(store, config)
   cli::cli_inform(c(
     "i" = "Article preparation: {result$preparation$prepared} prepared; {result$preparation$failed} failed."

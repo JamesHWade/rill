@@ -149,6 +149,32 @@ send_link <- function(
   })
 }
 
+# Answers a device that sent a link, without waiting for the page. `message` is
+# for showing as it is, which is all that an iPhone Shortcut has to do.
+receive_link <- function(store, links, payload, reader_id) {
+  if (!is.list(payload) || is.null(names(payload))) {
+    capture_abort("The request body must be a JSON object.")
+  }
+  url <- capture_string(payload, "url", required = TRUE, max_chars = 4096L)
+  title <- capture_string(payload, "title")
+  sent <- send_link(store, reader_id, url, title = if (!is.na(title)) title)
+  if (sent$created) {
+    links$request(reader_id, sent$entry_id)
+  }
+  list(
+    status = if (sent$created) 201L else 200L,
+    body = list(
+      status = if (sent$created) "created" else "known",
+      message = if (sent$created) {
+        "Saved to Rill"
+      } else {
+        "Already in your Library"
+      },
+      entry_id = sent$entry_id
+    )
+  )
+}
+
 sent_link_key <- function(reader_id, entry_id) {
   paste(reader_id, entry_id, sep = "\r")
 }

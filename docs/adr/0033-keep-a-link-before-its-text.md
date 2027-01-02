@@ -40,7 +40,10 @@ their capture token instead. Rill's checks on private addresses apply to both.
   Reader's own. A shared copy of a story under Local captures is never open to
   another Reader.
 - Anyone with the capture token can make Rill fetch a public page, as well as add
-  one.
+  one. They can also find out whether an address is in the Library, because the
+  answer says so. It doesn't give the story's title.
+- The address can be a private sharing link. Rill always extracts these pages
+  itself, even when it uses the hosted Defuddle for articles from Feeds.
 - A link that redirects to a story already in the Library leaves that story and
   goes away. Its star and saved state move to the story.
 - Sending a link, saving a page, and deleting either take turns for each Reader.

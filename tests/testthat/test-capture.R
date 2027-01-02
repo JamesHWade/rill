@@ -395,6 +395,17 @@ testthat::test_that("invalid capture input returns a client error", {
   )
 })
 
+testthat::test_that("a request can't make Rill open an address or a file", {
+  planted <- withr::local_tempfile(
+    lines = jsonlite::toJSON(capture_test_payload(), auto_unbox = TRUE),
+    fileext = ".json"
+  )
+  testthat::expect_error(
+    capture_request_body(capture_test_request(planted)),
+    class = "rill_capture_invalid"
+  )
+})
+
 testthat::test_that("the HTTP endpoint denies a disabled Reader", {
   store <- rill_store(list(demo_mode = TRUE))
   store_ensure_reader(store, "reader")

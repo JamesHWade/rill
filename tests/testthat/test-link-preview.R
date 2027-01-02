@@ -54,9 +54,11 @@ testthat::test_that("preview destinations reject private addresses, credentials,
 
   dest <- link_preview_destination("https://public.example/article")
   testthat::expect_identical(dest$resolve, "public.example:443:93.184.216.34")
-  testthat::expect_null(link_preview_destination(
-    "https://public.example:8443/article"
-  ))
+  testthat::expect_error(
+    link_preview_destination("https://public.example:8443/article"),
+    class = "rill_port_refused"
+  )
+  testthat::expect_null(link_preview_destination("http://127.0.0.1:8443/"))
   testthat::expect_null(link_preview_destination(
     "https://user:pass@public.example/article"
   ))

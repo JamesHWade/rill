@@ -240,10 +240,18 @@ link_preview_destination <- function(url) {
   if (is.na(clean)) {
     return(NULL)
   }
-  destination <- tryCatch(public_destination(clean), error = \(error) NULL)
-  if (!is.null(destination) && destination$port %in% c("80", "443")) {
-    destination
+  # A name that can't be looked up is a failed connection, not a private address.
+  destination <- tryCatch(
+    public_destination(clean),
+    rill_url_invalid = \(error) NULL
+  )
+  if (!is.null(destination) && !destination$port %in% c("80", "443")) {
+    cli::cli_abort(
+      "Rill doesn't open pages on port {destination$port}.",
+      class = c("rill_port_refused", "rill_url_invalid")
+    )
   }
+  destination
 }
 
 # Library matching (local, zero external HTTP) --------------------------------
@@ -608,8 +616,9 @@ link_preview_json_ld <- function(doc) {
     if (!nzchar(raw) || nchar(raw, type = "bytes") > 100L * 1024L) {
       next
     }
+    # fromJSON() would open text that looks like an address or a file.
     parsed <- tryCatch(
-      jsonlite::fromJSON(raw, simplifyVector = FALSE),
+      jsonlite::parse_json(raw),
       error = \(error) NULL
     )
     if (!is.list(parsed)) {
@@ -929,6 +938,26 @@ link_preview_copy <- function(
   )
 }
 
+# The copy as a capture of the page it was read from.
+link_preview_capture <- function(copy, url, metadata = list()) {
+  url <- sub("#.*$", "", url)
+  short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
+  normalize_capture_payload(list(
+    capture_id = rill_id("link-preview", url, copy$captured_at, copy$markdown),
+    source_url = url,
+    canonical_url = copy$canonical_url,
+    title = short(copy$title) %||% link_preview_host(url),
+    author = short(copy$author),
+    site = short(copy$site),
+    published_at = copy$published_at,
+    markdown = copy$markdown,
+    captured_at = copy$captured_at,
+    producer = copy$producer,
+    producer_version = short(copy$producer_version),
+    metadata = c(metadata, list(extractor_metadata = copy$metadata))
+  ))
+}
+
 # `document_id` is the story that has the link. A page that's in the Library by
 # now stays as it is, unless it's a link without text. NULL means Rill no longer
 # has the text.
@@ -955,28 +984,11 @@ link_preview_add <- function(store, reader_id, url, copy, document_id) {
     if (is.null(copy)) {
       return(NULL)
     }
-    short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
-    capture <- normalize_capture_payload(list(
-      capture_id = rill_id(
-        "link-preview",
-        final_url,
-        copy$captured_at,
-        copy$markdown
-      ),
-      source_url = final_url,
-      title = short(copy$title) %||% link_preview_host(final_url),
-      author = short(copy$author),
-      site = short(copy$site),
-      published_at = copy$published_at,
-      markdown = copy$markdown,
-      captured_at = copy$captured_at,
-      producer = copy$producer,
-      producer_version = short(copy$producer_version),
-      metadata = list(
-        linked_from_document_id = document_id,
-        extractor_metadata = copy$metadata
-      )
-    ))
+    capture <- link_preview_capture(
+      copy,
+      final_url,
+      list(linked_from_document_id = document_id)
+    )
     capture$link_url <- url
     save_capture(
       tx,

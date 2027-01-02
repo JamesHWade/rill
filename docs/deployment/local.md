@@ -224,9 +224,11 @@ the other's unfinished questions.
   Wi-Fi can't reach it. Other programs on the Mac can.
 - Anyone holding your unlocked phone can read your Library. If you lose the
   phone, remove it from your Tailscale machines page.
-- Browser captures use `RILL_CAPTURE_TOKEN` instead of your Tailscale account.
-  Anyone who has it and can reach Rill can add pages to your Library, but can't
-  read it. The [Save to Rill extension](../../integrations/browser/) sends it.
+- Browser captures and links sent to Rill use `RILL_CAPTURE_TOKEN` instead of
+  your Tailscale account. Anyone who has it and can reach Rill can add pages to
+  your Library, make Rill fetch a public page, and find out whether an address is
+  in your Library, but can't read it. The
+  [Save to Rill extension](../../integrations/browser/) sends it.
 
 ## Save answers as notes
 
