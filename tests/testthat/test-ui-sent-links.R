@@ -65,6 +65,65 @@ testthat::test_that("an open link turns into its story when the text arrives", {
   })
 })
 
+testthat::test_that("text that arrives before the first look still shows", {
+  seen <- NULL
+  store <- sent_link_test_store("memory")
+  sent <- send_link(store, "reader", "https://example.net/essay")
+  shiny::testServer(
+    function(input, output, session) {
+      copy <- shiny::reactiveVal(NULL)
+      link <- sent_link_watch(
+        session,
+        store,
+        "reader",
+        entry_id = shiny::reactive(input$open),
+        copy = copy,
+        arrived = function(entry_id) {
+          seen <<- c(seen, entry_id)
+          copy("the text")
+        }
+      )
+    },
+    {
+      fill_sent_link(store, sent$entry_id, "https://example.net/essay")
+      session$setInputs(open = sent$entry_id)
+      testthat::expect_identical(seen, sent$entry_id)
+      testthat::expect_null(link())
+    }
+  )
+})
+
+testthat::test_that("a link's page survives a moment without the database", {
+  away <- FALSE
+  look <- store_get_sent_link
+  testthat::local_mocked_bindings(store_get_sent_link = function(...) {
+    if (away) stop("The database is away.") else look(...)
+  })
+  store <- sent_link_test_store("memory")
+  sent <- send_link(store, "reader", "https://example.net/essay")
+  shiny::testServer(
+    function(input, output, session) {
+      link <- sent_link_watch(
+        session,
+        store,
+        "reader",
+        entry_id = shiny::reactive(input$open),
+        copy = \() NULL,
+        arrived = \(entry_id) stop("Nothing arrived.")
+      )
+    },
+    {
+      session$setInputs(open = sent$entry_id)
+      away <<- TRUE
+      session$elapse(2100)
+      testthat::expect_identical(link()$entry_id, sent$entry_id)
+      away <<- FALSE
+      session$elapse(30100)
+      testthat::expect_identical(link()$entry_id, sent$entry_id)
+    }
+  )
+})
+
 testthat::test_that("the browser doesn't get a link ready as a story", {
   withr::local_envvar(DATABASE_URL = "")
   config <- rill_config()

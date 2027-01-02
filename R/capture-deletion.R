@@ -401,7 +401,13 @@ capture_deletion_server <- function(
       if (!is.null(deleted)) {
         on_deleted(plan$entry_id)
         shiny::showNotification(
-          if (plan$stays) "Deleted your copy" else "Deleted the page",
+          if (plan$stays) {
+            "Deleted your copy"
+          } else if (isTRUE(plan$sent_link)) {
+            "Deleted the link"
+          } else {
+            "Deleted the page"
+          },
           type = "message"
         )
       }

@@ -2883,7 +2883,7 @@
       "checksum": "5c377ea730acec5cebfee976299f7619"
     },
     "R/capture-deletion.R": {
-      "checksum": "486343d347a48625bf91736972df6b67"
+      "checksum": "ba252f35240b2b154f90da7f54e920ae"
     },
     "R/capture.R": {
       "checksum": "b9ecfb16580318ccf614139972d2f5fd"
@@ -3183,7 +3183,7 @@
       "checksum": "c3272b0bfa1f75b2d805cb2a2b327ee3"
     },
     "R/ui-sent-links.R": {
-      "checksum": "b607c9648026acd1ec6928694fc98d14"
+      "checksum": "c86cd0b9f114dd6ffa598467a57994e0"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"

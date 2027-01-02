@@ -125,9 +125,26 @@ sent_link_watch <- function(
       seen(NULL)
       return()
     }
-    link <- store_get_sent_link(store, reader_id, id)
+    found <- tryCatch(
+      {
+        link <- store_get_sent_link(store, reader_id, id)
+        # The text, or a deletion from another page, can come before the first
+        # look.
+        settled <- is.null(link) &&
+          (!is.null(store_get_document(store, reader_id, id)) ||
+            is.null(store_get_entry(store, reader_id, id)))
+        list(link = link, settled = settled)
+      },
+      error = function(error) NULL
+    )
+    # An error here would end the session. The next look may go better.
+    if (is.null(found)) {
+      shiny::invalidateLater(30000, session)
+      return()
+    }
+    link <- found$link
     if (is.null(link)) {
-      if (!is.null(shiny::isolate(seen()))) {
+      if (found$settled) {
         arrived(id)
       }
       return()
