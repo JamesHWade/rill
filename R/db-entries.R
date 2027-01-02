@@ -427,7 +427,8 @@ store_find_entry_by_url <- function(
   store,
   reader_id,
   source_url,
-  canonical_url = source_url
+  canonical_url = source_url,
+  except = NULL
 ) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
@@ -438,9 +439,10 @@ store_find_entry_by_url <- function(
         library_from_sql(),
         "WHERE (e.url IN ($2, $3) OR e.canonical_url IN ($2, $3)) AND",
         library_visible_sql(),
+        "AND e.entry_id <> $4",
         "ORDER BY e.inserted_at, e.entry_id LIMIT 1"
       ),
-      params = list(reader_id, source_url, canonical_url)
+      params = list(reader_id, source_url, canonical_url, except %||% "")
     )
     if (!nrow(rows)) {
       return(NULL)
@@ -451,9 +453,10 @@ store_find_entry_by_url <- function(
   entries <- memory_library_entries(store, reader_id)
   urls <- c(source_url, canonical_url)
   row <- entries[
-    entries$url %in%
-      urls |
-      (!is.na(entries$canonical_url) & entries$canonical_url %in% urls),
+    !entries$entry_id %in% except &
+      (entries$url %in%
+        urls |
+        (!is.na(entries$canonical_url) & entries$canonical_url %in% urls)),
     ,
     drop = FALSE
   ]

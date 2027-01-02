@@ -41,18 +41,6 @@ sent_link_title <- function(url) {
   paste0(link_preview_host(url), link_preview_path_hint(url))
 }
 
-in_store_transaction <- function(store, work) {
-  if (!identical(store$mode, "postgres") || !inherits(store$pool, "Pool")) {
-    return(work(store))
-  }
-  pool::poolWithTransaction(store$pool, function(connection) {
-    work(structure(
-      list(mode = "postgres", pool = connection),
-      class = "rill_store"
-    ))
-  })
-}
-
 # Sending a link, saving a page, and deleting either take turns, so that none of
 # them works from what another is about to change.
 lock_captures <- function(store, reader_id) {
@@ -67,15 +55,16 @@ lock_captures <- function(store, reader_id) {
 }
 
 with_capture_lock <- function(store, reader_id, work) {
-  in_store_transaction(store, function(tx) {
+  store_transaction(store, function(tx) {
     lock_captures(tx, reader_id)
     work(tx)
   })
 }
 
-find_linked_entry <- function(store, reader_id, url) {
+# The story with this address, apart from the one named by `except`.
+find_linked_entry <- function(store, reader_id, url, except = NULL) {
   for (address in unique(c(url, without_tracking(url)))) {
-    entry <- link_preview_find_library_entry(store, reader_id, address)
+    entry <- link_preview_find_library_entry(store, reader_id, address, except)
     if (!is.null(entry)) {
       return(entry)
     }
@@ -94,6 +83,13 @@ send_link <- function(
   now = utc_now()
 ) {
   url <- sub("#.*$", "", capture_public_url(url, "url"))
+  if (nchar(url) > 4096L) {
+    capture_abort("The address is too long.")
+  }
+  # Rill would keep the password, show it, and never send it to the site.
+  if (grepl("^[^/]*//[^/?#]*@", url)) {
+    capture_abort("Take the user name and password out of the address.")
+  }
   page_url <- without_tracking(url)
   title <- trimws(gsub("[[:space:]]+", " ", title %||% ""))
   feed <- capture_feed()
@@ -299,8 +295,46 @@ store_claim_sent_link <- function(
   link
 }
 
-# Whether `link` is still waiting for the process that claimed it.
+# Gives a link that waited its turn the whole lease, just before its fetch. FALSE
+# when it was deleted or filled, or when another process has it.
+store_renew_sent_link <- function(store, link, now = Sys.time()) {
+  until <- now + sent_link_lease
+  if (identical(store$mode, "postgres")) {
+    return(
+      DBI::dbExecute(
+        store$pool,
+        paste(
+          "UPDATE sent_links SET next_attempt_at = $4",
+          "WHERE reader_id = $1 AND entry_id = $2 AND token = $3"
+        ),
+        params = list(link$reader_id, link$entry_id, link$token, until)
+      ) ==
+        1L
+    )
+  }
+  held <- holds_sent_link(store, link)
+  if (held) {
+    key <- sent_link_key(link$reader_id, link$entry_id)
+    store$memory$sent_links[[key]]$next_attempt_at <-
+      format(until, tz = "UTC", usetz = TRUE)
+  }
+  held
+}
+
+# Whether `link` is still waiting for the process that claimed it. In a
+# transaction, nothing else can claim it until the end.
 holds_sent_link <- function(store, link) {
+  if (identical(store$mode, "postgres")) {
+    held <- DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "SELECT entry_id FROM sent_links",
+        "WHERE reader_id = $1 AND entry_id = $2 AND token = $3 FOR UPDATE"
+      ),
+      params = list(link$reader_id, link$entry_id, link$token)
+    )
+    return(nrow(held) == 1L)
+  }
   current <- store_get_sent_link(store, link$reader_id, link$entry_id)
   !is.null(current) && identical(current$token, link$token)
 }
@@ -308,8 +342,13 @@ holds_sent_link <- function(store, link) {
 # The other story that has the page a link led to, if there is one.
 find_sent_link_page <- function(store, link, urls) {
   for (url in unique(urls)) {
-    known <- find_linked_entry(store, link$reader_id, url)
-    if (!is.null(known) && !identical(known$entry_id, link$entry_id)) {
+    known <- find_linked_entry(
+      store,
+      link$reader_id,
+      url,
+      except = link$entry_id
+    )
+    if (!is.null(known)) {
       return(known)
     }
   }

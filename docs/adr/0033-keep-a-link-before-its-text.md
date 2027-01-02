@@ -36,6 +36,9 @@ their capture token instead. Rill's checks on private addresses apply to both.
 
 - Highlights, Ask Rill, and Orientation need a Document, so a Sent Link has none of
   them.
+- Nothing prepares a shared copy of a Sent Link, because the address is the
+  Reader's own. A shared copy of a story under Local captures is never open to
+  another Reader.
 - Anyone with the capture token can make Rill fetch a public page, as well as add
   one.
 - A link that redirects to a story already in the Library leaves that story and

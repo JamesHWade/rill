@@ -29,6 +29,7 @@ store_list_feeds <- function(
         library_state_sql(),
         "WHERE e.entry_id IN",
         "(SELECT entry_id FROM documents WHERE reader_id = $1",
+        "UNION SELECT entry_id FROM sent_links WHERE reader_id = $1",
         "UNION SELECT kept.entry_id FROM entry_state kept",
         "JOIN subscriptions gone ON gone.feed_id = kept.feed_id",
         "AND gone.reader_id = $1 AND gone.status = 'inactive'",

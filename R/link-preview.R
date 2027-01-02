@@ -261,10 +261,20 @@ link_preview_url_variants <- function(url) {
   unique(c(url, base, without_slash, with_slash))
 }
 
-link_preview_find_library_entry <- function(store, reader_id, url) {
+link_preview_find_library_entry <- function(
+  store,
+  reader_id,
+  url,
+  except = NULL
+) {
   variants <- link_preview_url_variants(url)
   for (candidate in variants) {
-    entry <- store_find_entry_by_url(store, reader_id, candidate, candidate)
+    entry <- store_find_entry_by_url(
+      store,
+      reader_id,
+      candidate,
+      except = except
+    )
     if (!is.null(entry)) {
       return(store_get_entry(store, reader_id, entry$entry_id) %||% entry)
     }
@@ -930,50 +940,53 @@ link_preview_copy <- function(
 link_preview_add <- function(store, reader_id, url, copy, document_id) {
   url <- sub("#.*$", "", url)
   final_url <- sub("#.*$", "", copy$url %||% url)
-  sent <- NULL
-  for (address in unique(c(url, final_url))) {
-    entry <- link_preview_find_library_entry(store, reader_id, address)
-    if (!is.null(entry)) {
-      if (is.null(store_get_sent_link(store, reader_id, entry$entry_id))) {
-        return(list(entry_id = entry$entry_id, created = FALSE))
+  # Chrome can save the same page while this one is open.
+  with_capture_lock(store, reader_id, function(tx) {
+    sent <- NULL
+    for (address in unique(c(url, final_url))) {
+      entry <- find_linked_entry(tx, reader_id, address)
+      if (!is.null(entry)) {
+        if (is.null(store_get_sent_link(tx, reader_id, entry$entry_id))) {
+          return(list(entry_id = entry$entry_id, created = FALSE))
+        }
+        sent <- sent %||% entry
       }
-      sent <- sent %||% entry
     }
-  }
-  if (is.null(copy)) {
-    return(NULL)
-  }
-  short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
-  capture <- normalize_capture_payload(list(
-    capture_id = rill_id(
-      "link-preview",
-      final_url,
-      copy$captured_at,
-      copy$markdown
-    ),
-    source_url = final_url,
-    title = short(copy$title) %||% link_preview_host(final_url),
-    author = short(copy$author),
-    site = short(copy$site),
-    published_at = copy$published_at,
-    markdown = copy$markdown,
-    captured_at = copy$captured_at,
-    producer = copy$producer,
-    producer_version = short(copy$producer_version),
-    metadata = list(
-      linked_from_document_id = document_id,
-      extractor_metadata = copy$metadata
+    if (is.null(copy)) {
+      return(NULL)
+    }
+    short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
+    capture <- normalize_capture_payload(list(
+      capture_id = rill_id(
+        "link-preview",
+        final_url,
+        copy$captured_at,
+        copy$markdown
+      ),
+      source_url = final_url,
+      title = short(copy$title) %||% link_preview_host(final_url),
+      author = short(copy$author),
+      site = short(copy$site),
+      published_at = copy$published_at,
+      markdown = copy$markdown,
+      captured_at = copy$captured_at,
+      producer = copy$producer,
+      producer_version = short(copy$producer_version),
+      metadata = list(
+        linked_from_document_id = document_id,
+        extractor_metadata = copy$metadata
+      )
+    ))
+    capture$link_url <- url
+    save_capture(
+      tx,
+      capture,
+      reader_id,
+      acquisition_method = "link_capture",
+      surface = "link_preview",
+      entry = sent
     )
-  ))
-  capture$link_url <- url
-  save_capture(
-    store,
-    capture,
-    reader_id,
-    acquisition_method = "link_capture",
-    surface = "link_preview",
-    entry = sent
-  )
+  })
 }
 
 # Preview builders ------------------------------------------------------------

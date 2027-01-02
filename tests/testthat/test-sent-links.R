@@ -21,6 +21,11 @@ testthat::test_that("a link waits in Unread without a Document", {
     testthat::expect_identical(entry$title, "example.net/essay")
     testthat::expect_identical(entry$feed_title, "Local captures")
     testthat::expect_equal(store_count_unread(store, "reader"), unread + 1L)
+    feeds <- store_list_feeds(store, "reader")
+    captures <- feeds[feeds$source_kind == "capture", ]
+    testthat::expect_equal(captures$entry_count, 1L)
+    testthat::expect_equal(captures$unread_count, 1L)
+    testthat::expect_equal(sum(feeds$unread_count), unread + 1L)
     testthat::expect_null(store_get_document(store, "reader", sent$entry_id))
     testthat::expect_null(store_get_entry(store, "other", sent$entry_id))
     testthat::expect_null(store_get_sent_link(store, "other", sent$entry_id))
@@ -51,7 +56,9 @@ testthat::test_that("only public web addresses can be sent", {
   for (url in c(
     "http://192.168.1.4/",
     "http://localhost:7455/",
-    "ftp://a.b/"
+    "ftp://a.b/",
+    "https://reader:secret@example.net/",
+    paste0("https://example.net/", strrep("a", 4096L))
   )) {
     testthat::expect_error(
       send_link(store, "reader", url),
@@ -265,24 +272,60 @@ testthat::test_that("a link can't be deleted while its page is being saved", {
   )
 })
 
-testthat::test_that("a page saved from the browser fills in the link", {
+testthat::test_that("a link that waited its turn gets the whole lease", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
-    sent <- send_link(store, "reader", "https://example.net/essay?utm_source=x")
-    saved <- capture_document(
-      store,
-      capture_test_payload(
-        source_url = "https://example.net/essay",
-        canonical_url = "https://example.net/essay"
-      ),
-      "reader"
-    )
-    testthat::expect_identical(saved$entry_id, sent$entry_id)
-    testthat::expect_null(store_get_sent_link(store, "reader", sent$entry_id))
+    sent <- send_link(store, "reader", "https://example.net/essay")
+    now <- Sys.time() + 1
+    link <- store_claim_sent_link(store, "reader", sent$entry_id, now = now)
+    later <- now + sent_link_lease + 1
     testthat::expect_identical(
-      store_get_entry(store, "reader", sent$entry_id)$title,
-      "A locally captured document"
+      store_renew_sent_link(store, link, now = later),
+      TRUE
     )
+    testthat::expect_length(store_due_sent_links(store, now = later), 0L)
+
+    # Once another process has the link, this one leaves it alone.
+    after <- later + sent_link_lease + 1
+    store_claim_sent_link(store, "reader", sent$entry_id, now = after)
+    testthat::expect_identical(
+      store_renew_sent_link(store, link, now = after),
+      FALSE
+    )
+  }
+})
+
+testthat::test_that("a page saved from the browser fills in the link", {
+  # What was sent, and where the browser was when it saved the page.
+  addresses <- list(
+    c("https://example.net/a?utm_source=x", "https://example.net/a"),
+    c(
+      "https://example.net/b?utm_source=x",
+      "https://example.net/b?utm_source=y"
+    ),
+    c("https://example.net/c/", "https://example.net/c"),
+    c("https://example.net/d", "https://example.net/d/?fbclid=y")
+  )
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    for (address in addresses) {
+      sent <- send_link(store, "reader", address[[1L]])
+      saved <- capture_document(
+        store,
+        capture_test_payload(
+          capture_id = address[[2L]],
+          source_url = address[[2L]],
+          canonical_url = address[[2L]]
+        ),
+        "reader"
+      )
+      testthat::expect_identical(saved$entry_id, sent$entry_id)
+      testthat::expect_null(store_get_sent_link(store, "reader", sent$entry_id))
+      testthat::expect_identical(
+        store_get_entry(store, "reader", sent$entry_id)$title,
+        "A locally captured document"
+      )
+    }
   }
 })
 
@@ -328,6 +371,75 @@ testthat::test_that("a link that leads to another link brings it the text", {
   }
 })
 
+testthat::test_that("a link that failed still brings its text to another", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    page <- "https://example.net/essay"
+    short <- send_link(store, "reader", "https://sho.rt/g")
+    link <- claim_test_link(store, short$entry_id)
+    other <- send_link(store, "reader", page)
+    store_fail_sent_link(store, link, "blocked", url = page)
+
+    link <- store_claim_sent_link(
+      store,
+      "reader",
+      short$entry_id,
+      retry = TRUE
+    )
+    filled <- store_fill_sent_link(store, link, sent_link_page(page))
+    testthat::expect_identical(filled$entry_id, other$entry_id)
+    testthat::expect_identical(filled$merged, TRUE)
+    testthat::expect_identical(stored_entry_count(store, short$entry_id), 0L)
+  }
+})
+
+testthat::test_that("a link stays when its page can't be saved", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    page <- "https://example.net/essay"
+    other <- send_link(store, "reader", page)
+    short <- send_link(store, "reader", "https://sho.rt/h")
+    link <- claim_test_link(store, short$entry_id)
+    testthat::with_mocked_bindings(
+      testthat::expect_error(
+        store_fill_sent_link(store, link, sent_link_page(page)),
+        class = "rill_test_full"
+      ),
+      store_save_document = function(...) {
+        cli::cli_abort("No room.", class = "rill_test_full")
+      }
+    )
+    testthat::expect_identical(stored_entry_count(store, short$entry_id), 1L)
+    testthat::expect_identical(
+      store_get_sent_link(store, "reader", short$entry_id)$token,
+      link$token
+    )
+  }
+})
+
+testthat::test_that("nobody claims a link while its failure is recorded", {
+  store <- sent_link_test_store("postgres")
+  sent <- send_link(store, "reader", "https://example.net/essay")
+  link <- claim_test_link(store, sent$entry_id)
+  another_process <- local_impatient_store(store)
+  claimed <- NULL
+  describe <- store_describe_sent_link
+  testthat::local_mocked_bindings(store_describe_sent_link = function(...) {
+    claimed <<- tryCatch(
+      store_claim_sent_link(
+        another_process,
+        "reader",
+        sent$entry_id,
+        now = Sys.time() + 2 * sent_link_lease
+      ),
+      error = conditionMessage
+    )
+    describe(...)
+  })
+  store_fail_sent_link(store, link, "busy", again = TRUE)
+  testthat::expect_match(claimed, "lock timeout")
+})
+
 testthat::test_that("a link without text remembers where it led", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
@@ -368,13 +480,45 @@ testthat::test_that("a link without text remembers where it led", {
   }
 })
 
-testthat::test_that("a link without text never gets a copy of its own", {
+testthat::test_that("a link without text never gets a shared copy", {
+  read <- character()
+  testthat::local_mocked_bindings(
+    document_from_defuddle = function(entry, config) {
+      read <<- c(read, entry$url)
+      stop("Not in this test.")
+    }
+  )
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
     sent <- send_link(store, "reader", "https://example.net/essay")
     entry <- store_get_entry(store, "reader", sent$entry_id)
     testthat::expect_null(reading_document(store, "reader", entry))
+    prepare_orientation_documents(store, "reader")
+    prepare_today_documents(store, list(actor_id = "reader"))
     testthat::expect_null(public_reading_document(store, sent$entry_id))
+
+    store_delete_sent_link(store, "reader", sent$entry_id)
+    testthat::expect_identical(stored_entry_count(store, sent$entry_id), 0L)
+  }
+  testthat::expect_disjoint(read, "https://example.net/essay")
+})
+
+testthat::test_that("Readers who capture pages can't read each other's copies", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    send_link(store, "other", "https://example.net/theirs")
+    sent <- send_link(store, "reader", "https://example.net/essay")
+    entry <- store_get_entry(store, "reader", sent$entry_id)
+    shared <- document_fallback(entry, reason = "a-mistake")
+    store_save_document(store, shared)
+
+    testthat::expect_null(
+      store_get_document_by_id(store, "other", shared$document_id)
+    )
+    testthat::expect_error(
+      store_select_document(store, "other", shared$document_id),
+      class = "rill_document_forbidden"
+    )
   }
 })
 
@@ -409,4 +553,27 @@ testthat::test_that("adding a previewed page fills in its link", {
     "Because it does."
   )
   testthat::expect_null(store_get_sent_link(store, "reader", sent$entry_id))
+})
+
+testthat::test_that("Add to Library leaves a copy that Chrome saves first", {
+  store <- sent_link_test_store("postgres")
+  url <- "https://example.net/essay"
+  send_link(store, "reader", url)
+  chrome <- local_impatient_store(store)
+  copy <- link_preview_copy(
+    list(url = url, title = "Why reading still matters"),
+    "Because it does.",
+    captured_at = "2027-01-02T15:00:00Z"
+  )
+  saved <- NULL
+  save <- save_capture
+  testthat::local_mocked_bindings(save_capture = function(...) {
+    saved <<- tryCatch(
+      lock_captures(chrome, "reader"),
+      error = conditionMessage
+    )
+    save(...)
+  })
+  link_preview_add(store, "reader", url, copy, "from")
+  testthat::expect_match(saved, "lock timeout")
 })

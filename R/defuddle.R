@@ -498,8 +498,10 @@ prepare_today_documents <- function(
     logical(1)
   )
   cached_ids <- names(documents)[ready]
+  # These copies are shared, and a link is the Reader's own (ADR 0033).
   pending <- entries[
-    !as.character(entries$entry_id) %in% cached_ids,
+    !as.character(entries$entry_id) %in% cached_ids &
+      entries$feed_id != capture_feed()$feed_id,
     ,
     drop = FALSE
   ]

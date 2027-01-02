@@ -258,12 +258,8 @@ save_capture <- function(
       entry_id <- existing$entry_id
     } else {
       entry <- entry %||%
-        store_find_entry_by_url(
-          tx,
-          actor_id,
-          capture$source_url,
-          capture$canonical_url
-        )
+        find_linked_entry(tx, actor_id, capture$source_url) %||%
+        find_linked_entry(tx, actor_id, capture$canonical_url)
       feed <- capture_feed()
       own <- capture_entry(capture, feed, actor_id, received_at)
       # A link the Reader sent keeps its place, and the address they sent.
