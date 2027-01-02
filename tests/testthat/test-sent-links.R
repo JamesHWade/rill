@@ -353,6 +353,33 @@ testthat::test_that("a page saved from the browser fills in the link", {
   }
 })
 
+testthat::test_that("saving a link's page from the browser can end in a known story", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    story <- store_list_entries(store, "reader", view = "all")[1L, ]
+    address <- sub("://", "://www.", story$url, fixed = TRUE)
+    sent <- send_link(store, "reader", address)
+    testthat::expect_identical(sent$created, TRUE)
+    store_set_entry_flag(store, "reader", sent$entry_id, "starred", TRUE)
+    saved <- capture_document(
+      store,
+      capture_test_payload(source_url = address, canonical_url = story$url),
+      "reader"
+    )
+
+    testthat::expect_identical(saved$entry_id, story$entry_id)
+    testthat::expect_identical(stored_entry_count(store, sent$entry_id), 0L)
+    testthat::expect_identical(
+      store_get_document(store, "reader", story$entry_id)$document_id,
+      saved$document_id
+    )
+    testthat::expect_identical(
+      store_get_entry(store, "reader", story$entry_id)$starred,
+      TRUE
+    )
+  }
+})
+
 testthat::test_that("a link that leads to a known story gives way to it", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)

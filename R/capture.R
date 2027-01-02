@@ -260,12 +260,23 @@ save_capture <- function(
       entry <- entry %||%
         find_linked_entry(tx, actor_id, capture$source_url) %||%
         find_linked_entry(tx, actor_id, capture$canonical_url)
+      link <- if (!is.null(entry)) {
+        store_get_sent_link(tx, actor_id, entry$entry_id)
+      }
+      # A link gives way when its page turns out to be another story.
+      if (!is.null(link)) {
+        story <- find_sent_link_page(tx, link, capture$canonical_url)
+        if (!is.null(story)) {
+          merge_sent_link(tx, link, story$entry_id)
+          entry <- story
+          link <- store_get_sent_link(tx, actor_id, entry$entry_id)
+        }
+      }
       feed <- capture_feed()
       own <- capture_entry(capture, feed, actor_id, received_at)
       # A captured story keeps its place and its addresses, whichever address the
       # page is saved from now. A link learns its page's own address here.
       if (!is.null(entry) && identical(entry$feed_id, feed$feed_id)) {
-        link <- store_get_sent_link(tx, actor_id, entry$entry_id)
         kept <- c("entry_id", "external_id", "url")
         kept <- c(kept, if (is.null(link)) "canonical_url")
         own[kept] <- entry[kept]
