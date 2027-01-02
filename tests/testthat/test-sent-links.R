@@ -105,8 +105,8 @@ testthat::test_that("one process at a time fetches a link, up to five times", {
           "unreachable",
           again = TRUE,
           now = now
-        ),
-        TRUE
+        )$merged,
+        FALSE
       )
       waiting <- store_get_sent_link(store, "reader", sent$entry_id)
       testthat::expect_identical(sent_link_state(waiting, now), "waiting")
@@ -129,12 +129,7 @@ testthat::test_that("a failure that won't pass waits for the Reader", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
     sent <- send_link(store, "reader", "https://example.net/paper.pdf")
-    link <- store_claim_sent_link(
-      store,
-      "reader",
-      sent$entry_id,
-      now = Sys.time() + 1
-    )
+    link <- claim_test_link(store, sent$entry_id)
     store_fail_sent_link(store, link, "file", title = "paper.pdf")
 
     failed <- store_get_sent_link(store, "reader", sent$entry_id)
@@ -145,10 +140,7 @@ testthat::test_that("a failure that won't pass waits for the Reader", {
       "paper.pdf"
     )
     # An attempt that lost its claim changes nothing.
-    testthat::expect_identical(
-      store_fail_sent_link(store, link, "unreachable"),
-      FALSE
-    )
+    testthat::expect_null(store_fail_sent_link(store, link, "unreachable"))
   }
 })
 
@@ -156,12 +148,7 @@ testthat::test_that("a link becomes a Capture when its text arrives", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
     sent <- send_link(store, "reader", "https://sho.rt/a")
-    link <- store_claim_sent_link(
-      store,
-      "reader",
-      sent$entry_id,
-      now = Sys.time() + 1
-    )
+    link <- claim_test_link(store, sent$entry_id)
     filled <- store_fill_sent_link(
       store,
       link,
@@ -191,6 +178,93 @@ testthat::test_that("a link becomes a Capture when its text arrives", {
   }
 })
 
+testthat::test_that("sending a saved link again leaves its Capture alone", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    for (canonical in c(
+      "https://example.net/essay",
+      "https://example.net/b/1"
+    )) {
+      address <- sub("net/", "net/long/", canonical)
+      sent <- send_link(store, "reader", paste0(address, "?utm_source=phone"))
+      fill_sent_link(
+        store,
+        sent$entry_id,
+        paste0(address, "?utm_source=phone"),
+        canonical_url = if (endsWith(canonical, "essay")) canonical
+      )
+      saved <- store_get_entry(store, "reader", sent$entry_id)
+      testthat::expect_no_match(saved$canonical_url, "utm_source")
+
+      again <- send_link(store, "reader", address)
+      testthat::expect_identical(again$created, FALSE)
+      testthat::expect_identical(again$entry_id, sent$entry_id)
+      testthat::expect_identical(
+        store_get_entry(store, "reader", sent$entry_id),
+        saved
+      )
+      testthat::expect_null(store_get_sent_link(store, "reader", sent$entry_id))
+    }
+  }
+})
+
+testthat::test_that("a link deleted during its fetch stays deleted", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    sent <- send_link(store, "reader", "https://example.net/essay")
+    link <- claim_test_link(store, sent$entry_id)
+    testthat::expect_identical(
+      store_delete_sent_link(store, "reader", sent$entry_id),
+      TRUE
+    )
+    testthat::expect_null(store_fill_sent_link(
+      store,
+      link,
+      sent_link_page("https://example.net/essay")
+    ))
+    testthat::expect_identical(stored_entry_count(store, sent$entry_id), 0L)
+  }
+})
+
+testthat::test_that("deleting a link leaves a story whose text arrived first", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    sent <- send_link(store, "reader", "https://example.net/essay")
+    store_set_entry_flag(store, "reader", sent$entry_id, "starred", TRUE)
+    fill_sent_link(store, sent$entry_id, "https://example.net/essay")
+    testthat::expect_identical(
+      store_delete_sent_link(store, "reader", sent$entry_id),
+      FALSE
+    )
+    testthat::expect_identical(
+      store_get_entry(store, "reader", sent$entry_id)$starred,
+      TRUE
+    )
+  }
+})
+
+testthat::test_that("a link can't be deleted while its page is being saved", {
+  store <- sent_link_test_store("postgres")
+  sent <- send_link(store, "reader", "https://example.net/essay")
+  another_tab <- local_impatient_store(store)
+  deleted <- NULL
+  save <- save_capture
+  testthat::local_mocked_bindings(save_capture = function(...) {
+    deleted <<- tryCatch(
+      store_delete_sent_link(another_tab, "reader", sent$entry_id),
+      error = conditionMessage
+    )
+    save(...)
+  })
+  fill_sent_link(store, sent$entry_id, "https://example.net/essay")
+
+  testthat::expect_match(deleted, "lock timeout")
+  testthat::expect_identical(
+    store_get_document(store, "reader", sent$entry_id)$title,
+    "Why reading still matters"
+  )
+})
+
 testthat::test_that("a page saved from the browser fills in the link", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
@@ -218,12 +292,7 @@ testthat::test_that("a link that leads to a known story gives way to it", {
     story <- store_list_entries(store, "reader", view = "all")[1L, ]
     sent <- send_link(store, "reader", "https://sho.rt/b")
     store_set_entry_flag(store, "reader", sent$entry_id, "starred", TRUE)
-    link <- store_claim_sent_link(
-      store,
-      "reader",
-      sent$entry_id,
-      now = Sys.time() + 1
-    )
+    link <- claim_test_link(store, sent$entry_id)
     filled <- store_fill_sent_link(store, link, sent_link_page(story$url))
 
     testthat::expect_identical(filled$merged, TRUE)
@@ -233,6 +302,69 @@ testthat::test_that("a link that leads to a known story gives way to it", {
       store_get_entry(store, "reader", story$entry_id)$starred,
       TRUE
     )
+  }
+})
+
+testthat::test_that("a link that leads to another link brings it the text", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    page <- "https://example.net/essay"
+    waiting <- send_link(store, "reader", page)
+    link <- claim_test_link(store, waiting$entry_id)
+    store_fail_sent_link(store, link, "unreachable")
+    short <- send_link(store, "reader", "https://sho.rt/c")
+    filled <- fill_sent_link(store, short$entry_id, page)
+
+    testthat::expect_identical(filled$merged, TRUE)
+    testthat::expect_identical(filled$entry_id, waiting$entry_id)
+    testthat::expect_identical(stored_entry_count(store, short$entry_id), 0L)
+    testthat::expect_identical(
+      store_get_document(store, "reader", waiting$entry_id)$source_url,
+      page
+    )
+    testthat::expect_null(
+      store_get_sent_link(store, "reader", waiting$entry_id)
+    )
+  }
+})
+
+testthat::test_that("a link without text remembers where it led", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    page <- "https://example.net/essay"
+    sent <- send_link(store, "reader", "https://sho.rt/d")
+    fail <- function(entry_id, url) {
+      link <- claim_test_link(store, entry_id)
+      store_fail_sent_link(store, link, "blocked", url = url)
+    }
+    failed <- fail(sent$entry_id, paste0(page, "?utm_source=sho.rt"))
+    testthat::expect_identical(
+      failed,
+      list(entry_id = sent$entry_id, merged = FALSE)
+    )
+    entry <- store_get_entry(store, "reader", sent$entry_id)
+    testthat::expect_identical(entry$url, "https://sho.rt/d")
+    testthat::expect_identical(entry$canonical_url, page)
+
+    # Another link that ends there might be a different story.
+    other <- send_link(store, "reader", "https://sho.rt/e")
+    testthat::expect_identical(fail(other$entry_id, page)$merged, FALSE)
+    store_delete_sent_link(store, "reader", other$entry_id)
+
+    saved <- capture_document(
+      store,
+      capture_test_payload(source_url = page, canonical_url = page),
+      "reader"
+    )
+    testthat::expect_identical(saved$entry_id, sent$entry_id)
+
+    # Now the page has its text, so a link to it has nothing to add.
+    late <- send_link(store, "reader", "https://sho.rt/f")
+    testthat::expect_identical(
+      fail(late$entry_id, page),
+      list(entry_id = sent$entry_id, merged = TRUE)
+    )
+    testthat::expect_identical(stored_entry_count(store, late$entry_id), 0L)
   }
 })
 

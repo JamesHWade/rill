@@ -17,3 +17,26 @@ sent_link_page <- function(url, ...) {
     list(...)
   ))
 }
+
+claim_test_link <- function(store, entry_id) {
+  store_claim_sent_link(store, "reader", entry_id, now = Sys.time() + 1)
+}
+
+fill_sent_link <- function(store, entry_id, url, ...) {
+  link <- claim_test_link(store, entry_id)
+  store_fill_sent_link(store, link, sent_link_page(url, ...))
+}
+
+# A second connection that gives up soon when it has to wait its turn.
+local_impatient_store <- function(store, env = parent.frame()) {
+  connection <- pool::poolCheckout(store$pool)
+  withr::defer(
+    {
+      DBI::dbExecute(connection, "RESET lock_timeout")
+      pool::poolReturn(connection)
+    },
+    envir = env
+  )
+  DBI::dbExecute(connection, "SET lock_timeout = '100ms'")
+  structure(list(mode = "postgres", pool = connection), class = "rill_store")
+}

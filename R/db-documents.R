@@ -524,20 +524,16 @@ store_save_document <- function(store, document) {
   }
 
   if (identical(store$mode, "postgres")) {
-    created <- pool::poolWithTransaction(store$pool, function(connection) {
+    created <- in_store_transaction(store, function(tx) {
       DBI::dbGetQuery(
-        connection,
+        tx$pool,
         "SELECT entry_id FROM entries WHERE entry_id = $1 FOR UPDATE",
         params = list(document$entry_id)
       )
-      inserted <- store_insert_document(connection, document)
-      transaction_store <- structure(
-        list(mode = "postgres", pool = connection),
-        class = "rill_store"
-      )
+      inserted <- store_insert_document(tx$pool, document)
       if (identical(inserted, 1L) && is.na(document$reader_id)) {
         DBI::dbExecute(
-          connection,
+          tx$pool,
           paste(
             "INSERT INTO public_document_heads",
             "(entry_id, document_id, ownership_key, selected_at)",
@@ -555,16 +551,12 @@ store_save_document <- function(store, document) {
       }
       if (!is.na(document$reader_id)) {
         store_select_document(
-          transaction_store,
+          tx,
           document$reader_id,
           document$document_id,
           selected_at = document$received_at
         )
-        store_clear_sent_link(
-          transaction_store,
-          document$reader_id,
-          document$entry_id
-        )
+        store_clear_sent_link(tx, document$reader_id, document$entry_id)
       }
       identical(inserted, 1L)
     })

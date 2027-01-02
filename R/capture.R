@@ -243,86 +243,89 @@ save_capture <- function(
     capture$capture_id
   )
 
-  existing <- store_get_document_record(store, document_id)
-  if (!is.null(existing)) {
-    document <- document_from_capture(
-      capture,
-      existing$entry_id,
-      actor_id,
-      existing$received_at,
-      document_id,
-      acquisition_method
-    )
-    saved <- store_save_document(store, document)
-    entry_id <- existing$entry_id
-  } else {
-    entry <- entry %||%
-      store_find_entry_by_url(
-        store,
+  with_capture_lock(store, actor_id, function(tx) {
+    existing <- store_get_document_record(tx, document_id)
+    if (!is.null(existing)) {
+      document <- document_from_capture(
+        capture,
+        existing$entry_id,
         actor_id,
-        capture$source_url,
-        capture$canonical_url
+        existing$received_at,
+        document_id,
+        acquisition_method
       )
-    feed <- capture_feed()
-    own <- capture_entry(capture, feed, actor_id, received_at)
-    # A link the Reader sent keeps its place, and the address they sent.
-    if (
-      !is.null(entry) &&
-        !is.null(store_get_sent_link(store, actor_id, entry$entry_id))
-    ) {
-      kept <- c("entry_id", "external_id", "url")
-      own[kept] <- entry[kept]
-    }
-    if (is.null(entry)) {
-      store_upsert_feed(store, feed)
-      store_subscribe_feed(
-        store,
+      saved <- store_save_document(tx, document)
+      entry_id <- existing$entry_id
+    } else {
+      entry <- entry %||%
+        store_find_entry_by_url(
+          tx,
+          actor_id,
+          capture$source_url,
+          capture$canonical_url
+        )
+      feed <- capture_feed()
+      own <- capture_entry(capture, feed, actor_id, received_at)
+      # A link the Reader sent keeps its place, and the address they sent.
+      if (
+        !is.null(entry) &&
+          !is.null(store_get_sent_link(tx, actor_id, entry$entry_id))
+      ) {
+        kept <- c("entry_id", "external_id", "url")
+        own[kept] <- entry[kept]
+        own$canonical_url <- without_tracking(own$canonical_url)
+      }
+      if (is.null(entry)) {
+        store_upsert_feed(tx, feed)
+        store_subscribe_feed(
+          tx,
+          actor_id,
+          feed$feed_id,
+          folder = feed$folder
+        )
+      }
+      entry_id <- entry$entry_id %||% own$entry_id
+      # A page saved again is listed, and found, as it reads now.
+      if (identical(entry_id, own$entry_id)) {
+        store_upsert_entries(tx, own)
+      }
+      document <- document_from_capture(
+        capture,
+        entry_id,
         actor_id,
-        feed$feed_id,
-        folder = feed$folder
+        received_at,
+        document_id,
+        acquisition_method
       )
+      saved <- store_save_document(tx, document)
     }
-    entry_id <- entry$entry_id %||% own$entry_id
-    # A page saved again is listed, and found, as it reads now.
-    if (identical(entry_id, own$entry_id)) {
-      store_upsert_entries(store, own)
-    }
-    document <- document_from_capture(
-      capture,
-      entry_id,
-      actor_id,
-      received_at,
-      document_id,
-      acquisition_method
-    )
-    saved <- store_save_document(store, document)
-  }
 
-  event <- list(
-    event_id = rill_id("capture-event", actor_id, document_id),
-    reader_id = actor_id,
-    entry_id = entry_id,
-    session_id = rill_id("capture-session", actor_id, capture$capture_id),
-    event_type = "document_captured",
-    happened_at = received_at,
-    surface = surface,
-    position = NA_integer_,
-    payload = list(
+    event <- list(
+      event_id = rill_id("capture-event", actor_id, document_id),
+      reader_id = actor_id,
+      entry_id = entry_id,
+      session_id = rill_id("capture-session", actor_id, capture$capture_id),
+      event_type = "document_captured",
+      happened_at = received_at,
+      surface = surface,
+      position = NA_integer_,
+      payload = list(
+        document_id = document_id,
+        acquisition_method = acquisition_method,
+        created = saved$created
+      )
+    )
+    store_record_event(tx, event)
+
+    list(
+      created = saved$created,
+      capture_id = capture$capture_id,
+      entry_id = entry_id,
       document_id = document_id,
-      acquisition_method = acquisition_method,
-      created = saved$created
+      content_hash = document$content_hash,
+      source_url = document$source_url
     )
-  )
-  store_record_event(store, event)
-
-  list(
-    created = saved$created,
-    capture_id = capture$capture_id,
-    entry_id = entry_id,
-    document_id = document_id,
-    content_hash = document$content_hash,
-    source_url = document$source_url
-  )
+  })
 }
 
 capture_json_response <- function(status, body, headers = list()) {

@@ -40,6 +40,11 @@ their capture token instead. Rill's checks on private addresses apply to both.
   one.
 - A link that redirects to a story already in the Library leaves that story and
   goes away. Its star and saved state move to the story.
+- Sending a link, saving a page, and deleting either take turns for each Reader.
+  Without that, a page that arrives late could bring back a link the Reader had
+  deleted.
+- Links that fail can end at the same error page, so a link whose page Rill can't
+  read never gives way to another link, only to a story that has its text.
 - Rill tries again by itself only after a failure that may pass, and at most five
   times.
 - A release from before migration 032 won't start on a migrated database.

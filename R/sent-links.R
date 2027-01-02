@@ -53,6 +53,26 @@ in_store_transaction <- function(store, work) {
   })
 }
 
+# Sending a link, saving a page, and deleting either take turns, so that none of
+# them works from what another is about to change.
+lock_captures <- function(store, reader_id) {
+  if (identical(store$mode, "postgres")) {
+    DBI::dbGetQuery(
+      store$pool,
+      "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 20270102))",
+      params = list(reader_id)
+    )
+  }
+  invisible(NULL)
+}
+
+with_capture_lock <- function(store, reader_id, work) {
+  in_store_transaction(store, function(tx) {
+    lock_captures(tx, reader_id)
+    work(tx)
+  })
+}
+
 find_linked_entry <- function(store, reader_id, url) {
   for (address in unique(c(url, without_tracking(url)))) {
     entry <- link_preview_find_library_entry(store, reader_id, address)
@@ -74,15 +94,6 @@ send_link <- function(
   now = utc_now()
 ) {
   url <- sub("#.*$", "", capture_public_url(url, "url"))
-  known <- find_linked_entry(store, reader_id, url)
-  if (!is.null(known)) {
-    return(list(
-      created = FALSE,
-      entry_id = known$entry_id,
-      title = known$title
-    ))
-  }
-
   page_url <- without_tracking(url)
   title <- trimws(gsub("[[:space:]]+", " ", title %||% ""))
   feed <- capture_feed()
@@ -104,15 +115,25 @@ send_link <- function(
     now
   )
   entry$summary <- NA_character_
-  store_upsert_feed(store, feed)
-  store_subscribe_feed(store, reader_id, feed$feed_id, folder = feed$folder)
-  created <- in_store_transaction(store, function(tx) {
+
+  with_capture_lock(store, reader_id, function(tx) {
+    # The story a link made keeps its ID when the page turns out to go by another
+    # address.
+    known <- find_linked_entry(tx, reader_id, url) %||%
+      store_get_entry(tx, reader_id, entry$entry_id)
+    if (!is.null(known)) {
+      return(list(
+        created = FALSE,
+        entry_id = known$entry_id,
+        title = known$title
+      ))
+    }
+    store_upsert_feed(tx, feed)
+    store_subscribe_feed(tx, reader_id, feed$feed_id, folder = feed$folder)
     store_upsert_entries(tx, entry)
     store_insert_sent_link(tx, reader_id, entry$entry_id, url, sent_from, now)
-  })
-  if (created) {
     store_record_event(
-      store,
+      tx,
       list(
         event_id = rill_id("link-event", reader_id, entry$entry_id, now),
         reader_id = reader_id,
@@ -125,15 +146,14 @@ send_link <- function(
         payload = list()
       )
     )
-  }
-  list(created = created, entry_id = entry$entry_id, title = entry$title)
+    list(created = TRUE, entry_id = entry$entry_id, title = entry$title)
+  })
 }
 
 sent_link_key <- function(reader_id, entry_id) {
   paste(reader_id, entry_id, sep = "\r")
 }
 
-# The same link can arrive from two devices at once. Only one of them adds it.
 store_insert_sent_link <- function(
   store,
   reader_id,
@@ -143,35 +163,29 @@ store_insert_sent_link <- function(
   now
 ) {
   if (identical(store$mode, "postgres")) {
-    return(
-      DBI::dbExecute(
-        store$pool,
-        paste(
-          "INSERT INTO sent_links",
-          "(reader_id, entry_id, url, sent_from, sent_at, next_attempt_at)",
-          "VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT DO NOTHING"
-        ),
-        params = list(reader_id, entry_id, url, sent_from, now)
-      ) ==
-        1L
+    DBI::dbExecute(
+      store$pool,
+      paste(
+        "INSERT INTO sent_links",
+        "(reader_id, entry_id, url, sent_from, sent_at, next_attempt_at)",
+        "VALUES ($1, $2, $3, $4, $5, $5)"
+      ),
+      params = list(reader_id, entry_id, url, sent_from, now)
+    )
+  } else {
+    store$memory$sent_links[[sent_link_key(reader_id, entry_id)]] <- list(
+      reader_id = reader_id,
+      entry_id = entry_id,
+      url = url,
+      sent_from = sent_from,
+      sent_at = now,
+      attempts = 0L,
+      next_attempt_at = now,
+      token = NA_character_,
+      reason = NA_character_
     )
   }
-  key <- sent_link_key(reader_id, entry_id)
-  if (!is.null(store$memory$sent_links[[key]])) {
-    return(FALSE)
-  }
-  store$memory$sent_links[[key]] <- list(
-    reader_id = reader_id,
-    entry_id = entry_id,
-    url = url,
-    sent_from = sent_from,
-    sent_at = now,
-    attempts = 0L,
-    next_attempt_at = now,
-    token = NA_character_,
-    reason = NA_character_
-  )
-  TRUE
+  invisible(entry_id)
 }
 
 store_get_sent_link <- function(store, reader_id, entry_id) {
@@ -285,14 +299,46 @@ store_claim_sent_link <- function(
   link
 }
 
+# Whether `link` is still waiting for the process that claimed it.
+holds_sent_link <- function(store, link) {
+  current <- store_get_sent_link(store, link$reader_id, link$entry_id)
+  !is.null(current) && identical(current$token, link$token)
+}
+
+# The other story that has the page a link led to, if there is one.
+find_sent_link_page <- function(store, link, urls) {
+  for (url in unique(urls)) {
+    known <- find_linked_entry(store, link$reader_id, url)
+    if (!is.null(known) && !identical(known$entry_id, link$entry_id)) {
+      return(known)
+    }
+  }
+  NULL
+}
+
+# Removes a link whose page is in another story, which takes its star and saved
+# state.
+merge_sent_link <- function(store, link, entry_id) {
+  entry <- store_get_entry(store, link$reader_id, link$entry_id)
+  for (flag in c("starred", "saved")) {
+    if (isTRUE(entry[[flag]])) {
+      store_set_entry_flag(store, link$reader_id, entry_id, flag, TRUE)
+    }
+  }
+  store_delete_sent_link(store, link$reader_id, link$entry_id)
+}
+
 # Records why there's no text. `again` is whether the failure may pass. `title`
-# is what the page calls itself, if Rill got that far.
+# is what the page calls itself and `url` is where the link led, if Rill got that
+# far. Gives the story to show for the link, or NULL when the link was deleted or
+# filled in the meantime.
 store_fail_sent_link <- function(
   store,
   link,
   reason,
   again = FALSE,
   title = NULL,
+  url = NULL,
   now = Sys.time()
 ) {
   next_at <- if (again && link$attempts < sent_link_attempts) {
@@ -300,52 +346,75 @@ store_fail_sent_link <- function(
   } else {
     as.POSIXct(NA)
   }
-  in_store_transaction(store, function(tx) {
+  with_capture_lock(store, link$reader_id, function(tx) {
+    if (!holds_sent_link(tx, link)) {
+      return(NULL)
+    }
+    if (!is.null(url)) {
+      known <- find_sent_link_page(tx, link, url)
+      # Links that fail can end at the same error page, so a link gives way only
+      # to a story that has its text.
+      if (
+        !is.null(known) &&
+          is.null(store_get_sent_link(tx, link$reader_id, known$entry_id))
+      ) {
+        merge_sent_link(tx, link, known$entry_id)
+        return(list(entry_id = known$entry_id, merged = TRUE))
+      }
+    }
     if (identical(tx$mode, "postgres")) {
-      changed <- DBI::dbExecute(
+      DBI::dbExecute(
         tx$pool,
         paste(
-          "UPDATE sent_links SET token = NULL, reason = $4,",
-          "next_attempt_at = $5",
-          "WHERE reader_id = $1 AND entry_id = $2 AND token = $3"
+          "UPDATE sent_links SET token = NULL, reason = $3,",
+          "next_attempt_at = $4 WHERE reader_id = $1 AND entry_id = $2"
         ),
-        params = list(
-          link$reader_id,
-          link$entry_id,
-          link$token,
-          reason,
-          next_at
-        )
-      ) ==
-        1L
+        params = list(link$reader_id, link$entry_id, reason, next_at)
+      )
     } else {
       key <- sent_link_key(link$reader_id, link$entry_id)
       current <- tx$memory$sent_links[[key]]
-      changed <- identical(current$token, link$token)
-      if (changed) {
-        current$token <- NA_character_
-        current$reason <- reason
-        current$next_attempt_at <- format(next_at, tz = "UTC", usetz = TRUE)
-        tx$memory$sent_links[[key]] <- current
-      }
+      current$token <- NA_character_
+      current$reason <- reason
+      current$next_attempt_at <- format(next_at, tz = "UTC", usetz = TRUE)
+      tx$memory$sent_links[[key]] <- current
     }
-    if (changed && store_scalar_string(title)) {
-      store_retitle_entry(tx, link$entry_id, substr(title, 1L, 1000L))
-    }
-    changed
+    store_describe_sent_link(
+      tx,
+      link$entry_id,
+      title = if (store_scalar_string(title)) substr(title, 1L, 1000L),
+      canonical_url = if (!is.null(url)) without_tracking(url)
+    )
+    list(entry_id = link$entry_id, merged = FALSE)
   })
 }
 
-store_retitle_entry <- function(store, entry_id, title) {
+# What Rill learned about a page that it couldn't read.
+store_describe_sent_link <- function(
+  store,
+  entry_id,
+  title = NULL,
+  canonical_url = NULL
+) {
   if (identical(store$mode, "postgres")) {
     DBI::dbExecute(
       store$pool,
-      "UPDATE entries SET title = $2 WHERE entry_id = $1",
-      params = list(entry_id, title)
+      paste(
+        "UPDATE entries SET title = COALESCE($2, title),",
+        "canonical_url = COALESCE($3, canonical_url) WHERE entry_id = $1"
+      ),
+      params = list(
+        entry_id,
+        title %||% NA_character_,
+        canonical_url %||% NA_character_
+      )
     )
   } else {
-    row <- store$memory$entries$entry_id == entry_id
-    store$memory$entries$title[row] <- title
+    entries <- store$memory$entries
+    row <- entries$entry_id == entry_id
+    entries$title[row] <- title %||% entries$title[row]
+    entries$canonical_url[row] <- canonical_url %||% entries$canonical_url[row]
+    store$memory$entries <- entries
   }
   invisible(entry_id)
 }
@@ -354,69 +423,71 @@ store_retitle_entry <- function(store, entry_id, title) {
 # of the address the link led to. Gives the story that has the page now, or NULL
 # when the link was deleted or filled in the meantime.
 store_fill_sent_link <- function(store, link, capture, now = utc_now()) {
-  current <- store_get_sent_link(store, link$reader_id, link$entry_id)
-  if (is.null(current) || !identical(current$token, link$token)) {
-    return(NULL)
-  }
-  entry <- store_get_entry(store, link$reader_id, link$entry_id)
-  for (address in unique(c(capture$source_url, capture$canonical_url))) {
-    known <- find_linked_entry(store, link$reader_id, address)
-    if (!is.null(known) && !identical(known$entry_id, link$entry_id)) {
-      for (flag in c("starred", "saved")) {
-        if (isTRUE(entry[[flag]])) {
-          store_set_entry_flag(
-            store,
-            link$reader_id,
-            known$entry_id,
-            flag,
-            TRUE
-          )
-        }
-      }
-      store_delete_sent_link(store, link$reader_id, link$entry_id)
-      return(list(entry_id = known$entry_id, merged = TRUE))
+  with_capture_lock(store, link$reader_id, function(tx) {
+    if (!holds_sent_link(tx, link)) {
+      return(NULL)
     }
-  }
-  capture$link_url <- link$url
-  saved <- save_capture(
-    store,
-    capture,
-    link$reader_id,
-    received_at = now,
-    acquisition_method = "link_capture",
-    surface = link$sent_from,
-    entry = entry
-  )
-  list(
-    entry_id = saved$entry_id,
-    document_id = saved$document_id,
-    merged = FALSE
-  )
+    story <- find_sent_link_page(
+      tx,
+      link,
+      c(capture$source_url, capture$canonical_url)
+    )
+    merged <- !is.null(story)
+    if (merged) {
+      merge_sent_link(tx, link, story$entry_id)
+      if (is.null(store_get_sent_link(tx, link$reader_id, story$entry_id))) {
+        return(list(entry_id = story$entry_id, merged = TRUE))
+      }
+      # That story was waiting for this text too.
+    } else {
+      story <- store_get_entry(tx, link$reader_id, link$entry_id)
+    }
+    saved <- save_capture(
+      tx,
+      capture,
+      link$reader_id,
+      received_at = now,
+      acquisition_method = "link_capture",
+      surface = link$sent_from,
+      entry = story
+    )
+    list(
+      entry_id = saved$entry_id,
+      document_id = saved$document_id,
+      merged = merged
+    )
+  })
 }
 
-# Part of saving a Document, so a story never has both.
+# Part of saving a Document, so a story never has both. Gives whether there was a
+# link.
 store_clear_sent_link <- function(store, reader_id, entry_id) {
   if (identical(store$mode, "postgres")) {
-    DBI::dbExecute(
+    cleared <- DBI::dbExecute(
       store$pool,
       "DELETE FROM sent_links WHERE reader_id = $1 AND entry_id = $2",
       params = list(reader_id, entry_id)
     )
-  } else {
-    store$memory$sent_links[[sent_link_key(reader_id, entry_id)]] <- NULL
+    return(invisible(cleared == 1L))
   }
-  invisible(entry_id)
+  key <- sent_link_key(reader_id, entry_id)
+  cleared <- !is.null(store$memory$sent_links[[key]])
+  store$memory$sent_links[[key]] <- NULL
+  invisible(cleared)
 }
 
-# Removes a link and the story that only the link brought.
+# Removes a link and the story that only the link brought. Gives FALSE, and
+# leaves the story, when its text arrived first.
 store_delete_sent_link <- function(store, reader_id, entry_id) {
-  in_store_transaction(store, function(tx) {
-    store_clear_sent_link(tx, reader_id, entry_id)
-    if (identical(tx$mode, "postgres")) {
-      postgres_delete_captured_entry(tx, reader_id, entry_id)
-    } else {
-      memory_delete_captured_entry(tx, entry_id)
+  with_capture_lock(store, reader_id, function(tx) {
+    cleared <- store_clear_sent_link(tx, reader_id, entry_id)
+    if (cleared) {
+      if (identical(tx$mode, "postgres")) {
+        postgres_delete_captured_entry(tx, reader_id, entry_id)
+      } else {
+        memory_delete_captured_entry(tx, entry_id)
+      }
     }
+    invisible(cleared)
   })
-  invisible(entry_id)
 }
