@@ -250,15 +250,10 @@ link_preview_destination <- function(url) {
 
 link_preview_url_variants <- function(url) {
   base <- sub("#.*$", "", trimws(url))
-  without_slash <- sub("/+$", "", base)
-  with_slash <- if (grepl("^https?://[^/]+$", without_slash)) {
-    paste0(without_slash, "/")
-  } else if (nzchar(without_slash)) {
-    paste0(without_slash, "/")
-  } else {
-    base
-  }
-  unique(c(url, base, without_slash, with_slash))
+  address <- sub("\\?.*$", "", base)
+  query <- substring(base, nchar(address) + 1L)
+  without_slash <- sub("/+$", "", address)
+  unique(c(url, base, paste0(without_slash, c("", "/"), query)))
 }
 
 link_preview_find_library_entry <- function(

@@ -51,6 +51,25 @@ testthat::test_that("a page that's in the Library already isn't added again", {
   }
 })
 
+testthat::test_that("a link finds a story whose address has tracking", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    feed_story <- function(id, url) {
+      story <- store_list_entries(store, "reader", view = "all")[1L, ]
+      story[c("entry_id", "external_id", "url")] <- list(id, id, url)
+      story$canonical_url <- NA_character_
+      store_upsert_entries(store, story[names(empty_entries())])
+    }
+    feed_story("rss", "https://example.net/post/?id=7&utm_source=rss")
+    feed_story("part", "https://example.net/changes?utm_source=rss#v2")
+    sent <- \(url) send_link(store, "reader", url)$entry_id
+
+    testthat::expect_identical(sent("https://example.net/post?id=7"), "rss")
+    testthat::expect_disjoint(sent("https://example.net/post?id=8"), "rss")
+    testthat::expect_disjoint(sent("https://example.net/changes"), "part")
+  }
+})
+
 testthat::test_that("only public web addresses can be sent", {
   store <- sent_link_test_store("memory")
   for (url in c(
@@ -81,6 +100,10 @@ testthat::test_that("addresses lose only tracking", {
   testthat::expect_identical(
     without_tracking("https://a.example/p?utmost=1&v"),
     "https://a.example/p?utmost=1&v"
+  )
+  testthat::expect_identical(
+    without_tracking("https://a.example/p?gclid=1#part?gclid=1"),
+    "https://a.example/p#part?gclid=1"
   )
 })
 
@@ -304,7 +327,8 @@ testthat::test_that("a page saved from the browser fills in the link", {
       "https://example.net/b?utm_source=y"
     ),
     c("https://example.net/c/", "https://example.net/c"),
-    c("https://example.net/d", "https://example.net/d/?fbclid=y")
+    c("https://example.net/d", "https://example.net/d/?fbclid=y"),
+    c("https://example.net/e/?p=731", "https://example.net/e?p=731")
   )
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)

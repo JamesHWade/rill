@@ -18,11 +18,12 @@ tracking_parameter <- paste0(
 )
 
 without_tracking <- function(url) {
-  address <- sub("\\?.*$", "", url)
-  if (identical(address, url)) {
+  page <- sub("#.*$", "", url)
+  address <- sub("\\?.*$", "", page)
+  if (identical(address, page)) {
     return(url)
   }
-  query <- strsplit(substring(url, nchar(address) + 2L), "&", fixed = TRUE)
+  query <- strsplit(substring(page, nchar(address) + 2L), "&", fixed = TRUE)
   query <- grep(
     tracking_parameter,
     query[[1L]],
@@ -32,7 +33,8 @@ without_tracking <- function(url) {
   )
   paste0(
     address,
-    if (length(query)) paste0("?", paste(query, collapse = "&"))
+    if (length(query)) paste0("?", paste(query, collapse = "&")),
+    substring(url, nchar(page) + 1L)
   )
 }
 
@@ -69,7 +71,8 @@ find_linked_entry <- function(store, reader_id, url, except = NULL) {
       return(entry)
     }
   }
-  NULL
+  # Feeds often add tracking to the addresses of their stories.
+  store_find_tracked_entry(store, reader_id, url, except)
 }
 
 # Keeps a link, unless its page is in the Library already. `title` is what the

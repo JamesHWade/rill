@@ -124,6 +124,47 @@ testthat::test_that("capture uses an existing feed entry for the same URL", {
   ))
 })
 
+testthat::test_that("a page saved again stays one story, as it reads now", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    save <- function(url, title) {
+      payload <- capture_test_payload(
+        capture_id = paste(url, title),
+        source_url = url,
+        canonical_url = url,
+        title = title
+      )
+      capture_document(store, payload, "reader")$entry_id
+    }
+    title <- \(id) store_get_entry(store, "reader", id)$title
+
+    page <- save("https://example.net/a?utm_source=x", "Old")
+    for (url in c(
+      "https://example.net/a?utm_source=y",
+      "https://example.net/a/",
+      "https://example.net/a"
+    )) {
+      testthat::expect_identical(save(url, url), page)
+      testthat::expect_identical(title(page), url)
+    }
+
+    sent <- send_link(store, "reader", "https://sho.rt/b")$entry_id
+    fill_sent_link(store, sent, "https://example.net/b")
+    testthat::expect_identical(save("https://example.net/b", "New"), sent)
+    testthat::expect_identical(title(sent), "New")
+    # The address that was sent still finds it.
+    testthat::expect_identical(
+      send_link(store, "reader", "https://sho.rt/b")$entry_id,
+      sent
+    )
+
+    story <- store_list_entries(store, "reader", view = "all")
+    story <- story[story$feed_title != "Local captures", ][1L, ]
+    testthat::expect_identical(save(story$url, "New"), story$entry_id)
+    testthat::expect_identical(title(story$entry_id), story$title)
+  }
+})
+
 testthat::test_that("capture retries are idempotent", {
   store <- rill_store(list(demo_mode = TRUE))
   payload <- capture_test_payload()

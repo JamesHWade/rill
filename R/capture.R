@@ -161,7 +161,7 @@ capture_entry <- function(capture, feed, reader_id, received_at) {
       capture$canonical_url
     ),
     url = capture$link_url %||% capture$source_url,
-    canonical_url = capture$canonical_url,
+    canonical_url = without_tracking(capture$canonical_url),
     title = capture$title,
     author = capture$author,
     summary = plain_summary(commonmark::markdown_html(
@@ -262,14 +262,13 @@ save_capture <- function(
         find_linked_entry(tx, actor_id, capture$canonical_url)
       feed <- capture_feed()
       own <- capture_entry(capture, feed, actor_id, received_at)
-      # A link the Reader sent keeps its place, and the address they sent.
-      if (
-        !is.null(entry) &&
-          !is.null(store_get_sent_link(tx, actor_id, entry$entry_id))
-      ) {
+      # A captured story keeps its place and its addresses, whichever address the
+      # page is saved from now. A link learns its page's own address here.
+      if (!is.null(entry) && identical(entry$feed_id, feed$feed_id)) {
+        link <- store_get_sent_link(tx, actor_id, entry$entry_id)
         kept <- c("entry_id", "external_id", "url")
+        kept <- c(kept, if (is.null(link)) "canonical_url")
         own[kept] <- entry[kept]
-        own$canonical_url <- without_tracking(own$canonical_url)
       }
       if (is.null(entry)) {
         store_upsert_feed(tx, feed)
