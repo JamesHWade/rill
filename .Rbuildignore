@@ -30,3 +30,4 @@
 ^vignettes/articles$
 ^_site$
 ^integrations$
+^tests/testthat/_problems$
