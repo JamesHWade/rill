@@ -224,6 +224,45 @@ testthat::test_that("a link without text can be deleted", {
   }
 })
 
+testthat::test_that("a link deleted during its fetch stays deleted", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    url <- "https://example.net/essay"
+    sent <- send_link(store, "reader", url)
+    link <- claim_test_link(store, sent$entry_id)
+    plan <- capture_deletion(store, "reader", sent$entry_id)
+    store_delete_capture(store, "reader", plan)
+
+    testthat::expect_null(
+      store_fill_sent_link(store, link, sent_link_page(url))
+    )
+    testthat::expect_identical(stored_entry_count(store, sent$entry_id), 0L)
+  }
+})
+
+testthat::test_that("deleting a link waits for its page to be saved", {
+  store <- sent_link_test_store("postgres")
+  sent <- send_link(store, "reader", "https://example.net/essay")
+  plan <- capture_deletion(store, "reader", sent$entry_id)
+  another_tab <- local_impatient_store(store)
+  deleted <- NULL
+  save <- save_capture
+  testthat::local_mocked_bindings(save_capture = function(...) {
+    deleted <<- tryCatch(
+      store_delete_capture(another_tab, "reader", plan),
+      error = conditionMessage
+    )
+    save(...)
+  })
+  fill_sent_link(store, sent$entry_id, "https://example.net/essay")
+
+  testthat::expect_match(deleted, "lock timeout")
+  testthat::expect_error(
+    store_delete_capture(store, "reader", plan),
+    class = "rill_capture_deletion_changed"
+  )
+})
+
 testthat::test_that("text that arrives first stops a link's deletion", {
   for (backend in c("memory", "postgres")) {
     store <- sent_link_test_store(backend)
