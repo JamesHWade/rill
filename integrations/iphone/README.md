@@ -16,7 +16,7 @@ A shortcut that puts **Save to Rill** in the iPhone's share sheet. Share a page 
    - The capture token.
 4. Share any page and choose **Save to Rill**. The first time, the iPhone asks whether the shortcut may send to your address and show notifications. To keep it near the top of the share sheet, choose **Edit Actions** there and add it to your favorites.
 
-The address and the token are kept in the shortcut, and iCloud copies your shortcuts to your other devices. Don't pass your copy on: anyone who has the token and can reach Rill can add pages to your Library, though they can't read it.
+The address and the token are kept in the shortcut, and iCloud copies your shortcuts to your other devices. Don't pass your copy on: anyone who has the token and can reach Rill can add pages to your Library and find out whether an address is already in it, though they can't read it.
 
 ## Save a link
 
