@@ -150,6 +150,7 @@ rill_store <- function(config) {
       payload = character(),
       stringsAsFactors = FALSE
     )
+    memory$sent_links <- list()
     memory$feed_poll_runs <- data.frame(
       run_id = character(),
       started_at = character(),
@@ -311,9 +312,13 @@ rill_store <- function(config) {
   store
 }
 
-# Runs `code` with a store whose changes are kept together or not at all.
+# Runs `code` with a store whose changes are kept together or not at all. Inside
+# another transaction, they're part of that one.
 store_transaction <- function(store, code) {
   if (identical(store$mode, "postgres")) {
+    if (!inherits(store$pool, "Pool")) {
+      return(code(store))
+    }
     return(pool::poolWithTransaction(store$pool, function(connection) {
       code(structure(
         list(mode = "postgres", pool = connection),

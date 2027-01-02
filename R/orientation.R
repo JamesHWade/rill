@@ -135,7 +135,11 @@ prepare_orientation_documents <- function(
     entries$entry_id,
     include_text = FALSE
   )
-  pending <- setdiff(entries$entry_id, names(documents))
+  # A shared copy of a link would tell other Readers about it (ADR 0033).
+  pending <- setdiff(
+    entries$entry_id[entries$feed_id != capture_feed()$feed_id],
+    names(documents)
+  )
   limit <- as.integer(limit)
   prepared <- character()
   for (entry_id in pending) {
@@ -411,7 +415,8 @@ store_orientation_poll_token <- function(store, reader_id, state = NULL) {
       "WHERE e.entry_id IN (SELECT entry_id FROM entry_state kept",
       "WHERE kept.reader_id = $1 AND kept.read_at IS NULL AND",
       kept_state_sql("kept"),
-      "UNION SELECT entry_id FROM documents WHERE reader_id = $1)",
+      "UNION SELECT entry_id FROM documents WHERE reader_id = $1",
+      "UNION SELECT entry_id FROM sent_links WHERE reader_id = $1)",
       "AND s.read_at IS NULL AND",
       entry_date_sql(),
       "<",

@@ -160,6 +160,7 @@ store_get_document_by_id <- function(store, reader_id, document_id) {
         document_select_sql(),
         "WHERE d.document_id = $2 AND (d.reader_id = $1 OR (",
         "d.reader_id IS NULL AND (EXISTS (SELECT 1 FROM entries e",
+        "JOIN feeds f ON f.feed_id = e.feed_id AND f.source_kind <> 'capture'",
         "JOIN subscriptions s ON s.feed_id = e.feed_id",
         paste(
           "WHERE e.entry_id = d.entry_id AND s.reader_id = $1",
@@ -369,6 +370,7 @@ store_select_document <- function(
         "FROM documents d JOIN entries e ON e.entry_id = d.entry_id",
         "WHERE d.document_id = $2 AND (d.reader_id = $1 OR (",
         "d.reader_id IS NULL AND (EXISTS (SELECT 1 FROM subscriptions s",
+        "JOIN feeds f ON f.feed_id = s.feed_id AND f.source_kind <> 'capture'",
         paste(
           "WHERE s.reader_id = $1 AND s.feed_id = e.feed_id",
           "AND s.status = 'active') OR"
@@ -524,20 +526,16 @@ store_save_document <- function(store, document) {
   }
 
   if (identical(store$mode, "postgres")) {
-    created <- pool::poolWithTransaction(store$pool, function(connection) {
+    created <- store_transaction(store, function(tx) {
       DBI::dbGetQuery(
-        connection,
+        tx$pool,
         "SELECT entry_id FROM entries WHERE entry_id = $1 FOR UPDATE",
         params = list(document$entry_id)
       )
-      inserted <- store_insert_document(connection, document)
-      transaction_store <- structure(
-        list(mode = "postgres", pool = connection),
-        class = "rill_store"
-      )
+      inserted <- store_insert_document(tx$pool, document)
       if (identical(inserted, 1L) && is.na(document$reader_id)) {
         DBI::dbExecute(
-          connection,
+          tx$pool,
           paste(
             "INSERT INTO public_document_heads",
             "(entry_id, document_id, ownership_key, selected_at)",
@@ -555,11 +553,12 @@ store_save_document <- function(store, document) {
       }
       if (!is.na(document$reader_id)) {
         store_select_document(
-          transaction_store,
+          tx,
           document$reader_id,
           document$document_id,
           selected_at = document$received_at
         )
+        store_clear_sent_link(tx, document$reader_id, document$entry_id)
       }
       identical(inserted, 1L)
     })
@@ -584,6 +583,7 @@ store_save_document <- function(store, document) {
       document$document_id,
       selected_at = document$received_at
     )
+    store_clear_sent_link(store, document$reader_id, document$entry_id)
   }
   invisible(list(created = TRUE, document = document))
 }

@@ -161,7 +161,7 @@ capture_entry <- function(capture, feed, reader_id, received_at) {
       capture$canonical_url
     ),
     url = capture$link_url %||% capture$source_url,
-    canonical_url = capture$canonical_url,
+    canonical_url = without_tracking(capture$canonical_url),
     title = capture$title,
     author = capture$author,
     summary = plain_summary(commonmark::markdown_html(
@@ -225,14 +225,16 @@ capture_document <- function(
 }
 
 # `capture$link_url` is the address a Reader followed, when it led somewhere
-# else. The story is found by either one.
+# else. The story is found by either one. `entry` is the story to save the page
+# to, when the caller knows it.
 save_capture <- function(
   store,
   capture,
   actor_id,
   received_at = utc_now(),
   acquisition_method = "browser_capture",
-  surface = "capture_endpoint"
+  surface = "capture_endpoint",
+  entry = NULL
 ) {
   document_id <- rill_id(
     "document",
@@ -241,77 +243,95 @@ save_capture <- function(
     capture$capture_id
   )
 
-  existing <- store_get_document_record(store, document_id)
-  if (!is.null(existing)) {
-    document <- document_from_capture(
-      capture,
-      existing$entry_id,
-      actor_id,
-      existing$received_at,
-      document_id,
-      acquisition_method
-    )
-    saved <- store_save_document(store, document)
-    entry_id <- existing$entry_id
-  } else {
-    entry <- store_find_entry_by_url(
-      store,
-      actor_id,
-      capture$source_url,
-      capture$canonical_url
-    )
-    feed <- capture_feed()
-    own <- capture_entry(capture, feed, actor_id, received_at)
-    if (is.null(entry)) {
-      store_upsert_feed(store, feed)
-      store_subscribe_feed(
-        store,
+  with_capture_lock(store, actor_id, function(tx) {
+    existing <- store_get_document_record(tx, document_id)
+    if (!is.null(existing)) {
+      document <- document_from_capture(
+        capture,
+        existing$entry_id,
         actor_id,
-        feed$feed_id,
-        folder = feed$folder
+        existing$received_at,
+        document_id,
+        acquisition_method
       )
+      saved <- store_save_document(tx, document)
+      entry_id <- existing$entry_id
+    } else {
+      entry <- entry %||%
+        find_linked_entry(tx, actor_id, capture$source_url) %||%
+        find_linked_entry(tx, actor_id, capture$canonical_url)
+      link <- if (!is.null(entry)) {
+        store_get_sent_link(tx, actor_id, entry$entry_id)
+      }
+      # A link gives way when its page turns out to be another story.
+      if (!is.null(link)) {
+        story <- find_sent_link_page(tx, link, capture$canonical_url)
+        if (!is.null(story)) {
+          merge_sent_link(tx, link, story$entry_id)
+          entry <- story
+          link <- store_get_sent_link(tx, actor_id, entry$entry_id)
+        }
+      }
+      feed <- capture_feed()
+      own <- capture_entry(capture, feed, actor_id, received_at)
+      # A captured story keeps its place and its addresses, whichever address the
+      # page is saved from now. A link learns its page's own address here.
+      if (!is.null(entry) && identical(entry$feed_id, feed$feed_id)) {
+        kept <- c("entry_id", "external_id", "url")
+        kept <- c(kept, if (is.null(link)) "canonical_url")
+        own[kept] <- entry[kept]
+      }
+      if (is.null(entry)) {
+        store_upsert_feed(tx, feed)
+        store_subscribe_feed(
+          tx,
+          actor_id,
+          feed$feed_id,
+          folder = feed$folder
+        )
+      }
+      entry_id <- entry$entry_id %||% own$entry_id
+      # A page saved again is listed, and found, as it reads now.
+      if (identical(entry_id, own$entry_id)) {
+        store_upsert_entries(tx, own)
+      }
+      document <- document_from_capture(
+        capture,
+        entry_id,
+        actor_id,
+        received_at,
+        document_id,
+        acquisition_method
+      )
+      saved <- store_save_document(tx, document)
     }
-    entry_id <- entry$entry_id %||% own$entry_id
-    # A page saved again is listed, and found, as it reads now.
-    if (identical(entry_id, own$entry_id)) {
-      store_upsert_entries(store, own)
-    }
-    document <- document_from_capture(
-      capture,
-      entry_id,
-      actor_id,
-      received_at,
-      document_id,
-      acquisition_method
-    )
-    saved <- store_save_document(store, document)
-  }
 
-  event <- list(
-    event_id = rill_id("capture-event", actor_id, document_id),
-    reader_id = actor_id,
-    entry_id = entry_id,
-    session_id = rill_id("capture-session", actor_id, capture$capture_id),
-    event_type = "document_captured",
-    happened_at = received_at,
-    surface = surface,
-    position = NA_integer_,
-    payload = list(
+    event <- list(
+      event_id = rill_id("capture-event", actor_id, document_id),
+      reader_id = actor_id,
+      entry_id = entry_id,
+      session_id = rill_id("capture-session", actor_id, capture$capture_id),
+      event_type = "document_captured",
+      happened_at = received_at,
+      surface = surface,
+      position = NA_integer_,
+      payload = list(
+        document_id = document_id,
+        acquisition_method = acquisition_method,
+        created = saved$created
+      )
+    )
+    store_record_event(tx, event)
+
+    list(
+      created = saved$created,
+      capture_id = capture$capture_id,
+      entry_id = entry_id,
       document_id = document_id,
-      acquisition_method = acquisition_method,
-      created = saved$created
+      content_hash = document$content_hash,
+      source_url = document$source_url
     )
-  )
-  store_record_event(store, event)
-
-  list(
-    created = saved$created,
-    capture_id = capture$capture_id,
-    entry_id = entry_id,
-    document_id = document_id,
-    content_hash = document$content_hash,
-    source_url = document$source_url
-  )
+  })
 }
 
 capture_json_response <- function(status, body, headers = list()) {

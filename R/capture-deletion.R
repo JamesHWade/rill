@@ -114,6 +114,7 @@ store_delete_capture <- function(store, reader_id, expected) {
   entry_id <- expected$entry_id
   store_with_agent_run_reader_lock(store, reader_id, function(tx) {
     lock_highlights(tx, reader_id)
+    lock_captures(tx, reader_id)
     if (identical(tx$mode, "postgres")) {
       # Saving a copy locks the story, and linking to a passage locks its copy.
       DBI::dbGetQuery(
@@ -174,6 +175,14 @@ postgres_delete_capture <- function(tx, reader_id, entry_id) {
     "WHERE reader_id = $1 AND entry_id = $2)"
   )
   run("DELETE FROM documents WHERE reader_id = $1 AND entry_id = $2")
+  postgres_delete_captured_entry(tx, reader_id, entry_id)
+}
+
+# The story and its reading state, when no Feed brought it.
+postgres_delete_captured_entry <- function(tx, reader_id, entry_id) {
+  run <- function(..., params = list(reader_id, entry_id)) {
+    DBI::dbExecute(tx$pool, paste(...), params = params)
+  }
   run(
     "DELETE FROM entry_state s USING feeds f WHERE f.feed_id = s.feed_id",
     "AND f.source_kind = 'capture' AND s.reader_id = $1 AND s.entry_id = $2"
@@ -200,6 +209,11 @@ memory_delete_capture <- function(tx, reader_id, expected) {
     ,
     drop = FALSE
   ]
+  memory_delete_captured_entry(tx, entry_id)
+}
+
+memory_delete_captured_entry <- function(tx, entry_id) {
+  memory <- tx$memory
   if (memory_captured_only(memory, entry_id)) {
     memory$state <- memory$state[
       memory$state$entry_id != entry_id,

@@ -53,6 +53,13 @@ creates a Subscription implicitly. Deleting it takes the Highlights and question
 made in it.
 _Avoid_: Feed, Subscription, bookmark
 
+**Sent Link**:
+An address that a Reader sent to their Library and that Rill has no text for yet.
+It's listed as a story and waits in Unread, but it has no Document, so there is
+nothing in it to highlight, cite, or ask about. It becomes a Capture when Rill or
+the Reader's browser brings the text.
+_Avoid_: Capture, bookmark, read-later item
+
 **Orientation**:
 A maintained editorial selection that identifies unread stories deserving the
 Reader's attention and gives an inspectable reason for each. It changes only

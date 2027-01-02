@@ -427,7 +427,8 @@ store_find_entry_by_url <- function(
   store,
   reader_id,
   source_url,
-  canonical_url = source_url
+  canonical_url = source_url,
+  except = NULL
 ) {
   if (identical(store$mode, "postgres")) {
     rows <- DBI::dbGetQuery(
@@ -438,9 +439,10 @@ store_find_entry_by_url <- function(
         library_from_sql(),
         "WHERE (e.url IN ($2, $3) OR e.canonical_url IN ($2, $3)) AND",
         library_visible_sql(),
+        "AND e.entry_id <> $4",
         "ORDER BY e.inserted_at, e.entry_id LIMIT 1"
       ),
-      params = list(reader_id, source_url, canonical_url)
+      params = list(reader_id, source_url, canonical_url, except %||% "")
     )
     if (!nrow(rows)) {
       return(NULL)
@@ -451,9 +453,10 @@ store_find_entry_by_url <- function(
   entries <- memory_library_entries(store, reader_id)
   urls <- c(source_url, canonical_url)
   row <- entries[
-    entries$url %in%
-      urls |
-      (!is.na(entries$canonical_url) & entries$canonical_url %in% urls),
+    !entries$entry_id %in% except &
+      (entries$url %in%
+        urls |
+        (!is.na(entries$canonical_url) & entries$canonical_url %in% urls)),
     ,
     drop = FALSE
   ]
@@ -461,6 +464,42 @@ store_find_entry_by_url <- function(
     return(NULL)
   }
   as.list(row[1, , drop = FALSE])
+}
+
+# The oldest story that has `url` once tracking is taken out of its address.
+store_find_tracked_entry <- function(store, reader_id, url, except = NULL) {
+  wanted <- link_preview_url_variants(without_tracking(sub("#.*$", "", url)))
+  pages <- paste0(sub("/*([?#].*)?$", "", url), c("", "/"))
+  if (identical(store$mode, "postgres")) {
+    entries <- DBI::dbGetQuery(
+      store$pool,
+      paste(
+        "SELECT e.entry_id, e.url, e.canonical_url",
+        library_from_sql(),
+        "WHERE (split_part(e.url, '?', 1) IN ($2, $3)",
+        "OR split_part(e.canonical_url, '?', 1) IN ($2, $3)) AND",
+        library_visible_sql(),
+        "AND e.entry_id <> $4 ORDER BY e.inserted_at, e.entry_id"
+      ),
+      params = list(reader_id, pages[[1L]], pages[[2L]], except %||% "")
+    )
+  } else {
+    entries <- memory_library_entries(store, reader_id)
+    entries <- entries[!entries$entry_id %in% except, , drop = FALSE]
+  }
+  matches <- function(addresses) {
+    tracked <- grepl("?", addresses, fixed = TRUE)
+    addresses[tracked] <- vapply(
+      addresses[tracked],
+      without_tracking,
+      character(1)
+    )
+    addresses %in% wanted
+  }
+  found <- which(matches(entries$url) | matches(entries$canonical_url))
+  if (length(found)) {
+    store_get_entry(store, reader_id, entries$entry_id[[found[[1L]]]])
+  }
 }
 
 # Feeds repeat most of their Entries on every poll, so only what changed is

@@ -311,7 +311,8 @@ testthat::test_that("PostgreSQL persists the current Orientation aggregate", {
       "028_highlights",
       "029_passage_links",
       "030_reading_questions",
-      "031_link_captures"
+      "031_link_captures",
+      "032_sent_links"
     )
   )
 })

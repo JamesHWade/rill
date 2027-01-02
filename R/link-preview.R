@@ -250,21 +250,26 @@ link_preview_destination <- function(url) {
 
 link_preview_url_variants <- function(url) {
   base <- sub("#.*$", "", trimws(url))
-  without_slash <- sub("/+$", "", base)
-  with_slash <- if (grepl("^https?://[^/]+$", without_slash)) {
-    paste0(without_slash, "/")
-  } else if (nzchar(without_slash)) {
-    paste0(without_slash, "/")
-  } else {
-    base
-  }
-  unique(c(url, base, without_slash, with_slash))
+  address <- sub("\\?.*$", "", base)
+  query <- substring(base, nchar(address) + 1L)
+  without_slash <- sub("/+$", "", address)
+  unique(c(url, base, paste0(without_slash, c("", "/"), query)))
 }
 
-link_preview_find_library_entry <- function(store, reader_id, url) {
+link_preview_find_library_entry <- function(
+  store,
+  reader_id,
+  url,
+  except = NULL
+) {
   variants <- link_preview_url_variants(url)
   for (candidate in variants) {
-    entry <- store_find_entry_by_url(store, reader_id, candidate, candidate)
+    entry <- store_find_entry_by_url(
+      store,
+      reader_id,
+      candidate,
+      except = except
+    )
     if (!is.null(entry)) {
       return(store_get_entry(store, reader_id, entry$entry_id) %||% entry)
     }
@@ -925,49 +930,65 @@ link_preview_copy <- function(
 }
 
 # `document_id` is the story that has the link. A page that's in the Library by
-# now stays as it is. NULL means Rill no longer has the text.
+# now stays as it is, unless it's a link without text. NULL means Rill no longer
+# has the text.
 link_preview_add <- function(store, reader_id, url, copy, document_id) {
   url <- sub("#.*$", "", url)
   final_url <- sub("#.*$", "", copy$url %||% url)
-  for (address in unique(c(url, final_url))) {
-    entry <- link_preview_find_library_entry(store, reader_id, address)
-    if (!is.null(entry)) {
-      return(list(entry_id = entry$entry_id, created = FALSE))
+  # Chrome can save the same page while this one is open.
+  with_capture_lock(store, reader_id, function(tx) {
+    sent <- NULL
+    for (address in unique(c(url, final_url))) {
+      entry <- find_linked_entry(tx, reader_id, address)
+      if (!is.null(entry)) {
+        link <- store_get_sent_link(tx, reader_id, entry$entry_id)
+        if (is.null(link)) {
+          # The link at the first address gives way to its page's story.
+          if (!is.null(sent)) {
+            merge_sent_link(tx, sent, entry$entry_id)
+          }
+          return(list(entry_id = entry$entry_id, created = FALSE))
+        }
+        sent <- sent %||% link
+      }
     }
-  }
-  if (is.null(copy)) {
-    return(NULL)
-  }
-  short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
-  capture <- normalize_capture_payload(list(
-    capture_id = rill_id(
-      "link-preview",
-      final_url,
-      copy$captured_at,
-      copy$markdown
-    ),
-    source_url = final_url,
-    title = short(copy$title) %||% link_preview_host(final_url),
-    author = short(copy$author),
-    site = short(copy$site),
-    published_at = copy$published_at,
-    markdown = copy$markdown,
-    captured_at = copy$captured_at,
-    producer = copy$producer,
-    producer_version = short(copy$producer_version),
-    metadata = list(
-      linked_from_document_id = document_id,
-      extractor_metadata = copy$metadata
+    if (is.null(copy)) {
+      return(NULL)
+    }
+    short <- \(value) if (store_scalar_string(value)) substr(value, 1L, 1000L)
+    capture <- normalize_capture_payload(list(
+      capture_id = rill_id(
+        "link-preview",
+        final_url,
+        copy$captured_at,
+        copy$markdown
+      ),
+      source_url = final_url,
+      title = short(copy$title) %||% link_preview_host(final_url),
+      author = short(copy$author),
+      site = short(copy$site),
+      published_at = copy$published_at,
+      markdown = copy$markdown,
+      captured_at = copy$captured_at,
+      producer = copy$producer,
+      producer_version = short(copy$producer_version),
+      metadata = list(
+        linked_from_document_id = document_id,
+        extractor_metadata = copy$metadata
+      )
+    ))
+    capture$link_url <- url
+    save_capture(
+      tx,
+      capture,
+      reader_id,
+      acquisition_method = "link_capture",
+      surface = "link_preview",
+      entry = if (!is.null(sent)) {
+        store_get_entry(tx, reader_id, sent$entry_id)
+      }
     )
-  ))
-  capture$link_url <- url
-  save_capture(
-    store,
-    capture,
-    reader_id,
-    acquisition_method = "link_capture",
-    surface = "link_preview"
-  )
+  })
 }
 
 # Preview builders ------------------------------------------------------------
@@ -1910,7 +1931,11 @@ link_preview_server <- function(
         reader_id,
         authorized$url
       )
-      if (!is.null(library_entry)) {
+      # Rill has nothing to show for a link without text, so it looks at the page.
+      if (
+        !is.null(library_entry) &&
+          is.null(store_get_sent_link(store, reader_id, library_entry$entry_id))
+      ) {
         payload <- link_preview_from_library(
           store,
           reader_id,
