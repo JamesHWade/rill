@@ -2997,7 +2997,7 @@
       "checksum": "2930d325dbd43ad5d572eda8604bff15"
     },
     "R/link-preview.R": {
-      "checksum": "f4b1ffd1447f0b8c63110d7053e35ddc"
+      "checksum": "c1aa7ed0d59b4b27b7e66b173114fdd3"
     },
     "R/newsletter-check.R": {
       "checksum": "0583b576f6d5465744cc2ff953fe94d3"
@@ -3114,7 +3114,7 @@
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
     },
     "R/sent-link-fetch.R": {
-      "checksum": "35939f7b7de8792501ab3dfede0e4c2b"
+      "checksum": "f884345bdc83a4b2a0f1ea425fa5dd88"
     },
     "R/sent-links.R": {
       "checksum": "8fc2cedc1a2f9ea2622b2a7d154cfba9"

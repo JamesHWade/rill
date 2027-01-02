@@ -57,6 +57,16 @@ testthat::test_that("a port that Rill doesn't open isn't a private address", {
     fetch_sent_link("https://example.net:8443/essay"),
     sent_link_failure("port")
   )
+  leads_to <- function(location) {
+    testthat::local_mocked_bindings(
+      link_preview_download = function(...) {
+        list(status_code = 302L, headers = list(location = location))
+      }
+    )
+    fetch_sent_link("https://example.net/essay")$reason
+  }
+  testthat::expect_identical(leads_to("https://example.net:8443/a"), "port")
+  testthat::expect_identical(leads_to("http://127.0.0.1:8443/a"), "private")
   testthat::expect_match(
     sent_link_status(list(
       reason = "port",
@@ -139,6 +149,7 @@ testthat::test_that("a page's own address counts, but not for another site", {
   )
   testthat::expect_null(canonical("https://other.example/essay"))
   testthat::expect_null(canonical("https://example.net/"))
+  testthat::expect_null(canonical("/?utm_source=x"))
   testthat::expect_null(canonical("http://127.0.0.1/"))
   testthat::expect_null(canonical("not an address at all:"))
 })
@@ -249,6 +260,7 @@ testthat::test_that("a failure says where the link led", {
     "https://sho.rt/a#top",
     "https://example.net/",
     "https://example.net/?utm_source=sho.rt",
+    paste0("https://example.net/", strrep("a", 4096L)),
     "https://example.net/login?next=essay",
     "https://accounts.example.net/v3",
     "https://example.net/error.html"

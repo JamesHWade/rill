@@ -245,9 +245,13 @@ link_preview_destination <- function(url) {
     public_destination(clean),
     rill_url_invalid = \(error) NULL
   )
-  if (!is.null(destination) && destination$port %in% c("80", "443")) {
-    destination
+  if (!is.null(destination) && !destination$port %in% c("80", "443")) {
+    cli::cli_abort(
+      "Rill doesn't open pages on port {destination$port}.",
+      class = c("rill_port_refused", "rill_url_invalid")
+    )
   }
+  destination
 }
 
 # Library matching (local, zero external HTTP) --------------------------------

@@ -34,10 +34,12 @@ gated_response <- function(raw) {
   sent_link_gate(title)
 }
 
-is_front_page <- \(url) grepl("^https?://[^/?#]+/?$", url)
+is_front_page <- function(url) {
+  grepl("^https?://[^/?#]+/?$", without_tracking(url))
+}
 
 # Where a link led. Many links can end at the same sign-in or error page, so
-# those don't count.
+# those don't count, and neither does an address too long to keep.
 sent_link_destination <- function(url, final_url) {
   bare <- \(url) sub("#.*$", "", url)
   final_url <- bare(final_url %||% url)
@@ -48,18 +50,13 @@ sent_link_destination <- function(url, final_url) {
   address <- sub("[?].*$", "", final_url)
   if (
     identical(final_url, bare(url)) ||
-      is_front_page(without_tracking(final_url)) ||
+      nchar(final_url) > 4096L ||
+      is_front_page(final_url) ||
       grepl(shared, address, ignore.case = TRUE, perl = TRUE)
   ) {
     return(NULL)
   }
   final_url
-}
-
-# Whether an address names a port that Rill doesn't fetch from.
-names_other_port <- function(url) {
-  port <- httr2::url_parse(url)$port
-  !is.null(port) && !port %in% c("80", "443")
 }
 
 # Reads the page a link leads to. Gives its `copy`, or the `reason` there's no
@@ -69,8 +66,11 @@ fetch_sent_link <- function(url) {
     link_preview_fetch_raw(url, mode = "modal"),
     error = function(error) error
   )
+  if (inherits(raw, "rill_port_refused")) {
+    return(sent_link_failure("port"))
+  }
   if (inherits(raw, "rill_url_invalid")) {
-    return(sent_link_failure(if (names_other_port(url)) "port" else "private"))
+    return(sent_link_failure("private"))
   }
   # A site that sends the same browser in circles wants a cookie first.
   if (inherits(raw, "rill_redirect_limit")) {
