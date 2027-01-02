@@ -23,9 +23,10 @@ at most four at a time. Each feed's outcome is saved in the database for 30
 days. Feeds that keep failing are retried less often, from hourly up to
 daily; a manual refresh in the app still checks them straight away. A feed
 whose site says it is gone for good (HTTP 410) isn't checked again unless
-you refresh that feed yourself. After polling, Rill prepares up to 100
-missing article copies from the past seven days, for at most ten minutes,
-even when feeds failed.
+you refresh that feed yourself. After polling, Rill tries the links you sent
+that it couldn't read yet. Then it prepares up to 100 missing article copies
+from the past seven days, for at most ten minutes. It does both even when
+feeds failed.
 
 Two environment variables control polling:
 \itemize{

@@ -7,13 +7,20 @@ sent_link_reasons <- c(
   missing = "The site says there's no such page.",
   file = "It's a file, and Rill reads only web pages.",
   no_article = "Rill couldn't find an article on the page.",
+  too_long = "The page is longer than Rill can fetch.",
   private = "The link leads to an address that isn't public.",
   busy = "The site was too busy to answer.",
   unreachable = "Rill couldn't reach the site."
 )
 
 # A browser can read these pages, even when Rill can't.
-sent_link_browser_reasons <- c("blocked", "no_article", "busy", "unreachable")
+sent_link_browser_reasons <- c(
+  "blocked",
+  "no_article",
+  "too_long",
+  "busy",
+  "unreachable"
+)
 
 sent_link_status <- function(link, now = Sys.time()) {
   state <- sent_link_state(link, now)
@@ -26,7 +33,7 @@ sent_link_status <- function(link, now = Sys.time()) {
   # A first try needs no explanation, and neither does one under way.
   trying <- identical(state, "fetching") || is.null(reason)
   list(
-    trying = trying,
+    fetching = identical(state, "fetching"),
     text = if (trying) {
       "Rill is getting the text of this page\u2026"
     } else {
@@ -86,6 +93,13 @@ sent_link_header_ui <- function(entry, link, now = Sys.time()) {
         "Open original",
         bsicons::bs_icon("box-arrow-up-right")
       ),
+      if (!status$fetching) {
+        shiny::actionButton(
+          "retry_link",
+          "Try again",
+          class = "btn-outline-secondary"
+        )
+      },
       shiny::actionButton(
         "delete_capture",
         "Delete\u2026",

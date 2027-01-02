@@ -76,7 +76,7 @@ article explains what each feature sends to the provider.
 | `DEFUDDLE_BACKEND` | `hosted` | `hosted` sends public article URLs to the Defuddle API. `local` runs the copy of Defuddle that ships with Rill inside your installation (needs Node.js 18+ or Deno 2+). |
 | `DEFUDDLE_API_KEY` | unset | Optional key for the hosted API. |
 | `DEFUDDLE_BASE_URL` | `https://defuddle.md` | Hosted API address. |
-| `RILL_CAPTURE_TOKEN` | unset | Turns on `POST /api/v1/captures` for pages captured in your browser. Use a long random value. |
+| `RILL_CAPTURE_TOKEN` | unset | Turns on `POST /api/v1/captures` for pages captured in your browser, and `POST /api/v1/links` for links. Use a long random value. |
 
 See
 [Reading copies](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/reading-copies.Rmd)

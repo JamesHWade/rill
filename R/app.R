@@ -18,7 +18,7 @@
 #'   for sign-in inside the app, or `oidc_proxy` behind an OpenID Connect
 #'   proxy.
 #' * `RILL_CAPTURE_TOKEN`: turns on `POST /api/v1/captures` for pages captured
-#'   in a browser.
+#'   in a browser, and `POST /api/v1/links` for links.
 #'
 #' The
 #' [configuration article](https://github.com/JamesHWade/rill/blob/main/vignettes/articles/configuration.Rmd)
@@ -51,10 +51,11 @@ rill_app <- function() {
     rill_package_file("app", "www")
   )
 
+  links <- sent_link_fetcher(store, config)
   app <- shiny::shinyApp(
     ui = rill_ui(config),
     server = identity_server_handler(
-      rill_server(config, store),
+      rill_server(config, store, links = links),
       identity,
       on_authenticated = function(resolution, session) {
         access_requests_server(
@@ -68,7 +69,7 @@ rill_app <- function() {
     )
   )
   app$httpHandler <- identity_http_handler(app$httpHandler, identity)
-  app$httpHandler <- capture_http_handler(app$httpHandler, store, config)
+  app$httpHandler <- capture_http_handler(app$httpHandler, store, config, links)
   previous_options <- rill_agent_limit_requests()
   stop_retention <- schedule_run_retention(store)
   stop_newsletters <- schedule_newsletters(store, config)
@@ -77,6 +78,7 @@ rill_app <- function() {
     stop_usage()
     stop_retention()
     stop_newsletters()
+    links$close()
     options(previous_options)
     rill_store_close(store)
   })

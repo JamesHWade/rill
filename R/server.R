@@ -24,10 +24,12 @@ rill_server <- function(
   config,
   store,
   preview_fetch = queue_preview_fetch_async,
-  link_preview_fetch = link_preview_fetch_async
+  link_preview_fetch = link_preview_fetch_async,
+  links = sent_link_fetcher(store, config)
 ) {
   force(config)
   force(store)
+  force(links)
 
   function(input, output, session, reader_id = config$actor_id) {
     actor_id <- reader_id
@@ -592,6 +594,36 @@ rill_server <- function(
         link_tick(shiny::isolate(link_tick()) + 1L)
         bump_entry_refresh(entry_id)
       }
+    )
+
+    # A link sent from any device, or from this page, shows up without a reload.
+    shiny::observeEvent(
+      links$changed(actor_id),
+      {
+        change <- links$changed(actor_id)
+        moved <- !identical(change$now_at, change$entry_id)
+        if (identical(change$entry_id, selected_id())) {
+          if (moved) {
+            session$sendCustomMessage(
+              "rill-open-story",
+              list(id = change$now_at, instead_of = change$entry_id)
+            )
+          } else {
+            link_tick(link_tick() + 1L)
+          }
+        }
+        bump_entry_refresh(change$now_at)
+      },
+      ignoreInit = TRUE
+    )
+
+    shiny::observeEvent(
+      input$retry_link,
+      {
+        shiny::req(selected_link())
+        links$request(actor_id, selected_id(), retry = TRUE)
+      },
+      ignoreInit = TRUE
     )
 
     if (!is.null(memory_access)) {

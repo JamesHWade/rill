@@ -1,4 +1,5 @@
 capture_endpoint_path <- "/api/v1/captures"
+link_endpoint_path <- "/api/v1/links"
 capture_max_body_bytes <- 5L * 1024L * 1024L
 
 capture_abort <- function(message, class = "rill_capture_invalid") {
@@ -519,9 +520,37 @@ capture_request_body <- function(request) {
   )
 }
 
-capture_http_handler <- function(base_handler, store, config) {
+# What each address does with a request body. `save` gives the status and body of
+# the answer, and `failure` is what to say when Rill couldn't store it.
+capture_routes <- function(store, links) {
+  routes <- list()
+  routes[[capture_endpoint_path]] <- list(
+    save = function(payload, reader_id) {
+      result <- capture_document(store, payload, reader_id)
+      list(
+        status = if (result$created) 201L else 200L,
+        body = c(
+          list(status = if (result$created) "created" else "replayed"),
+          result
+        )
+      )
+    },
+    failure = "The capture could not be stored."
+  )
+  routes[[link_endpoint_path]] <- list(
+    save = \(payload, reader_id) receive_link(store, links, payload, reader_id),
+    failure = "The link could not be saved."
+  )
+  routes
+}
+
+capture_http_handler <- function(
+  base_handler,
+  store,
+  config,
+  links = sent_link_fetcher(store, config)
+) {
   force(base_handler)
-  force(store)
   force(config)
   if (nzchar(config$capture_token %||% "")) {
     store_set_capture_credential(
@@ -530,9 +559,11 @@ capture_http_handler <- function(base_handler, store, config) {
       config$capture_token
     )
   }
+  routes <- capture_routes(store, links)
 
   function(request) {
-    if (!identical(request$PATH_INFO %||% "", capture_endpoint_path)) {
+    route <- routes[[request$PATH_INFO %||% ""]]
+    if (is.null(route)) {
       return(base_handler(request))
     }
     if (!nzchar(config$capture_token %||% "")) {
@@ -589,11 +620,7 @@ capture_http_handler <- function(base_handler, store, config) {
     }
 
     result <- tryCatch(
-      capture_document(
-        store,
-        capture_request_body(request),
-        reader$reader_id
-      ),
+      route$save(capture_request_body(request), reader$reader_id),
       error = function(error) error
     )
     if (inherits(result, "error")) {
@@ -617,16 +644,13 @@ capture_http_handler <- function(base_handler, store, config) {
         500L
       }
       message <- if (status == 500L) {
-        "The capture could not be stored."
+        route$failure
       } else {
         conditionMessage(result)
       }
       return(capture_json_response(status, list(error = message)))
     }
 
-    capture_json_response(
-      if (result$created) 201L else 200L,
-      c(list(status = if (result$created) "created" else "replayed"), result)
-    )
+    capture_json_response(result$status, result$body)
   }
 }

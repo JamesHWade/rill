@@ -2871,7 +2871,7 @@
       "checksum": "e903f08134b6715c3aa90e9ceeee3982"
     },
     "R/app.R": {
-      "checksum": "8efe484964248eac140cafa5d843aced"
+      "checksum": "7930b44673d010952158e3abe764e687"
     },
     "R/article-preparation.R": {
       "checksum": "555f008acecf82f71b2184d408001c58"
@@ -2886,7 +2886,7 @@
       "checksum": "ba252f35240b2b154f90da7f54e920ae"
     },
     "R/capture.R": {
-      "checksum": "b9ecfb16580318ccf614139972d2f5fd"
+      "checksum": "642e0e83f574114b22c4c0d6d414683d"
     },
     "R/chatgpt-chat.R": {
       "checksum": "862d13f1fcc617e5b1481fa3670300b3"
@@ -2997,7 +2997,7 @@
       "checksum": "2930d325dbd43ad5d572eda8604bff15"
     },
     "R/link-preview.R": {
-      "checksum": "14ff8d13264b2abc798207c29f15ede9"
+      "checksum": "af32f152d886521653baedcc3ab33fad"
     },
     "R/newsletter-check.R": {
       "checksum": "0583b576f6d5465744cc2ff953fe94d3"
@@ -3048,7 +3048,7 @@
       "checksum": "5f935c984c74ff799084f90895cb0aab"
     },
     "R/polling.R": {
-      "checksum": "063a41cfc311b097573768422d0a06d3"
+      "checksum": "be8c3c30165dd9fb7a6a5a2c1679eac5"
     },
     "R/public-http.R": {
       "checksum": "6d27600e051129afda8e2905d8404446"
@@ -3113,8 +3113,11 @@
     "R/search.R": {
       "checksum": "562ba5bcd6c368da99fabdb90b9b1261"
     },
+    "R/sent-link-fetch.R": {
+      "checksum": "4aebd79b9bde943d96fd6e0ddc44cc0e"
+    },
     "R/sent-links.R": {
-      "checksum": "9a9241fe2abcb0006df09617bce4f255"
+      "checksum": "ee24f01a22ae0a97a2db44bf56d796e1"
     },
     "R/server-ask-rill.R": {
       "checksum": "74bf84cdaa9102463b83d7a981d21116"
@@ -3141,7 +3144,7 @@
       "checksum": "e899c1b9ab06c8c2656a3565a5657423"
     },
     "R/server.R": {
-      "checksum": "3623c13ae0ca32e432eef2cfc8c6ca89"
+      "checksum": "a87d0a4132c7c538a50a5a74e87d5903"
     },
     "R/telemetry.R": {
       "checksum": "c40125b295232328e6a16d2a6e9b407b"
@@ -3183,7 +3186,7 @@
       "checksum": "c3272b0bfa1f75b2d805cb2a2b327ee3"
     },
     "R/ui-sent-links.R": {
-      "checksum": "449f8c525f590bfb66f12b15e00b55d9"
+      "checksum": "4af3eb721411ef87a73044b4e9528438"
     },
     "R/ui-shell.R": {
       "checksum": "85c95061e241f380f7d54931ecf72fdb"
@@ -3207,7 +3210,7 @@
       "checksum": "d45350264bd45f386c195942e94e445a"
     },
     "inst/app/www/app.js": {
-      "checksum": "fd09d9dac4ef72bc3a81c39b23bdb066"
+      "checksum": "e3402fdeada419f5777eb075a9b7aa5b"
     },
     "inst/app/www/app.json": {
       "checksum": "0d19ed727f2d60a61a00ff5daa4a8adb"

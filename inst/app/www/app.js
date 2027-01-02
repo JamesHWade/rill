@@ -2653,6 +2653,12 @@
       }
     );
     window.Shiny.addCustomMessageHandler("rill-story-deleted", leaveDeletedStory);
+    // An open link can turn out to be a story the Library has.
+    window.Shiny.addCustomMessageHandler("rill-open-story", function (message) {
+      if (activeEntryId === message.instead_of) {
+        window.rillSelectEntry(message.id, null);
+      }
+    });
     window.Shiny.addCustomMessageHandler(
       "rill-focus-data-destination",
       function (message) {

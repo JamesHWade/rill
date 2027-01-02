@@ -653,3 +653,54 @@ testthat::test_that("Add to Library leaves a copy that Chrome saves first", {
   link_preview_add(store, "reader", url, copy, "from")
   testthat::expect_match(saved, "lock timeout")
 })
+
+testthat::test_that("a device that sends a link gets an answer it can show", {
+  for (backend in c("memory", "postgres")) {
+    store <- sent_link_test_store(backend)
+    asked <- character()
+    links <- list(request = function(reader_id, entry_id) {
+      asked <<- c(asked, reader_id, entry_id)
+    })
+    handler <- capture_http_handler(
+      \(request) "the app",
+      store,
+      list(actor_id = "reader", capture_token = "test-secret"),
+      links
+    )
+    send <- function(payload, ...) {
+      answer <- handler(capture_test_request(
+        payload,
+        path = link_endpoint_path,
+        ...
+      ))
+      list(
+        status = answer$status,
+        body = jsonlite::fromJSON(answer$body)
+      )
+    }
+
+    first <- send(list(url = "https://example.net/essay", title = "An essay"))
+    testthat::expect_identical(first$status, 201L)
+    testthat::expect_identical(first$body$message, "Saved to Rill")
+    testthat::expect_identical(first$body$title, "An essay")
+    testthat::expect_identical(asked, c("reader", first$body$entry_id))
+
+    again <- send(list(url = "https://example.net/essay"))
+    testthat::expect_identical(again$status, 200L)
+    testthat::expect_identical(again$body$message, "Already in your Library")
+    testthat::expect_identical(again$body$entry_id, first$body$entry_id)
+    testthat::expect_length(asked, 2L)
+
+    testthat::expect_identical(
+      c(
+        send(list(url = "http://192.168.1.1/admin"))$status,
+        send(list(title = "No address"))$status,
+        send("[1]")$status,
+        send(list(url = "https://example.net/2"), token = "wrong")$status,
+        send("url=https://example.net/2", content_type = "text/plain")$status
+      ),
+      c(422L, 422L, 422L, 401L, 415L)
+    )
+    testthat::expect_length(asked, 2L)
+  }
+})
