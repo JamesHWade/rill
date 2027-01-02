@@ -16,7 +16,7 @@ A shortcut that puts **Save to Rill** in the iPhone's share sheet. Share a page 
    - The capture token.
 4. Share any page and choose **Save to Rill**. The first time, the iPhone asks whether the shortcut may send to your address and show notifications. To keep it near the top of the share sheet, choose **Edit Actions** there and add it to your favorites.
 
-The address and the token are kept in the shortcut, and iCloud copies your shortcuts to your other devices. Don't pass your copy on: anyone who has the token and can reach Rill can add pages to your Library and find out whether an address is already in it, though they can't read it.
+The address and the token are kept in the shortcut, and iCloud copies your shortcuts to your other devices. Don't pass your copy on: anyone who has the token and can reach Rill can add pages to your Library, make Rill fetch a public page, and find out whether an address is in your Library, though they can't read it.
 
 ## Save a link
 
@@ -25,10 +25,9 @@ Choose **Share**, then **Save to Rill**. A notification tells you how it went:
 - "Saved to Rill": it's in Unread, under **Local captures**.
 - "Already in your Library": nothing was added.
 - "Invalid capture token.": the token changed. Edit the shortcut and replace it in the second **Text** step.
+- Only the words "Save to Rill": something answered, but it wasn't Rill, and nothing was saved. Rill may be restarting, so try again in a minute.
 
 If the iPhone can't reach Rill, it shows its own error and nothing is saved. With Tailscale, check that it's on.
-
-Opened from the Shortcuts app or the Home Screen, the shortcut saves the link you copied last.
 
 Rill opens the link without your sign-ins. If the site turns it away, the link stays in your Library without text. To get the text, open the page in Chrome on a computer and save it with the [extension](../browser/).
 
@@ -40,7 +39,8 @@ If the file doesn't open, make a new shortcut called **Save to Rill** with these
 2. **Get First Item from** URLs.
 3. **Get Contents of** your Rill address followed by `/api/v1/links`. Set the method to POST. Add a header named `Authorization` with the value `Bearer`, a space and your token. Set the request body to JSON with one text field, `url`, and put Item from List in it.
 4. **Get Value for** `message` **in** Contents of URL.
-5. **Show Notification** with Dictionary Value.
+5. **Get Value for** `error` **in** Contents of URL. Rill answers with one or the other.
+6. **Show Notification** with both Dictionary Values.
 
 ## Develop
 

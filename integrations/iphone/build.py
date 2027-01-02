@@ -73,15 +73,23 @@ def step(action, name, **parameters):
 
 address = step("gettext", "Text", WFTextActionText="https://")
 token = step("gettext", "Text", WFTextActionText="")
-# Leaves the address as it was typed, without a last slash or an open story.
-rill = step(
-    "text.replace",
-    "Updated Text",
-    WFInput=text(output(address)),
-    WFReplaceTextFind="/*([?#].*)?$",
-    WFReplaceTextReplace="",
-    WFReplaceTextRegularExpression=True,
-)
+
+
+def without(pattern, source):
+    return step(
+        "text.replace",
+        "Updated Text",
+        WFInput=text(output(source)),
+        WFReplaceTextFind=pattern,
+        WFReplaceTextReplace="",
+        WFReplaceTextRegularExpression=True,
+    )
+
+
+# Pasting can bring spaces along. The address also loses a last slash or an open
+# story.
+rill = without(r"^\s+|/*([?#].*)?\s*$", address)
+secret = without(r"\s+", token)
 title = step("getitemname", "Name", WFInput=variable(SHARED))
 links = step("detect.link", "URLs", WFInput=variable(SHARED))
 link = step("getitemfromlist", "Item from List", WFInput=variable(output(links)))
@@ -90,7 +98,7 @@ answer = step(
     "Contents of URL",
     WFURL=text(output(rill), "/api/v1/links"),
     WFHTTPMethod="POST",
-    WFHTTPHeaders=dictionary(Authorization=text("Bearer ", output(token))),
+    WFHTTPHeaders=dictionary(Authorization=text("Bearer ", output(secret))),
     WFHTTPBodyType="JSON",
     WFJSONValues=dictionary(url=text(output(link)), title=text(output(title))),
     ShowHeaders=True,
@@ -108,6 +116,7 @@ said = [
 step(
     "notification",
     "Notification",
+    WFNotificationActionTitle="Save to Rill",
     WFNotificationActionBody=text(*map(output, said)),
     WFNotificationActionSound=False,
 )
@@ -142,11 +151,6 @@ shortcut = {
     ],
     "WFWorkflowOutputContentItemClasses": [],
     "WFWorkflowHasShortcutInputVariables": True,
-    # Opened by itself, it takes the link that was copied last.
-    "WFWorkflowNoInputBehavior": {
-        "Name": "WFWorkflowNoInputBehaviorGetClipboard",
-        "Parameters": {},
-    },
     # Teal, with the symbol that Shortcuts gives a new shortcut.
     "WFWorkflowIcon": {
         "WFWorkflowIconGlyphNumber": 59511,
