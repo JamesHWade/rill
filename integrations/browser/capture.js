@@ -2,6 +2,7 @@
 // touches the page or the browser, so the tests can run it in Node.
 
 export const capturePath = "/api/v1/captures";
+export const linkPath = "/api/v1/links";
 
 // Rill's address without what a Reader might paste along with it. The token goes
 // to this address, so only this computer may be reached without encryption.
@@ -82,8 +83,8 @@ export function capturePayload(page, { id, now, version }) {
 }
 
 // The Reader's next step for each way it can go. `status` is null when nothing
-// answered.
-export function outcome(status, body, address) {
+// answered, and `what` is what they were saving.
+export function outcome(status, body, address, what = "page") {
   if ((status === 200 || status === 201) && body?.entry_id) {
     return { ok: true, entryId: body.entry_id };
   }
@@ -95,11 +96,11 @@ export function outcome(status, body, address) {
   if (status === 401) return settings("Rill didn’t accept the token. Check it in Settings.");
   if (status === 403) return failed("Rill has turned off saving for this account.");
   if (status === 404) {
-    return settings("Rill isn’t accepting pages. Set RILL_CAPTURE_TOKEN where Rill runs and restart it.");
+    return settings(`Rill isn’t accepting ${what}s. Set RILL_CAPTURE_TOKEN where Rill runs and restart it.`);
   }
   if (status === 413) return failed("This page is too long. Rill takes up to 5 MB of text.");
-  if (status === 422 && body?.error) return failed(`Rill couldn’t use this page. ${body.error}`);
-  if (status >= 500) return failed("Rill couldn’t save this page. Try again.");
+  if (status === 422 && body?.error) return failed(`Rill couldn’t use this ${what}. ${body.error}`);
+  if (status >= 500) return failed(`Rill couldn’t save this ${what}. Try again.`);
   return settings(`The answer from ${address} didn’t come from Rill. Check the address in Settings.`);
 }
 

@@ -44,12 +44,14 @@ app.stderr.on("data", data => { appLog += data; });
 
 // Stands between the extension and Rill to see each request and to fail on cue.
 const requests = [];
+const paths = [];
 let next = null;
 const relay = createServer(async (request, response) => {
   if (request.method !== "POST") return response.end("A story would open here.");
   let body = "";
   for await (const chunk of request) body += chunk;
   requests.push(JSON.parse(body || "{}"));
+  paths.push(request.url);
   const act = next;
   next = null;
   if (act === "fail") return response.writeHead(500).end();
@@ -71,6 +73,8 @@ const article = `<!doctype html><html><head><title>The harbor ledger | Sound Arc
   <p>See <a href="/tides">the tide tables</a>.</p></article><footer>Cookie settings</footer></body></html>`;
 const pages = {
   "/ledger": article,
+  "/signal": `<title>The fog signal</title><article><h1>The fog signal</h1>${
+    "<p>The fog signal sounds twice a minute until the morning crossing is in.</p>".repeat(12)}</article>`,
   "/teaser": "<title>Members only</title><article><h1>Members only</h1><p>The first line is free. Sign in to read on.</p></article>",
   "/empty": "<title>Nothing</title><body></body>"
 };
@@ -277,6 +281,61 @@ try {
   assert.match(now.status, /doesn’t let extensions read/);
   await shown.close();
   assert.equal(requests.length, 3);
+
+  // A link's menu belongs to Chrome, so the test sends the click that Chrome would.
+  const worker = context.serviceWorkers().find(worker => worker.url().includes(id));
+  const menu = await worker.evaluate(() => new Promise(resolve =>
+    chrome.contextMenus.update("save-link", {}, () => resolve(chrome.runtime.lastError?.message ?? "there"))));
+  assert.equal(menu, "there");
+  await page.goto("https://journal.example/teaser");
+  const saveLink = async linkUrl => {
+    const count = requests.length;
+    await worker.evaluate(async linkUrl => {
+      const [tab] = await chrome.tabs.query({ url: "https://journal.example/*" }).then(tabs =>
+        tabs.length ? tabs : chrome.tabs.query({ active: true, currentWindow: true }));
+      chrome.contextMenus.onClicked.dispatch({ menuItemId: "save-link", linkUrl }, tab);
+    }, linkUrl);
+    await until("the link", () => requests.length === count + 1);
+  };
+  const button = () => options.evaluate(async () => {
+    const [tab] = (await chrome.tabs.query({ currentWindow: true })).slice(1);
+    return [await chrome.action.getBadgeText({ tabId: tab.id }), await chrome.action.getTitle({ tabId: tab.id })];
+  });
+  const marked = (mark, words) => until(`${mark} ${words}`, async () => {
+    const [text, title] = await button();
+    return text === mark && title.includes(words);
+  });
+  const signal = "https://journal.example/signal?utm_source=mail";
+  await saveLink(signal);
+  assert.equal(paths.at(-1), "/api/v1/links");
+  assert.deepEqual(requests.at(-1), { url: signal });
+  await marked("✓", "Saved to Rill");
+  await saveLink(signal);
+  await marked("✓", "Already in your Library");
+  await saveLink("http://192.168.1.1/admin");
+  await marked("!", "Rill couldn’t use this link.");
+  next = "fail";
+  await saveLink("https://journal.example/other");
+  await marked("!", "Rill couldn’t save this link.");
+
+  // Rill can't read this page, which only exists here. The browser can, and its
+  // copy goes into the link's story.
+  await reader.evaluate(() => window.rillOpenQueue());
+  await reader.reload();
+  const row = reader.locator(".story-card", { hasText: "journal.example/signal" }).first();
+  await row.click();
+  await reader.getByText("Rill doesn't have the text of this page").waitFor({ timeout: 30000 });
+  await reader.screenshot({ path: join(shots, "link.png") });
+  await page.goto(signal);
+  shown = await popup(page);
+  await shown.settled();
+  await shown.run(`document.getElementById("save").click()`);
+  now = await shown.settled();
+  assert.equal(now.status, "Saved to your Library.");
+  await shown.close();
+  await reader.getByText("The fog signal sounds").first().waitFor({ timeout: 45000 });
+  assert.equal(await reader.locator(".story-card", { hasText: "journal.example/signal" }).count(), 0);
+  await reader.screenshot({ path: join(shots, "link-read.png") });
 
   console.log(`Every step passed. Screenshots are in ${shots}`);
 } finally {

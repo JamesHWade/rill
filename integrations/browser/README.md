@@ -1,6 +1,6 @@
 # Save to Rill
 
-A Chrome extension that saves the page you're reading to your Rill Library. It reads the page in your own browser, so it also works on articles you had to sign in for. Rill gets the text and never sees your cookies or passwords.
+A Chrome extension that saves the page you're reading, or a link on it, to your Rill Library. It reads the page in your own browser, so it also works on articles you had to sign in for. Rill gets the text and never sees your cookies or passwords.
 
 ## Set up
 
@@ -19,11 +19,21 @@ Choose **Save to Rill** in the toolbar, or press Alt+Shift+S (Option+Shift+S on 
 - "This is short" often means that the site showed only the start of the article. Sign in, reload the page and try again.
 - Chrome doesn't let extensions read its own pages or the Chrome Web Store. PDFs and pages at private addresses can't be saved either.
 
+## Save a link
+
+Right-click a link and choose **Save link to Rill**. Rill keeps the link at once and fetches the page itself. The toolbar button shows ✓ when Rill has the link, or ! if it doesn't. Point at the button to see why, or whether the page was already in your Library.
+
+Rill opens the link without your browser's sign-in. If the site turns it away, the link stays in your Library without text. Open the page and choose **Save to Rill** in the toolbar, and the text goes into the same story.
+
 ## What it can reach
 
-The extension can read a page only after you choose it on that page. It sends pages only to the Rill address you connected. It has no analytics and asks no other service for help.
+The extension can read a page only after you choose it on that page. For a link, it sends only the address. It sends pages and links only to the Rill address you connected. It has no analytics and asks no other service for help.
 
 Anyone with the token can add pages to your Library but can't read it. If it gets out, set a new one, restart Rill and connect again.
+
+## Update
+
+After you update the files in this folder, open `chrome://extensions` and choose the reload arrow on **Save to Rill**. Your address and token stay.
 
 ## Develop
 
