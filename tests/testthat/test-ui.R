@@ -176,7 +176,13 @@ testthat::test_that("Manage feeds scrolls inside a closable dialog", {
   ))
   testthat::expect_identical(
     headings,
-    c("Add a feed", "Import and export", "Check for new stories", "Edit a feed")
+    c(
+      "Add a feed",
+      "Save a link",
+      "Check for new stories",
+      "Import and export",
+      "Edit a feed"
+    )
   )
 })
 

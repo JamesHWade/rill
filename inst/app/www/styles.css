@@ -3842,13 +3842,13 @@ rill-doubt {
   font-weight: 700;
 }
 
-.orientation-canvas .btn-outline-secondary {
+:is(.orientation-canvas, .link-actions) .btn-outline-secondary {
   border-color: var(--green);
   color: var(--green-deep);
   background: transparent;
 }
 
-.orientation-canvas .btn-outline-secondary:is(:hover, :focus-visible) {
+:is(.orientation-canvas, .link-actions) .btn-outline-secondary:is(:hover, :focus-visible) {
   background: var(--green-soft);
 }
 

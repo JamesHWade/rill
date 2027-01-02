@@ -177,3 +177,24 @@ sent_link_watch <- function(
   })
   seen
 }
+
+sent_link_form_ui <- function() {
+  shiny::tags$div(
+    shiny::tags$h3("Save a link"),
+    shiny::tags$label(
+      class = "visually-hidden",
+      `for` = "new_link_url",
+      "Address of a page"
+    ),
+    shiny::textInput(
+      "new_link_url",
+      label = NULL,
+      placeholder = "Page to read, such as example.com/story"
+    ),
+    shiny::actionButton(
+      "save_link",
+      "Save link",
+      class = "btn-primary btn-add-feed"
+    )
+  )
+}

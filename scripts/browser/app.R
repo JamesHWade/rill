@@ -207,6 +207,46 @@ assignInNamespace(
   },
   "rill"
 )
+# Links that a check saves lead to pages made up here. A name that starts with
+# "members" wants a sign-in, and "short" leads to the page that
+# "example.com/saved-before" is, after long enough to open the link.
+assignInNamespace(
+  "launch_sent_link_worker",
+  function(url, settings, package_path) {
+    host <- link_preview_host(url)
+    found <- if (startsWith(host, "members")) {
+      sent_link_failure("blocked")
+    } else {
+      list(
+        copy = list(
+          url = if (startsWith(host, "short")) {
+            "https://example.com/saved-before"
+          } else {
+            url
+          },
+          title = "The harbor ledger",
+          author = "Ines Vale",
+          site = "Sound Archive",
+          markdown = paste(
+            rep("The ledger records the depth of the water and the wind.", 30),
+            collapse = "\n\n"
+          ),
+          captured_at = link_preview_now(),
+          producer = "fixture"
+        )
+      )
+    }
+    callr::r_bg(
+      function(found, seconds) {
+        Sys.sleep(seconds)
+        found
+      },
+      args = list(found, if (startsWith(host, "short")) 5 else 1.5),
+      supervise = TRUE
+    )
+  },
+  "rill"
+)
 shiny::addResourcePath("rill-assets", rill_package_file("app", "www"))
 # A Reader who has followed five Feeds for a year and opens one of them.
 curation_store <- function(store, reader) {
