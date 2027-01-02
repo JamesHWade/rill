@@ -4,6 +4,8 @@
 
 * Paste the address of a page under **Save a link** in **Manage feeds** to read it in Rill. It joins your Library at once, and its text follows a few seconds later.
 
+* The Save to Rill extension for Chrome can now save a link without opening it. Right-click the link and choose **Save link to Rill**. Reload the extension at `chrome://extensions` to get it.
+
 * A malformed capture request, or odd metadata in a page you preview, can no longer make Rill open an address or a file.
 
 * The Mac service now records when you open Rill and what you do in the Personal OS usage report. Story titles, links, searches and passages stay out of the report.

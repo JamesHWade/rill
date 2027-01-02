@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Save to Rill",
-  "version": "0.1.0",
-  "description": "Save the page you're reading to your Rill Library, including pages you had to sign in to read.",
+  "version": "0.2.0",
+  "description": "Save pages and links to your Rill Library, including pages you had to sign in to read.",
   "author": "James Wade",
   "homepage_url": "https://github.com/JamesHWade/rill",
   "minimum_chrome_version": "120",
@@ -28,7 +28,7 @@
     "page": "options.html",
     "open_in_tab": true
   },
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "contextMenus", "scripting", "storage"],
   "optional_host_permissions": [
     "https://*/*",
     "http://localhost/*",

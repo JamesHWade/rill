@@ -94,6 +94,14 @@ test("each refusal says what to do, and links to Settings when that's the fix", 
   assert.match(outcome(422, { error: "`title` is too long." }, address).message, /`title` is too long\.$/);
 });
 
+test("a refused link isn't called a page", () => {
+  for (const status of [404, 422, 500]) {
+    const { message } = outcome(status, { error: "`url` is private." }, address, "link");
+    assert.match(message, /link/);
+    assert.doesNotMatch(message, /page/);
+  }
+});
+
 test("Rill refusing an empty capture means the address and token work", () => {
   assert.deepEqual(connection(422, { error: "`markdown` is required." }, address), { ok: true });
   for (const status of [null, 200, 401, 404, 422]) {

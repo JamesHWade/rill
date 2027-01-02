@@ -1,6 +1,6 @@
 // Reads the page and sends it to Rill. This runs apart from the popup, so a save
-// finishes even if the Reader clicks away.
-import { capturePath, capturePayload, connection, outcome } from "./capture.js";
+// finishes even if the Reader clicks away. Links go from Chrome's own menu.
+import { capturePath, capturePayload, connection, linkPath, outcome } from "./capture.js";
 
 // Code that runs in a page can't read the token.
 chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -48,10 +48,10 @@ async function read(tabId) {
   };
 }
 
-async function post(address, token, payload) {
+async function post(address, token, payload, path = capturePath) {
   let response;
   try {
-    response = await fetch(address + capturePath, {
+    response = await fetch(address + path, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -67,20 +67,36 @@ async function post(address, token, payload) {
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 
-// How the save went, on the toolbar button until the Reader leaves the page. The
-// tab may already be closed.
-async function mark(tabId, text, color) {
+// How the save went, on the toolbar button until the Reader leaves the page.
+// Pointing at the button gives the words. The tab may already be closed.
+async function mark(tabId, text, color, title = "") {
+  // Without a tab, Chrome would mark the button in all of them.
+  if (!(tabId >= 0)) return;
   await chrome.action.setBadgeText({ tabId, text }).catch(() => {});
+  await chrome.action.setTitle({ tabId, title: title || "Save to Rill" }).catch(() => {});
   if (color) await chrome.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
 }
+
+const markOutcome = (tabId, { ok, message }) =>
+  ok ? mark(tabId, "✓", "#2f746d", message) : mark(tabId, "!", "#934a3c", message);
 
 async function save(tabId, payload) {
   const { address, token } = await settings();
   await mark(tabId, "");
   const { status, body } = await post(address, token, payload);
   const result = { ...outcome(status, body, address), address };
-  await (result.ok ? mark(tabId, "✓", "#2f746d") : mark(tabId, "!", "#934a3c"));
+  await markOutcome(tabId, result);
   return result;
+}
+
+// Rill fetches the page a link leads to, so only the address goes there.
+async function saveLink(tabId, url) {
+  const { address, token } = await settings();
+  if (!address || !token) return chrome.runtime.openOptionsPage();
+  await mark(tabId, "");
+  const { status, body } = await post(address, token, { url }, linkPath);
+  const result = outcome(status, body, address, "link");
+  await markOutcome(tabId, result.ok ? { ok: true, message: body.message } : result);
 }
 
 async function check(address, token) {
@@ -99,4 +115,17 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   actions[message.action](message).then(respond, () =>
     respond({ ok: false, message: "Something went wrong. Try again." }));
   return true;
+});
+
+// Chrome keeps the menu item, so it's made again only when the extension changes.
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => chrome.contextMenus.create({
+    id: "save-link",
+    title: "Save link to Rill",
+    contexts: ["link"],
+    targetUrlPatterns: ["http://*/*", "https://*/*"]
+  }));
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === "save-link") saveLink(tab?.id, info.linkUrl);
 });

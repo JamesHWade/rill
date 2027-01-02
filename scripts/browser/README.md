@@ -98,10 +98,11 @@ sign-in credentials.
 Run `node save-extension.mjs` to save pages with the extension in
 `integrations/browser`, from Chrome's toolbar button to the story in Rill. It
 checks connecting, a failed save and its retry, closing the popup while it's
-saving, short and unreadable pages, and that the page itself isn't changed. It
+saving, short and unreadable pages, and that the page itself isn't changed. It also
+saves links and fills in one that Rill couldn't read. It
 starts its own demo Rill and a temporary Chrome profile, and CI runs it when the
-extension or the app changes. One step isn't covered:
-Chrome's question about reaching Rill, which has to be answered by hand.
+extension or the app changes. Two steps aren't covered: Chrome's question about
+reaching Rill, which has to be answered by hand, and opening the link's menu.
 Screenshots go to `artifacts/save-extension/`.
 
 Run `node highlights-page.mjs` to check the Highlights page at 320, 390, and 1440
