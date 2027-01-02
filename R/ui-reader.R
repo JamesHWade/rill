@@ -211,6 +211,7 @@ entry_source_url <- function(entry, document) {
   if (is.na(source_url)) entry$url else source_url
 }
 
+# `document` is NULL for a link without text, which Ask Rill can't answer about.
 reader_toolbar_ui <- function(
   entry,
   document,
@@ -347,14 +348,16 @@ reader_toolbar_ui <- function(
       shiny::tags$span(class = "tool-label", "Original")
     ),
     text_settings_ui(),
-    action(
-      "Ask Rill",
-      "chat-left-text",
-      class = "reader-agent-trigger",
-      `aria-controls` = "reader_agent_sidebar",
-      `aria-expanded` = "false",
-      onclick = "rillToggleAskRill(this)"
-    )
+    if (!is.null(document)) {
+      action(
+        "Ask Rill",
+        "chat-left-text",
+        class = "reader-agent-trigger",
+        `aria-controls` = "reader_agent_sidebar",
+        `aria-expanded` = "false",
+        onclick = "rillToggleAskRill(this)"
+      )
+    }
   )
 }
 
@@ -470,6 +473,18 @@ reader_article_header_ui <- function(
   )
 }
 
+next_story_ui <- function() {
+  shiny::tags$button(
+    type = "button",
+    class = "next-story",
+    onclick = "rillMoveStory(1)",
+    hidden = NA,
+    shiny::tags$small("Next story"),
+    shiny::tags$strong(class = "next-story-title"),
+    bsicons::bs_icon("arrow-right")
+  )
+}
+
 reader_document_ui <- function(
   document,
   entry_id,
@@ -539,15 +554,7 @@ reader_document_ui <- function(
       if (identical(selection_surface, "orientation")) {
         shiny::uiOutput("pick_rating", container = shiny::tags$div)
       } else {
-        shiny::tags$button(
-          type = "button",
-          class = "next-story",
-          onclick = "rillMoveStory(1)",
-          hidden = NA,
-          shiny::tags$small("Next story"),
-          shiny::tags$strong(class = "next-story-title"),
-          bsicons::bs_icon("arrow-right")
-        )
+        next_story_ui()
       },
       provenance
     )

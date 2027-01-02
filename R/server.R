@@ -98,6 +98,7 @@ rill_server <- function(
       )
     })
     preparation_tick <- shiny::reactiveVal(0L)
+    link_tick <- shiny::reactiveVal(0L)
     today_preparation_pending <- shiny::reactiveVal(FALSE)
     selected_orientation_provenance <- shiny::reactiveVal(NULL)
     # The page the open story came from, unless it was the queue or Orientation.
@@ -541,7 +542,8 @@ rill_server <- function(
       }
     })
 
-    selected_document <- shiny::reactive({
+    # NULL when the open story is a link that has no text yet.
+    selected_copy <- shiny::reactive({
       opening_telemetry$activate()
       shiny::req(selected_id())
       # The copy depends on which story is selected, not on its read, star, or
@@ -572,8 +574,25 @@ rill_server <- function(
       }
       document <- reading_document(store, actor_id, entry)
       cached_reading_copy <<- document
+      if (is.null(document)) {
+        link_tick()
+      }
       document
     })
+    # Whatever needs the story's text waits until there is some.
+    selected_document <- shiny::reactive(shiny::req(selected_copy()))
+
+    selected_link <- sent_link_watch(
+      session,
+      store,
+      actor_id,
+      selected_id,
+      selected_copy,
+      arrived = function(entry_id) {
+        link_tick(shiny::isolate(link_tick()) + 1L)
+        bump_entry_refresh(entry_id)
+      }
+    )
 
     if (!is.null(memory_access)) {
       reader_memory_server(
@@ -1125,6 +1144,9 @@ rill_server <- function(
       }
       entry$library_access <- TRUE
       document <- reading_document(store, actor_id, entry)
+      if (is.null(document)) {
+        return(NULL)
+      }
       # Opening a story marks it as read.
       if (!store_scalar_string(as.character(entry$read_at %||% ""))) {
         entry$read_at <- utc_now()
@@ -1145,7 +1167,7 @@ rill_server <- function(
       provenance <- selected_orientation_provenance()
       reader_toolbar_ui(
         selected_entry(),
-        selected_document(),
+        selected_copy(),
         path = if (!is.null(provenance)) {
           orientation_path(orientation_session$state()$orientation, provenance)
         },
@@ -1288,6 +1310,11 @@ rill_server <- function(
         return(header)
       }
 
+      if (is.null(selected_copy())) {
+        link <- selected_link()
+        shiny::req(identical(link$entry_id, selected_id()))
+        return(sent_link_header_ui(selected_entry(), link))
+      }
       document <- selected_document()
       preparation_tick()
       pinned <- !is.null(selected_document_id())
@@ -1303,6 +1330,18 @@ rill_server <- function(
       if (is.null(selected_id())) {
         return(NULL)
       }
+      surface <- if (!is.null(selected_orientation_provenance())) {
+        "orientation"
+      } else {
+        selected_page() %||% "story_list"
+      }
+      if (is.null(selected_copy())) {
+        return(sent_link_body_ui(
+          shiny::isolate(selected_entry()),
+          surface,
+          open_id = opening_telemetry$id()
+        ))
+      }
       document <- selected_document()
       opening_telemetry$annotate(list(
         "copy.kind" = if (full_reading_document(document)) "full" else "feed"
@@ -1312,11 +1351,7 @@ rill_server <- function(
         reader_document_ui(
           document,
           selected_id(),
-          if (!is.null(selected_orientation_provenance())) {
-            "orientation"
-          } else {
-            selected_page() %||% "story_list"
-          },
+          surface,
           open_id = opening_telemetry$id()
         )
       )
@@ -2080,7 +2115,7 @@ rill_server <- function(
           selected_orientation_provenance(NULL)
           copy <- reading_document(store, actor_id, entry)
           reading_copy(copy)
-          if (!full_reading_document(copy)) {
+          if (!is.null(copy) && !full_reading_document(copy)) {
             article_preparer$request(entry$entry_id)
           }
         }

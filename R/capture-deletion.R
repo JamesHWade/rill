@@ -6,15 +6,17 @@ abort_capture_deletion <- function(message, class) {
   cli::cli_abort(message, class = c(class, "rill_capture_deletion"))
 }
 
-# What deleting would take, or NULL when the Reader has no Capture of the story.
-# The Reader agrees to exactly this, so it names each thing.
+# What deleting would take, or NULL when the Reader has no Capture of the story
+# and didn't send it as a link. The Reader agrees to exactly this, so it names
+# each thing.
 capture_deletion <- function(store, reader_id, entry_id) {
   found <- if (identical(store$mode, "postgres")) {
     postgres_capture_deletion(store, reader_id, entry_id)
   } else {
     memory_capture_deletion(store, reader_id, entry_id)
   }
-  if (!length(found$document_ids)) {
+  found$sent_link <- !is.null(store_get_sent_link(store, reader_id, entry_id))
+  if (!length(found$document_ids) && !found$sent_link) {
     return(NULL)
   }
   questions <- lapply(
@@ -153,6 +155,7 @@ store_delete_capture <- function(store, reader_id, expected) {
     if (length(expected$question_ids)) {
       delete_question_records(tx, reader_id, expected$question_ids)
     }
+    store_clear_sent_link(tx, reader_id, entry_id)
     if (identical(tx$mode, "postgres")) {
       postgres_delete_capture(tx, reader_id, entry_id)
     } else {
@@ -265,7 +268,13 @@ capture_deletion_ui <- function(plan, title, feed_title = NULL) {
   made <- Filter(Negate(is.null), made)
   copies <- length(plan$document_ids)
   shiny::modalDialog(
-    title = if (plan$stays) "Delete your copy?" else "Delete this page?",
+    title = if (plan$stays) {
+      "Delete your copy?"
+    } else if (isTRUE(plan$sent_link)) {
+      "Delete this link?"
+    } else {
+      "Delete this page?"
+    },
     shiny::tags$p(shiny::tags$strong(title)),
     shiny::tags$p(
       if (plan$stays) {
@@ -277,6 +286,8 @@ capture_deletion_ui <- function(plan, title, feed_title = NULL) {
           feed_title %||% "its feed",
           ", and you'll read Rill's copy instead."
         )
+      } else if (isTRUE(plan$sent_link)) {
+        "It leaves your Library."
       } else if (copies > 1L) {
         paste(
           "It leaves your Library, with the",
@@ -298,7 +309,13 @@ capture_deletion_ui <- function(plan, title, feed_title = NULL) {
       shiny::actionButton("cancel_delete_capture", "Cancel"),
       shiny::actionButton(
         "confirm_delete_capture",
-        if (plan$stays) "Delete copy" else "Delete page",
+        if (plan$stays) {
+          "Delete copy"
+        } else if (isTRUE(plan$sent_link)) {
+          "Delete link"
+        } else {
+          "Delete page"
+        },
         class = "btn-danger"
       )
     )
