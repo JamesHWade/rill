@@ -19,3 +19,5 @@ tools/defuddle/node_modules/
 
 scripts/browser/node_modules/
 _site/
+
+tests/testthat/_problems/
